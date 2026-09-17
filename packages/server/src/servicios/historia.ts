@@ -1,0 +1,115 @@
+/**
+ * Ensamblado de lo que el lector necesita para pintarse.
+ *
+ * Vive aparte de las rutas para que las rutas sean HTTP y nada más.
+ */
+
+import type { FichaPersonaje, HistoriaCompleta, PersonajeEnEscena } from '@umbral/shared';
+import type { Db } from '../db/client.js';
+import { obtenerHistoria } from '../db/repos/historia.js';
+import { obtenerMundo } from '../db/repos/mundo.js';
+import { hermanos, ramaHasta } from '../db/repos/turno.js';
+import { listarEstados, obtenerExpedientes, obtenerPersonaje } from '../db/repos/personaje.js';
+import { arcoDe, listarHilos } from '../db/repos/hilo.js';
+import { elencoTrasDecision, motivosDeEscena } from '../engine/escena.js';
+
+export async function montarHistoriaCompleta(
+  db: Db,
+  historiaId: string,
+): Promise<HistoriaCompleta | null> {
+  const historia = await obtenerHistoria(db, historiaId);
+  if (!historia) return null;
+
+  const mundo = await obtenerMundo(db, historia.mundoId);
+  if (!mundo) return null;
+
+  const rama = historia.turnoActualId ? await ramaHasta(db, historia.turnoActualId) : [];
+  const ultimo = rama[rama.length - 1];
+
+  // En la escena de apertura no hay decisión del Director todavía: el reparto
+  // lo declara el mundo. Misma regla que aplica la pre-carga.
+  const idsEnEscena = ultimo?.decisionDirector
+    ? elencoTrasDecision(ultimo.decisionDirector)
+    : mundo.elencoInicial;
+  const motivos = motivosDeEscena(ultimo?.decisionDirector ?? null);
+
+  const [personajes, estados, hilos] = await Promise.all([
+    obtenerExpedientes(db, idsEnEscena),
+    listarEstados(db, historiaId),
+    listarHilos(db, historiaId),
+  ]);
+  const estadoPorId = new Map(estados.map((e) => [e.personajeId, e]));
+
+  const enEscena: PersonajeEnEscena[] = personajes.map((p) => ({
+    id: p.id,
+    nombre: p.nombre,
+    resena: p.resena,
+    ubicacion: estadoPorId.get(p.id)?.ubicacion ?? null,
+    situacionActual: estadoPorId.get(p.id)?.situacionActual ?? '',
+    motivo: motivos[p.id] ?? '',
+  }));
+
+  // Cuántas variantes tiene cada turno, para que el lector pueda hojearlas.
+  const variantes: HistoriaCompleta['variantes'] = {};
+  for (const turno of rama) {
+    if (!turno.padreId) continue;
+    const hermanas = await hermanos(db, turno.id);
+    if (hermanas.length > 1) {
+      variantes[turno.id] = {
+        total: hermanas.length,
+        posicion: hermanas.findIndex((h) => h.id === turno.id),
+      };
+    }
+  }
+
+  return {
+    historia,
+    mundo: {
+      id: mundo.id,
+      nombre: mundo.nombre,
+      premisa: mundo.premisa,
+      estiloVisual: mundo.estiloVisual,
+    },
+    rama,
+    enEscena,
+    hilos: hilos.filter((h) => h.estado !== 'cerrado'),
+    variantes,
+  };
+}
+
+/** La ficha de un personaje con su arco: quién era, qué lo marcó, quién es. */
+export async function montarFichaPersonaje(
+  db: Db,
+  historiaId: string,
+  personajeId: string,
+): Promise<FichaPersonaje | null> {
+  const personaje = await obtenerPersonaje(db, personajeId);
+  if (!personaje) return null;
+
+  const [sucesos, estados] = await Promise.all([
+    arcoDe(db, historiaId, personajeId),
+    listarEstados(db, historiaId),
+  ]);
+
+  const { rows } = await db.query<{ indice: number; turno_id: string }>(
+    `SELECT t.indice, t.id AS turno_id FROM turno t
+      WHERE t.id = ANY($1::text[])`,
+    [sucesos.map((s) => s.turnoId)],
+  );
+  const indicePorTurno = new Map(rows.map((r) => [r.turno_id, r.indice]));
+
+  const estado = estados.find((e) => e.personajeId === personajeId);
+
+  return {
+    personaje,
+    rasgos: personaje.rasgos,
+    arco: sucesos.map((s) => ({
+      turnoIndice: indicePorTurno.get(s.turnoId) ?? 0,
+      suceso: s.suceso,
+      efectoInterno: s.efectoInterno,
+      rasgo: s.rasgo,
+      consolidado: s.consolidado,
+    })),
+    apariciones: estado && estado.ultimaAparicion >= 0 ? 1 : 0,
+  };
+}

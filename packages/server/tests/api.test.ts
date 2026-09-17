@@ -1,0 +1,319 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import type { HistoriaCompleta, MundoResumen } from '@umbral/shared';
+import { crearServidor } from '../src/index.js';
+import { cargarMundosDeDisco } from '../src/worlds/loader.js';
+import type { Contexto } from '../src/contexto.js';
+
+let app: FastifyInstance;
+let ctx: Contexto;
+let cookie = '';
+
+beforeAll(async () => {
+  // Base de datos en memoria y proveedor simulado con los ganchos de demo.
+  ({ app, ctx } = await crearServidor({ rutaPglite: '', claveAcceso: 'prueba' }));
+  await cargarMundosDeDisco(ctx.db);
+  await app.ready();
+
+  const entrada = await app.inject({
+    method: 'POST',
+    url: '/api/entrar',
+    payload: { clave: 'prueba' },
+  });
+  cookie = entrada.headers['set-cookie'] as string;
+});
+
+afterAll(async () => {
+  await app.close();
+  await ctx.db.cerrar();
+});
+
+const auth = () => ({ cookie });
+
+/** Recorre los eventos de un stream SSE ya completo. */
+function eventosDe(payload: string): Record<string, unknown>[] {
+  return payload
+    .split('\n\n')
+    .filter((b) => b.startsWith('data: '))
+    .map((b) => JSON.parse(b.slice(6)) as Record<string, unknown>);
+}
+
+async function crearHistoriaDePrueba(): Promise<string> {
+  const respuesta = await app.inject({
+    method: 'POST',
+    url: '/api/historias',
+    headers: auth(),
+    payload: {
+      mundoId: 'el-ultimo-tren',
+      nombreJugador: 'Nadie',
+      descripcionJugador: 'Un pasajero con un billete sin destino.',
+    },
+  });
+  return (respuesta.json() as { id: string }).id;
+}
+
+// ---------------------------------------------------------------------------
+
+describe('acceso', () => {
+  it('rechaza las peticiones sin sesión', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/mundos' });
+    expect(r.statusCode).toBe(401);
+  });
+
+  it('rechaza una clave incorrecta', async () => {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/entrar',
+      payload: { clave: 'no es esta' },
+    });
+    expect(r.statusCode).toBe(401);
+  });
+
+  it('la ruta de salud es pública y dice si el narrador es real', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/salud' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ ok: true, narradorReal: false });
+    expect(r.json().aviso).toContain('simulado');
+  });
+});
+
+describe('biblioteca', () => {
+  it('lista los mundos con su recuento de personajes', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/mundos', headers: auth() });
+    const mundos = r.json() as MundoResumen[];
+    const tren = mundos.find((m) => m.id === 'el-ultimo-tren');
+    expect(tren?.nombre).toBe('El último tren');
+    expect(tren?.totalPersonajes).toBeGreaterThanOrEqual(12);
+  });
+
+  it('crea una historia con su escena de apertura y sus hilos', async () => {
+    const id = await crearHistoriaDePrueba();
+
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    const completa = r.json() as HistoriaCompleta;
+
+    expect(completa.rama).toHaveLength(1);
+    expect(completa.rama[0]?.prosa).toContain('traqueteo');
+    expect(completa.hilos.length).toBeGreaterThanOrEqual(3);
+    expect(completa.enEscena.map((p) => p.id)).toEqual(['orso']);
+  });
+
+  it('rechaza crear una historia en un mundo que no existe', async () => {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/historias',
+      headers: auth(),
+      payload: { mundoId: 'inventado', nombreJugador: 'x', descripcionJugador: 'y' },
+    });
+    expect(r.statusCode).toBe(404);
+  });
+
+  it('devuelve 404 para una historia que no existe', async () => {
+    const r = await app.inject({
+      method: 'GET',
+      url: '/api/historias/no-existe',
+      headers: auth(),
+    });
+    expect(r.statusCode).toBe(404);
+  });
+});
+
+describe('jugar un turno por SSE', () => {
+  it('emite fases, decisión, fragmentos y el turno final', async () => {
+    const id = await crearHistoriaDePrueba();
+
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Te incorporas y miras el billete a contraluz.' },
+    });
+
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toContain('text/event-stream');
+
+    const eventos = eventosDe(r.payload);
+    const tipos = eventos.map((e) => e.tipo);
+
+    expect(tipos).toContain('pensando');
+    expect(tipos).toContain('decision');
+    expect(tipos).toContain('fragmento');
+    expect(tipos).toContain('fin');
+
+    const fin = eventos.find((e) => e.tipo === 'fin') as { turno: { prosa: string } };
+    expect(fin.turno.prosa.length).toBeGreaterThan(50);
+
+    const fragmentos = eventos
+      .filter((e) => e.tipo === 'fragmento')
+      .map((e) => e.texto as string)
+      .join('');
+    expect(fragmentos).toBe(fin.turno.prosa);
+  });
+
+  it('el turno queda guardado en la rama', async () => {
+    const id = await crearHistoriaDePrueba();
+    await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Preguntas por el vagón nueve.' },
+    });
+
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    const completa = r.json() as HistoriaCompleta;
+    expect(completa.rama).toHaveLength(2);
+    expect(completa.rama[1]?.entradaJugador).toBe('Preguntas por el vagón nueve.');
+    expect(completa.rama[1]?.decisionDirector).not.toBeNull();
+  });
+
+  it('rechaza un turno vacío', async () => {
+    const id = await crearHistoriaDePrueba();
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: '' },
+    });
+    expect(r.statusCode).toBe(400);
+  });
+});
+
+describe('rebobinar por la API', () => {
+  it('retrocede y deja la rama con un turno menos', async () => {
+    const id = await crearHistoriaDePrueba();
+    await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Le enseñas el billete.' },
+    });
+
+    let completa = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    const turnoId = completa.rama[1]!.id;
+
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/turnos/${turnoId}/rebobinar`,
+      headers: auth(),
+    });
+    expect(r.statusCode).toBe(200);
+
+    completa = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    expect(completa.rama).toHaveLength(1);
+  });
+
+  it('no deja rebobinar la escena de apertura', async () => {
+    const id = await crearHistoriaDePrueba();
+    const completa = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/turnos/${completa.rama[0]!.id}/rebobinar`,
+      headers: auth(),
+    });
+    expect(r.statusCode).toBe(400);
+  });
+
+  it('regenerar crea una variante hermana y la marca como hojeable', async () => {
+    const id = await crearHistoriaDePrueba();
+    await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Miras por la ventana.' },
+    });
+
+    let completa = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    const original = completa.rama[1]!.id;
+
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/turnos/${original}/regenerar`,
+      headers: auth(),
+      payload: { nota: 'Menos descripción, más incomodidad.' },
+    });
+    expect(r.statusCode).toBe(200);
+
+    completa = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+
+    expect(completa.rama).toHaveLength(2);
+    expect(completa.rama[1]?.id).not.toBe(original);
+    expect(completa.rama[1]?.notaDelJugador).toBe('Menos descripción, más incomodidad.');
+    // La variante descartada sigue ahí, y la interfaz puede ofrecer hojearla.
+    expect(completa.variantes[completa.rama[1]!.id]?.total).toBe(2);
+  });
+});
+
+describe('memoria', () => {
+  it('se puede consultar, anclar y borrar un hecho', async () => {
+    const id = await crearHistoriaDePrueba();
+    await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Le dices a Orso que no recuerdas haber subido.' },
+    });
+
+    const memoria = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}/memoria`, headers: auth() })
+    ).json() as { hechos: { id: string; anclado: boolean }[] };
+    expect(memoria.hechos.length).toBeGreaterThan(0);
+
+    const hechoId = memoria.hechos[0]!.id;
+
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/hechos/${hechoId}`,
+      headers: auth(),
+      payload: { anclado: true },
+    });
+    let tras = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}/memoria`, headers: auth() })
+    ).json() as { hechos: { id: string; anclado: boolean }[] };
+    expect(tras.hechos.find((h) => h.id === hechoId)?.anclado).toBe(true);
+
+    await app.inject({ method: 'DELETE', url: `/api/hechos/${hechoId}`, headers: auth() });
+    tras = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}/memoria`, headers: auth() })
+    ).json() as { hechos: { id: string; anclado: boolean }[] };
+    expect(tras.hechos.find((h) => h.id === hechoId)).toBeUndefined();
+  });
+});
+
+describe('ficha de personaje', () => {
+  it('devuelve al personaje con sus rasgos y su arco', async () => {
+    const id = await crearHistoriaDePrueba();
+    const r = await app.inject({
+      method: 'GET',
+      url: `/api/historias/${id}/personajes/orso`,
+      headers: auth(),
+    });
+    expect(r.statusCode).toBe(200);
+    const ficha = r.json() as { personaje: { nombre: string }; rasgos: unknown[]; arco: unknown[] };
+    expect(ficha.personaje.nombre).toBe('Orso Vainbrecht');
+    expect(ficha.rasgos.length).toBeGreaterThan(0);
+    expect(ficha.arco).toEqual([]);
+  });
+
+  it('un personaje dormido también tiene ficha, con su reseña', async () => {
+    const id = await crearHistoriaDePrueba();
+    const r = await app.inject({
+      method: 'GET',
+      url: `/api/historias/${id}/personajes/hanne`,
+      headers: auth(),
+    });
+    const ficha = r.json() as { personaje: { expediente: string | null; resena: string } };
+    expect(ficha.personaje.expediente).toBeNull();
+    expect(ficha.personaje.resena.length).toBeGreaterThan(20);
+  });
+});
