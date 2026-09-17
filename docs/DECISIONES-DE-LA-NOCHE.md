@@ -1,0 +1,145 @@
+# Lo que decidí mientras dormías
+
+17 de septiembre de 2026. Me dejaste al mando con el encargo de avanzar todo lo
+posible y anotar lo que decidiera por mi cuenta. Esto es esa lista. Todo es
+reversible; nada está tan enterrado como para que cambiarlo sea caro.
+
+---
+
+## Decisiones que te pueden importar
+
+### 1. El proyecto se llama Umbral
+
+Necesitaba un nombre para los paquetes y las carpetas. **Umbral**: el escalón que
+se cruza al entrar en otro sitio. Cambiarlo ahora es un buscar-y-reemplazar de
+cinco minutos; dentro de un mes, no tanto. Dímelo si no te convence.
+
+### 2. El mundo de pruebas es original, no de franquicia
+
+Quedamos en dos o tres mundos profundos, uno de franquicia anime que tú
+eligieras. Como no podía preguntarte cuál, hice uno **original** para la fase 1:
+**El último tren** — un tren que no se detiene, cruzando un país que deja de
+existir a su paso; nadie recuerda haber subido y nadie ha conseguido bajar.
+
+No es un capricho. Un espacio cerrado con doce personas que no pueden marcharse
+convierte el reparto de escenas en un problema **real**, que es exactamente lo
+que la fase 1 tenía que poner a prueba. En un mundo abierto, el Director siempre
+tiene la excusa fácil de que alguien «pasaba por allí».
+
+Doce personajes: cuatro despiertos con expediente completo y ocho dormidos con
+solo reseña. Tres hilos abiertos desde el primer turno.
+
+**Sigue pendiente tu decisión sobre la franquicia.** Cuando despiertes, dime
+cuál y la produzco.
+
+### 3. Funciona sin clave de API
+
+No había ninguna clave en el entorno, así que construí un **narrador simulado**
+que reparte personajes con una heurística, elige memorias y escribe prosa de
+relleno. La mecánica entera se puede explorar sin gastar un céntimo, y un aviso
+en pantalla deja claro que la prosa es falsa.
+
+Esto no fue solo para que pudieras abrirlo al despertar: hace que las 138
+pruebas sean deterministas y gratis, que es lo que permite probar el motor de
+verdad en vez de a ojo.
+
+### 4. La evolución de personaje entra en la fase 1
+
+La especificación la ponía en la fase 2. La adelanté porque el sitio natural
+donde vive es el post-proceso del turno, y retroadaptarla después habría costado
+mucho más que hacerla ahora. Funciona con la regla de la grieta que acordamos:
+el primer golpe a un rasgo abre una grieta, solo un segundo suceso lo consolida,
+y si nada la refuerza en doce turnos el personaje recae en quien era.
+
+### 5. Base de datos embebida en desarrollo
+
+Postgres de verdad, pero corriendo dentro del proceso (**PGlite**), sin Docker ni
+instalaciones. El mismo SQL servirá en Neon cuando lo despleguemos. Los datos
+están en `packages/server/datos/`.
+
+### 6. Hacen falta dos claves de API, no una
+
+Lo detecté al repasar la especificación y ya está anotado allí: Anthropic **no
+ofrece API de embeddings**, que pgvector necesita para la búsqueda semántica. La
+generación sigue yendo entera por un solo proveedor, pero la búsqueda semántica
+requiere una segunda clave pequeña (OpenAI o Voyage, céntimos al mes).
+
+**El motor funciona sin ella.** La recuperación tiene cuatro caminos y ese es
+solo uno; los hechos anclados entran igual. Es una degradación notable, no una
+avería. Tú decides si la pones.
+
+### 7. Elegí los modelos por defecto
+
+`claude-opus-5` para el Narrador y `claude-sonnet-5` para el Director, ambos
+configurables en `.env`. El Director hace un trabajo estructurado donde Sonnet
+rinde de sobra; el Narrador es donde se nota pagar por Opus. Si prefieres Opus
+para los dos, es una línea.
+
+### 8. Hay pantalla de contraseña
+
+Una sola clave, en `.env`, por defecto `umbral`. Añade un paso al entrar, pero
+en cuanto expongas esto a internet vas a querer que esté. **Cámbiala antes de
+sacarlo de tu red.**
+
+### 9. Dos cosas del repositorio
+
+- Está en `C:\Users\renat\Searches\Claude skills`, que es el directorio de
+  trabajo de la sesión. `Searches` es una carpeta especial de Windows y no es un
+  sitio natural para un proyecto: mover la carpeta ahora es un corta y pega.
+- Git no tenía identidad. Le puse tu correo y, como nombre, **«Sergio Moreno»**
+  deducido del correo, solo en este repositorio. Corrígelo si no es así:
+  `git config user.name "Tu nombre"`.
+
+---
+
+## Dos fallos que encontré y arreglé
+
+Los cuento porque explican por qué algunas pruebas son como son.
+
+**El rebobinado borraba la partida entera.** Para restaurar una fila modificada
+hacía `DELETE` + `INSERT`. Sobre la tabla `historia` eso arrastra por cascada los
+turnos, los hechos y todo lo demás: rebobinar un turno que hubiera cambiado el
+reloj narrativo dejaba la partida vacía. Lo cazó el invariante de rebobinado, que
+existe precisamente para esto. Ahora se restaura con `INSERT ... ON CONFLICT DO
+UPDATE`, y hay una prueba de regresión con nombre propio.
+
+**La caja de escritura tapaba el final del pasaje.** La tenía fija abajo, que
+parecía cómodo y era justo lo contrario: en el móvil cubría las últimas líneas de
+lo que acababas de leer. Ahora va al final de la columna, que es donde estás
+cuando terminas de leer.
+
+---
+
+## Dónde estamos
+
+**Fase 1 completa y verificada.**
+
+- 138 pruebas en verde, comprobación de tipos limpia, compilación de producción
+  correcta.
+- Recorrido manual real en navegador a 1920px y a 375px.
+- El criterio de aceptación de la fase pasa: una partida de 55 turnos donde un
+  hecho establecido en el turno 5 sigue llegando al Director en el turno 56,
+  enterrado bajo cincuenta hechos de ruido.
+
+## Lo primero que deberías hacer al despertar
+
+**Poner tu clave de Anthropic y jugar diez turnos.** Todo lo demás lo he podido
+verificar yo; la única pregunta que no puedo contestar sin ti es si **la prosa es
+buena**, y es la que decide si el diseño merece la pena. Si la prosa no te gusta,
+el sitio donde se arregla es
+`packages/server/src/engine/prompts/narrador.ts`, y es un fichero pensado para
+que lo toques.
+
+Mientras lees, fíjate en el botón **«por qué»** de cada pasaje: te enseña qué
+decidió el Director y por qué. Cuando algo salga raro, ahí está la respuesta —y
+así sabremos si hay que afinar el Director, el Narrador o la memoria.
+
+## Lo que viene después
+
+Fase 2 (el elenco vivo: despertar de dormidos, personajes nuevos creados sobre la
+marcha, hilos que avanzan fuera de escena), fase 3 (la PWA pulida), fase 4
+(imágenes) y fase 5 (el generador de mundos). El plan está en
+`docs/superpowers/plans/`.
+
+Y las dos preguntas tuyas que siguen pendientes: **qué franquicia** quieres para
+el mundo de anime, y **si el nombre Umbral** te vale.
