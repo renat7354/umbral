@@ -1,0 +1,92 @@
+/**
+ * El mundo y su gente.
+ *
+ * La decisión con más consecuencias del diseño vive aquí: cada personaje tiene
+ * una `resena` de una línea y un `expediente` largo. La reseña de TODOS los
+ * personajes viaja siempre en el contexto del Director, para que nunca sea
+ * ciego a nadie. El expediente solo se carga para quien va a actuar.
+ */
+
+/** Estilo visual del mundo, usado en la fase 4 al generar ilustraciones. */
+export interface EstiloVisual {
+  /** p. ej. "acuarela desaturada, luz de invierno, grano de película" */
+  descripcion: string;
+  /** Referencias de paleta, en lenguaje natural. */
+  paleta: string;
+}
+
+export interface Mundo {
+  id: string;
+  nombre: string;
+  /** Una o dos frases: el gancho. Se muestra en la biblioteca. */
+  premisa: string;
+  /** La biblia completa en markdown: geografía, facciones, reglas, historia. */
+  biblia: string;
+  /** El registro narrativo: "novela adulta, melancólica, con humor seco". */
+  tono: string;
+  estiloVisual: EstiloVisual;
+  /** El pasaje con el que arranca toda partida en este mundo. */
+  escenaInicial: string;
+  /** Reglas duras que el Narrador no puede violar en este mundo concreto. */
+  reglasNarrativas: string[];
+}
+
+/**
+ * - `dormido`:   tiene reseña pero no expediente. Existe, el Director lo ve,
+ *                pero todavía no ha costado escribirlo.
+ * - `despierto`: tiene expediente completo. Ha entrado en escena al menos una vez.
+ * - `retirado`:  muerto o fuera de la historia. El Director nunca lo reparte.
+ */
+export type SituacionPersonaje = 'dormido' | 'despierto' | 'retirado';
+
+/**
+ * Un rasgo es el instrumento con el que medimos el cambio de un personaje.
+ *
+ * IMPORTANTE: estos números son fontanería. Nunca se muestran al jugador ni se
+ * envían al Narrador. Lo que el Narrador recibe es prosa derivada de ellos.
+ */
+export interface Rasgo {
+  /** p. ej. "arrogancia", "lealtad", "miedo al abandono" */
+  nombre: string;
+  /** 0-10. Quién era al empezar. Inmutable. */
+  base: number;
+  /** 0-10. Quién es ahora. */
+  actual: number;
+  /**
+   * `estable`: el rasgo está asentado.
+   * `grieta`:  algo lo golpeó una vez. El personaje duda y se contradice, pero
+   *            el cambio aún no ha consolidado. Si nada lo refuerza, puede
+   *            volver a su base.
+   */
+  estado: 'estable' | 'grieta';
+  /** Por qué se movió: "en retroceso desde el duelo en el puente". */
+  nota: string | null;
+}
+
+export interface Personaje {
+  id: string;
+  mundoId: string;
+  nombre: string;
+  /** Una línea, ~20 palabras. SIEMPRE presente en el contexto del Director. */
+  resena: string;
+  /** 500-1000 palabras. `null` mientras el personaje esté dormido. */
+  expediente: string | null;
+  situacion: SituacionPersonaje;
+  rasgos: Rasgo[];
+  /** Ancla visual para que su cara no cambie entre ilustraciones (fase 4). */
+  anclaVisual: string | null;
+}
+
+/**
+ * Lo que le ha pasado al personaje dentro de la partida, separado de quién era.
+ * La ficha es quién es; el estado es en quién se ha convertido.
+ */
+export interface EstadoPersonaje {
+  personajeId: string;
+  historiaId: string;
+  ubicacion: string | null;
+  /** Prosa corta: heridas, humor, qué trae entre manos. */
+  situacionActual: string;
+  /** Índice del último turno en que apareció. -1 si nunca. */
+  ultimaAparicion: number;
+}

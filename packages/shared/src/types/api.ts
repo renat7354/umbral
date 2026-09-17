@@ -1,0 +1,95 @@
+/** Contratos de la API entre el servidor y el lector. */
+
+import type { DecisionDirector } from './director.js';
+import type { Hecho, Hilo } from './memoria.js';
+import type { Historia, Turno } from './historia.js';
+import type { EstiloVisual, Personaje, Rasgo } from './mundo.js';
+
+/** Lo que muestra la biblioteca de portada. */
+export interface MundoResumen {
+  id: string;
+  nombre: string;
+  premisa: string;
+  tono: string;
+  estiloVisual: EstiloVisual;
+  totalPersonajes: number;
+  historiasAbiertas: number;
+}
+
+export interface HistoriaResumen {
+  id: string;
+  mundoId: string;
+  mundoNombre: string;
+  titulo: string;
+  nombreJugador: string;
+  relojNarrativo: string;
+  totalTurnos: number;
+  ultimoFragmento: string;
+  creadaEn: string;
+}
+
+export interface CrearHistoriaPeticion {
+  mundoId: string;
+  titulo?: string;
+  nombreJugador: string;
+  descripcionJugador: string;
+}
+
+/** Un personaje tal y como lo pinta el panel de escena. */
+export interface PersonajeEnEscena {
+  id: string;
+  nombre: string;
+  resena: string;
+  ubicacion: string | null;
+  situacionActual: string;
+  /** Por qué está aquí, según el Director. Alimenta la pantalla del "porqué". */
+  motivo: string;
+}
+
+/** El estado completo que necesita el lector para pintarse. */
+export interface HistoriaCompleta {
+  historia: Historia;
+  mundo: { id: string; nombre: string; premisa: string; estiloVisual: EstiloVisual };
+  /** La rama activa, de la raíz a la hoja. */
+  rama: Turno[];
+  enEscena: PersonajeEnEscena[];
+  hilos: Hilo[];
+  /** Cuántas variantes hermanas tiene cada turno, para el hojeo. */
+  variantes: Record<string, { total: number; posicion: number }>;
+}
+
+/** Ficha de personaje con su arco: quién era, qué lo marcó, quién es. */
+export interface FichaPersonaje {
+  personaje: Personaje;
+  rasgos: Rasgo[];
+  arco: {
+    turnoIndice: number;
+    suceso: string;
+    efectoInterno: string;
+    rasgo: string;
+    consolidado: boolean;
+  }[];
+  apariciones: number;
+}
+
+export interface PeticionTurno {
+  entradaJugador: string;
+}
+
+export interface PeticionRebobinar {
+  /** La nota del "así no". Opcional: sin ella es un simple "otra vez". */
+  nota?: string;
+}
+
+/** Eventos del stream SSE mientras se genera un turno. */
+export type EventoTurno =
+  | { tipo: 'pensando'; fase: 'director' | 'narrador' }
+  | { tipo: 'decision'; decision: DecisionDirector }
+  | { tipo: 'fragmento'; texto: string }
+  | { tipo: 'fin'; turno: Turno }
+  | { tipo: 'error'; mensaje: string };
+
+export interface RespuestaMemoria {
+  hechos: Hecho[];
+  total: number;
+}

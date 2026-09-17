@@ -1,0 +1,107 @@
+/**
+ * La memoria: hechos, hilos y relaciones.
+ *
+ * El principio que gobierna todo este fichero: un hecho se extrae UNA VEZ del
+ * texto original y nunca vuelve a comprimirse. Resumir un resumen es lo que
+ * hace que estas aplicaciones olviden; aquí no se hace.
+ */
+
+/**
+ * Unidad atómica de memoria. Extraída del texto original, no de un resumen.
+ */
+export interface Hecho {
+  id: string;
+  historiaId: string;
+  /** El turno del que se extrajo. Permite deshacerlo al rebobinar. */
+  turnoOrigenId: string | null;
+  /** "Kaede sabe que fuiste tú quien rompió la ventana." */
+  texto: string;
+  /** 1-5. Sube si la historia demuestra que importaba. */
+  importancia: number;
+  /**
+   * Los hechos anclados entran SIEMPRE en el contexto, sin pasar por ninguna
+   * búsqueda: revelaciones capitales, promesas, muertes. Esto es lo que impide
+   * que un detalle crucial se pierda porque una búsqueda tuvo mala suerte.
+   */
+  anclado: boolean;
+  /**
+   * Si un hecho posterior lo contradice, se apunta aquí en lugar de borrarlo.
+   * Consolidar no es comprimir: nada se pierde por ser viejo.
+   */
+  superadoPor: string | null;
+  /** Ids de personajes y lugares a los que se refiere. */
+  entidades: string[];
+  /**
+   * Quién lo presenció. Un personaje no sabe lo que pasó donde no estaba,
+   * por mucho que el motor lo tenga en memoria.
+   */
+  testigos: string[];
+  creadoEn: string;
+}
+
+/** Una trama abierta. Es el mecanismo por el que el mundo avanza sin el jugador. */
+export interface Hilo {
+  id: string;
+  historiaId: string;
+  titulo: string;
+  descripcion: string;
+  /** Ids de los personajes implicados. */
+  participantes: string[];
+  /**
+   * `abierto`: activo y empujando.
+   * `latente`: existe pero no reclama espacio todavía.
+   * `cerrado`: resuelto.
+   */
+  estado: 'abierto' | 'latente' | 'cerrado';
+  /** Qué pasaría a continuación si nadie lo impide. */
+  siguientePaso: string;
+  /**
+   * 0-10. Crece sola con el tiempo narrativo: un hilo ignorado se vuelve más
+   * insistente, hasta que reclama la escena.
+   */
+  urgencia: number;
+  /** Índice del turno en que avanzó por última vez. */
+  ultimoAvance: number;
+}
+
+/** El vínculo entre dos personajes, o entre un personaje y el jugador. */
+export interface Relacion {
+  id: string;
+  historiaId: string;
+  deId: string;
+  /** Id de personaje, o la constante `JUGADOR`. */
+  aId: string;
+  /** "rivalidad respetuosa", "deuda no saldada", "afecto que ninguno admite" */
+  naturaleza: string;
+  /** 0-10: cuánto pesa este vínculo en las decisiones del personaje. */
+  intensidad: number;
+  /** Qué ha pasado últimamente entre ellos. */
+  notaReciente: string;
+}
+
+/** Marcador del jugador en las relaciones y en las listas de testigos. */
+export const JUGADOR = '__jugador__';
+
+/**
+ * Un suceso que marcó a un personaje.
+ *
+ * `consolidado: false` es una grieta: el personaje duda y se contradice, pero
+ * el cambio aún no ha cuajado. Solo un suceso posterior sobre el mismo rasgo lo
+ * consolida. Un personaje que cambia de personalidad cada escena no evoluciona,
+ * es una veleta.
+ */
+export interface SucesoFormativo {
+  id: string;
+  personajeId: string;
+  historiaId: string;
+  turnoId: string;
+  /** Qué pasó, desde fuera. */
+  suceso: string;
+  /** Cómo le afectó, por dentro. */
+  efectoInterno: string;
+  /** Qué rasgo tocó. */
+  rasgo: string;
+  direccion: 'sube' | 'baja';
+  consolidado: boolean;
+  creadoEn: string;
+}

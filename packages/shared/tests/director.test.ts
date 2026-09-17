@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DecisionDirectorEsquema,
+  decisionDeEmergencia,
+  type DecisionDirector,
+} from '../src/types/director.js';
+
+/** Una decisión válida mínima, sobre la que van variando los casos. */
+function decisionValida(): DecisionDirector {
+  return {
+    enEscena: [{ personajeId: 'kaede', motivo: 'no se ha movido del vagón' }],
+    entran: [{ personajeId: 'orso', motivoDiegetico: 'hace la ronda de billetes' }],
+    salen: [],
+    memoriasUsadas: ['hecho-1'],
+    hiloQueAvanza: { hiloId: 'hilo-1', paso: 'el revisor descubre el compartimento sellado' },
+    compas: 'tension',
+    formativo: [],
+    personajeNuevoNecesario: null,
+    notaParaNarrador: 'Cierra la escena con la puerta abriéndose.',
+  };
+}
+
+describe('DecisionDirectorEsquema', () => {
+  it('acepta una decisión bien formada', () => {
+    const resultado = DecisionDirectorEsquema.safeParse(decisionValida());
+    expect(resultado.success).toBe(true);
+  });
+
+  it('rechaza un compás que no existe', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionValida(),
+      compas: 'epico',
+    });
+    expect(resultado.success).toBe(false);
+  });
+
+  // La regla de oro del casting: nadie entra sin un motivo del mundo.
+  // Si esta prueba deja de fallar, el motor puede meter gente porque le tocaba
+  // turno, y eso es exactamente lo que rompe la ilusión.
+  it('rechaza una entrada en escena sin motivo diegético', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionValida(),
+      entran: [{ personajeId: 'orso', motivoDiegetico: '' }],
+    });
+    expect(resultado.success).toBe(false);
+  });
+
+  it('rechaza una entrada en escena a la que le falta el campo del motivo', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionValida(),
+      entran: [{ personajeId: 'orso' }],
+    });
+    expect(resultado.success).toBe(false);
+  });
+
+  it('acepta que no avance ningún hilo', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionValida(),
+      hiloQueAvanza: null,
+    });
+    expect(resultado.success).toBe(true);
+  });
+
+  it('exige rasgo y dirección en un suceso formativo', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionValida(),
+      formativo: [{ personajeId: 'kaede', suceso: 'la humillaron en público' }],
+    });
+    expect(resultado.success).toBe(false);
+  });
+
+  it('acepta un suceso formativo completo', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionValida(),
+      formativo: [
+        {
+          personajeId: 'kaede',
+          suceso: 'la desarmaron delante de todo el vagón y nadie se rió',
+          rasgo: 'arrogancia',
+          direccion: 'baja',
+        },
+      ],
+    });
+    expect(resultado.success).toBe(true);
+  });
+});
+
+describe('decisionDeEmergencia', () => {
+  it('produce una decisión que valida contra el esquema', () => {
+    const decision = decisionDeEmergencia(['kaede', 'orso']);
+    expect(DecisionDirectorEsquema.safeParse(decision).success).toBe(true);
+  });
+
+  it('mantiene en escena a quien ya estaba, y no mete a nadie', () => {
+    const decision = decisionDeEmergencia(['kaede', 'orso']);
+    expect(decision.enEscena.map((e) => e.personajeId)).toEqual(['kaede', 'orso']);
+    expect(decision.entran).toHaveLength(0);
+    expect(decision.personajeNuevoNecesario).toBeNull();
+  });
+
+  it('funciona con la escena vacía', () => {
+    const decision = decisionDeEmergencia([]);
+    expect(DecisionDirectorEsquema.safeParse(decision).success).toBe(true);
+    expect(decision.enEscena).toHaveLength(0);
+  });
+});
