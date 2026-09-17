@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
-    "mundo:cargar": "tsx src/worlds/cli.ts"
+    "mundo:cargar": "tsx src/worlds/cli.ts",
+    "probar": "tsx src/probar-api.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.126.0",

@@ -34,8 +34,17 @@ PROVEEDOR_MODELO=anthropic
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-La clave se saca en <https://console.anthropic.com/settings/keys>. Reinicia y
-listo.
+**Las dos líneas.** Poner la clave sin cambiar `PROVEEDOR_MODELO` deja el
+narrador simulado, y el aviso de la cabecera lo dice. La clave se saca en
+<https://console.anthropic.com/settings/keys>. Reinicia el servidor: la
+configuración se lee al arrancar.
+
+Si algo no cuadra, hay un diagnóstico que comprueba clave, conexión y modelos
+sin imprimir nunca la clave:
+
+```bash
+npm run probar --workspace @umbral/server
+```
 
 ### Búsqueda semántica (opcional)
 

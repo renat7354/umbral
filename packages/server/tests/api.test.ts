@@ -10,8 +10,14 @@ let ctx: Contexto;
 let cookie = '';
 
 beforeAll(async () => {
-  // Base de datos en memoria y proveedor simulado con los ganchos de demo.
-  ({ app, ctx } = await crearServidor({ rutaPglite: '', claveAcceso: 'prueba' }));
+  // Base de datos en memoria y proveedor simulado, forzados aquí además de en
+  // vitest.config.ts: esta suite nunca debe llamar a la API de verdad.
+  ({ app, ctx } = await crearServidor({
+    rutaPglite: '',
+    claveAcceso: 'prueba',
+    proveedorModelo: 'simulado',
+    anthropicApiKey: '',
+  }));
   await cargarMundosDeDisco(ctx.db);
   await app.ready();
 

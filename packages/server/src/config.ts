@@ -1,4 +1,42 @@
-import 'dotenv/config';
+import { config as cargarDotenv } from 'dotenv';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/**
+ * Busca el `.env` subiendo desde este fichero hasta la raíz del repositorio.
+ *
+ * No basta con `import 'dotenv/config'`: eso mira en el directorio desde el
+ * que se lanzó el proceso, y el servidor arranca desde `packages/server/`.
+ * El resultado era silencioso y desconcertante — la configuración de la raíz
+ * se ignoraba entera y todo corría con los valores por defecto del código,
+ * que casualmente se parecían a los del ejemplo.
+ */
+export function buscarEnv(
+  desde: string,
+  existe: (ruta: string) => boolean = existsSync,
+): string | null {
+  let directorio = desde;
+
+  for (let subida = 0; subida < 8; subida++) {
+    const candidato = join(directorio, '.env');
+    if (existe(candidato)) return candidato;
+
+    const padre = dirname(directorio);
+    if (padre === directorio) break;
+    directorio = padre;
+  }
+  return null;
+}
+
+function cargarEntorno(): void {
+  const encontrado = buscarEnv(dirname(fileURLToPath(import.meta.url)));
+  // Sin fichero se sigue con los valores por defecto y con lo que haya en el
+  // entorno del proceso, que es lo correcto en producción.
+  cargarDotenv(encontrado ? { path: encontrado } : {});
+}
+
+cargarEntorno();
 
 function texto(clave: string, pordefecto: string): string {
   const valor = process.env[clave];
