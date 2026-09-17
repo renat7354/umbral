@@ -1,0 +1,120 @@
+/**
+ * El árbol de turnos.
+ *
+ * Nada de lo que hay aquí borra un turno. Rebobinar mueve la hoja activa y
+ * abre ramas hermanas; lo descartado se queda donde está por si el jugador se
+ * arrepiente.
+ */
+
+import type { CosteTurno, DecisionDirector, Turno } from '@umbral/shared';
+import type { Db } from '../client.js';
+
+interface FilaTurno {
+  id: string;
+  historia_id: string;
+  padre_id: string | null;
+  indice: number;
+  entrada_jugador: string;
+  prosa: string;
+  decision_director: DecisionDirector | null;
+  nota_del_jugador: string | null;
+  coste: CosteTurno | null;
+  creado_en: Date | string;
+}
+
+function aTurno(fila: FilaTurno): Turno {
+  return {
+    id: fila.id,
+    historiaId: fila.historia_id,
+    padreId: fila.padre_id,
+    indice: fila.indice,
+    entradaJugador: fila.entrada_jugador,
+    prosa: fila.prosa,
+    decisionDirector: fila.decision_director,
+    notaDelJugador: fila.nota_del_jugador,
+    coste: fila.coste,
+    creadoEn: new Date(fila.creado_en).toISOString(),
+  };
+}
+
+export async function guardarTurno(db: Db, turno: Turno): Promise<void> {
+  await db.query(
+    `INSERT INTO turno (id, historia_id, padre_id, indice, entrada_jugador, prosa,
+                        decision_director, nota_del_jugador, coste)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     ON CONFLICT (id) DO UPDATE SET
+       prosa = EXCLUDED.prosa,
+       decision_director = EXCLUDED.decision_director,
+       coste = EXCLUDED.coste`,
+    [
+      turno.id,
+      turno.historiaId,
+      turno.padreId,
+      turno.indice,
+      turno.entradaJugador,
+      turno.prosa,
+      turno.decisionDirector ? JSON.stringify(turno.decisionDirector) : null,
+      turno.notaDelJugador,
+      turno.coste ? JSON.stringify(turno.coste) : null,
+    ],
+  );
+}
+
+export async function obtenerTurno(db: Db, id: string): Promise<Turno | null> {
+  const { rows } = await db.query<FilaTurno>(`SELECT * FROM turno WHERE id = $1`, [id]);
+  return rows[0] ? aTurno(rows[0]) : null;
+}
+
+/**
+ * La rama activa completa, de la raíz a la hoja indicada.
+ *
+ * Es lo que el lector pinta como "la novela": solo el camino que el jugador ha
+ * recorrido, no las variantes que descartó.
+ */
+export async function ramaHasta(db: Db, hojaId: string): Promise<Turno[]> {
+  const { rows } = await db.query<FilaTurno & { profundidad: number }>(
+    `WITH RECURSIVE rama AS (
+       SELECT t.*, 1 AS profundidad FROM turno t WHERE t.id = $1
+       UNION ALL
+       SELECT t.*, r.profundidad + 1
+         FROM turno t JOIN rama r ON t.id = r.padre_id
+     )
+     SELECT * FROM rama ORDER BY profundidad DESC`,
+    [hojaId],
+  );
+  return rows.map(aTurno);
+}
+
+/** Las variantes de un mismo momento: mismo padre, distinta tirada. */
+export async function hermanos(db: Db, turnoId: string): Promise<Turno[]> {
+  const { rows } = await db.query<FilaTurno>(
+    `SELECT h.* FROM turno t
+       JOIN turno h ON (h.padre_id IS NOT DISTINCT FROM t.padre_id)
+      WHERE t.id = $1 AND h.historia_id = t.historia_id
+      ORDER BY h.creado_en, h.id`,
+    [turnoId],
+  );
+  return rows.map(aTurno);
+}
+
+/** Desciende desde un turno por la rama más reciente hasta llegar a una hoja. */
+export async function hojaDesde(db: Db, turnoId: string): Promise<string> {
+  let actual = turnoId;
+  for (;;) {
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT id FROM turno WHERE padre_id = $1 ORDER BY creado_en DESC, id DESC LIMIT 1`,
+      [actual],
+    );
+    const siguiente = rows[0]?.id;
+    if (!siguiente) return actual;
+    actual = siguiente;
+  }
+}
+
+export async function contarTurnos(db: Db, historiaId: string): Promise<number> {
+  const { rows } = await db.query<{ n: string }>(
+    `SELECT count(*) AS n FROM turno WHERE historia_id = $1`,
+    [historiaId],
+  );
+  return Number(rows[0]?.n ?? 0);
+}

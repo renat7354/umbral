@@ -1,0 +1,241 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Db } from '../src/db/client.js';
+import { HISTORIA_ID, MUNDO_ID, TURNO_RAIZ, personajeDePrueba, sembrar } from './ayuda.js';
+import {
+  despertar,
+  guardarEstado,
+  guardarPersonaje,
+  listarPersonajes,
+  obtenerExpedientes,
+} from '../src/db/repos/personaje.js';
+import { listarMundos, obtenerMundo } from '../src/db/repos/mundo.js';
+import { guardarTurno, hermanos, hojaDesde, ramaHasta } from '../src/db/repos/turno.js';
+import {
+  guardarHecho,
+  hechosAnclados,
+  hechosConocidosPor,
+  hechosDeEntidades,
+  listarHechos,
+} from '../src/db/repos/memoria.js';
+import { guardarHilo, listarHilos, subirUrgenciaDeIgnorados } from '../src/db/repos/hilo.js';
+
+let db: Db;
+
+beforeEach(async () => {
+  ({ db } = await sembrar());
+});
+
+afterEach(async () => {
+  await db.cerrar();
+});
+
+describe('repositorio de personajes', () => {
+  // LA prueba que protege el diseño. Si alguien filtra por `despierto` aquí,
+  // el Director deja de ver a media plantilla y el mundo se encoge a los
+  // cuatro de siempre — exactamente el defecto que este proyecto existe para
+  // evitar.
+  it('lista TODOS los personajes del mundo, dormidos incluidos', async () => {
+    const todos = await listarPersonajes(db, MUNDO_ID);
+    expect(todos).toHaveLength(4);
+    expect(todos.filter((p) => p.situacion === 'dormido')).toHaveLength(2);
+  });
+
+  it('los dormidos tienen reseña pero no expediente', async () => {
+    const todos = await listarPersonajes(db, MUNDO_ID);
+    const dormidos = todos.filter((p) => p.situacion === 'dormido');
+    for (const p of dormidos) {
+      expect(p.resena.length).toBeGreaterThan(0);
+      expect(p.expediente).toBeNull();
+    }
+  });
+
+  it('despertar a un dormido le da expediente y cambia su situación', async () => {
+    await despertar(db, 'mira', 'Mira lleva veinte años en el tren y no lo admite.');
+    const [mira] = await obtenerExpedientes(db, ['mira']);
+    expect(mira?.situacion).toBe('despierto');
+    expect(mira?.expediente).toContain('veinte años');
+  });
+
+  it('obtenerExpedientes devuelve solo los pedidos', async () => {
+    const algunos = await obtenerExpedientes(db, ['kaede', 'orso']);
+    expect(algunos.map((p) => p.id).sort()).toEqual(['kaede', 'orso']);
+  });
+
+  it('obtenerExpedientes con lista vacía no consulta y devuelve vacío', async () => {
+    expect(await obtenerExpedientes(db, [])).toEqual([]);
+  });
+
+  it('guarda y recupera el estado de un personaje dentro de la partida', async () => {
+    await guardarEstado(db, {
+      personajeId: 'kaede',
+      historiaId: HISTORIA_ID,
+      ubicacion: 'vagón restaurante',
+      situacionActual: 'Tiene el hombro vendado.',
+      ultimaAparicion: 3,
+    });
+    const { rows } = await db.query<{ ubicacion: string }>(
+      `SELECT ubicacion FROM personaje_estado WHERE personaje_id = 'kaede'`,
+    );
+    expect(rows[0]?.ubicacion).toBe('vagón restaurante');
+  });
+});
+
+describe('repositorio de mundos', () => {
+  it('recupera el mundo con su estilo visual y sus reglas', async () => {
+    const mundo = await obtenerMundo(db, MUNDO_ID);
+    expect(mundo?.estiloVisual.descripcion).toBe('acuarela desaturada');
+    expect(mundo?.reglasNarrativas).toEqual(['El tren nunca se detiene.']);
+  });
+
+  it('el resumen para la biblioteca cuenta personajes e historias', async () => {
+    const [resumen] = await listarMundos(db);
+    expect(resumen?.totalPersonajes).toBe(4);
+    expect(resumen?.historiasAbiertas).toBe(1);
+  });
+});
+
+describe('árbol de turnos', () => {
+  async function turno(id: string, padreId: string | null, indice: number, prosa: string) {
+    await guardarTurno(db, {
+      id,
+      historiaId: HISTORIA_ID,
+      padreId,
+      indice,
+      entradaJugador: '',
+      prosa,
+      decisionDirector: null,
+      notaDelJugador: null,
+      coste: null,
+      creadoEn: new Date().toISOString(),
+    });
+  }
+
+  it('la rama va de la raíz a la hoja, en orden de lectura', async () => {
+    await turno('t1', TURNO_RAIZ, 1, 'uno');
+    await turno('t2', 't1', 2, 'dos');
+    const rama = await ramaHasta(db, 't2');
+    expect(rama.map((t) => t.id)).toEqual([TURNO_RAIZ, 't1', 't2']);
+  });
+
+  it('las variantes de un mismo momento son hermanas', async () => {
+    await turno('a', TURNO_RAIZ, 1, 'variante A');
+    await turno('b', TURNO_RAIZ, 1, 'variante B');
+    const vars = await hermanos(db, 'a');
+    expect(vars.map((t) => t.id).sort()).toEqual(['a', 'b']);
+  });
+
+  it('hojaDesde desciende hasta el final de la rama más reciente', async () => {
+    await turno('t1', TURNO_RAIZ, 1, 'uno');
+    await turno('t2', 't1', 2, 'dos');
+    expect(await hojaDesde(db, TURNO_RAIZ)).toBe('t2');
+  });
+});
+
+describe('repositorio de memoria', () => {
+  async function hecho(
+    id: string,
+    texto: string,
+    opciones: Partial<{ anclado: boolean; entidades: string[]; testigos: string[] }> = {},
+  ) {
+    await guardarHecho(db, {
+      id,
+      historiaId: HISTORIA_ID,
+      turnoOrigenId: TURNO_RAIZ,
+      texto,
+      importancia: 3,
+      anclado: opciones.anclado ?? false,
+      superadoPor: null,
+      entidades: opciones.entidades ?? [],
+      testigos: opciones.testigos ?? [],
+      creadoEn: new Date().toISOString(),
+    });
+  }
+
+  it('guarda un hecho con sus testigos y los devuelve', async () => {
+    await hecho('h1', 'Rompiste la ventana', { testigos: ['kaede'] });
+    const [recuperado] = await listarHechos(db, HISTORIA_ID);
+    expect(recuperado?.testigos).toEqual(['kaede']);
+  });
+
+  it('los anclados se pueden pedir aparte, sin búsqueda de por medio', async () => {
+    await hecho('h1', 'Prometiste volver', { anclado: true });
+    await hecho('h2', 'Llovía', { anclado: false });
+    const anclados = await hechosAnclados(db, HISTORIA_ID);
+    expect(anclados.map((h) => h.id)).toEqual(['h1']);
+  });
+
+  it('busca hechos por las entidades que mencionan', async () => {
+    await hecho('h1', 'Kaede perdió el sable', { entidades: ['kaede'] });
+    await hecho('h2', 'Orso bebió de más', { entidades: ['orso'] });
+    const deKaede = await hechosDeEntidades(db, HISTORIA_ID, ['kaede'], 10);
+    expect(deKaede.map((h) => h.id)).toEqual(['h1']);
+  });
+
+  // Un personaje no sabe lo que pasó donde no estaba. Esta es la consulta que
+  // lo garantiza.
+  it('un personaje solo conoce los hechos que presenció', async () => {
+    await hecho('h1', 'Rompiste la ventana', { testigos: ['kaede'] });
+    await hecho('h2', 'Hablaste con Orso a solas', { testigos: ['orso'] });
+
+    const sabeKaede = await hechosConocidosPor(db, HISTORIA_ID, 'kaede');
+    expect(sabeKaede.map((h) => h.id)).toEqual(['h1']);
+
+    const sabeMira = await hechosConocidosPor(db, HISTORIA_ID, 'mira');
+    expect(sabeMira).toHaveLength(0);
+  });
+});
+
+describe('repositorio de hilos', () => {
+  async function hilo(id: string, urgencia: number, ultimoAvance: number) {
+    await guardarHilo(db, {
+      id,
+      historiaId: HISTORIA_ID,
+      titulo: `Hilo ${id}`,
+      descripcion: 'algo se cuece',
+      participantes: ['kaede'],
+      estado: 'abierto',
+      siguientePaso: 'alguien encuentra la llave',
+      urgencia,
+      ultimoAvance,
+    });
+  }
+
+  it('ordena los hilos por urgencia', async () => {
+    await hilo('bajo', 2, 0);
+    await hilo('alto', 8, 0);
+    const hilos = await listarHilos(db, HISTORIA_ID);
+    expect(hilos[0]?.id).toBe('alto');
+  });
+
+  // Un hilo ignorado se vuelve más insistente hasta que reclama la escena.
+  it('sube la urgencia de los hilos que llevan tiempo parados', async () => {
+    await hilo('olvidado', 3, 0);
+    await hilo('reciente', 3, 9);
+    await subirUrgenciaDeIgnorados(db, HISTORIA_ID, 10);
+
+    const hilos = await listarHilos(db, HISTORIA_ID);
+    const olvidado = hilos.find((h) => h.id === 'olvidado');
+    const reciente = hilos.find((h) => h.id === 'reciente');
+    expect(olvidado?.urgencia).toBe(4);
+    expect(reciente?.urgencia).toBe(3);
+  });
+
+  it('la urgencia nunca pasa de 10', async () => {
+    await hilo('al-limite', 10, 0);
+    await subirUrgenciaDeIgnorados(db, HISTORIA_ID, 50);
+    const [h] = await listarHilos(db, HISTORIA_ID);
+    expect(h?.urgencia).toBe(10);
+  });
+});
+
+describe('personajes de otro mundo', () => {
+  it('no se mezclan entre mundos', async () => {
+    await db.query(
+      `INSERT INTO mundo (id, nombre, premisa, biblia, tono, escena_inicial)
+       VALUES ('otro', 'Otro', 'p', 'b', 't', 'e')`,
+    );
+    await guardarPersonaje(db, { ...personajeDePrueba('ajeno', 'Ajeno'), mundoId: 'otro' });
+    const delTren = await listarPersonajes(db, MUNDO_ID);
+    expect(delTren.map((p) => p.id)).not.toContain('ajeno');
+  });
+});

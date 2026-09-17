@@ -1,0 +1,152 @@
+import type { EstadoPersonaje, Personaje, Rasgo, SituacionPersonaje } from '@umbral/shared';
+import type { Db } from '../client.js';
+
+interface FilaPersonaje {
+  id: string;
+  mundo_id: string;
+  nombre: string;
+  resena: string;
+  expediente: string | null;
+  situacion: SituacionPersonaje;
+  rasgos: Rasgo[];
+  ancla_visual: string | null;
+}
+
+function aPersonaje(fila: FilaPersonaje): Personaje {
+  return {
+    id: fila.id,
+    mundoId: fila.mundo_id,
+    nombre: fila.nombre,
+    resena: fila.resena,
+    expediente: fila.expediente,
+    situacion: fila.situacion,
+    rasgos: fila.rasgos ?? [],
+    anclaVisual: fila.ancla_visual,
+  };
+}
+
+export async function guardarPersonaje(db: Db, p: Personaje): Promise<void> {
+  await db.query(
+    `INSERT INTO personaje (id, mundo_id, nombre, resena, expediente, situacion,
+                            rasgos, ancla_visual)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     ON CONFLICT (id) DO UPDATE SET
+       nombre = EXCLUDED.nombre,
+       resena = EXCLUDED.resena,
+       expediente = EXCLUDED.expediente,
+       situacion = EXCLUDED.situacion,
+       rasgos = EXCLUDED.rasgos,
+       ancla_visual = EXCLUDED.ancla_visual`,
+    [
+      p.id,
+      p.mundoId,
+      p.nombre,
+      p.resena,
+      p.expediente,
+      p.situacion,
+      JSON.stringify(p.rasgos),
+      p.anclaVisual,
+    ],
+  );
+}
+
+/**
+ * TODOS los personajes del mundo, dormidos incluidos.
+ *
+ * Esta consulta es la que impide que el Director sea ciego a nadie. Si alguna
+ * vez alguien le añade un `WHERE situacion = 'despierto'`, el motor vuelve a
+ * tener el defecto de Character.ai: solo aparecen los de siempre.
+ */
+export async function listarPersonajes(db: Db, mundoId: string): Promise<Personaje[]> {
+  const { rows } = await db.query<FilaPersonaje>(
+    `SELECT * FROM personaje WHERE mundo_id = $1 ORDER BY nombre`,
+    [mundoId],
+  );
+  return rows.map(aPersonaje);
+}
+
+export async function obtenerPersonaje(db: Db, id: string): Promise<Personaje | null> {
+  const { rows } = await db.query<FilaPersonaje>(`SELECT * FROM personaje WHERE id = $1`, [id]);
+  return rows[0] ? aPersonaje(rows[0]) : null;
+}
+
+/** Los expedientes completos, solo de quien va a actuar. */
+export async function obtenerExpedientes(db: Db, ids: string[]): Promise<Personaje[]> {
+  if (ids.length === 0) return [];
+  const { rows } = await db.query<FilaPersonaje>(
+    `SELECT * FROM personaje WHERE id = ANY($1::text[])`,
+    [ids],
+  );
+  return rows.map(aPersonaje);
+}
+
+/** Un personaje dormido al que le acabamos de escribir el expediente. */
+export async function despertar(db: Db, id: string, expediente: string): Promise<void> {
+  await db.query(
+    `UPDATE personaje SET expediente = $2, situacion = 'despierto' WHERE id = $1`,
+    [id, expediente],
+  );
+}
+
+export async function actualizarRasgos(db: Db, id: string, rasgos: Rasgo[]): Promise<void> {
+  await db.query(`UPDATE personaje SET rasgos = $2 WHERE id = $1`, [id, JSON.stringify(rasgos)]);
+}
+
+// --- Estado del personaje dentro de una partida ---------------------------
+
+interface FilaEstado {
+  personaje_id: string;
+  historia_id: string;
+  ubicacion: string | null;
+  situacion_actual: string;
+  ultima_aparicion: number;
+}
+
+function aEstado(fila: FilaEstado): EstadoPersonaje {
+  return {
+    personajeId: fila.personaje_id,
+    historiaId: fila.historia_id,
+    ubicacion: fila.ubicacion,
+    situacionActual: fila.situacion_actual,
+    ultimaAparicion: fila.ultima_aparicion,
+  };
+}
+
+export async function listarEstados(db: Db, historiaId: string): Promise<EstadoPersonaje[]> {
+  const { rows } = await db.query<FilaEstado>(
+    `SELECT * FROM personaje_estado WHERE historia_id = $1`,
+    [historiaId],
+  );
+  return rows.map(aEstado);
+}
+
+export async function obtenerEstado(
+  db: Db,
+  historiaId: string,
+  personajeId: string,
+): Promise<EstadoPersonaje | null> {
+  const { rows } = await db.query<FilaEstado>(
+    `SELECT * FROM personaje_estado WHERE historia_id = $1 AND personaje_id = $2`,
+    [historiaId, personajeId],
+  );
+  return rows[0] ? aEstado(rows[0]) : null;
+}
+
+export async function guardarEstado(db: Db, estado: EstadoPersonaje): Promise<void> {
+  await db.query(
+    `INSERT INTO personaje_estado (personaje_id, historia_id, ubicacion,
+                                   situacion_actual, ultima_aparicion)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (personaje_id, historia_id) DO UPDATE SET
+       ubicacion = EXCLUDED.ubicacion,
+       situacion_actual = EXCLUDED.situacion_actual,
+       ultima_aparicion = EXCLUDED.ultima_aparicion`,
+    [
+      estado.personajeId,
+      estado.historiaId,
+      estado.ubicacion,
+      estado.situacionActual,
+      estado.ultimaAparicion,
+    ],
+  );
+}

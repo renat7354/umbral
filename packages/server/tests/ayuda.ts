@@ -1,0 +1,91 @@
+/** Utilidades compartidas por las pruebas: una partida mínima ya sembrada. */
+
+import type { Historia, Mundo, Personaje } from '@umbral/shared';
+import { crearDbDePrueba, type Db } from '../src/db/client.js';
+import { migrar } from '../src/db/migrate.js';
+import { guardarMundo } from '../src/db/repos/mundo.js';
+import { guardarPersonaje } from '../src/db/repos/personaje.js';
+import { crearHistoria } from '../src/db/repos/historia.js';
+import { guardarTurno } from '../src/db/repos/turno.js';
+
+export const MUNDO_ID = 'mundo-prueba';
+export const HISTORIA_ID = 'historia-prueba';
+export const TURNO_RAIZ = 'turno-raiz';
+
+export function mundoDePrueba(): Mundo {
+  return {
+    id: MUNDO_ID,
+    nombre: 'El vagón de pruebas',
+    premisa: 'Un tren que no para.',
+    biblia: '# El tren\n\nNo se detiene nunca.',
+    tono: 'novela adulta, melancólica',
+    estiloVisual: { descripcion: 'acuarela desaturada', paleta: 'ocres y grises' },
+    escenaInicial: 'Despiertas con el traqueteo bajo la nuca.',
+    reglasNarrativas: ['El tren nunca se detiene.'],
+  };
+}
+
+export function personajeDePrueba(
+  id: string,
+  nombre: string,
+  situacion: Personaje['situacion'] = 'despierto',
+): Personaje {
+  return {
+    id,
+    mundoId: MUNDO_ID,
+    nombre,
+    resena: `${nombre} — alguien que viaja en el tren.`,
+    expediente: situacion === 'dormido' ? null : `Expediente largo de ${nombre}.`,
+    situacion,
+    rasgos: [{ nombre: 'arrogancia', base: 7, actual: 7, estado: 'estable', nota: null }],
+    anclaVisual: null,
+  };
+}
+
+export function historiaDePrueba(): Historia {
+  return {
+    id: HISTORIA_ID,
+    mundoId: MUNDO_ID,
+    titulo: 'Partida de pruebas',
+    nombreJugador: 'Nadie',
+    descripcionJugador: 'Un pasajero sin billete.',
+    turnoActualId: null,
+    relojNarrativo: 'Primera noche',
+    creadaEn: new Date().toISOString(),
+  };
+}
+
+/**
+ * Base de datos con un mundo, cuatro personajes (dos despiertos, dos dormidos),
+ * una historia y su turno de apertura.
+ */
+export async function sembrar(): Promise<{ db: Db; historiaId: string; turnoRaizId: string }> {
+  const db = await crearDbDePrueba();
+  await migrar(db);
+  await guardarMundo(db, mundoDePrueba());
+
+  await guardarPersonaje(db, personajeDePrueba('kaede', 'Kaede'));
+  await guardarPersonaje(db, personajeDePrueba('orso', 'Orso'));
+  await guardarPersonaje(db, personajeDePrueba('mira', 'Mira', 'dormido'));
+  await guardarPersonaje(db, personajeDePrueba('teodor', 'Teodor', 'dormido'));
+
+  await crearHistoria(db, historiaDePrueba());
+  await guardarTurno(db, {
+    id: TURNO_RAIZ,
+    historiaId: HISTORIA_ID,
+    padreId: null,
+    indice: 0,
+    entradaJugador: '',
+    prosa: 'Despiertas con el traqueteo bajo la nuca.',
+    decisionDirector: null,
+    notaDelJugador: null,
+    coste: null,
+    creadoEn: new Date().toISOString(),
+  });
+  await db.query(`UPDATE historia SET turno_actual_id = $1 WHERE id = $2`, [
+    TURNO_RAIZ,
+    HISTORIA_ID,
+  ]);
+
+  return { db, historiaId: HISTORIA_ID, turnoRaizId: TURNO_RAIZ };
+}

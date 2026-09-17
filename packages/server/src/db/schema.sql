@@ -1,0 +1,176 @@
+-- ---------------------------------------------------------------------------
+-- Umbral — esquema
+--
+-- El mismo SQL corre en PGlite (desarrollo, Postgres embebido) y en Neon
+-- (producción). Todo es idempotente: aplicarlo dos veces no rompe nada.
+-- ---------------------------------------------------------------------------
+
+CREATE EXTENSION IF NOT EXISTS vector;
+
+-- --- El mundo -------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS mundo (
+  id                text PRIMARY KEY,
+  nombre            text NOT NULL,
+  premisa           text NOT NULL,
+  biblia            text NOT NULL,
+  tono              text NOT NULL,
+  estilo_visual     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  escena_inicial    text NOT NULL,
+  reglas_narrativas jsonb NOT NULL DEFAULT '[]'::jsonb
+);
+
+-- La ficha en dos niveles: `resena` siempre viaja en el contexto del Director,
+-- `expediente` solo se carga para quien actúa. Un personaje dormido tiene
+-- reseña y no expediente: existe y el Director lo ve, pero no ha costado nada.
+CREATE TABLE IF NOT EXISTS personaje (
+  id           text PRIMARY KEY,
+  mundo_id     text NOT NULL REFERENCES mundo(id) ON DELETE CASCADE,
+  nombre       text NOT NULL,
+  resena       text NOT NULL,
+  expediente   text,
+  situacion    text NOT NULL DEFAULT 'dormido'
+               CHECK (situacion IN ('dormido', 'despierto', 'retirado')),
+  rasgos       jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ancla_visual text
+);
+
+CREATE INDEX IF NOT EXISTS idx_personaje_mundo ON personaje(mundo_id);
+
+-- --- La partida -----------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS historia (
+  id                  text PRIMARY KEY,
+  mundo_id            text NOT NULL REFERENCES mundo(id) ON DELETE CASCADE,
+  titulo              text NOT NULL,
+  nombre_jugador      text NOT NULL,
+  descripcion_jugador text NOT NULL,
+  -- Hoja de la rama activa. Sin clave foránea: sería circular con `turno`.
+  turno_actual_id     text,
+  reloj_narrativo     text NOT NULL DEFAULT '',
+  creada_en           timestamptz NOT NULL DEFAULT now()
+);
+
+-- Un árbol, no una lista. Rebobinar no borra: abre una rama hermana.
+CREATE TABLE IF NOT EXISTS turno (
+  id                text PRIMARY KEY,
+  historia_id       text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  padre_id          text REFERENCES turno(id) ON DELETE CASCADE,
+  indice            integer NOT NULL,
+  entrada_jugador   text NOT NULL DEFAULT '',
+  prosa             text NOT NULL DEFAULT '',
+  decision_director jsonb,
+  nota_del_jugador  text,
+  coste             jsonb,
+  creado_en         timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_turno_historia ON turno(historia_id);
+CREATE INDEX IF NOT EXISTS idx_turno_padre    ON turno(padre_id);
+
+-- En quién se ha convertido, separado de quién es.
+CREATE TABLE IF NOT EXISTS personaje_estado (
+  personaje_id     text NOT NULL REFERENCES personaje(id) ON DELETE CASCADE,
+  historia_id      text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  ubicacion        text,
+  situacion_actual text NOT NULL DEFAULT '',
+  ultima_aparicion integer NOT NULL DEFAULT -1,
+  PRIMARY KEY (personaje_id, historia_id)
+);
+
+-- --- La memoria -----------------------------------------------------------
+
+-- Un hecho se extrae UNA VEZ del texto original y no vuelve a comprimirse.
+CREATE TABLE IF NOT EXISTS hecho (
+  id              text PRIMARY KEY,
+  historia_id     text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  turno_origen_id text REFERENCES turno(id) ON DELETE CASCADE,
+  texto           text NOT NULL,
+  importancia     integer NOT NULL DEFAULT 3 CHECK (importancia BETWEEN 1 AND 5),
+  -- Los anclados entran siempre, sin pasar por ninguna búsqueda.
+  anclado         boolean NOT NULL DEFAULT false,
+  -- Contradicción resuelta: se marca, no se borra. Nada se pierde por viejo.
+  superado_por    text,
+  entidades       jsonb NOT NULL DEFAULT '[]'::jsonb,
+  -- 1536 = text-embedding-3-small de OpenAI. Nulo mientras no haya proveedor
+  -- de embeddings: las otras tres fuentes de recuperación siguen funcionando.
+  embedding       vector(1536),
+  creado_en       timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_hecho_historia ON hecho(historia_id);
+CREATE INDEX IF NOT EXISTS idx_hecho_anclado  ON hecho(historia_id, anclado)
+  WHERE anclado = true;
+CREATE INDEX IF NOT EXISTS idx_hecho_turno    ON hecho(turno_origen_id);
+
+-- Quién presenció qué. Un personaje no sabe lo que pasó donde no estaba.
+CREATE TABLE IF NOT EXISTS hecho_testigo (
+  hecho_id     text NOT NULL REFERENCES hecho(id) ON DELETE CASCADE,
+  personaje_id text NOT NULL,
+  PRIMARY KEY (hecho_id, personaje_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_testigo_personaje ON hecho_testigo(personaje_id);
+
+-- Cómo avanza el mundo cuando el jugador no está mirando.
+CREATE TABLE IF NOT EXISTS hilo (
+  id             text PRIMARY KEY,
+  historia_id    text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  titulo         text NOT NULL,
+  descripcion    text NOT NULL,
+  participantes  jsonb NOT NULL DEFAULT '[]'::jsonb,
+  estado         text NOT NULL DEFAULT 'abierto'
+                 CHECK (estado IN ('abierto', 'latente', 'cerrado')),
+  siguiente_paso text NOT NULL DEFAULT '',
+  urgencia       integer NOT NULL DEFAULT 3 CHECK (urgencia BETWEEN 0 AND 10),
+  ultimo_avance  integer NOT NULL DEFAULT -1
+);
+
+CREATE INDEX IF NOT EXISTS idx_hilo_historia ON hilo(historia_id);
+
+CREATE TABLE IF NOT EXISTS relacion (
+  id            text PRIMARY KEY,
+  historia_id   text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  de_id         text NOT NULL,
+  a_id          text NOT NULL,
+  naturaleza    text NOT NULL,
+  intensidad    integer NOT NULL DEFAULT 5 CHECK (intensidad BETWEEN 0 AND 10),
+  nota_reciente text NOT NULL DEFAULT '',
+  UNIQUE (historia_id, de_id, a_id)
+);
+
+-- `consolidado = false` es una grieta: el golpe se dio, pero el cambio aún no
+-- ha cuajado. Solo un suceso posterior sobre el mismo rasgo lo consolida.
+CREATE TABLE IF NOT EXISTS suceso_formativo (
+  id             text PRIMARY KEY,
+  personaje_id   text NOT NULL REFERENCES personaje(id) ON DELETE CASCADE,
+  historia_id    text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  turno_id       text NOT NULL REFERENCES turno(id) ON DELETE CASCADE,
+  suceso         text NOT NULL,
+  efecto_interno text NOT NULL DEFAULT '',
+  rasgo          text NOT NULL,
+  direccion      text NOT NULL CHECK (direccion IN ('sube', 'baja')),
+  consolidado    boolean NOT NULL DEFAULT false,
+  creado_en      timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_formativo_personaje
+  ON suceso_formativo(personaje_id, historia_id);
+CREATE INDEX IF NOT EXISTS idx_formativo_turno ON suceso_formativo(turno_id);
+
+-- --- El rebobinado exacto -------------------------------------------------
+
+-- Sin esta tabla, rebobinar borraría el texto pero la partida seguiría
+-- arrastrando las consecuencias de algo que ya no ocurrió.
+CREATE TABLE IF NOT EXISTS efecto_turno (
+  id             text PRIMARY KEY,
+  turno_id       text NOT NULL REFERENCES turno(id) ON DELETE CASCADE,
+  tabla          text NOT NULL,
+  fila_id        text NOT NULL,
+  operacion      text NOT NULL CHECK (operacion IN ('insercion', 'actualizacion')),
+  -- Estado anterior completo de la fila. Nulo si fue una inserción.
+  valor_anterior jsonb,
+  orden          serial
+);
+
+CREATE INDEX IF NOT EXISTS idx_efecto_turno ON efecto_turno(turno_id);
