@@ -1,0 +1,496 @@
+/**
+ * Pruebas del turno completo y del rebobinado.
+ *
+ * Aquí es donde se comprueba el invariante más importante del motor: que
+ * rebobinar deja la partida exactamente como estaba, memoria incluida.
+ */
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { DecisionDirector } from '@umbral/shared';
+import type { Db } from '../src/db/client.js';
+import { HISTORIA_ID, sembrar } from './ayuda.js';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
+import { activarTurno, rebobinar, variantesDe } from '../src/engine/rebobinado.js';
+import { listarHechos } from '../src/db/repos/memoria.js';
+import { listarEstados, listarPersonajes } from '../src/db/repos/personaje.js';
+import { listarHilos, arcoDe, guardarHilo } from '../src/db/repos/hilo.js';
+import { obtenerHistoria } from '../src/db/repos/historia.js';
+import { hermanos, ramaHasta } from '../src/db/repos/turno.js';
+import type { Extraccion } from '../src/engine/postproceso.js';
+
+let db: Db;
+let proveedor: ProveedorSimulado;
+
+beforeEach(async () => {
+  ({ db } = await sembrar());
+  proveedor = new ProveedorSimulado();
+  // La historia sembrada ya trae un turno raíz; lo rehacemos con el motor para
+  // que el estado quede montado igual que en la aplicación real.
+  await abrirHistoria(db, HISTORIA_ID, 'Despiertas con el traqueteo bajo la nuca.');
+});
+
+afterEach(async () => {
+  await db.cerrar();
+});
+
+function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
+  return {
+    enEscena: [{ personajeId: 'kaede', motivo: 'sigue en el vagón' }],
+    entran: [],
+    salen: [],
+    memoriasUsadas: [],
+    hiloQueAvanza: null,
+    compas: 'tension',
+    formativo: [],
+    personajeNuevoNecesario: null,
+    notaParaNarrador: 'Breve y tensa.',
+    ...parcial,
+  };
+}
+
+function extraccion(parcial: Partial<Extraccion> = {}): Extraccion {
+  return {
+    hechos: [],
+    estados: [],
+    relojNarrativo: 'Primera noche',
+    siguientePasoDelHilo: null,
+    ...parcial,
+  };
+}
+
+/** Encola lo que hace falta para un turno: Director, prosa y extracción. */
+function guionar(d: DecisionDirector, prosa: string, e: Extraccion) {
+  proveedor.encolarJson(d);
+  proveedor.encolarTexto(prosa);
+  proveedor.encolarJson(e);
+}
+
+async function turno(entradaJugador: string) {
+  return jugarTurnoCompleto({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador });
+}
+
+// ---------------------------------------------------------------------------
+
+describe('un turno completo', () => {
+  it('guarda la prosa, la decisión y el coste', async () => {
+    guionar(decision(), 'La puerta cede con un chirrido.', extraccion());
+    const t = await turno('Abres la puerta.');
+
+    expect(t.prosa).toBe('La puerta cede con un chirrido.');
+    expect(t.decisionDirector?.compas).toBe('tension');
+    expect(t.entradaJugador).toBe('Abres la puerta.');
+    expect(t.coste).not.toBeNull();
+  });
+
+  it('encadena los turnos como una rama', async () => {
+    guionar(decision(), 'Uno.', extraccion());
+    const t1 = await turno('a');
+    guionar(decision(), 'Dos.', extraccion());
+    const t2 = await turno('b');
+    guionar(decision(), 'Tres.', extraccion());
+    const t3 = await turno('c');
+
+    expect(t2.padreId).toBe(t1.id);
+    expect(t3.padreId).toBe(t2.id);
+    expect([t1.indice, t2.indice, t3.indice]).toEqual([1, 2, 3]);
+
+    const rama = await ramaHasta(db, t3.id);
+    expect(rama.map((t) => t.prosa)).toEqual([
+      'Despiertas con el traqueteo bajo la nuca.',
+      'Uno.',
+      'Dos.',
+      'Tres.',
+    ]);
+  });
+
+  it('extrae memoria con los testigos correctos', async () => {
+    guionar(
+      decision({ enEscena: [{ personajeId: 'kaede', motivo: 'está' }] }),
+      'Kaede admite que el billete es falso.',
+      extraccion({
+        hechos: [
+          {
+            texto: 'El billete de Kaede es falso',
+            importancia: 4,
+            anclado: true,
+            entidades: ['kaede'],
+          },
+        ],
+      }),
+    );
+    await turno('La miras a los ojos.');
+
+    const hechos = await listarHechos(db, HISTORIA_ID);
+    expect(hechos).toHaveLength(1);
+    expect(hechos[0]?.texto).toBe('El billete de Kaede es falso');
+    expect(hechos[0]?.anclado).toBe(true);
+    // Los testigos los pone el código: quien estaba en escena, más el jugador.
+    expect(hechos[0]?.testigos.sort()).toEqual(['__jugador__', 'kaede']);
+  });
+
+  it('actualiza el estado de quien estuvo en escena', async () => {
+    guionar(
+      decision(),
+      'prosa',
+      extraccion({
+        estados: [
+          { personajeId: 'kaede', ubicacion: 'furgón de cola', situacionActual: 'Furiosa.' },
+        ],
+      }),
+    );
+    const t = await turno('x');
+
+    const estados = await listarEstados(db, HISTORIA_ID);
+    const kaede = estados.find((e) => e.personajeId === 'kaede');
+    expect(kaede?.ubicacion).toBe('furgón de cola');
+    expect(kaede?.situacionActual).toBe('Furiosa.');
+    expect(kaede?.ultimaAparicion).toBe(t.indice);
+  });
+
+  // Perder un turno de memoria es malo; perder el turno entero es mucho peor.
+  it('si la extracción falla, el turno sigue siendo válido', async () => {
+    proveedor.encolarJson(decision());
+    proveedor.encolarTexto('La escena ocurre igual.');
+    // No encolamos extracción: el proveedor se queda sin guion y falla.
+
+    const t = await turno('x');
+    expect(t.prosa).toBe('La escena ocurre igual.');
+    expect(await listarHechos(db, HISTORIA_ID)).toHaveLength(0);
+  });
+
+  it('avanza el hilo indicado y le baja la urgencia', async () => {
+    await guardarHilo(db, {
+      id: 'conspiracion',
+      historiaId: HISTORIA_ID,
+      titulo: 'Conspiración',
+      descripcion: 'Alguien reparte llaves',
+      participantes: ['orso'],
+      estado: 'abierto',
+      siguientePaso: 'Orso esconde la llave',
+      urgencia: 7,
+      ultimoAvance: 0,
+    });
+
+    guionar(
+      decision({ hiloQueAvanza: { hiloId: 'conspiracion', paso: 'Alguien vio la llave' } }),
+      'prosa',
+      extraccion({ siguientePasoDelHilo: 'Kaede empieza a sospechar de Orso' }),
+    );
+    const t = await turno('x');
+
+    const [hilo] = await listarHilos(db, HISTORIA_ID);
+    expect(hilo?.siguientePaso).toBe('Kaede empieza a sospechar de Orso');
+    expect(hilo?.urgencia).toBe(5);
+    expect(hilo?.ultimoAvance).toBe(t.indice);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('evolución de personaje', () => {
+  const golpe = (rasgo = 'arrogancia') =>
+    decision({
+      formativo: [
+        {
+          personajeId: 'kaede',
+          suceso: 'La desarmaron delante de todo el vagón',
+          rasgo,
+          direccion: 'baja',
+        },
+      ],
+    });
+
+  // Un personaje que cambia de personalidad cada escena no evoluciona: es una
+  // veleta. El primer golpe solo abre una grieta.
+  it('el primer suceso abre una grieta, no consolida', async () => {
+    guionar(golpe(), 'prosa', extraccion());
+    await turno('x');
+
+    const [kaede] = (await listarPersonajes(db, 'mundo-prueba')).filter((p) => p.id === 'kaede');
+    const rasgo = kaede?.rasgos.find((r) => r.nombre === 'arrogancia');
+    expect(rasgo?.estado).toBe('grieta');
+    expect(rasgo?.actual).toBe(6); // base 7, un paso
+    expect(rasgo?.base).toBe(7); // quién era no se toca nunca
+
+    const arco = await arcoDe(db, HISTORIA_ID, 'kaede');
+    expect(arco[0]?.consolidado).toBe(false);
+  });
+
+  it('un segundo suceso sobre el mismo rasgo lo consolida', async () => {
+    guionar(golpe(), 'prosa uno', extraccion());
+    await turno('x');
+    guionar(golpe(), 'prosa dos', extraccion());
+    await turno('y');
+
+    const [kaede] = (await listarPersonajes(db, 'mundo-prueba')).filter((p) => p.id === 'kaede');
+    const rasgo = kaede?.rasgos.find((r) => r.nombre === 'arrogancia');
+    expect(rasgo?.estado).toBe('estable');
+    expect(rasgo?.actual).toBe(4); // 7 → 6 (grieta) → 4 (consolida, dos pasos)
+
+    const arco = await arcoDe(db, HISTORIA_ID, 'kaede');
+    expect(arco.map((s) => s.consolidado)).toEqual([false, true]);
+  });
+
+  it('un rasgo que nadie había nombrado nace movido desde el centro', async () => {
+    guionar(golpe('compasión'), 'prosa', extraccion());
+    await turno('x');
+
+    const [kaede] = (await listarPersonajes(db, 'mundo-prueba')).filter((p) => p.id === 'kaede');
+    const rasgo = kaede?.rasgos.find((r) => r.nombre === 'compasión');
+    expect(rasgo?.base).toBe(5);
+    expect(rasgo?.actual).toBe(4);
+    expect(rasgo?.estado).toBe('grieta');
+  });
+
+  it('el arco del personaje queda registrado para poder mostrarlo', async () => {
+    guionar(golpe(), 'prosa', extraccion());
+    await turno('x');
+
+    const arco = await arcoDe(db, HISTORIA_ID, 'kaede');
+    expect(arco[0]?.suceso).toBe('La desarmaron delante de todo el vagón');
+    expect(arco[0]?.rasgo).toBe('arrogancia');
+    expect(arco[0]?.direccion).toBe('baja');
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('rebobinado', () => {
+  /** Fotografía de todo lo que un rebobinado debe dejar como estaba. */
+  async function fotografia() {
+    const hechos = await listarHechos(db, HISTORIA_ID);
+    const estados = await listarEstados(db, HISTORIA_ID);
+    const hilos = await listarHilos(db, HISTORIA_ID);
+    const personajes = await listarPersonajes(db, 'mundo-prueba');
+    return {
+      hechos: hechos.map((h) => `${h.texto}|${h.anclado}`).sort(),
+      estados: estados.map((e) => `${e.personajeId}|${e.ubicacion}|${e.ultimaAparicion}`).sort(),
+      hilos: hilos.map((h) => `${h.id}|${h.urgencia}|${h.siguientePaso}`).sort(),
+      rasgos: personajes.map((p) => `${p.id}|${JSON.stringify(p.rasgos)}`).sort(),
+    };
+  }
+
+  // EL invariante. Si esto falla, una partida rebobinada arrastra consecuencias
+  // de escenas que el jugador descartó, y la historia se pudre en silencio.
+  it('rebobinar deja la partida exactamente como estaba', async () => {
+    guionar(
+      decision(),
+      'Primer turno.',
+      extraccion({
+        hechos: [
+          { texto: 'Hecho del primer turno', importancia: 3, anclado: false, entidades: [] },
+        ],
+        estados: [{ personajeId: 'kaede', ubicacion: 'vagón 3', situacionActual: 'Serena.' }],
+      }),
+    );
+    const t1 = await turno('primera acción');
+    const antes = await fotografia();
+
+    guionar(
+      decision({
+        formativo: [
+          { personajeId: 'kaede', suceso: 'algo duro', rasgo: 'arrogancia', direccion: 'baja' },
+        ],
+      }),
+      'Segundo turno.',
+      extraccion({
+        hechos: [
+          { texto: 'Hecho del segundo turno', importancia: 5, anclado: true, entidades: ['kaede'] },
+        ],
+        estados: [
+          { personajeId: 'kaede', ubicacion: 'locomotora', situacionActual: 'Descompuesta.' },
+        ],
+        relojNarrativo: 'Segunda noche',
+      }),
+    );
+    const t2 = await turno('segunda acción');
+
+    // El segundo turno cambió cosas de verdad.
+    expect(await fotografia()).not.toEqual(antes);
+
+    await rebobinar(db, HISTORIA_ID, t2.id);
+
+    expect(await fotografia()).toEqual(antes);
+    const historia = await obtenerHistoria(db, HISTORIA_ID);
+    expect(historia?.turnoActualId).toBe(t1.id);
+  });
+
+  it('el turno descartado sigue existiendo: rebobinar no borra', async () => {
+    guionar(decision(), 'Uno.', extraccion());
+    await turno('a');
+    guionar(decision(), 'Dos.', extraccion());
+    const t2 = await turno('b');
+
+    await rebobinar(db, HISTORIA_ID, t2.id);
+
+    const { rows } = await db.query<{ id: string }>(`SELECT id FROM turno WHERE id = $1`, [t2.id]);
+    expect(rows).toHaveLength(1);
+  });
+
+  it('regenerar crea una rama hermana, no reemplaza', async () => {
+    guionar(decision(), 'Uno.', extraccion());
+    const t1 = await turno('a');
+    guionar(decision(), 'Variante A.', extraccion());
+    const variantA = await turno('b');
+
+    await rebobinar(db, HISTORIA_ID, variantA.id);
+    guionar(decision(), 'Variante B.', extraccion());
+    const variantB = await turno('b');
+
+    expect(variantB.padreId).toBe(t1.id);
+    expect(variantB.id).not.toBe(variantA.id);
+
+    const vars = await hermanos(db, variantA.id);
+    expect(vars.map((t) => t.prosa).sort()).toEqual(['Variante A.', 'Variante B.']);
+  });
+
+  it('se puede hojear entre variantes y el estado las acompaña', async () => {
+    guionar(decision(), 'Uno.', extraccion());
+    await turno('a');
+
+    guionar(
+      decision(),
+      'Variante A.',
+      extraccion({
+        hechos: [{ texto: 'En A, pasó esto', importancia: 3, anclado: false, entidades: [] }],
+      }),
+    );
+    const variantA = await turno('b');
+
+    await rebobinar(db, HISTORIA_ID, variantA.id);
+    guionar(
+      decision(),
+      'Variante B.',
+      extraccion({
+        hechos: [{ texto: 'En B, pasó lo otro', importancia: 3, anclado: false, entidades: [] }],
+      }),
+    );
+    const variantB = await turno('b');
+
+    // Estamos en B: solo debe constar lo de B.
+    let textos = (await listarHechos(db, HISTORIA_ID)).map((h) => h.texto);
+    expect(textos).toContain('En B, pasó lo otro');
+    expect(textos).not.toContain('En A, pasó esto');
+
+    // Hojeamos a la variante A: el estado tiene que venirse con nosotros.
+    await activarTurno(db, HISTORIA_ID, variantA.id);
+    textos = (await listarHechos(db, HISTORIA_ID)).map((h) => h.texto);
+    expect(textos).toContain('En A, pasó esto');
+    expect(textos).not.toContain('En B, pasó lo otro');
+
+    // Y de vuelta a B.
+    await activarTurno(db, HISTORIA_ID, variantB.id);
+    textos = (await listarHechos(db, HISTORIA_ID)).map((h) => h.texto);
+    expect(textos).toContain('En B, pasó lo otro');
+    expect(textos).not.toContain('En A, pasó esto');
+  });
+
+  it('variantesDe indica cuántas hay y en cuál estás', async () => {
+    guionar(decision(), 'Uno.', extraccion());
+    await turno('a');
+    guionar(decision(), 'Variante A.', extraccion());
+    const variantA = await turno('b');
+    await rebobinar(db, HISTORIA_ID, variantA.id);
+    guionar(decision(), 'Variante B.', extraccion());
+    const variantB = await turno('b');
+
+    const { turnos, posicion } = await variantesDe(db, variantB.id);
+    expect(turnos).toHaveLength(2);
+    expect(posicion).toBeGreaterThanOrEqual(0);
+  });
+
+  it('no se puede rebobinar la escena de apertura', async () => {
+    const historia = await obtenerHistoria(db, HISTORIA_ID);
+    await expect(rebobinar(db, HISTORIA_ID, historia!.turnoActualId!)).rejects.toThrow(
+      /apertura/,
+    );
+  });
+
+  it('retroceder varios turnos de golpe deshace todos sus efectos', async () => {
+    const antes = await fotografia();
+
+    const raiz = (await obtenerHistoria(db, HISTORIA_ID))!.turnoActualId!;
+    for (const n of ['uno', 'dos', 'tres']) {
+      guionar(
+        decision(),
+        `Turno ${n}.`,
+        extraccion({
+          hechos: [{ texto: `hecho ${n}`, importancia: 3, anclado: false, entidades: [] }],
+        }),
+      );
+      await turno(n);
+    }
+    expect(await listarHechos(db, HISTORIA_ID)).toHaveLength(3);
+
+    await activarTurno(db, HISTORIA_ID, raiz);
+    expect(await fotografia()).toEqual(antes);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('la nota del jugador — "así no"', () => {
+  it('llega al Director', async () => {
+    guionar(decision(), 'Uno.', extraccion());
+    const t1 = await turno('a');
+    guionar(decision(), 'Así no.', extraccion());
+    await turno('b');
+
+    // Rebobinamos y regeneramos dando una indicación.
+    await activarTurno(db, HISTORIA_ID, t1.id);
+
+    // El gancho lo usan el Director y el extractor: hay que quedarse con todos
+    // los mensajes, no solo con el último.
+    const mensajes: string[] = [];
+    const espia = new ProveedorSimulado({
+      alGenerarJson: (op) => {
+        mensajes.push(op.usuario);
+        return op.usuario.includes('Extrae la memoria')
+          ? { hechos: [], estados: [], relojNarrativo: 'Primera noche', siguientePasoDelHilo: null }
+          : decision();
+      },
+      alGenerarTexto: () => 'Versión corregida.',
+    });
+
+    const t = await jugarTurnoCompleto({
+      db,
+      proveedor: espia,
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'b',
+      notaDelJugador: 'Kaede no haría eso: es demasiado orgullosa.',
+    });
+
+    const mensajeDelDirector = mensajes[0] ?? '';
+    expect(mensajeDelDirector).toContain('Kaede no haría eso');
+    expect(mensajeDelDirector).toContain('Corrección del jugador');
+    expect(t.notaDelJugador).toBe('Kaede no haría eso: es demasiado orgullosa.');
+  });
+});
+
+describe('regresión: el rebobinado no puede arrasar la partida', () => {
+  // Restaurar una fila de `historia` con DELETE + INSERT borraba en cascada
+  // todos los turnos y todos los hechos. Un rebobinado dejaba la partida
+  // vacía. Esta prueba existe para que no vuelva a pasar.
+  it('rebobinar un turno que cambió el reloj narrativo conserva la historia', async () => {
+    guionar(decision(), 'Uno.', extraccion({ relojNarrativo: 'Primera noche' }));
+    const t1 = await turno('a');
+    guionar(decision(), 'Dos.', extraccion({ relojNarrativo: 'Segunda noche, con niebla' }));
+    const t2 = await turno('b');
+
+    expect((await obtenerHistoria(db, HISTORIA_ID))?.relojNarrativo).toBe(
+      'Segunda noche, con niebla',
+    );
+
+    await rebobinar(db, HISTORIA_ID, t2.id);
+
+    const historia = await obtenerHistoria(db, HISTORIA_ID);
+    expect(historia).not.toBeNull();
+    expect(historia?.relojNarrativo).toBe('Primera noche');
+    expect(historia?.turnoActualId).toBe(t1.id);
+
+    // Y, sobre todo: los turnos anteriores siguen existiendo.
+    const rama = await ramaHasta(db, t1.id);
+    expect(rama).toHaveLength(2);
+  });
+});

@@ -172,6 +172,10 @@ CREATE TABLE IF NOT EXISTS efecto_turno (
   operacion      text NOT NULL CHECK (operacion IN ('insercion', 'actualizacion')),
   -- Estado anterior completo de la fila. Nulo si fue una inserción.
   valor_anterior jsonb,
+  -- Estado posterior, sellado al cerrar el turno. Es lo que permite REHACER,
+  -- y con ello hojear entre variantes: para saltar de una rama a otra se
+  -- deshace hacia el ancestro común y se rehace hacia la rama destino.
+  valor_nuevo    jsonb,
   orden          serial
 );
 

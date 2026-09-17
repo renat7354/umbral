@@ -1,0 +1,381 @@
+/**
+ * Lo que ocurre DESPUÉS de que el jugador ya esté leyendo.
+ *
+ * Extraer hechos, mover estados, anotar lo que marcó a alguien, empujar el
+ * hilo. Nada de esto debe hacer esperar a nadie: para cuando corre, el pasaje
+ * ya está en pantalla.
+ *
+ * Y una regla que se cumple sin excepción: **antes de tocar cualquier fila se
+ * llama a `registrarCambio`**. Es lo que hace que rebobinar sea exacto en vez
+ * de aproximado.
+ */
+
+import { z } from 'zod';
+import {
+  JUGADOR,
+  type DecisionDirector,
+  type EntradaDirector,
+  type Personaje,
+  type Rasgo,
+} from '@umbral/shared';
+import type { Db } from '../db/client.js';
+import type { ProveedorModelo } from '../llm/provider.js';
+import type { ProveedorEmbeddings } from '../embeddings/index.js';
+import { nuevoId } from '../util/id.js';
+import { registrarCambio, sellarEfectos } from '../db/repos/efecto.js';
+import { guardarHecho } from '../db/repos/memoria.js';
+import {
+  guardarEstado,
+  obtenerEstado,
+  obtenerExpedientes,
+  actualizarRasgos,
+} from '../db/repos/personaje.js';
+import {
+  formativosPrevios,
+  guardarFormativo,
+  obtenerHilo,
+  guardarHilo,
+  subirUrgenciaDeIgnorados,
+} from '../db/repos/hilo.js';
+import { fijarRelojNarrativo } from '../db/repos/historia.js';
+import { elencoTrasDecision } from './escena.js';
+import { SISTEMA_EXTRACTOR, mensajeExtractor } from './prompts/extractor.js';
+
+/** Cuántos turnos aguanta una grieta sin refuerzo antes de cerrarse. */
+const TURNOS_PARA_QUE_CIERRE_UNA_GRIETA = 12;
+
+export const ExtraccionEsquema = z.object({
+  hechos: z.array(
+    z.object({
+      texto: z.string().min(1),
+      importancia: z.number().int().min(1).max(5),
+      anclado: z.boolean(),
+      entidades: z.array(z.string()),
+    }),
+  ),
+  estados: z.array(
+    z.object({
+      personajeId: z.string().min(1),
+      ubicacion: z.string(),
+      situacionActual: z.string(),
+    }),
+  ),
+  relojNarrativo: z.string(),
+  siguientePasoDelHilo: z.string().nullable(),
+});
+
+export type Extraccion = z.infer<typeof ExtraccionEsquema>;
+
+export interface OpcionesPostproceso {
+  db: Db;
+  proveedor: ProveedorModelo;
+  embeddings?: ProveedorEmbeddings;
+  historiaId: string;
+  turnoId: string;
+  indice: number;
+  entrada: EntradaDirector;
+  decision: DecisionDirector;
+  prosa: string;
+}
+
+export interface ResultadoPostproceso {
+  hechosCreados: number;
+  estadosActualizados: number;
+  grietasAbiertas: number;
+  cambiosConsolidados: number;
+  grietasCerradas: number;
+}
+
+export async function postprocesar(
+  opciones: OpcionesPostproceso,
+): Promise<ResultadoPostproceso> {
+  const { db, historiaId, turnoId, indice, decision, prosa } = opciones;
+  const enEscena = elencoTrasDecision(decision);
+
+  const extraccion = await extraer(opciones, enEscena);
+
+  const resultado: ResultadoPostproceso = {
+    hechosCreados: 0,
+    estadosActualizados: 0,
+    grietasAbiertas: 0,
+    cambiosConsolidados: 0,
+    grietasCerradas: 0,
+  };
+
+  // --- Hechos -------------------------------------------------------------
+  // Los testigos los pone el código, no el modelo: quien estaba en escena lo
+  // vio, y nadie más. Es demasiado importante para delegarlo.
+  const testigos = [...enEscena, JUGADOR];
+  const idsValidos = new Set(opciones.entrada.elenco.map((p) => p.personajeId));
+
+  const vectores = await calcularVectores(
+    opciones.embeddings,
+    extraccion.hechos.map((h) => h.texto),
+  );
+
+  for (const [i, hecho] of extraccion.hechos.entries()) {
+    const id = nuevoId('hecho');
+    await registrarCambio(db, turnoId, 'hecho', [id]);
+    await guardarHecho(
+      db,
+      {
+        id,
+        historiaId,
+        turnoOrigenId: turnoId,
+        texto: hecho.texto,
+        importancia: hecho.importancia,
+        anclado: hecho.anclado,
+        superadoPor: null,
+        entidades: hecho.entidades.filter((e) => idsValidos.has(e) || e === JUGADOR),
+        testigos,
+        creadoEn: new Date().toISOString(),
+      },
+      vectores[i] ?? null,
+    );
+    resultado.hechosCreados++;
+  }
+
+  // --- Estados ------------------------------------------------------------
+  const estadosPedidos = new Map(extraccion.estados.map((e) => [e.personajeId, e]));
+
+  for (const personajeId of enEscena) {
+    if (!idsValidos.has(personajeId)) continue;
+    const pedido = estadosPedidos.get(personajeId);
+    const actual = await obtenerEstado(db, historiaId, personajeId);
+
+    await registrarCambio(db, turnoId, 'personaje_estado', [personajeId, historiaId]);
+    await guardarEstado(db, {
+      personajeId,
+      historiaId,
+      ubicacion: pedido?.ubicacion || actual?.ubicacion || null,
+      situacionActual: pedido?.situacionActual || actual?.situacionActual || '',
+      ultimaAparicion: indice,
+    });
+    resultado.estadosActualizados++;
+  }
+
+  // --- Evolución de personaje ---------------------------------------------
+  for (const formativo of decision.formativo) {
+    const efecto = await aplicarFormativo(opciones, formativo);
+    if (efecto === 'grieta') resultado.grietasAbiertas++;
+    if (efecto === 'consolidado') resultado.cambiosConsolidados++;
+  }
+
+  resultado.grietasCerradas = await cerrarGrietasOlvidadas(opciones, enEscena);
+
+  // --- Hilos --------------------------------------------------------------
+  if (decision.hiloQueAvanza) {
+    const hilo = await obtenerHilo(db, decision.hiloQueAvanza.hiloId);
+    if (hilo) {
+      await registrarCambio(db, turnoId, 'hilo', [hilo.id]);
+      await guardarHilo(db, {
+        ...hilo,
+        siguientePaso: extraccion.siguientePasoDelHilo || hilo.siguientePaso,
+        // Un hilo que acaba de moverse deja de apretar durante un rato.
+        urgencia: Math.max(0, hilo.urgencia - 2),
+        ultimoAvance: indice,
+      });
+    }
+  }
+
+  // Los hilos que llevan tiempo parados se vuelven más insistentes. No se
+  // registra como efecto del turno: es deriva del mundo, no consecuencia de
+  // esta escena, y rebobinar no debería congelar el mundo.
+  await subirUrgenciaDeIgnorados(db, historiaId, indice);
+
+  // --- Reloj narrativo ----------------------------------------------------
+  if (extraccion.relojNarrativo && extraccion.relojNarrativo !== opciones.entrada.historia.relojNarrativo) {
+    await registrarCambio(db, turnoId, 'historia', [historiaId]);
+    await fijarRelojNarrativo(db, historiaId, extraccion.relojNarrativo);
+  }
+
+  // Sellar cierra el registro del turno: guarda también el estado FINAL de
+  // cada fila tocada, que es lo que permite rehacer estos cambios si el
+  // jugador vuelve a entrar en esta rama después de haberla abandonado.
+  await sellarEfectos(db, turnoId);
+
+  void prosa;
+  return resultado;
+}
+
+// ---------------------------------------------------------------------------
+
+async function extraer(
+  opciones: OpcionesPostproceso,
+  enEscena: string[],
+): Promise<Extraccion> {
+  try {
+    const { valor } = await opciones.proveedor.generarJson({
+      sistema: SISTEMA_EXTRACTOR,
+      usuario: mensajeExtractor({
+        entrada: opciones.entrada,
+        decision: opciones.decision,
+        prosa: opciones.prosa,
+        enEscena,
+      }),
+      esquema: ExtraccionEsquema,
+      maxTokens: 4000,
+    });
+    return valor;
+  } catch {
+    // Si la extracción falla, el turno sigue siendo válido: simplemente no
+    // aporta memoria. Perder un turno de memoria es malo; perder el turno es
+    // peor.
+    return {
+      hechos: [],
+      estados: [],
+      relojNarrativo: opciones.entrada.historia.relojNarrativo,
+      siguientePasoDelHilo: null,
+    };
+  }
+}
+
+async function calcularVectores(
+  embeddings: ProveedorEmbeddings | undefined,
+  textos: string[],
+): Promise<(number[] | null)[]> {
+  if (!embeddings?.activo || textos.length === 0) return textos.map(() => null);
+  try {
+    const vectores = await embeddings.generar(textos);
+    return textos.map((_, i) => vectores[i] ?? null);
+  } catch {
+    return textos.map(() => null);
+  }
+}
+
+/**
+ * Grieta y consolidación.
+ *
+ * El primer golpe a un rasgo abre una grieta: el personaje duda, se
+ * contradice, vacila — que es lo que hace un personaje real en mitad de su
+ * arco. Solo un segundo suceso sobre el mismo rasgo consolida el cambio.
+ */
+async function aplicarFormativo(
+  opciones: OpcionesPostproceso,
+  formativo: DecisionDirector['formativo'][number],
+): Promise<'grieta' | 'consolidado' | 'ninguno'> {
+  const { db, historiaId, turnoId, indice } = opciones;
+
+  const [personaje] = await obtenerExpedientes(db, [formativo.personajeId]);
+  if (!personaje) return 'ninguno';
+
+  const previos = await formativosPrevios(
+    db,
+    historiaId,
+    formativo.personajeId,
+    formativo.rasgo,
+  );
+  const consolida = previos.length > 0;
+
+  const sucesoId = nuevoId('form');
+  await registrarCambio(db, turnoId, 'suceso_formativo', [sucesoId]);
+  await guardarFormativo(db, {
+    id: sucesoId,
+    personajeId: formativo.personajeId,
+    historiaId,
+    turnoId,
+    suceso: formativo.suceso,
+    efectoInterno: '',
+    rasgo: formativo.rasgo,
+    direccion: formativo.direccion,
+    consolidado: consolida,
+    creadoEn: new Date().toISOString(),
+  });
+
+  await registrarCambio(db, turnoId, 'personaje', [personaje.id]);
+  await actualizarRasgos(
+    db,
+    personaje.id,
+    moverRasgo(personaje, formativo, consolida, indice),
+  );
+
+  return consolida ? 'consolidado' : 'grieta';
+}
+
+function moverRasgo(
+  personaje: Personaje,
+  formativo: DecisionDirector['formativo'][number],
+  consolida: boolean,
+  indice: number,
+): Rasgo[] {
+  const paso = consolida ? 2 : 1;
+  const delta = formativo.direccion === 'sube' ? paso : -paso;
+  const existente = personaje.rasgos.find(
+    (r) => r.nombre.toLowerCase() === formativo.rasgo.toLowerCase(),
+  );
+
+  if (!existente) {
+    // Un rasgo que nadie había nombrado: nace ya movido respecto a su base.
+    const base = 5;
+    return [
+      ...personaje.rasgos,
+      {
+        nombre: formativo.rasgo,
+        base,
+        actual: acotar(base + delta),
+        estado: consolida ? 'estable' : 'grieta',
+        nota: formativo.suceso,
+        turnoGrieta: consolida ? null : indice,
+      },
+    ];
+  }
+
+  return personaje.rasgos.map((r) =>
+    r === existente
+      ? {
+          ...r,
+          actual: acotar(r.actual + delta),
+          estado: consolida ? ('estable' as const) : ('grieta' as const),
+          nota: formativo.suceso,
+          turnoGrieta: consolida ? null : (r.turnoGrieta ?? indice),
+        }
+      : r,
+  );
+}
+
+const acotar = (n: number) => Math.max(0, Math.min(10, n));
+
+/**
+ * Una grieta que nada refuerza se cierra: el personaje recae en quien era.
+ * Es deliberado — la gente recae, y eso también es una historia.
+ */
+async function cerrarGrietasOlvidadas(
+  opciones: OpcionesPostproceso,
+  enEscena: string[],
+): Promise<number> {
+  const { db, turnoId, indice } = opciones;
+  if (enEscena.length === 0) return 0;
+
+  const personajes = await obtenerExpedientes(db, enEscena);
+  let cerradas = 0;
+
+  for (const p of personajes) {
+    const caducadas = p.rasgos.filter(
+      (r) =>
+        r.estado === 'grieta' &&
+        r.turnoGrieta !== null &&
+        indice - r.turnoGrieta > TURNOS_PARA_QUE_CIERRE_UNA_GRIETA,
+    );
+    if (caducadas.length === 0) continue;
+
+    await registrarCambio(db, turnoId, 'personaje', [p.id]);
+    await actualizarRasgos(
+      db,
+      p.id,
+      p.rasgos.map((r) =>
+        caducadas.includes(r)
+          ? {
+              ...r,
+              actual: r.base,
+              estado: 'estable' as const,
+              nota: `${r.nota ? `${r.nota}. ` : ''}Con el tiempo volvió a ser quien era`,
+              turnoGrieta: null,
+            }
+          : r,
+      ),
+    );
+    cerradas += caducadas.length;
+  }
+
+  return cerradas;
+}

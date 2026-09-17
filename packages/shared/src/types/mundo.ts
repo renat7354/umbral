@@ -65,6 +65,12 @@ export interface Rasgo {
   estado: 'estable' | 'grieta';
   /** Por qué se movió: "en retroceso desde el duelo en el puente". */
   nota: string | null;
+  /**
+   * En qué turno se abrió la grieta. Si pasan muchos turnos sin que nada la
+   * refuerce, se cierra y el personaje recae en quien era — que también es una
+   * historia honesta.
+   */
+  turnoGrieta: number | null;
 }
 
 export interface Personaje {

@@ -46,6 +46,60 @@ function predicado(claves: string[]): string {
   return claves.map((c, i) => `${c} = $${i + 1}`).join(' AND ');
 }
 
+/** Columnas de cada tabla, leídas del catálogo. El esquema no cambia en caliente. */
+const columnasCache = new Map<string, string[]>();
+
+async function columnasDe(db: Db, tabla: string): Promise<string[]> {
+  const cacheadas = columnasCache.get(tabla);
+  if (cacheadas) return cacheadas;
+
+  const { rows } = await db.query<{ column_name: string }>(
+    `SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = $1
+      ORDER BY ordinal_position`,
+    [tabla],
+  );
+  const columnas = rows.map((r) => r.column_name);
+  columnasCache.set(tabla, columnas);
+  return columnas;
+}
+
+/**
+ * Deja una fila exactamente en el estado que se le indica.
+ *
+ * Restaura con INSERT ... ON CONFLICT DO UPDATE, **nunca con DELETE + INSERT**.
+ * La diferencia no es cosmética: borrar una fila de `historia` arrastra por
+ * cascada los turnos, los hechos y todo lo demás. Restaurar el reloj narrativo
+ * de una partida llegó a vaciarla entera antes de que el invariante lo cazara.
+ *
+ * `objetivo` a null significa que la fila no debe existir.
+ */
+async function ponerFilaEn(
+  db: Db,
+  tabla: string,
+  claves: string[],
+  valoresClave: string[],
+  objetivo: Record<string, unknown> | null,
+): Promise<void> {
+  if (!objetivo) {
+    await db.query(`DELETE FROM ${tabla} WHERE ${predicado(claves)}`, valoresClave);
+    return;
+  }
+
+  const columnas = await columnasDe(db, tabla);
+  const asignaciones = columnas
+    .filter((c) => !claves.includes(c))
+    .map((c) => `${c} = EXCLUDED.${c}`)
+    .join(', ');
+
+  await db.query(
+    `INSERT INTO ${tabla}
+     SELECT * FROM jsonb_populate_record(NULL::${tabla}, $1::jsonb)
+     ON CONFLICT (${claves.join(', ')}) DO UPDATE SET ${asignaciones}`,
+    [JSON.stringify(objetivo)],
+  );
+}
+
 /**
  * Se llama ANTES de insertar o actualizar. Lee el estado actual de la fila:
  * si existe, lo guarda para poder restaurarlo; si no, anota que la fila nació
@@ -90,6 +144,54 @@ interface FilaEfecto {
   fila_id: string;
   operacion: 'insercion' | 'actualizacion';
   valor_anterior: Record<string, unknown> | null;
+  valor_nuevo: Record<string, unknown> | null;
+}
+
+/**
+ * Se llama UNA VEZ al cerrar el turno, cuando ya no se va a tocar nada más.
+ *
+ * Lee el estado final de cada fila que el turno tocó y lo guarda. Eso convierte
+ * el registro en reversible en los dos sentidos: deshacer para rebobinar,
+ * rehacer para volver a entrar en una rama que se había abandonado.
+ */
+export async function sellarEfectos(db: Db, turnoId: string): Promise<void> {
+  const { rows } = await db.query<FilaEfecto>(
+    `SELECT id, tabla, fila_id FROM efecto_turno WHERE turno_id = $1`,
+    [turnoId],
+  );
+
+  for (const efecto of rows) {
+    const claves = validarTabla(efecto.tabla);
+    const valores = efecto.fila_id.split('');
+    const { rows: actuales } = await db.query<{ fila: Record<string, unknown> }>(
+      `SELECT to_jsonb(t) AS fila FROM ${efecto.tabla} t WHERE ${predicado(claves)}`,
+      valores,
+    );
+    await db.query(`UPDATE efecto_turno SET valor_nuevo = $2 WHERE id = $1`, [
+      efecto.id,
+      actuales[0]?.fila ? JSON.stringify(actuales[0].fila) : null,
+    ]);
+  }
+}
+
+/**
+ * Vuelve a aplicar lo que un turno hizo. Es el reverso exacto de
+ * `deshacerEfectos`, y solo sirve si el turno fue sellado.
+ */
+export async function rehacerEfectos(db: Db, turnoId: string): Promise<number> {
+  const { rows } = await db.query<FilaEfecto>(
+    `SELECT id, tabla, fila_id, operacion, valor_anterior, valor_nuevo
+       FROM efecto_turno WHERE turno_id = $1 ORDER BY orden ASC`,
+    [turnoId],
+  );
+
+  for (const efecto of rows) {
+    const claves = validarTabla(efecto.tabla);
+    const valores = efecto.fila_id.split('');
+    await ponerFilaEn(db, efecto.tabla, claves, valores, efecto.valor_nuevo);
+  }
+
+  return rows.length;
 }
 
 /**
@@ -110,19 +212,13 @@ export async function deshacerEfectos(db: Db, turnoId: string): Promise<number> 
   for (const efecto of rows) {
     const claves = validarTabla(efecto.tabla);
     const valores = efecto.fila_id.split('');
-
-    await db.query(`DELETE FROM ${efecto.tabla} WHERE ${predicado(claves)}`, valores);
-
-    if (efecto.operacion === 'actualizacion' && efecto.valor_anterior) {
-      await db.query(
-        `INSERT INTO ${efecto.tabla}
-         SELECT * FROM jsonb_populate_record(NULL::${efecto.tabla}, $1::jsonb)`,
-        [JSON.stringify(efecto.valor_anterior)],
-      );
-    }
+    // Una inserción se deshace borrando; una actualización, restaurando.
+    await ponerFilaEn(db, efecto.tabla, claves, valores, efecto.valor_anterior);
   }
 
-  await db.query(`DELETE FROM efecto_turno WHERE turno_id = $1`, [turnoId]);
+  // El registro NO se borra: deshacer tiene que ser reversible para poder
+  // volver a entrar en una rama que se abandonó. Solo desaparece cuando
+  // desaparece el turno, por cascada.
   return rows.length;
 }
 

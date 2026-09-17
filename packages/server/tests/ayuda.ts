@@ -39,7 +39,9 @@ export function personajeDePrueba(
     resena: `${nombre} — alguien que viaja en el tren.`,
     expediente: situacion === 'dormido' ? null : `Expediente largo de ${nombre}.`,
     situacion,
-    rasgos: [{ nombre: 'arrogancia', base: 7, actual: 7, estado: 'estable', nota: null }],
+    rasgos: [
+      { nombre: 'arrogancia', base: 7, actual: 7, estado: 'estable', nota: null, turnoGrieta: null },
+    ],
     anclaVisual: null,
   };
 }

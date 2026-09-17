@@ -265,7 +265,9 @@ describe('el invariante completo', () => {
     const deshechos = await deshacerEfectos(db, TURNO);
     expect(deshechos).toBe(5);
     expect(await fotografia()).toEqual(antes);
-    expect(await contarEfectos(db, TURNO)).toBe(0);
+    // El registro se conserva: deshacer tiene que poder rehacerse para que el
+    // jugador pueda volver a entrar en una rama que abandonó.
+    expect(await contarEfectos(db, TURNO)).toBe(5);
   });
 
   it('deshacer un turno sin efectos no hace nada y no falla', async () => {
