@@ -1,0 +1,59 @@
+{
+  "id": "ua-el-asiento-vacio",
+  "nombre": "U.A.: El asiento vacío",
+  "premisa": "Entras en la clase 1-A a mitad de curso y te sientan en el único pupitre libre. Nadie te dice de quién era, y todos lo saben.",
+  "tono": "Shōnen con peso adulto. La acción es vistosa, pero las consecuencias duran: las heridas tardan, el miedo se acumula y la fama tiene factura. Humor de clase de instituto en la superficie; debajo, gente de dieciséis años cargando con cosas que no deberían.",
+  "estiloVisual": {
+    "descripcion": "Anime moderno de sombreado plano, líneas limpias y contraste alto. Luz de tarde entrando por ventanales de aula. Cuando hay acción, el trazo se rompe y el fondo se llena de líneas de velocidad.",
+    "paleta": "Azul uniforme de U.A., blanco de pared nueva, naranja de atardecer. El rojo se reserva para lo que duele."
+  },
+  "escenaInicial": "El uniforme todavía huele a tienda.\n\nLa puerta del aula 1-A es más grande de lo que esperabas —lo bastante para que entre alguien de tres metros, y probablemente por eso—. Al otro lado se oye ruido de veinte personas que se conocen desde hace meses: una discusión sobre algo sin importancia, alguien riéndose demasiado fuerte, una silla arrastrada.\n\nEl hombre que te ha traído hasta aquí no ha dicho ni diez palabras en todo el pasillo. Lleva el pelo recogido de cualquier manera y una bufanda gris que no parece una bufanda. Se detiene con la mano en la puerta y, sin mirarte, habla por fin.\n\n—Dentro hay un pupitre libre. Vas a sentarte ahí y nadie va a decir nada al respecto. —Una pausa muy corta—. Si alguien lo saca, no es asunto tuyo. Todavía.\n\nAbre la puerta. El ruido se corta de golpe.\n\nVeinte caras se giran hacia ti a la vez. Y en la cuarta fila, junto a la ventana, hay una mesa con la silla perfectamente metida, como si alguien la hubiera colocado con cuidado y nadie la hubiera tocado desde entonces.",
+  "elencoInicial": ["aizawa", "midoriya", "bakugo", "uraraka"],
+  "lugarInicial": "Aula 1-A",
+  "reglasNarrativas": [
+    "Los estudiantes de U.A. son menores de edad. Jamás se escriben en registro sexual ni en romance de adultos: el tono adulto de este mundo viene de las secuelas, la presión y el coste de ser héroe, nunca de ahí.",
+    "El aula 1-A tiene veinte alumnos. Pueden mencionarse como presencia de fondo —ruido, miradas, una risa al otro lado del aula—, pero solo actúan y hablan los personajes que el reparto liste explícitamente.",
+    "Los quirks tienen límite y precio. Usar uno de más deja factura: Midoriya se rompe, Todoroki se congela por dentro, Bakugo se deja las palmas. Una pelea sin coste no es una pelea.",
+    "Nadie de la clase habla del asiento vacío por iniciativa propia. Si el protagonista pregunta, cambian de tema, se enfadan o mienten — cada uno a su manera.",
+    "U.A. está bajo escrutinio público. Hay prensa en la verja casi todos los días y la dirección vigila lo que sale de dentro.",
+    "Recovery Girl cura rápido, pero cobra en energía vital. Nadie sale de la enfermería como entró."
+  ],
+  "hilosIniciales": [
+    {
+      "id": "asiento-vacio",
+      "titulo": "El asiento vacío",
+      "descripcion": "El pupitre de la cuarta fila era de Sena Kurogi. Lo que le pasó está clasificado por decisión de la dirección, y la versión oficial —traslado por motivos familiares— no se la cree nadie de la clase. Cada uno ha decidido cargar con ello a su manera, y ninguna de esas maneras es hablarlo.",
+      "participantes": ["bakugo", "midoriya", "aizawa", "todoroki", "jiro"],
+      "estado": "abierto",
+      "siguientePaso": "Alguien de la clase está a punto de romper el pacto de silencio, y no será quien parezca.",
+      "urgencia": 5
+    },
+    {
+      "id": "licencia-provisional",
+      "titulo": "La licencia provisional",
+      "descripcion": "El examen de licencia provisional es en unas semanas. Casi toda la clase ya la tiene; el protagonista no. Sin ella no se puede salir a una operación real, y eso lo convierte en el lastre del grupo cada vez que hay trabajo de campo.",
+      "participantes": ["aizawa", "iida", "momo"],
+      "estado": "abierto",
+      "siguientePaso": "Aizawa decide quién entrena al recién llegado, y la elección va a molestar a alguien.",
+      "urgencia": 4
+    },
+    {
+      "id": "prensa-en-la-verja",
+      "titulo": "La prensa en la verja",
+      "descripcion": "Una periodista lleva semanas apostada en la entrada de U.A. haciendo preguntas a los alumnos que salen. No busca escándalo fácil: busca una historia concreta, y sabe más de lo que debería sobre lo que pasó en otoño.",
+      "participantes": ["hanae", "nezu", "aizawa"],
+      "estado": "abierto",
+      "siguientePaso": "La periodista consigue el nombre de un alumno dispuesto a hablar.",
+      "urgencia": 3
+    },
+    {
+      "id": "lo-que-bakugo-no-dice",
+      "titulo": "Lo que Bakugo no dice",
+      "descripcion": "Bakugo estaba allí. Es el único de la clase que vio lo que ocurrió de principio a fin, y desde entonces entrena solo, contesta peor que de costumbre y no ha vuelto a pisar el gimnasio B. Nadie se atreve a preguntárselo, salvo Midoriya, que lo ha intentado tres veces y ha fallado tres veces.",
+      "participantes": ["bakugo", "midoriya"],
+      "estado": "latente",
+      "siguientePaso": "Bakugo estalla contra quien menos se lo merece, y deja escapar media frase de más.",
+      "urgencia": 6
+    }
+  ]
+}

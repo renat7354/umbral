@@ -138,6 +138,11 @@ npm run build --workspace @umbral/web   # compilar el lector
 En desarrollo se usa **PGlite**: un Postgres de verdad corriendo dentro del
 proceso, sin instalar nada. Los datos quedan en `packages/server/datos/`.
 
+**Un solo proceso a la vez.** PGlite bloquea su directorio de datos, así que un
+script que intente abrir esa misma carpeta mientras el servidor corre se queda
+colgado sin decir por qué. Para hurgar en los datos, para el servidor primero, o
+usa una base en memoria como hacen las pruebas.
+
 Para producción, el mismo SQL corre en un Postgres gestionado:
 
 ```

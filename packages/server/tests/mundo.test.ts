@@ -1,4 +1,15 @@
+/**
+ * Pruebas de contenido.
+ *
+ * La segunda mitad de este fichero es un revisor de mundos: corre sobre TODO
+ * lo que haya en /worlds, así que cualquier mundo nuevo queda validado sin
+ * escribir una línea de prueba. Los fallos que caza —un id de personaje mal
+ * escrito en un hilo, un dormido al que se le coló expediente— son justo los
+ * que en ejecución se manifiestan como rarezas silenciosas del Director.
+ */
+
 import { describe, expect, it } from 'vitest';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { crearDbDePrueba } from '../src/db/client.js';
 import { migrar } from '../src/db/migrate.js';
@@ -7,74 +18,28 @@ import {
   cargarMundosDeDisco,
   guardarMundoEnDb,
   leerMundoDeDisco,
+  type MundoEnDisco,
 } from '../src/worlds/loader.js';
 import { listarPersonajes } from '../src/db/repos/personaje.js';
 import { obtenerMundo } from '../src/db/repos/mundo.js';
 
 const EL_TREN = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
 
+/** Todas las carpetas de /worlds, leídas una vez. */
+const carpetas = (await readdir(DIRECTORIO_MUNDOS, { withFileTypes: true }))
+  .filter((e) => e.isDirectory())
+  .map((e) => e.name);
+
+const mundos: [string, MundoEnDisco][] = await Promise.all(
+  carpetas.map(async (c) => [c, await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, c))] as const),
+);
+
 describe('el mundo de pruebas', () => {
   it('se lee de disco sin pérdidas', async () => {
-    const { mundo, personajes, hilos } = await leerMundoDeDisco(EL_TREN);
+    const { mundo, hilos } = await leerMundoDeDisco(EL_TREN);
     expect(mundo.id).toBe('el-ultimo-tren');
     expect(mundo.biblia.length).toBeGreaterThan(500);
-    expect(mundo.reglasNarrativas.length).toBeGreaterThan(0);
     expect(hilos.length).toBeGreaterThanOrEqual(3);
-  });
-
-  // El banco de pruebas necesita elenco suficiente para que el reparto sea un
-  // problema real y no un trámite.
-  it('declara al menos doce personajes', async () => {
-    const { personajes } = await leerMundoDeDisco(EL_TREN);
-    expect(personajes.length).toBeGreaterThanOrEqual(12);
-  });
-
-  it('tiene personajes dormidos y despiertos', async () => {
-    const { personajes } = await leerMundoDeDisco(EL_TREN);
-    const despiertos = personajes.filter((p) => p.situacion === 'despierto');
-    const dormidos = personajes.filter((p) => p.situacion === 'dormido');
-    expect(despiertos.length).toBeGreaterThanOrEqual(3);
-    expect(dormidos.length).toBeGreaterThanOrEqual(6);
-  });
-
-  it('los dormidos no traen expediente, por barato que salga tenerlos', async () => {
-    const { personajes } = await leerMundoDeDisco(EL_TREN);
-    for (const p of personajes.filter((x) => x.situacion === 'dormido')) {
-      expect(p.expediente).toBeNull();
-      expect(p.resena.length).toBeGreaterThan(20);
-    }
-  });
-
-  it('todos los despiertos traen expediente de verdad', async () => {
-    const { personajes } = await leerMundoDeDisco(EL_TREN);
-    for (const p of personajes.filter((x) => x.situacion === 'despierto')) {
-      expect(p.expediente?.length ?? 0).toBeGreaterThan(400);
-    }
-  });
-
-  it('el elenco inicial y los participantes de los hilos existen', async () => {
-    const { mundo, personajes, hilos } = await leerMundoDeDisco(EL_TREN);
-    const ids = new Set(personajes.map((p) => p.id));
-
-    for (const id of mundo.elencoInicial) {
-      expect(ids, `el elenco inicial menciona a "${id}", que no existe`).toContain(id);
-    }
-    for (const hilo of hilos) {
-      for (const id of hilo.participantes) {
-        expect(ids, `el hilo "${hilo.id}" menciona a "${id}", que no existe`).toContain(id);
-      }
-    }
-  });
-
-  it('todos los personajes tienen rasgos con los que poder evolucionar', async () => {
-    const { personajes } = await leerMundoDeDisco(EL_TREN);
-    for (const p of personajes) {
-      expect(p.rasgos.length, `${p.nombre} no tiene rasgos`).toBeGreaterThan(0);
-      for (const r of p.rasgos) {
-        expect(r.actual).toBe(r.base);
-        expect(r.estado).toBe('estable');
-      }
-    }
   });
 
   it('se guarda y se recupera de la base de datos', async () => {
@@ -92,11 +57,108 @@ describe('el mundo de pruebas', () => {
     await db.cerrar();
   });
 
-  it('cargarMundosDeDisco encuentra el mundo', async () => {
+  it('cargarMundosDeDisco encuentra todos los mundos', async () => {
     const db = await crearDbDePrueba();
     await migrar(db);
     const cargados = await cargarMundosDeDisco(db);
     expect(cargados).toContain('El último tren');
+    expect(cargados).toHaveLength(carpetas.length);
     await db.cerrar();
+  });
+});
+
+describe('revisor de mundos', () => {
+  it('hay al menos un mundo en /worlds', () => {
+    expect(mundos.length).toBeGreaterThan(0);
+  });
+
+  describe.each(mundos)('%s', (_carpeta, { mundo, personajes, hilos }) => {
+    // Sin elenco suficiente, el reparto no es un problema y el motor no se
+    // pone a prueba de verdad.
+    it('declara al menos doce personajes', () => {
+      expect(personajes.length).toBeGreaterThanOrEqual(12);
+    });
+
+    it('mezcla personajes despiertos y dormidos', () => {
+      const despiertos = personajes.filter((p) => p.situacion === 'despierto');
+      const dormidos = personajes.filter((p) => p.situacion === 'dormido');
+      expect(despiertos.length).toBeGreaterThanOrEqual(3);
+      expect(dormidos.length).toBeGreaterThanOrEqual(6);
+    });
+
+    it('los dormidos tienen reseña y no expediente', () => {
+      for (const p of personajes.filter((x) => x.situacion === 'dormido')) {
+        expect(p.expediente, `${p.nombre} está dormido pero trae expediente`).toBeNull();
+        expect(p.resena.length, `la reseña de ${p.nombre} es demasiado corta`).toBeGreaterThan(20);
+      }
+    });
+
+    it('los despiertos tienen expediente de verdad', () => {
+      for (const p of personajes.filter((x) => x.situacion === 'despierto')) {
+        expect(
+          p.expediente?.length ?? 0,
+          `el expediente de ${p.nombre} es demasiado corto para sostener una voz`,
+        ).toBeGreaterThan(400);
+      }
+    });
+
+    it('todos los personajes tienen rasgos con los que evolucionar', () => {
+      for (const p of personajes) {
+        expect(p.rasgos.length, `${p.nombre} no tiene rasgos`).toBeGreaterThan(0);
+        for (const r of p.rasgos) {
+          expect(r.actual).toBe(r.base);
+          expect(r.estado).toBe('estable');
+        }
+      }
+    });
+
+    it('no hay identificadores de personaje repetidos', () => {
+      const ids = personajes.map((p) => p.id);
+      expect(new Set(ids).size, `hay ids duplicados en ${mundo.nombre}`).toBe(ids.length);
+    });
+
+    // Un id mal escrito aquí no rompe nada visiblemente: el Director
+    // simplemente descarta al personaje y la escena sale rara sin explicación.
+    it('el elenco inicial existe y no está retirado', () => {
+      const porId = new Map(personajes.map((p) => [p.id, p]));
+      expect(mundo.elencoInicial.length).toBeGreaterThan(0);
+      for (const id of mundo.elencoInicial) {
+        const p = porId.get(id);
+        expect(p, `el elenco inicial menciona a "${id}", que no existe`).toBeDefined();
+        expect(p?.situacion, `${id} abre la historia pero está retirado`).not.toBe('retirado');
+      }
+    });
+
+    it('los participantes de los hilos existen', () => {
+      const ids = new Set(personajes.map((p) => p.id));
+      for (const hilo of hilos) {
+        for (const id of hilo.participantes) {
+          expect(ids, `el hilo "${hilo.id}" menciona a "${id}", que no existe`).toContain(id);
+        }
+      }
+    });
+
+    it('tiene hilos abiertos con los que arrancar', () => {
+      expect(hilos.length).toBeGreaterThanOrEqual(3);
+      expect(hilos.some((h) => h.estado === 'abierto')).toBe(true);
+    });
+
+    it('tiene biblia, reglas y escena de apertura', () => {
+      expect(mundo.biblia.length).toBeGreaterThan(500);
+      expect(mundo.reglasNarrativas.length).toBeGreaterThan(0);
+      expect(mundo.escenaInicial.length).toBeGreaterThan(200);
+      expect(mundo.lugarInicial.length).toBeGreaterThan(0);
+    });
+
+    // Las reseñas viajan TODAS en cada turno: si se van de largo, el coste por
+    // turno sube en cada escena de la partida.
+    it('las reseñas se mantienen breves', () => {
+      for (const p of personajes) {
+        expect(
+          p.resena.length,
+          `la reseña de ${p.nombre} es larga; van todas en cada turno`,
+        ).toBeLessThan(220);
+      }
+    });
   });
 });
