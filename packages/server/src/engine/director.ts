@@ -1,0 +1,138 @@
+/**
+ * La primera pasada: quién está, qué se recuerda, qué avanza.
+ *
+ * Además de llamar al modelo, este módulo **sanea** la decisión. El esquema
+ * garantiza la forma, no la verdad: un modelo puede inventarse un identificador
+ * de personaje o elegir una memoria que no le ofrecimos. Depurar eso aquí, una
+ * vez, es mucho más barato que descubrirlo tres capas más abajo cuando el
+ * Narrador escriba sobre alguien que no existe.
+ */
+
+import {
+  DecisionDirectorEsquema,
+  decisionDeEmergencia,
+  type DecisionDirector,
+  type EntradaDirector,
+} from '@umbral/shared';
+import { USO_CERO, type ProveedorModelo, type Uso } from '../llm/provider.js';
+import {
+  SISTEMA_DIRECTOR,
+  bloqueEstableDirector,
+  mensajeVolatilDirector,
+} from './prompts/director.js';
+
+export interface ResultadoDirector {
+  decision: DecisionDirector;
+  uso: Uso;
+  /** true si hubo que caer en la decisión de emergencia. */
+  degradado: boolean;
+  /** Lo que el saneado tuvo que descartar. Visible en la pantalla del porqué. */
+  descartes: string[];
+}
+
+export async function dirigir(
+  proveedor: ProveedorModelo,
+  entrada: EntradaDirector,
+): Promise<ResultadoDirector> {
+  try {
+    const { valor, uso } = await proveedor.generarJson({
+      sistema: SISTEMA_DIRECTOR,
+      usuario: mensajeVolatilDirector(entrada),
+      esquema: DecisionDirectorEsquema,
+      bloqueCacheado: bloqueEstableDirector(entrada),
+      maxTokens: 8000,
+    });
+
+    const { decision, descartes } = sanearDecision(valor, entrada);
+    return { decision, uso, degradado: false, descartes };
+  } catch (error) {
+    // Degradar con dignidad: seguimos con quien ya estaba en escena. Una escena
+    // sosa es infinitamente mejor que un turno perdido a mitad de partida.
+    return {
+      decision: decisionDeEmergencia(entrada.enEscenaAhora),
+      uso: USO_CERO,
+      degradado: true,
+      descartes: [
+        `El Director falló y se usó una decisión de emergencia: ${
+          error instanceof Error ? error.message : 'error desconocido'
+        }`,
+      ],
+    };
+  }
+}
+
+/**
+ * Recorta la decisión a lo que de verdad existe.
+ *
+ * Todo lo que se descarta se explica, porque cuando el motor haga algo raro
+ * esta lista va a ser el primer sitio donde mirar.
+ */
+export function sanearDecision(
+  cruda: DecisionDirector,
+  entrada: EntradaDirector,
+): { decision: DecisionDirector; descartes: string[] } {
+  const descartes: string[] = [];
+
+  const porId = new Map(entrada.elenco.map((p) => [p.personajeId, p]));
+  const idsMemoria = new Set(entrada.memoriasCandidatas.map((h) => h.id));
+  const idsHilo = new Set(entrada.hilos.map((h) => h.id));
+
+  const personajeValido = (id: string, donde: string): boolean => {
+    const p = porId.get(id);
+    if (!p) {
+      descartes.push(`${donde}: no existe ningún personaje con id "${id}"`);
+      return false;
+    }
+    if (p.situacion === 'retirado') {
+      descartes.push(`${donde}: ${p.nombre} está fuera de la historia y no puede volver`);
+      return false;
+    }
+    return true;
+  };
+
+  const enEscena = cruda.enEscena.filter((e) => personajeValido(e.personajeId, 'en escena'));
+  const entran = cruda.entran.filter((e) => personajeValido(e.personajeId, 'entra'));
+  const salen = cruda.salen.filter((e) => personajeValido(e.personajeId, 'sale'));
+
+  // Nadie puede entrar si ya estaba: sería un duplicado en el reparto.
+  const yaDentro = new Set(enEscena.map((e) => e.personajeId));
+  const entranLimpio = entran.filter((e) => {
+    if (yaDentro.has(e.personajeId)) {
+      descartes.push(`entra: ${porId.get(e.personajeId)?.nombre} ya estaba en escena`);
+      return false;
+    }
+    yaDentro.add(e.personajeId);
+    return true;
+  });
+
+  const memoriasUsadas = cruda.memoriasUsadas.filter((id) => {
+    if (!idsMemoria.has(id)) {
+      descartes.push(`memoria: "${id}" no estaba entre los candidatos ofrecidos`);
+      return false;
+    }
+    return true;
+  });
+
+  let hiloQueAvanza = cruda.hiloQueAvanza;
+  if (hiloQueAvanza && !idsHilo.has(hiloQueAvanza.hiloId)) {
+    descartes.push(`hilo: "${hiloQueAvanza.hiloId}" no existe`);
+    hiloQueAvanza = null;
+  }
+
+  const formativo = cruda.formativo.filter((f) =>
+    personajeValido(f.personajeId, 'suceso formativo'),
+  );
+
+  return {
+    decision: {
+      ...cruda,
+      enEscena,
+      entran: entranLimpio,
+      salen,
+      memoriasUsadas,
+      hiloQueAvanza,
+      formativo,
+    },
+    descartes,
+  };
+}

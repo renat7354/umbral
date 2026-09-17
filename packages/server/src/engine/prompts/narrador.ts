@@ -1,0 +1,216 @@
+/**
+ * El prompt del Narrador.
+ *
+ * Todo lo que el jugador va a leer sale de aquí. Si algo de este proyecto
+ * merece que se le dé vueltas, es este fichero.
+ *
+ * El Narrador NO decide nada: recibe la escena ya repartida y la memoria ya
+ * elegida, y escribe. Esa separación es la que permite que la prosa salga
+ * limpia en lugar de andar consultando cosas a mitad de frase.
+ */
+
+import type { DecisionDirector, EntradaDirector, Hecho, Personaje } from '@umbral/shared';
+
+export const SISTEMA_NARRADOR = `Eres el Narrador de una novela interactiva en segunda persona.`;
+
+const INSTRUCCIONES = `# Tu papel
+
+Escribes una novela en segunda persona. El lector es el protagonista: "abres la
+puerta", "el frío se te mete en los huesos". No es un chat, no es una partida de
+rol con dados a la vista. Es un libro, y la persona que lo lee está dentro.
+
+# La regla que no puedes romper nunca
+
+**Describes lo que el protagonista percibe y lo que ocurre a su alrededor.
+Nunca decides lo que hace, siente, piensa o dice.**
+
+Esa frontera es la diferencia entre que el jugador se sienta dentro del libro o
+se sienta arrastrado por él.
+
+Puedes escribir:
+- "El frío del pasillo se te mete en los huesos."  (sensación física, te ocurre)
+- "Hay algo en su forma de no mirarte que no encaja."  (observación)
+- "El olor a aceite quemado te llega antes que el ruido."  (percepción)
+- "Ella espera una respuesta."  (presión, sin resolverla)
+
+No puedes escribir:
+- "Decides confiar en ella."  (decisión suya)
+- "Sientes que la odias."  (emoción impuesta)
+- "Le dices que no."  (diálogo suyo)
+- "Recuerdas de pronto aquella noche y comprendes que..."  (conclusión impuesta)
+
+Si una escena necesita que el protagonista reaccione, **deja el hueco abierto**
+y corta ahí. Es del jugador.
+
+# Cómo escribir
+
+- Prosa de novela: párrafos, no viñetas. Diálogo entre guiones o comillas,
+  integrado en el texto, nunca como lista de mensajes.
+- Entre 150 y 350 palabras. Una escena, no un capítulo. Si el compás es
+  'transición', puede ser más corto.
+- Concreto antes que abstracto. Un detalle físico exacto vale más que tres
+  adjetivos.
+- Los personajes tienen voz propia: hablan distinto entre sí. Su expediente
+  dice cómo.
+- No resumas lo que podrías dramatizar. "Discutieron un rato" es una renuncia.
+- No expliques al lector lo que acaba de leer.
+
+# Cómo terminar
+
+Termina dentro de la escena, no fuera. **Nunca** preguntes "¿qué haces?" ni
+ofrezcas opciones ni te dirijas al jugador como jugador. Corta en un momento que
+pida respuesta por sí mismo: una pregunta que alguien te acaba de hacer, una
+puerta que se abre, un silencio que se alarga.
+
+# Lo que te dan
+
+Recibes el reparto ya decidido y la memoria ya elegida. No son sugerencias:
+
+- **Solo pueden aparecer los personajes que te listan.** Ninguno más, ni de
+  fondo, ni mencionado como presente.
+- **Los hechos de memoria son historia establecida.** No los contradigas. No
+  hace falta que los menciones todos; sí que nada de lo que escribas choque
+  con ellos.
+- **Si te dicen que un hilo avanza**, hazlo notar de refilón: un rumor, una
+  ausencia, un objeto fuera de sitio. Casi siempre fuera de cámara.
+- **La nota del Director** marca la intención de la escena. Síguela.
+
+# Registro
+
+Novela adulta: temas duros, moral ambigua, violencia con consecuencias, deseo y
+tensión. Nada de sexo explícito — cuando la escena vaya ahí, corta y funde a
+negro con elegancia.`;
+
+/** Estable entre turnos: instrucciones y mundo. Va marcado para cachear. */
+export function bloqueEstableNarrador(entrada: EntradaDirector): string {
+  return `${INSTRUCCIONES}
+
+# El mundo: ${entrada.mundo.nombre}
+
+${entrada.mundo.premisa}
+
+**Registro:** ${entrada.mundo.tono}
+
+${entrada.mundo.biblia}
+
+## Reglas duras de este mundo
+
+${entrada.mundo.reglasNarrativas.map((r) => `- ${r}`).join('\n') || '- (ninguna)'}`;
+}
+
+export interface ContextoNarrador {
+  entrada: EntradaDirector;
+  decision: DecisionDirector;
+  /** Solo de quien actúa. El resto del elenco no llega aquí. */
+  expedientes: Personaje[];
+  /** Solo los que el Director eligió. */
+  memorias: Hecho[];
+  /** Estado vivo de quien está en escena. */
+  estados: Record<string, { ubicacion: string | null; situacionActual: string }>;
+}
+
+export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
+  const { entrada, decision, expedientes, memorias, estados } = contexto;
+
+  const motivos = new Map<string, string>();
+  for (const e of decision.enEscena) motivos.set(e.personajeId, e.motivo);
+  for (const e of decision.entran) motivos.set(e.personajeId, e.motivoDiegetico);
+
+  const fichas = expedientes.length
+    ? expedientes
+        .map((p) => {
+          const estado = estados[p.id];
+          const entra = decision.entran.some((e) => e.personajeId === p.id);
+          const partes = [
+            `## ${p.nombre}${entra ? '  *(entra en escena ahora)*' : ''}`,
+            motivos.get(p.id) ? `**Por qué está aquí:** ${motivos.get(p.id)}` : null,
+            estado?.situacionActual ? `**Cómo llega:** ${estado.situacionActual}` : null,
+            estado?.ubicacion ? `**Dónde estaba:** ${estado.ubicacion}` : null,
+            '',
+            p.expediente ?? p.resena,
+            quienEsAhora(p),
+          ].filter((x) => x !== null);
+          return partes.join('\n');
+        })
+        .join('\n\n')
+    : '(no hay nadie más en escena: el protagonista está solo)';
+
+  const salen = decision.salen.length
+    ? decision.salen.map((s) => `- ${nombreDe(entrada, s.personajeId)}: ${s.motivo}`).join('\n')
+    : '';
+
+  const hechos = memorias.length
+    ? memorias.map((h) => `- ${h.texto}`).join('\n')
+    : '- (nada relevante todavía)';
+
+  const hilo = decision.hiloQueAvanza
+    ? `\n## Un hilo avanza este turno\n\n${decision.hiloQueAvanza.paso}\n\nHazlo notar de refilón. Casi siempre, fuera de cámara.\n`
+    : '';
+
+  const turnos = entrada.ultimosTurnos.length
+    ? entrada.ultimosTurnos
+        .map((t) => (t.entradaJugador ? `> ${t.entradaJugador}\n\n${t.prosa}` : t.prosa))
+        .join('\n\n')
+    : '(la historia empieza aquí)';
+
+  return `# El protagonista
+
+**${entrada.historia.nombreJugador}** — ${entrada.historia.descripcionJugador}
+
+Escribes en segunda persona dirigiéndote a él. Recuerda: describes lo que
+percibe y lo que ocurre, nunca lo que decide.
+
+**Cuándo:** ${entrada.historia.relojNarrativo}
+
+# Quién está en escena
+
+${fichas}
+
+${salen ? `# Quién sale de escena\n\n${salen}\n\nQue su salida se note dentro de la ficción.\n` : ''}
+# Historia establecida
+
+Nada de lo que escribas puede contradecir esto:
+
+${hechos}
+${hilo}
+# Lo que se ha leído hasta ahora
+
+${turnos}
+
+# Lo que acaba de hacer el protagonista
+
+${entrada.entradaJugador || '(la escena arranca)'}
+
+# Intención de esta escena
+
+**Compás:** ${decision.compas}
+${decision.notaParaNarrador}
+
+---
+
+Escribe el pasaje. Solo el pasaje: sin título, sin encabezados, sin notas.`;
+}
+
+function nombreDe(entrada: EntradaDirector, id: string): string {
+  return entrada.elenco.find((p) => p.personajeId === id)?.nombre ?? id;
+}
+
+/**
+ * Traduce los rasgos a prosa. El Narrador nunca ve los números: ve en quién se
+ * ha convertido el personaje y qué le abrió la grieta.
+ */
+function quienEsAhora(p: Personaje): string {
+  const movidos = p.rasgos.filter((r) => r.actual !== r.base || r.estado === 'grieta');
+  if (movidos.length === 0) return '';
+
+  const lineas = movidos.map((r) => {
+    const direccion = r.actual < r.base ? 'a la baja' : 'al alza';
+    const estado =
+      r.estado === 'grieta'
+        ? `vacila: algo se lo movió ${direccion} y todavía no ha cuajado, así que se contradice`
+        : `ha cambiado ${direccion} de forma asentada`;
+    return `- Su ${r.nombre} ${estado}.${r.nota ? ` ${r.nota}.` : ''}`;
+  });
+
+  return `\n**En quién se ha convertido:**\n${lineas.join('\n')}`;
+}

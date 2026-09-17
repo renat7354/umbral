@@ -1,0 +1,86 @@
+/**
+ * La segunda pasada: la prosa.
+ *
+ * Recibe el paquete ya curado por el Director y escribe. En streaming, para que
+ * el jugador empiece a leer mientras se genera: es la diferencia entre esperar
+ * a que aparezca un bloque de texto y ver cómo se escribe la página.
+ */
+
+import type { DecisionDirector, EntradaDirector, Hecho, Personaje } from '@umbral/shared';
+import type { ProveedorModelo, Uso } from '../llm/provider.js';
+import type { Db } from '../db/client.js';
+import { obtenerExpedientes } from '../db/repos/personaje.js';
+import { listarEstados } from '../db/repos/personaje.js';
+import {
+  SISTEMA_NARRADOR,
+  bloqueEstableNarrador,
+  mensajeVolatilNarrador,
+} from './prompts/narrador.js';
+import { elencoTrasDecision } from './escena.js';
+
+export interface FragmentoNarracion {
+  tipo: 'texto' | 'fin';
+  texto?: string;
+  uso?: Uso;
+}
+
+export interface ContextoNarracion {
+  entrada: EntradaDirector;
+  decision: DecisionDirector;
+  expedientes: Personaje[];
+  memorias: Hecho[];
+  estados: Record<string, { ubicacion: string | null; situacionActual: string }>;
+}
+
+/**
+ * Reúne lo que el Narrador va a ver.
+ *
+ * La propiedad que importa: aquí se cargan los expedientes de quien actúa **y
+ * de nadie más**. Es lo que mantiene el prompt del Narrador pequeño por muy
+ * grande que sea el elenco del mundo.
+ */
+export async function montarContextoNarracion(
+  db: Db,
+  historiaId: string,
+  entrada: EntradaDirector,
+  decision: DecisionDirector,
+  candidatos: Hecho[],
+): Promise<ContextoNarracion> {
+  const enEscena = elencoTrasDecision(decision);
+  const idsConSalientes = [...new Set([...enEscena, ...decision.salen.map((s) => s.personajeId)])];
+
+  const [expedientes, estados] = await Promise.all([
+    obtenerExpedientes(db, idsConSalientes),
+    listarEstados(db, historiaId),
+  ]);
+
+  const elegidas = new Set(decision.memoriasUsadas);
+  const memorias = candidatos.filter((h) => elegidas.has(h.id));
+
+  const porId: ContextoNarracion['estados'] = {};
+  for (const e of estados) {
+    porId[e.personajeId] = { ubicacion: e.ubicacion, situacionActual: e.situacionActual };
+  }
+
+  return { entrada, decision, expedientes, memorias, estados: porId };
+}
+
+export async function* narrar(
+  proveedor: ProveedorModelo,
+  contexto: ContextoNarracion,
+): AsyncIterable<FragmentoNarracion> {
+  const flujo = proveedor.generarStream({
+    sistema: SISTEMA_NARRADOR,
+    usuario: mensajeVolatilNarrador(contexto),
+    bloqueCacheado: bloqueEstableNarrador(contexto.entrada),
+    maxTokens: 2000,
+  });
+
+  for await (const fragmento of flujo) {
+    if (fragmento.tipo === 'texto') {
+      yield { tipo: 'texto', texto: fragmento.texto };
+    } else {
+      yield { tipo: 'fin', uso: fragmento.uso };
+    }
+  }
+}

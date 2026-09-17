@@ -1,0 +1,481 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { DecisionDirector } from '@umbral/shared';
+import type { Db } from '../src/db/client.js';
+import { HISTORIA_ID, MUNDO_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
+import { montarEntradaDirector } from '../src/engine/precarga.js';
+import { dirigir, sanearDecision } from '../src/engine/director.js';
+import { montarContextoNarracion, narrar } from '../src/engine/narrador.js';
+import { mensajeVolatilNarrador, bloqueEstableNarrador } from '../src/engine/prompts/narrador.js';
+import { bloqueEstableDirector, mensajeVolatilDirector } from '../src/engine/prompts/director.js';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { ConReintentos } from '../src/llm/index.js';
+import { guardarTurno } from '../src/db/repos/turno.js';
+import { guardarEstado } from '../src/db/repos/personaje.js';
+import { guardarHecho } from '../src/db/repos/memoria.js';
+import { guardarHilo } from '../src/db/repos/hilo.js';
+import { elencoTrasDecision } from '../src/engine/escena.js';
+
+let db: Db;
+
+beforeEach(async () => {
+  ({ db } = await sembrar());
+});
+
+afterEach(async () => {
+  await db.cerrar();
+});
+
+function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
+  return {
+    enEscena: [{ personajeId: 'kaede', motivo: 'sigue aquí' }],
+    entran: [],
+    salen: [],
+    memoriasUsadas: [],
+    hiloQueAvanza: null,
+    compas: 'tension',
+    formativo: [],
+    personajeNuevoNecesario: null,
+    notaParaNarrador: 'Escena breve.',
+    ...parcial,
+  };
+}
+
+// ---------------------------------------------------------------------------
+
+describe('pre-carga', () => {
+  // La propiedad de la que cuelga todo el diseño.
+  it('incluye la reseña de TODOS los personajes del mundo', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'Miras por la ventana.',
+    });
+    expect(entrada.elenco).toHaveLength(4);
+    expect(entrada.elenco.map((p) => p.personajeId).sort()).toEqual([
+      'kaede',
+      'mira',
+      'orso',
+      'teodor',
+    ]);
+  });
+
+  it('no incluye el expediente de ninguno', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const serializado = JSON.stringify(entrada.elenco);
+    expect(serializado).not.toContain('Expediente largo');
+  });
+
+  it('incluye los últimos turnos en literal y en orden', async () => {
+    await guardarTurno(db, {
+      id: 't1',
+      historiaId: HISTORIA_ID,
+      padreId: TURNO_RAIZ,
+      indice: 1,
+      entradaJugador: 'Te levantas.',
+      prosa: 'El vagón cabecea.',
+      decisionDirector: decision(),
+      notaDelJugador: null,
+      coste: null,
+      creadoEn: new Date().toISOString(),
+    });
+    await db.query(`UPDATE historia SET turno_actual_id = 't1' WHERE id = $1`, [HISTORIA_ID]);
+
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'Sigues andando.',
+    });
+    expect(entrada.ultimosTurnos.map((t) => t.prosa)).toEqual([
+      'Despiertas con el traqueteo bajo la nuca.',
+      'El vagón cabecea.',
+    ]);
+  });
+
+  it('respeta la ventana de turnos literales', async () => {
+    let padre = TURNO_RAIZ;
+    for (let i = 1; i <= 10; i++) {
+      const id = `t${i}`;
+      await guardarTurno(db, {
+        id,
+        historiaId: HISTORIA_ID,
+        padreId: padre,
+        indice: i,
+        entradaJugador: `acción ${i}`,
+        prosa: `prosa ${i}`,
+        decisionDirector: decision(),
+        notaDelJugador: null,
+        coste: null,
+        creadoEn: new Date().toISOString(),
+      });
+      padre = id;
+    }
+    await db.query(`UPDATE historia SET turno_actual_id = $1 WHERE id = $2`, [padre, HISTORIA_ID]);
+
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+      ventanaTurnos: 3,
+    });
+    expect(entrada.ultimosTurnos).toHaveLength(3);
+    expect(entrada.ultimosTurnos[2]?.prosa).toBe('prosa 10');
+  });
+
+  // Lo que permite al Director saber a quién lleva demasiado tiempo sin sacar.
+  it('cuenta cuántos turnos lleva ausente cada personaje', async () => {
+    await guardarTurno(db, {
+      id: 't5',
+      historiaId: HISTORIA_ID,
+      padreId: TURNO_RAIZ,
+      indice: 5,
+      entradaJugador: 'x',
+      prosa: 'y',
+      decisionDirector: decision(),
+      notaDelJugador: null,
+      coste: null,
+      creadoEn: new Date().toISOString(),
+    });
+    await db.query(`UPDATE historia SET turno_actual_id = 't5' WHERE id = $1`, [HISTORIA_ID]);
+    await guardarEstado(db, {
+      personajeId: 'kaede',
+      historiaId: HISTORIA_ID,
+      ubicacion: 'vagón 3',
+      situacionActual: '',
+      ultimaAparicion: 4,
+    });
+
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const kaede = entrada.elenco.find((p) => p.personajeId === 'kaede');
+    const mira = entrada.elenco.find((p) => p.personajeId === 'mira');
+
+    expect(kaede?.turnosAusente).toBe(1); // salió en el turno 4, vamos por el 5
+    expect(mira?.turnosAusente).toBe(6); // no ha salido nunca
+  });
+
+  it('en el primer turno la escena la puebla el elenco inicial del mundo', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    expect(entrada.enEscenaAhora).toEqual(['kaede']);
+  });
+
+  it('pasa la nota del jugador cuando rebobina dirigiendo', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+      notaDelJugador: 'Kaede no haría eso.',
+    });
+    expect(entrada.notaDelJugador).toBe('Kaede no haría eso.');
+    expect(mensajeVolatilDirector(entrada)).toContain('Kaede no haría eso.');
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('saneado de la decisión del Director', () => {
+  async function entradaBase() {
+    await guardarHecho(db, {
+      id: 'h1',
+      historiaId: HISTORIA_ID,
+      turnoOrigenId: TURNO_RAIZ,
+      texto: 'algo pasó',
+      importancia: 3,
+      anclado: false,
+      superadoPor: null,
+      entidades: [],
+      testigos: [],
+      creadoEn: new Date().toISOString(),
+    });
+    await guardarHilo(db, {
+      id: 'hilo-real',
+      historiaId: HISTORIA_ID,
+      titulo: 'Un hilo',
+      descripcion: 'x',
+      participantes: [],
+      estado: 'abierto',
+      siguientePaso: 'algo',
+      urgencia: 3,
+      ultimoAvance: 0,
+    });
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    return entrada;
+  }
+
+  it('descarta personajes que no existen', async () => {
+    const entrada = await entradaBase();
+    const { decision: limpia, descartes } = sanearDecision(
+      decision({ entran: [{ personajeId: 'fantasma', motivoDiegetico: 'aparece' }] }),
+      entrada,
+    );
+    expect(limpia.entran).toHaveLength(0);
+    expect(descartes.join(' ')).toContain('fantasma');
+  });
+
+  // Un personaje muerto no vuelve. Nunca.
+  it('un personaje retirado nunca entra en escena', async () => {
+    await db.query(`UPDATE personaje SET situacion = 'retirado' WHERE id = 'orso'`);
+    const entrada = await entradaBase();
+    const { decision: limpia, descartes } = sanearDecision(
+      decision({ entran: [{ personajeId: 'orso', motivoDiegetico: 'vuelve de la tumba' }] }),
+      entrada,
+    );
+    expect(limpia.entran).toHaveLength(0);
+    expect(descartes.join(' ')).toMatch(/fuera de la historia/);
+  });
+
+  it('descarta memorias que no estaban entre los candidatos', async () => {
+    const entrada = await entradaBase();
+    const { decision: limpia, descartes } = sanearDecision(
+      decision({ memoriasUsadas: ['h1', 'inventada'] }),
+      entrada,
+    );
+    expect(limpia.memoriasUsadas).toEqual(['h1']);
+    expect(descartes.join(' ')).toContain('inventada');
+  });
+
+  it('descarta un hilo que no existe', async () => {
+    const entrada = await entradaBase();
+    const { decision: limpia } = sanearDecision(
+      decision({ hiloQueAvanza: { hiloId: 'no-existe', paso: 'x' } }),
+      entrada,
+    );
+    expect(limpia.hiloQueAvanza).toBeNull();
+  });
+
+  it('conserva un hilo que sí existe', async () => {
+    const entrada = await entradaBase();
+    const { decision: limpia } = sanearDecision(
+      decision({ hiloQueAvanza: { hiloId: 'hilo-real', paso: 'avanza' } }),
+      entrada,
+    );
+    expect(limpia.hiloQueAvanza?.hiloId).toBe('hilo-real');
+  });
+
+  it('no deja que alguien entre si ya estaba en escena', async () => {
+    const entrada = await entradaBase();
+    const { decision: limpia, descartes } = sanearDecision(
+      decision({
+        enEscena: [{ personajeId: 'kaede', motivo: 'sigue' }],
+        entran: [{ personajeId: 'kaede', motivoDiegetico: 'entra otra vez' }],
+      }),
+      entrada,
+    );
+    expect(limpia.entran).toHaveLength(0);
+    expect(descartes.join(' ')).toContain('ya estaba en escena');
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('el Director', () => {
+  it('devuelve la decisión saneada del modelo', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'Abres la puerta.',
+    });
+    const proveedor = new ProveedorSimulado({
+      guionJson: [
+        decision({ entran: [{ personajeId: 'orso', motivoDiegetico: 'hace la ronda' }] }),
+      ],
+    });
+
+    const { decision: resultado, degradado } = await dirigir(proveedor, entrada);
+    expect(degradado).toBe(false);
+    expect(resultado.entran[0]?.personajeId).toBe('orso');
+  });
+
+  // Degradar con dignidad: una escena sosa es mejor que un turno perdido.
+  it('cae en la decisión de emergencia si el modelo falla', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const proveedor = new ConReintentos(
+      new ProveedorSimulado({ guionJson: [{ basura: true }, { mas: 'basura' }] }),
+      2,
+    );
+
+    const { decision: resultado, degradado, descartes } = await dirigir(proveedor, entrada);
+    expect(degradado).toBe(true);
+    expect(resultado.enEscena.map((e) => e.personajeId)).toEqual(['kaede']);
+    expect(descartes[0]).toMatch(/emergencia/);
+  });
+
+  it('reintenta y sale adelante si el segundo intento es válido', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const proveedor = new ConReintentos(
+      new ProveedorSimulado({ guionJson: [{ basura: true }, decision({ compas: 'revelacion' })] }),
+      2,
+    );
+    const { decision: resultado, degradado } = await dirigir(proveedor, entrada);
+    expect(degradado).toBe(false);
+    expect(resultado.compas).toBe('revelacion');
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('el elenco de la escena', () => {
+  it('suma los que siguen y los que entran, y resta los que salen', () => {
+    const d = decision({
+      enEscena: [
+        { personajeId: 'kaede', motivo: 'a' },
+        { personajeId: 'orso', motivo: 'b' },
+      ],
+      entran: [{ personajeId: 'mira', motivoDiegetico: 'c' }],
+      salen: [{ personajeId: 'orso', motivo: 'se marcha' }],
+    });
+    expect(elencoTrasDecision(d)).toEqual(['kaede', 'mira']);
+  });
+
+  it('una escena sin decisión está vacía', () => {
+    expect(elencoTrasDecision(null)).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('el Narrador', () => {
+  it('recibe los expedientes de quien actúa y de nadie más', async () => {
+    const { entrada, candidatos } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const d = decision({
+      enEscena: [{ personajeId: 'kaede', motivo: 'sigue' }],
+      entran: [{ personajeId: 'orso', motivoDiegetico: 'entra' }],
+    });
+
+    const contexto = await montarContextoNarracion(db, HISTORIA_ID, entrada, d, candidatos);
+    expect(contexto.expedientes.map((p) => p.id).sort()).toEqual(['kaede', 'orso']);
+
+    const mensaje = mensajeVolatilNarrador(contexto);
+    expect(mensaje).toContain('Kaede');
+    expect(mensaje).toContain('Orso');
+    // Mira y Teodor no pintan nada en esta escena.
+    expect(mensaje).not.toContain('Mira');
+    expect(mensaje).not.toContain('Teodor');
+  });
+
+  it('solo le llegan las memorias que el Director eligió', async () => {
+    for (const id of ['h1', 'h2']) {
+      await guardarHecho(db, {
+        id,
+        historiaId: HISTORIA_ID,
+        turnoOrigenId: TURNO_RAIZ,
+        texto: `hecho ${id}`,
+        importancia: 3,
+        anclado: false,
+        superadoPor: null,
+        entidades: [],
+        testigos: [],
+        creadoEn: new Date().toISOString(),
+      });
+    }
+    const { entrada, candidatos } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const contexto = await montarContextoNarracion(
+      db,
+      HISTORIA_ID,
+      entrada,
+      decision({ memoriasUsadas: ['h1'] }),
+      candidatos,
+    );
+
+    expect(contexto.memorias.map((h) => h.id)).toEqual(['h1']);
+    const mensaje = mensajeVolatilNarrador(contexto);
+    expect(mensaje).toContain('hecho h1');
+    expect(mensaje).not.toContain('hecho h2');
+  });
+
+  // Si esta prueba cae, el motor puede empezar a decidir por el jugador, que es
+  // el fallo que más rompe la inmersión en segunda persona.
+  it('sus instrucciones prohíben decidir por el jugador', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const instrucciones = bloqueEstableNarrador(entrada);
+    expect(instrucciones).toContain('Nunca decides lo que hace, siente, piensa o dice');
+    expect(instrucciones).toContain('Decides confiar en ella');
+    expect(instrucciones).toContain('segunda persona');
+  });
+
+  it('el stream entrega fragmentos y acaba con el uso', async () => {
+    const { entrada, candidatos } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const contexto = await montarContextoNarracion(
+      db,
+      HISTORIA_ID,
+      entrada,
+      decision(),
+      candidatos,
+    );
+    const proveedor = new ProveedorSimulado({
+      guionTexto: ['La puerta cede con un chirrido largo.'],
+    });
+
+    let texto = '';
+    let uso = null;
+    for await (const f of narrar(proveedor, contexto)) {
+      if (f.tipo === 'texto') texto += f.texto;
+      if (f.tipo === 'fin') uso = f.uso;
+    }
+
+    expect(texto).toBe('La puerta cede con un chirrido largo.');
+    expect(uso).not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('el reparto entre bloque cacheado y volátil', () => {
+  // Si algo volátil se cuela en el bloque estable, la caché se invalida cada
+  // turno y la factura se multiplica sin que nada falle a la vista.
+  it('el bloque estable no contiene contadores de ausencia', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const estable = bloqueEstableDirector(entrada);
+    expect(estable).not.toContain('turnos sin aparecer');
+    expect(estable).not.toContain('Candidatos de memoria');
+  });
+
+  it('el bloque estable sí contiene el mundo y las reseñas del elenco', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const estable = bloqueEstableDirector(entrada);
+    expect(estable).toContain('El vagón de pruebas');
+    expect(estable).toContain('[kaede]');
+    expect(estable).toContain('[mira]');
+  });
+
+  it('el bloque estable es idéntico entre dos turnos distintos', async () => {
+    const a = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'primera acción',
+    });
+    const b = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'segunda acción, muy distinta',
+    });
+    expect(bloqueEstableDirector(a.entrada)).toBe(bloqueEstableDirector(b.entrada));
+  });
+});

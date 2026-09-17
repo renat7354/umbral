@@ -27,6 +27,10 @@ export interface Mundo {
   estiloVisual: EstiloVisual;
   /** El pasaje con el que arranca toda partida en este mundo. */
   escenaInicial: string;
+  /** Quién está presente en esa primera escena. Ids de personaje. */
+  elencoInicial: string[];
+  /** Dónde ocurre la apertura. */
+  lugarInicial: string;
   /** Reglas duras que el Narrador no puede violar en este mundo concreto. */
   reglasNarrativas: string[];
 }

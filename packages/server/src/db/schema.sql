@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS mundo (
   tono              text NOT NULL,
   estilo_visual     jsonb NOT NULL DEFAULT '{}'::jsonb,
   escena_inicial    text NOT NULL,
+  elenco_inicial    jsonb NOT NULL DEFAULT '[]'::jsonb,
+  lugar_inicial     text NOT NULL DEFAULT '',
   reglas_narrativas jsonb NOT NULL DEFAULT '[]'::jsonb
 );
 

@@ -9,6 +9,8 @@ interface FilaMundo {
   tono: string;
   estilo_visual: EstiloVisual;
   escena_inicial: string;
+  elenco_inicial: string[];
+  lugar_inicial: string;
   reglas_narrativas: string[];
 }
 
@@ -21,6 +23,8 @@ function aMundo(fila: FilaMundo): Mundo {
     tono: fila.tono,
     estiloVisual: fila.estilo_visual,
     escenaInicial: fila.escena_inicial,
+    elencoInicial: fila.elenco_inicial ?? [],
+    lugarInicial: fila.lugar_inicial ?? '',
     reglasNarrativas: fila.reglas_narrativas,
   };
 }
@@ -28,8 +32,8 @@ function aMundo(fila: FilaMundo): Mundo {
 export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
   await db.query(
     `INSERT INTO mundo (id, nombre, premisa, biblia, tono, estilo_visual,
-                        escena_inicial, reglas_narrativas)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                        escena_inicial, elenco_inicial, lugar_inicial, reglas_narrativas)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        premisa = EXCLUDED.premisa,
@@ -37,6 +41,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
        tono = EXCLUDED.tono,
        estilo_visual = EXCLUDED.estilo_visual,
        escena_inicial = EXCLUDED.escena_inicial,
+       elenco_inicial = EXCLUDED.elenco_inicial,
+       lugar_inicial = EXCLUDED.lugar_inicial,
        reglas_narrativas = EXCLUDED.reglas_narrativas`,
     [
       mundo.id,
@@ -46,6 +52,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
       mundo.tono,
       JSON.stringify(mundo.estiloVisual),
       mundo.escenaInicial,
+      JSON.stringify(mundo.elencoInicial),
+      mundo.lugarInicial,
       JSON.stringify(mundo.reglasNarrativas),
     ],
   );

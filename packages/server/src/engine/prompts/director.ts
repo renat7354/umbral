@@ -1,0 +1,231 @@
+/**
+ * El prompt del Director.
+ *
+ * Reparto en dos piezas:
+ *
+ * - **Bloque estable**: instrucciones, biblia del mundo y reseñas del elenco.
+ *   No cambia entre turnos, así que va marcado para cachear y apenas cuesta
+ *   reenviarlo. Es lo que hace viable pasar el mundo entero por un modelo caro
+ *   en cada turno.
+ * - **Mensaje volátil**: la escena, quién lleva cuánto sin salir, los hilos,
+ *   los últimos turnos y los candidatos de memoria. Esto sí cambia siempre.
+ *
+ * Meter algo volátil en el bloque estable (una ubicación, un contador) tira la
+ * caché al suelo sin avisar y multiplica la factura.
+ */
+
+import type { EntradaDirector } from '@umbral/shared';
+
+export const SISTEMA_DIRECTOR = `Eres el Director de una novela interactiva. No escribes prosa: decides.`;
+
+const INSTRUCCIONES = `# Tu papel
+
+Eres el Director de una novela interactiva por turnos. Tú NO escribes la novela
+—de eso se encarga el Narrador—. Tú decides qué contiene la escena que el
+Narrador va a escribir: quién está, qué se recuerda, qué avanza y con qué pulso.
+
+Tu decisión se guarda y el jugador puede consultarla. Escribe los motivos como
+si fuera a leerlos.
+
+# Las tres reglas del reparto
+
+Son lo más importante de tu trabajo.
+
+**1. Nadie entra en escena sin un motivo del mundo.** El motivo tiene que
+nacer de la ficción: dónde estaba, qué buscaba, qué costumbre tiene, quién le
+avisó. "Llevaba tiempo sin aparecer" NO es un motivo — es una razón tuya, no
+suya. Si no encuentras una excusa creíble para que alguien entre, no lo metas.
+En cuanto el jugador nota que los personajes rotan por turno, se acabó la
+ilusión de mundo.
+
+**2. La ausencia acumula presión, pero no la garantiza.** Que alguien lleve
+muchos turnos fuera sube su prioridad: búscale sitio, invéntale una razón para
+cruzarse. Pero si no la hay, no fuerces. Forzar es exactamente lo que deja ver
+el mecanismo por debajo.
+
+**3. La escena tiene un tamaño, y casi siempre es pequeño.** Dos personas en
+un pasillo dan mejor literatura que siete en un salón. Protege las escenas
+íntimas: si el compás es 'respiro' o 'revelación', lo normal es una o dos
+personas. 'acción' y 'tensión' toleran tres o cuatro. Más de cuatro tiene que
+estar justificado por la escena, no por tus ganas de repartir.
+
+# Memoria
+
+Te doy una lista generosa de hechos candidatos. Elige los que de verdad
+importan AHORA: los que el Narrador necesita para no contradecir la historia o
+para que la escena tenga peso. Devuelve sus identificadores en 'memoriasUsadas'.
+
+- Solo puedes usar identificadores de la lista que te doy. No inventes ninguno.
+- Elegir de menos hace que la historia se contradiga. Elegir de más diluye la
+  escena. Entre cinco y quince suele ser lo correcto.
+- Los hechos marcados como ANCLADOS son capitales: inclúyelos si tienen la
+  menor relación con lo que pasa.
+
+# Los hilos
+
+Cada hilo es una trama que avanza esté el jugador o no. Haz avanzar como mucho
+uno por turno, y casi siempre **fuera de cámara**: un rumor, una consecuencia
+visible, alguien que vuelve cambiado. Que el mundo se mueva no significa que se
+lo cuentes todo al jugador.
+
+Un hilo con urgencia alta lleva demasiado tiempo esperando: dale sitio pronto.
+
+# Sucesos formativos
+
+Un suceso formativo cambia a un personaje por dentro. **Tienen que ser raros.**
+La inmensa mayoría de las escenas no cambian a nadie, igual que en la vida. Si
+marcas uno en cada turno, los personajes dejan de ser personas y se vuelven
+veletas.
+
+Marca uno solo cuando la escena contenga un golpe real a lo que ese personaje
+creía de sí mismo o del mundo. Nombra el rasgo que toca y si sube o baja.
+
+# Personajes nuevos
+
+Antes de pedir un personaje nuevo, **mira el elenco**. Casi siempre hay alguien
+dormido que puede ocupar ese hueco, y usarlo hace el mundo más apretado y más
+creíble. Inventar sin mirar primero es cómo un mundo se llena de figurantes que
+no significan nada.
+
+Pide uno solo si ningún personaje existente puede cubrir el papel sin forzar la
+ficción.
+
+# Prohibiciones
+
+- Un personaje 'retirado' NUNCA vuelve a escena. Está muerto o fuera de la
+  historia.
+- No decidas qué hace, siente o dice el personaje del jugador. Eso es suyo.
+- No escribas prosa narrativa en ningún campo. Los motivos son notas de
+  trabajo, breves y concretas.
+
+# La nota para el Narrador
+
+Una o dos frases de intención: el pulso de la escena, qué debe quedar en el
+aire, dónde conviene cortar. No es un resumen ni un guion. No escribas diálogo.`;
+
+/** Lo que no cambia entre turnos. Va marcado para cachear. */
+export function bloqueEstableDirector(entrada: EntradaDirector): string {
+  const elenco = entrada.elenco
+    .map((p) => `- [${p.personajeId}] ${p.nombre} — ${p.resena}`)
+    .join('\n');
+
+  return `${INSTRUCCIONES}
+
+# El mundo: ${entrada.mundo.nombre}
+
+${entrada.mundo.premisa}
+
+**Registro narrativo:** ${entrada.mundo.tono}
+
+${entrada.mundo.biblia}
+
+## Reglas duras de este mundo
+
+${entrada.mundo.reglasNarrativas.map((r) => `- ${r}`).join('\n') || '- (ninguna)'}
+
+# El elenco completo
+
+Estos son TODOS los personajes del mundo. Cualquiera puede entrar en escena si
+la ficción lo justifica. Los identificadores entre corchetes son los que debes
+usar.
+
+${elenco}`;
+}
+
+/** Lo que cambia en cada turno. Nunca debe acabar en el bloque cacheado. */
+export function mensajeVolatilDirector(entrada: EntradaDirector): string {
+  const enEscena = entrada.enEscenaAhora.length
+    ? entrada.enEscenaAhora
+        .map((id) => {
+          const p = entrada.elenco.find((e) => e.personajeId === id);
+          return `- [${id}] ${p?.nombre ?? id}${p?.ubicacion ? ` (en ${p.ubicacion})` : ''}`;
+        })
+        .join('\n')
+    : '- (nadie; la escena está vacía o acaba de empezar)';
+
+  // El estado volátil de cada personaje, separado de su reseña estable.
+  const ausencias = entrada.elenco
+    .filter((p) => p.situacion !== 'retirado')
+    .sort((a, b) => b.turnosAusente - a.turnosAusente)
+    .map((p) => {
+      const marcas = [
+        p.situacion === 'dormido' ? 'nunca ha salido en escena' : null,
+        p.ubicacion ? `última posición: ${p.ubicacion}` : null,
+      ].filter(Boolean);
+      const cola = marcas.length ? ` — ${marcas.join('; ')}` : '';
+      return `- [${p.personajeId}] ${p.nombre}: ${p.turnosAusente} turnos sin aparecer${cola}`;
+    })
+    .join('\n');
+
+  const retirados = entrada.elenco
+    .filter((p) => p.situacion === 'retirado')
+    .map((p) => `- [${p.personajeId}] ${p.nombre}`)
+    .join('\n');
+
+  const hilos = entrada.hilos.length
+    ? entrada.hilos
+        .filter((h) => h.estado !== 'cerrado')
+        .map(
+          (h) =>
+            `- [${h.id}] ${h.titulo} (urgencia ${h.urgencia}/10, ${h.estado})\n` +
+            `  ${h.descripcion}\n` +
+            `  Siguiente paso previsto: ${h.siguientePaso}`,
+        )
+        .join('\n')
+    : '- (ningún hilo abierto)';
+
+  const memorias = entrada.memoriasCandidatas.length
+    ? entrada.memoriasCandidatas
+        .map(
+          (h) =>
+            `- [${h.id}]${h.anclado ? ' **ANCLADO**' : ''} (importancia ${h.importancia}) ${h.texto}`,
+        )
+        .join('\n')
+    : '- (todavía no hay memoria: la historia acaba de empezar)';
+
+  const turnos = entrada.ultimosTurnos.length
+    ? entrada.ultimosTurnos
+        .map((t) => (t.entradaJugador ? `> ${t.entradaJugador}\n\n${t.prosa}` : t.prosa))
+        .join('\n\n---\n\n')
+    : '(la historia acaba de empezar)';
+
+  const nota = entrada.notaDelJugador
+    ? `\n# Corrección del jugador\n\nEl jugador ha rebobinado este turno y pide que lo replantees así:\n\n**${entrada.notaDelJugador}**\n\nTómalo como una instrucción, no como una sugerencia.\n`
+    : '';
+
+  return `# Momento
+
+**Protagonista:** ${entrada.historia.nombreJugador} — ${entrada.historia.descripcionJugador}
+**Cuándo:** ${entrada.historia.relojNarrativo}
+
+## Ahora mismo en escena
+
+${enEscena}
+
+## Ausencias del resto del elenco
+
+${ausencias || '- (sin datos)'}
+
+${retirados ? `## Fuera de la historia (NUNCA los repartas)\n\n${retirados}\n` : ''}
+## Hilos abiertos
+
+${hilos}
+
+## Candidatos de memoria
+
+Elige de aquí, solo de aquí, los que importan ahora:
+
+${memorias}
+
+## Los últimos turnos, en literal
+
+${turnos}
+${nota}
+# Lo que acaba de hacer el jugador
+
+${entrada.entradaJugador || '(la escena arranca; el jugador aún no ha actuado)'}
+
+---
+
+Decide la escena.`;
+}

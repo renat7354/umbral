@@ -1,0 +1,130 @@
+/**
+ * Monta todo lo que el Director necesita ver. **Sin llamar a ninguna IA.**
+ *
+ * Es código aburrido a propósito: la inteligencia está en decidir, no en
+ * reunir. Y como es determinista, se puede probar con exactitud.
+ *
+ * La propiedad que este fichero garantiza y que sostiene el diseño entero:
+ * el elenco que sale de aquí son TODOS los personajes del mundo, en reseña.
+ * Nunca un subconjunto.
+ */
+
+import type { EntradaDirector, Hecho, ResenaEnContexto, Turno } from '@umbral/shared';
+import type { Db } from '../db/client.js';
+import type { ProveedorEmbeddings } from '../embeddings/index.js';
+import { obtenerHistoria } from '../db/repos/historia.js';
+import { obtenerMundo } from '../db/repos/mundo.js';
+import { listarEstados, listarPersonajes } from '../db/repos/personaje.js';
+import { listarHilos } from '../db/repos/hilo.js';
+import { obtenerTurno, ramaHasta } from '../db/repos/turno.js';
+import { elencoTrasDecision } from './escena.js';
+import { recuperarCandidatos } from './recuperacion.js';
+
+export interface OpcionesPrecarga {
+  historiaId: string;
+  entradaJugador: string;
+  notaDelJugador?: string | null;
+  embeddings?: ProveedorEmbeddings;
+  /** Cuántos turnos van en literal. La escena en curso jamás se resume. */
+  ventanaTurnos?: number;
+}
+
+export interface ResultadoPrecarga {
+  entrada: EntradaDirector;
+  /** El turno del que colgará el nuevo. */
+  turnoPadre: Turno | null;
+  /** De dónde salió cada candidato de memoria. */
+  procedencia: Record<string, string[]>;
+  candidatos: Hecho[];
+}
+
+export async function montarEntradaDirector(
+  db: Db,
+  opciones: OpcionesPrecarga,
+): Promise<ResultadoPrecarga> {
+  const ventana = opciones.ventanaTurnos ?? 6;
+
+  const historia = await obtenerHistoria(db, opciones.historiaId);
+  if (!historia) throw new Error(`No existe la historia ${opciones.historiaId}`);
+
+  const mundo = await obtenerMundo(db, historia.mundoId);
+  if (!mundo) throw new Error(`No existe el mundo ${historia.mundoId}`);
+
+  const turnoPadre = historia.turnoActualId
+    ? await obtenerTurno(db, historia.turnoActualId)
+    : null;
+
+  // La rama activa, no el árbol entero: lo que el jugador ha leído de verdad.
+  const rama = turnoPadre ? await ramaHasta(db, turnoPadre.id) : [];
+  const ultimosTurnos = rama.slice(-ventana).map((t) => ({
+    entradaJugador: t.entradaJugador,
+    prosa: t.prosa,
+  }));
+
+  // El turno raíz no tiene decisión: el elenco de partida lo declara el mundo.
+  const enEscenaAhora = turnoPadre?.decisionDirector
+    ? elencoTrasDecision(turnoPadre.decisionDirector)
+    : mundo.elencoInicial;
+
+  const indiceActual = turnoPadre ? turnoPadre.indice : -1;
+
+  const [personajes, estados, hilos] = await Promise.all([
+    listarPersonajes(db, mundo.id),
+    listarEstados(db, historia.id),
+    listarHilos(db, historia.id),
+  ]);
+
+  const estadoPorId = new Map(estados.map((e) => [e.personajeId, e]));
+
+  const elenco: ResenaEnContexto[] = personajes.map((p) => {
+    const estado = estadoPorId.get(p.id);
+    const ultima = estado?.ultimaAparicion ?? -1;
+    return {
+      personajeId: p.id,
+      nombre: p.nombre,
+      resena: p.resena,
+      situacion: p.situacion,
+      // Nunca ha salido → la ausencia se mide desde el principio de la partida.
+      turnosAusente: ultima < 0 ? indiceActual + 1 : indiceActual - ultima,
+      ubicacion: estado?.ubicacion ?? null,
+    };
+  });
+
+  const textoDeConsulta = [
+    opciones.entradaJugador,
+    turnoPadre?.prosa?.slice(-600) ?? '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const { candidatos, procedencia } = await recuperarCandidatos(db, {
+    historiaId: historia.id,
+    entidadesEnEscena: enEscenaAhora,
+    textoDeConsulta,
+    ...(opciones.embeddings ? { embeddings: opciones.embeddings } : {}),
+  });
+
+  const entrada: EntradaDirector = {
+    mundo: {
+      nombre: mundo.nombre,
+      premisa: mundo.premisa,
+      biblia: mundo.biblia,
+      tono: mundo.tono,
+      reglasNarrativas: mundo.reglasNarrativas,
+    },
+    historia: {
+      nombreJugador: historia.nombreJugador,
+      descripcionJugador: historia.descripcionJugador,
+      relojNarrativo: historia.relojNarrativo,
+    },
+    elenco,
+    enEscenaAhora,
+    hilos,
+    ultimosTurnos,
+    memoriasCandidatas: candidatos,
+    entradaJugador: opciones.entradaJugador,
+    notaDelJugador: opciones.notaDelJugador ?? null,
+  };
+
+  return { entrada, turnoPadre, procedencia, candidatos };
+}
