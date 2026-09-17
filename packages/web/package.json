@@ -6,8 +6,9 @@
   "description": "El lector",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "node scripts/generar-iconos.mjs && vite build",
+    "preview": "vite preview",
+    "iconos": "node scripts/generar-iconos.mjs"
   },
   "dependencies": {
     "@umbral/shared": "*",

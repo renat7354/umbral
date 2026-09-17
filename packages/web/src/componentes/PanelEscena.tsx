@@ -1,0 +1,262 @@
+import { useEffect, useState } from 'react';
+import type { FichaPersonaje, Hecho, HistoriaCompleta } from '@umbral/shared';
+import { api } from '../lib/api.js';
+
+type Pestana = 'escena' | 'hilos' | 'memoria';
+
+export function PanelEscena({
+  historia,
+  historiaId,
+  alRecargar,
+}: {
+  historia: HistoriaCompleta;
+  historiaId: string;
+  alRecargar: () => void;
+}) {
+  const [pestana, setPestana] = useState<Pestana>('escena');
+  const [ficha, setFicha] = useState<FichaPersonaje | null>(null);
+
+  if (ficha) {
+    return <Ficha ficha={ficha} alCerrar={() => setFicha(null)} />;
+  }
+
+  return (
+    <>
+      <div className="panel__pestanas" role="tablist">
+        {(['escena', 'hilos', 'memoria'] as const).map((p) => (
+          <button
+            key={p}
+            role="tab"
+            aria-selected={pestana === p}
+            className="panel__pestana etiqueta"
+            onClick={() => setPestana(p)}
+          >
+            {p}
+          </button>
+        ))}
+      </div>
+
+      <div className="panel__cuerpo">
+        {pestana === 'escena' ? (
+          <Escena historia={historia} historiaId={historiaId} alAbrirFicha={setFicha} />
+        ) : null}
+        {pestana === 'hilos' ? <Hilos historia={historia} /> : null}
+        {pestana === 'memoria' ? (
+          <Memoria historiaId={historiaId} alRecargar={alRecargar} />
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+function Escena({
+  historia,
+  historiaId,
+  alAbrirFicha,
+}: {
+  historia: HistoriaCompleta;
+  historiaId: string;
+  alAbrirFicha: (f: FichaPersonaje) => void;
+}) {
+  if (historia.enEscena.length === 0) {
+    return <p className="vacio">No hay nadie contigo ahora mismo.</p>;
+  }
+
+  return (
+    <>
+      <p className="etiqueta" style={{ marginBottom: 'var(--paso-4)' }}>
+        {historia.historia.relojNarrativo}
+      </p>
+      {historia.enEscena.map((p) => (
+        <div key={p.id} className="ficha">
+          <button
+            className="ficha__nombre"
+            onClick={() => {
+              void api.personaje(historiaId, p.id).then(alAbrirFicha);
+            }}
+          >
+            {p.nombre}
+          </button>
+          <p className="ficha__linea">{p.resena}</p>
+          {p.situacionActual ? <p className="ficha__linea">{p.situacionActual}</p> : null}
+          {p.motivo ? <p className="ficha__motivo">{p.motivo}</p> : null}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function Hilos({ historia }: { historia: HistoriaCompleta }) {
+  if (historia.hilos.length === 0) {
+    return <p className="vacio">Todavía no se cuece nada. Dale tiempo.</p>;
+  }
+
+  return (
+    <>
+      {historia.hilos.map((h) => (
+        <div key={h.id} className="ficha">
+          <p className="ficha__nombre" style={{ cursor: 'default' }}>
+            {h.titulo}
+            <Urgencia nivel={h.urgencia} />
+          </p>
+          <p className="ficha__linea">{h.descripcion}</p>
+          <p className="ficha__motivo">{h.siguientePaso}</p>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** La urgencia de un hilo, en cinco muescas. Sube sola si se le ignora. */
+function Urgencia({ nivel }: { nivel: number }) {
+  const encendidas = Math.round(nivel / 2);
+  return (
+    <span className="urgencia" title={`Urgencia ${nivel} de 10`}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <span key={i} data-encendida={i < encendidas ? 'si' : 'no'} />
+      ))}
+    </span>
+  );
+}
+
+function Memoria({ historiaId, alRecargar }: { historiaId: string; alRecargar: () => void }) {
+  const [hechos, setHechos] = useState<Hecho[] | null>(null);
+  const [filtro, setFiltro] = useState('');
+
+  const cargar = () => api.memoria(historiaId).then((r) => setHechos(r.hechos));
+
+  useEffect(() => {
+    void cargar();
+  }, [historiaId]);
+
+  if (!hechos) return <p className="vacio">Buscando…</p>;
+  if (hechos.length === 0) {
+    return (
+      <p className="vacio">
+        Todavía no hay memoria. Se va llenando sola a medida que pasan cosas.
+      </p>
+    );
+  }
+
+  const visibles = filtro
+    ? hechos.filter((h) => h.texto.toLowerCase().includes(filtro.toLowerCase()))
+    : hechos;
+
+  return (
+    <>
+      <input
+        value={filtro}
+        placeholder="Buscar en la memoria"
+        onChange={(e) => setFiltro(e.target.value)}
+        style={{ marginBottom: 'var(--paso-4)' }}
+      />
+      <p className="etiqueta" style={{ marginBottom: 'var(--paso-3)' }}>
+        {visibles.length} de {hechos.length} · el ancla fija un hecho para siempre
+      </p>
+
+      {visibles.map((h) => (
+        <div key={h.id} className="hecho" data-anclado={h.anclado ? 'si' : 'no'}>
+          <button
+            className="hecho__ancla"
+            title={h.anclado ? 'Soltar: podrá caerse con el tiempo' : 'Anclar: no se perderá nunca'}
+            aria-label={h.anclado ? 'Soltar este hecho' : 'Anclar este hecho'}
+            onClick={async () => {
+              await api.anclar(h.id, !h.anclado);
+              await cargar();
+            }}
+          >
+            {h.anclado ? '◆' : '◇'}
+          </button>
+          <span className="hecho__texto">{h.texto}</span>
+          <button
+            className="hecho__ancla"
+            title="Borrar este hecho"
+            aria-label="Borrar este hecho"
+            onClick={async () => {
+              await api.borrarHecho(h.id);
+              await cargar();
+              alRecargar();
+            }}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Quién era, qué lo marcó, en quién se ha convertido. */
+function Ficha({ ficha, alCerrar }: { ficha: FichaPersonaje; alCerrar: () => void }) {
+  const { personaje, arco } = ficha;
+  const movidos = personaje.rasgos.filter(
+    (r) => r.actual !== r.base || r.estado === 'grieta',
+  );
+
+  return (
+    <div className="panel__cuerpo">
+      <button onClick={alCerrar} style={{ marginBottom: 'var(--paso-4)' }}>
+        ← volver
+      </button>
+
+      <h3 className="ficha__nombre" style={{ fontSize: '1rem', cursor: 'default' }}>
+        {personaje.nombre}
+      </h3>
+      <p className="ficha__linea">{personaje.resena}</p>
+
+      {personaje.situacion === 'dormido' ? (
+        <p className="ficha__motivo">
+          Todavía no ha entrado en escena. Existe en el mundo, y el Director lo tiene presente.
+        </p>
+      ) : null}
+
+      {movidos.length > 0 ? (
+        <>
+          <p className="etiqueta" style={{ margin: 'var(--paso-6) 0 var(--paso-2)' }}>
+            En quién se ha convertido
+          </p>
+          {movidos.map((r) => (
+            <p key={r.nombre} className="ficha__linea">
+              Su <strong>{r.nombre}</strong>{' '}
+              {r.estado === 'grieta'
+                ? 'vacila: algo se lo movió y aún no ha cuajado'
+                : r.actual < r.base
+                  ? 'ha bajado, y se le nota'
+                  : 'ha subido, y se le nota'}
+              {r.nota ? `. ${r.nota}` : ''}
+            </p>
+          ))}
+        </>
+      ) : null}
+
+      <p className="etiqueta" style={{ margin: 'var(--paso-6) 0 var(--paso-2)' }}>
+        Lo que le ha pasado
+      </p>
+      {arco.length === 0 ? (
+        <p className="vacio">Nada lo ha marcado todavía.</p>
+      ) : (
+        arco.map((s, i) => (
+          <div key={i} className="ficha">
+            <p className="ficha__linea">{s.suceso}</p>
+            <p className="ficha__motivo">
+              {s.consolidado
+                ? `Consolidó el cambio en su ${s.rasgo}.`
+                : `Le abrió una grieta en su ${s.rasgo}: duda, pero aún no ha cambiado.`}
+            </p>
+          </div>
+        ))
+      )}
+
+      {personaje.expediente ? (
+        <>
+          <p className="etiqueta" style={{ margin: 'var(--paso-6) 0 var(--paso-2)' }}>
+            Quién era
+          </p>
+          <p className="ficha__linea" style={{ whiteSpace: 'pre-wrap' }}>
+            {personaje.expediente}
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}

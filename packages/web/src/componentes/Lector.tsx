@@ -1,0 +1,273 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { HistoriaCompleta } from '@umbral/shared';
+import { api, jugarTurno } from '../lib/api.js';
+import { Pasaje, type AccionesPasaje } from './Pasaje.js';
+import { PanelEscena } from './PanelEscena.js';
+
+export function Lector({
+  historiaId,
+  alSalir,
+  alternarTema,
+}: {
+  historiaId: string;
+  alSalir: () => void;
+  alternarTema: () => void;
+}) {
+  const [historia, setHistoria] = useState<HistoriaCompleta | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [ocupado, setOcupado] = useState(false);
+  const [fase, setFase] = useState<'director' | 'narrador' | null>(null);
+  const [accionEnCurso, setAccionEnCurso] = useState('');
+  const [prosaParcial, setProsaParcial] = useState('');
+
+  const [panelAbierto, setPanelAbierto] = useState(true);
+  const [hojaAbierta, setHojaAbierta] = useState(false);
+
+  const finRef = useRef<HTMLDivElement>(null);
+
+  const recargar = useCallback(async () => {
+    try {
+      setHistoria(await api.historia(historiaId));
+    } catch {
+      setError('No se pudo abrir la historia.');
+    }
+  }, [historiaId]);
+
+  useEffect(() => {
+    void recargar();
+  }, [recargar]);
+
+  // Seguir el texto mientras se escribe, sin pelearse con quien esté releyendo
+  // más arriba.
+  useEffect(() => {
+    if (!ocupado) return;
+    finRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [prosaParcial, ocupado]);
+
+  async function consumir(ruta: string, cuerpo: unknown, accion: string) {
+    setOcupado(true);
+    setError(null);
+    setAccionEnCurso(accion);
+    setProsaParcial('');
+
+    try {
+      for await (const evento of jugarTurno(ruta, cuerpo)) {
+        if (evento.tipo === 'pensando') setFase(evento.fase);
+        if (evento.tipo === 'fragmento') setProsaParcial((p) => p + evento.texto);
+        if (evento.tipo === 'error') setError(evento.mensaje);
+        if (evento.tipo === 'fin') {
+          // El servidor sigue con el post-proceso; aquí ya se puede leer.
+          await recargar();
+        }
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo generar el pasaje.');
+    } finally {
+      setOcupado(false);
+      setFase(null);
+      setAccionEnCurso('');
+      setProsaParcial('');
+    }
+  }
+
+  const acciones: AccionesPasaje = {
+    rebobinar: async (turnoId) => {
+      setOcupado(true);
+      try {
+        await api.rebobinar(turnoId);
+        await recargar();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'No se pudo rebobinar.');
+      } finally {
+        setOcupado(false);
+      }
+    },
+    regenerar: (turnoId, nota) =>
+      consumir(
+        `/api/turnos/${turnoId}/regenerar`,
+        nota ? { nota } : {},
+        historia?.rama.find((t) => t.id === turnoId)?.entradaJugador ?? '',
+      ),
+    activar: async (turnoId) => {
+      setOcupado(true);
+      try {
+        await api.activar(turnoId);
+        await recargar();
+      } finally {
+        setOcupado(false);
+      }
+    },
+  };
+
+  if (!historia) {
+    return (
+      <>
+        <header className="cabecera">
+          <button onClick={alSalir}>← Biblioteca</button>
+        </header>
+        <div className="centrado">
+          <p className="etiqueta">{error ?? 'Abriendo la historia…'}</p>
+        </div>
+      </>
+    );
+  }
+
+  const ultimoId = historia.rama[historia.rama.length - 1]?.id;
+
+  return (
+    <>
+      <header className="cabecera">
+        <button onClick={alSalir} aria-label="Volver a la biblioteca">
+          ←
+        </button>
+        <h1 className="cabecera__titulo">{historia.historia.titulo}</h1>
+        <div className="cabecera__acciones">
+          <button onClick={alternarTema}>día / noche</button>
+          <button
+            className="oculto-movil"
+            onClick={() => setPanelAbierto((v) => !v)}
+            aria-expanded={panelAbierto}
+          >
+            {panelAbierto ? 'ocultar panel' : 'panel'}
+          </button>
+        </div>
+      </header>
+
+      <div className="lector" data-panel={panelAbierto ? 'abierto' : 'cerrado'}>
+        <main className="novela">
+          <div className="novela__columna">
+            {historia.rama.map((turno) => (
+              <Pasaje
+                key={turno.id}
+                turno={turno}
+                esActual={turno.id === ultimoId && !ocupado}
+                variantes={historia.variantes[turno.id]}
+                acciones={acciones}
+                ocupado={ocupado}
+              />
+            ))}
+
+            {ocupado ? (
+              <article className="pasaje generando" data-actual="si">
+                {accionEnCurso ? <p className="pasaje__accion">{accionEnCurso}</p> : null}
+                {prosaParcial ? (
+                  <div className="pasaje__prosa">
+                    {prosaParcial.split(/\n{2,}/).map((p, i) => (
+                      <p key={i}>{p}</p>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="generando__nota">
+                    {fase === 'director' ? 'repartiendo la escena…' : 'escribiendo…'}
+                  </p>
+                )}
+              </article>
+            ) : null}
+
+            {error ? <p className="error">{error}</p> : null}
+
+            <Componer
+              ocupado={ocupado}
+              alEnviar={(texto) =>
+                consumir(`/api/historias/${historiaId}/turnos`, { entradaJugador: texto }, texto)
+              }
+            />
+
+            <div ref={finRef} />
+          </div>
+        </main>
+
+        {panelAbierto ? (
+          <aside className="panel oculto-movil">
+            <PanelEscena
+              historia={historia}
+              historiaId={historiaId}
+              alRecargar={() => void recargar()}
+            />
+          </aside>
+        ) : null}
+      </div>
+
+      <nav className="barra-movil solo-movil">
+        <button onClick={() => setHojaAbierta(true)}>
+          escena ({historia.enEscena.length})
+        </button>
+        <button onClick={() => setHojaAbierta(true)}>hilos ({historia.hilos.length})</button>
+        <button onClick={() => setHojaAbierta(true)}>memoria</button>
+      </nav>
+
+      {hojaAbierta ? (
+        <>
+          <button
+            className="velo solo-movil"
+            aria-label="Cerrar el panel"
+            onClick={() => setHojaAbierta(false)}
+          />
+          <div className="hoja solo-movil" role="dialog" aria-label="Panel de escena">
+            <div className="panel__pestanas">
+              <span className="panel__pestana etiqueta" style={{ flex: 1 }}>
+                panel
+              </span>
+              <button className="panel__pestana" onClick={() => setHojaAbierta(false)}>
+                cerrar
+              </button>
+            </div>
+            <div className="hoja__contenido">
+              <PanelEscena
+                historia={historia}
+                historiaId={historiaId}
+                alRecargar={() => void recargar()}
+              />
+            </div>
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Componer({
+  ocupado,
+  alEnviar,
+}: {
+  ocupado: boolean;
+  alEnviar: (texto: string) => void;
+}) {
+  const [texto, setTexto] = useState('');
+
+  const enviar = () => {
+    const limpio = texto.trim();
+    if (!limpio || ocupado) return;
+    alEnviar(limpio);
+    setTexto('');
+  };
+
+  return (
+    <div className="componer">
+      <div className="componer__caja">
+        <textarea
+          rows={3}
+          value={texto}
+          disabled={ocupado}
+          placeholder="¿Qué haces?"
+          aria-label="Qué haces"
+          onChange={(e) => setTexto(e.target.value)}
+          onKeyDown={(e) => {
+            // Intro envía; Mayúsculas+Intro hace un salto de línea.
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              enviar();
+            }
+          }}
+        />
+        <div className="componer__fila">
+          <span className="componer__pista">Intro envía · Mayús+Intro salta de línea</span>
+          <button className="boton-solido" disabled={ocupado || !texto.trim()} onClick={enviar}>
+            {ocupado ? 'Escribiendo…' : 'Continuar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

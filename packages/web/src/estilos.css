@@ -1,0 +1,848 @@
+/* ===========================================================================
+   Umbral — el lector
+
+   Dos tipografías que son el mundo: Literata para la prosa (la novela) y
+   Courier Prime para toda la maquinaria (el expediente). En el tren, el señor
+   Pell reparte avisos mecanografiados y Orso lleva un registro: esa tensión
+   entre la historia y el papeleo está en los tipos.
+
+   La paleta es luz de bombilla sobre madera barnizada de noche. El latón son
+   los herrajes del vagón, y es el único acento.
+   =========================================================================== */
+
+:root {
+  /* Noche en el vagón: el modo por defecto, porque aquí se lee de noche. */
+  --fondo: #16181c;
+  --fondo-alto: #1d2026;
+  --fondo-hundido: #101215;
+  --tinta: #ddd8cc;
+  --tinta-media: #9d998e;
+  --tinta-tenue: #6d6a62;
+  --laton: #b89552;
+  --laton-apagado: #7c6538;
+  --verde: #46604f;
+  --linea: #2b2f36;
+  /* El raíl tiene que insinuarse sin gritar: un punto por encima de las
+     divisiones normales, o desaparece y deja de ser la firma de la página. */
+  --rail-color: #3c424b;
+  --alarma: #c2705a;
+
+  --serif: 'Literata', Georgia, 'Times New Roman', serif;
+  --mono: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+
+  --medida: 34rem; /* ~66 caracteres: la anchura cómoda de lectura */
+  --rail: 1px;
+
+  --paso-1: 0.25rem;
+  --paso-2: 0.5rem;
+  --paso-3: 0.75rem;
+  --paso-4: 1rem;
+  --paso-6: 1.5rem;
+  --paso-8: 2rem;
+  --paso-12: 3rem;
+  --paso-16: 4rem;
+
+  color-scheme: dark;
+}
+
+:root[data-tema='claro'] {
+  /* Luz de día por una ventana sucia. Papel, pero no el crema de catálogo. */
+  --fondo: #e6e5dd;
+  --fondo-alto: #eeede6;
+  --fondo-hundido: #dbdad1;
+  --tinta: #1f2124;
+  --tinta-media: #55564f;
+  --tinta-tenue: #83847b;
+  --laton: #8a6a24;
+  --laton-apagado: #b09a67;
+  --verde: #46604f;
+  --linea: #c9c8bd;
+  --rail-color: #b3b2a5;
+  --alarma: #a2412a;
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
+}
+
+:focus-visible {
+  outline: 2px solid var(--laton);
+  outline-offset: 2px;
+  border-radius: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* --- Maquinaria: todo lo que no es la novela -------------------------- */
+
+.mono,
+button,
+input,
+textarea,
+select,
+.etiqueta {
+  font-family: var(--mono);
+}
+
+.etiqueta {
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tinta-tenue);
+}
+
+button {
+  font-size: 0.8125rem;
+  color: var(--tinta-media);
+  background: none;
+  border: 1px solid transparent;
+  padding: var(--paso-1) var(--paso-2);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+button:hover:not(:disabled) {
+  color: var(--laton);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.boton-marco {
+  border-color: var(--linea);
+}
+
+.boton-marco:hover:not(:disabled) {
+  border-color: var(--laton-apagado);
+}
+
+.boton-solido {
+  background: var(--laton);
+  color: var(--fondo);
+  border-color: var(--laton);
+  font-weight: 700;
+  padding: var(--paso-2) var(--paso-4);
+}
+
+.boton-solido:hover:not(:disabled) {
+  background: var(--tinta);
+  border-color: var(--tinta);
+  color: var(--fondo);
+}
+
+input,
+textarea {
+  width: 100%;
+  background: var(--fondo-hundido);
+  color: var(--tinta);
+  border: 1px solid var(--linea);
+  padding: var(--paso-3);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  resize: none;
+}
+
+input:focus,
+textarea:focus {
+  border-color: var(--laton-apagado);
+  outline: none;
+}
+
+textarea::placeholder,
+input::placeholder {
+  color: var(--tinta-tenue);
+}
+
+/* --- Armazón ---------------------------------------------------------- */
+
+.app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.cabecera {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--paso-4);
+  padding: var(--paso-3) var(--paso-4);
+  padding-top: max(var(--paso-3), env(safe-area-inset-top));
+  background: color-mix(in srgb, var(--fondo) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--linea);
+}
+
+.cabecera__titulo {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tinta-media);
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cabecera__acciones {
+  display: flex;
+  align-items: center;
+  gap: var(--paso-1);
+  flex-shrink: 0;
+}
+
+.aviso {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--fondo);
+  background: var(--laton);
+  padding: var(--paso-2) var(--paso-4);
+  text-align: center;
+}
+
+/* --- La firma: el raíl ------------------------------------------------ */
+
+.lector {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 0;
+}
+
+@media (min-width: 1000px) {
+  .lector {
+    grid-template-columns: 1fr minmax(0, 20rem);
+  }
+  .lector[data-panel='cerrado'] {
+    grid-template-columns: 1fr 0;
+  }
+}
+
+.novela {
+  min-width: 0;
+  padding: var(--paso-8) var(--paso-4) var(--paso-8);
+  display: flex;
+  justify-content: center;
+}
+
+.novela__columna {
+  width: 100%;
+  max-width: var(--medida);
+  position: relative;
+  /* Sitio para el raíl y sus muescas. */
+  padding-left: var(--paso-6);
+}
+
+/* La vía del tren, el lomo del libro y el progreso, todo en una línea. */
+.novela__columna::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.6rem;
+  bottom: 6rem;
+  width: var(--rail);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--rail-color) 2rem,
+    var(--rail-color) calc(100% - 2rem),
+    transparent
+  );
+}
+
+.pasaje {
+  position: relative;
+  margin-bottom: var(--paso-12);
+}
+
+/* La muesca de latón: una por turno. */
+.pasaje::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--paso-6) * -1 - 2px);
+  top: 0.85rem;
+  width: 5px;
+  height: 5px;
+  background: var(--linea);
+  transform: rotate(45deg);
+  transition: background 0.3s;
+}
+
+.pasaje[data-actual='si']::before {
+  background: var(--laton);
+}
+
+.pasaje__accion {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--tinta-media);
+  margin: 0 0 var(--paso-4);
+  padding-left: var(--paso-3);
+  border-left: 2px solid var(--laton-apagado);
+}
+
+.pasaje__prosa {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.pasaje__prosa p {
+  margin: 0 0 var(--paso-4);
+}
+
+.pasaje__prosa p:last-child {
+  margin-bottom: 0;
+}
+
+.pasaje__prosa em {
+  color: var(--tinta-media);
+  font-size: 0.875em;
+}
+
+.pasaje__pie {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--paso-1) var(--paso-3);
+  margin-top: var(--paso-3);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+/* Que cada acción quepa en una línea: partidas en dos se leen fatal. */
+.pasaje__pie > button {
+  white-space: nowrap;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.pasaje:hover .pasaje__pie,
+.pasaje:focus-within .pasaje__pie,
+.pasaje[data-actual='si'] .pasaje__pie {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .pasaje__pie {
+    opacity: 1;
+  }
+}
+
+.variantes {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--tinta-tenue);
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--paso-1);
+}
+
+/* El punto de latón que baja por el raíl mientras se escribe. */
+.generando {
+  position: relative;
+  padding-left: 0;
+  min-height: 2rem;
+}
+
+.generando::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--paso-6) * -1 - 2px);
+  top: 0.85rem;
+  width: 5px;
+  height: 5px;
+  background: var(--laton);
+  transform: rotate(45deg);
+  animation: bajar 1.6s ease-in-out infinite;
+}
+
+@keyframes bajar {
+  0% {
+    transform: rotate(45deg) translateY(0);
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(45deg) translateY(1.4rem);
+    opacity: 0.2;
+  }
+}
+
+.generando__nota {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tinta-tenue);
+}
+
+/* --- Componer --------------------------------------------------------- */
+
+/*
+ * La caja de escritura va en el flujo, no pegada abajo.
+ *
+ * Flotarla sobre el texto parecía cómodo y era justo lo contrario: tapaba las
+ * últimas líneas del pasaje, que son las que acabas de leer. Al final de la
+ * columna está donde tiene que estar — terminas de leer y ya la tienes
+ * delante—, y el desplazamiento automático te deja en ella tras cada turno.
+ */
+.componer {
+  padding: var(--paso-8) 0 var(--paso-12);
+}
+
+.componer__caja {
+  display: flex;
+  flex-direction: column;
+  gap: var(--paso-2);
+}
+
+.componer__fila {
+  display: flex;
+  align-items: center;
+  gap: var(--paso-3);
+  flex-wrap: wrap;
+}
+
+.componer__pista {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  color: var(--tinta-tenue);
+  margin-right: auto;
+  order: 2;
+}
+
+.componer__fila .boton-solido {
+  order: 1;
+}
+
+@media (min-width: 640px) {
+  .componer__pista {
+    order: 0;
+  }
+  .componer__fila .boton-solido {
+    order: 1;
+  }
+}
+
+/* --- Panel de escena -------------------------------------------------- */
+
+.panel {
+  border-left: 1px solid var(--linea);
+  background: var(--fondo-hundido);
+  overflow-y: auto;
+  max-height: 100dvh;
+  position: sticky;
+  top: 0;
+}
+
+.panel__pestanas {
+  display: flex;
+  border-bottom: 1px solid var(--linea);
+  position: sticky;
+  top: 0;
+  background: var(--fondo-hundido);
+  z-index: 2;
+}
+
+.panel__pestana {
+  flex: 1;
+  padding: var(--paso-3) var(--paso-2);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.panel__pestana[aria-selected='true'] {
+  color: var(--laton);
+  border-bottom-color: var(--laton);
+}
+
+.panel__cuerpo {
+  padding: var(--paso-4);
+}
+
+.ficha {
+  padding-bottom: var(--paso-4);
+  margin-bottom: var(--paso-4);
+  border-bottom: 1px solid var(--linea);
+}
+
+.ficha:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.ficha__nombre {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--tinta);
+  margin: 0 0 var(--paso-1);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ficha__nombre:hover {
+  color: var(--laton);
+}
+
+.ficha__linea {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--tinta-media);
+  margin: 0 0 var(--paso-1);
+}
+
+.ficha__motivo {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--tinta-tenue);
+  margin: var(--paso-2) 0 0;
+  padding-left: var(--paso-2);
+  border-left: 1px solid var(--laton-apagado);
+}
+
+.urgencia {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+  margin-left: var(--paso-2);
+}
+
+.urgencia span {
+  width: 3px;
+  height: 9px;
+  background: var(--linea);
+}
+
+.urgencia span[data-encendida='si'] {
+  background: var(--laton);
+}
+
+.hecho {
+  display: flex;
+  gap: var(--paso-2);
+  align-items: flex-start;
+  padding: var(--paso-2) 0;
+  border-bottom: 1px solid var(--linea);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.hecho:last-child {
+  border-bottom: none;
+}
+
+.hecho__texto {
+  flex: 1;
+  min-width: 0;
+  color: var(--tinta-media);
+}
+
+.hecho[data-anclado='si'] .hecho__texto {
+  color: var(--tinta);
+}
+
+.hecho__ancla {
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.hecho[data-anclado='si'] .hecho__ancla {
+  color: var(--laton);
+}
+
+/* --- El aviso del Director: un papel mecanografiado ------------------- */
+
+.porque {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  background: var(--fondo-alto);
+  border: 1px solid var(--linea);
+  border-left: 3px solid var(--laton-apagado);
+  padding: var(--paso-4);
+  margin-top: var(--paso-4);
+  color: var(--tinta-media);
+}
+
+.porque h4 {
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tinta-tenue);
+  margin: 0 0 var(--paso-2);
+  font-weight: 400;
+}
+
+.porque dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--paso-1) var(--paso-3);
+}
+
+.porque dt {
+  color: var(--tinta-tenue);
+  white-space: nowrap;
+}
+
+.porque dd {
+  margin: 0;
+  color: var(--tinta-media);
+}
+
+.porque__descarte {
+  color: var(--alarma);
+}
+
+/* --- Biblioteca ------------------------------------------------------- */
+
+.biblioteca {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: var(--paso-8) var(--paso-4) var(--paso-16);
+  width: 100%;
+}
+
+.biblioteca__seccion {
+  margin-bottom: var(--paso-12);
+}
+
+.biblioteca__titulo {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--tinta-tenue);
+  margin: 0 0 var(--paso-4);
+  padding-bottom: var(--paso-2);
+  border-bottom: 1px solid var(--linea);
+}
+
+.tarjeta {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--linea);
+  padding: var(--paso-4);
+  margin-bottom: var(--paso-3);
+  cursor: pointer;
+  transition: border-color 0.15s;
+  font-family: var(--serif);
+  font-size: 1rem;
+  color: var(--tinta);
+}
+
+.tarjeta:hover {
+  border-color: var(--laton-apagado);
+  color: var(--tinta);
+}
+
+.tarjeta__nombre {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  line-height: 1.3;
+  margin: 0 0 var(--paso-2);
+  color: var(--tinta);
+}
+
+.tarjeta__premisa {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--tinta-media);
+  margin: 0 0 var(--paso-3);
+}
+
+.tarjeta__datos {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tinta-tenue);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--paso-4);
+}
+
+/* --- Formularios y diálogos ------------------------------------------ */
+
+.centrado {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--paso-4);
+}
+
+.tarjeta-form {
+  width: 100%;
+  max-width: 26rem;
+  border: 1px solid var(--linea);
+  background: var(--fondo-alto);
+  padding: var(--paso-8);
+}
+
+.tarjeta-form h1 {
+  font-family: var(--serif);
+  font-size: 1.75rem;
+  font-weight: 500;
+  margin: 0 0 var(--paso-2);
+  letter-spacing: -0.01em;
+}
+
+.tarjeta-form p {
+  font-size: 0.9375rem;
+  color: var(--tinta-media);
+  margin: 0 0 var(--paso-6);
+  line-height: 1.6;
+}
+
+.campo {
+  margin-bottom: var(--paso-4);
+}
+
+.campo label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tinta-tenue);
+  margin-bottom: var(--paso-2);
+}
+
+.error {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--alarma);
+  margin: var(--paso-3) 0 0;
+}
+
+.vacio {
+  font-size: 0.9375rem;
+  color: var(--tinta-tenue);
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* --- Hoja inferior para el móvil ------------------------------------- */
+
+.hoja {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 40;
+  max-height: 72dvh;
+  background: var(--fondo-hundido);
+  border-top: 1px solid var(--laton-apagado);
+  display: flex;
+  flex-direction: column;
+  animation: subir 0.22s ease-out;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@keyframes subir {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: rgba(0, 0, 0, 0.5);
+  border: none;
+  cursor: pointer;
+}
+
+.hoja__contenido {
+  overflow-y: auto;
+  padding: var(--paso-4);
+}
+
+.barra-movil {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  border-top: 1px solid var(--linea);
+  background: var(--fondo);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.barra-movil button {
+  flex: 1;
+  padding: var(--paso-3);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 1000px) {
+  .barra-movil {
+    display: none;
+  }
+}
+
+.oculto-movil {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .oculto-movil {
+    display: block;
+  }
+  .solo-movil {
+    display: none !important;
+  }
+}

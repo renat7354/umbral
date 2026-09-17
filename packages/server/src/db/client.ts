@@ -7,6 +7,8 @@
  * de haber elegido PGlite en vez de SQLite.
  */
 
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { vector } from '@electric-sql/pglite-pgvector';
 import pg from 'pg';
@@ -116,6 +118,12 @@ export async function crearDb(config: ConfigBd): Promise<Db> {
     }
     const pool = new pg.Pool({ connectionString: config.url });
     return envolverPg(pool);
+  }
+
+  if (config.ruta) {
+    // PGlite no crea el directorio padre, solo el suyo: sin esto, un arranque
+    // limpio falla con ENOENT.
+    await mkdir(dirname(config.ruta), { recursive: true });
   }
 
   const cliente = config.ruta
