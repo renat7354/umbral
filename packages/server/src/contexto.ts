@@ -5,6 +5,7 @@ import { crearEmbeddings, type ProveedorEmbeddings } from './embeddings/index.js
 import { ConReintentos, ProveedorAnthropic, ProveedorSimulado } from './llm/index.js';
 import type { ProveedorModelo } from './llm/provider.js';
 import { jsonDeDemostracion, textoDeDemostracion } from './llm/demo.js';
+import { confiarEnCertificadosDelSistema } from './util/certificados.js';
 
 export interface Contexto {
   config: Config;
@@ -15,6 +16,11 @@ export interface Contexto {
 
 export async function crearContexto(configParcial?: Partial<Config>): Promise<Contexto> {
   const config = { ...cargarConfig(), ...configParcial };
+
+  // Antes de crear el proveedor, porque si no la primera llamada a la API
+  // fallaría con un error de certificado en cualquier máquina con antivirus
+  // que inspeccione HTTPS o detrás de un proxy corporativo.
+  confiarEnCertificadosDelSistema();
 
   const db = await crearDb({
     tipo: config.tipoBd,

@@ -46,6 +46,22 @@ sin imprimir nunca la clave:
 npm run probar --workspace @umbral/server
 ```
 
+### Si sale «Connection error» o un error de certificado
+
+Casi siempre es un antivirus con escaneo de HTTPS (Avast, Kaspersky, ESET,
+Bitdefender) o un proxy corporativo: interceptan el tráfico y lo refirman con
+su propio certificado raíz, que está en el almacén de Windows pero no en la
+lista que trae Node.
+
+Umbral lo resuelve solo —al arrancar añade los certificados del sistema a los
+suyos—, así que lo primero es **abrir una terminal nueva**: una ventana que
+lleve horas abierta no ve los cambios de entorno ni el código nuevo. Si aun así
+falla:
+
+```powershell
+$env:NODE_OPTIONS="--use-system-ca"; npm run dev
+```
+
 ### Búsqueda semántica (opcional)
 
 La memoria se recupera por cuatro caminos a la vez y solo uno necesita
