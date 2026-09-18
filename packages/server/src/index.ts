@@ -4,6 +4,7 @@ import { crearContexto } from './contexto.js';
 import { registrarRutas } from './rutas.js';
 import { avisoDeProveedor, type Config } from './config.js';
 import { cargarMundosDeDisco } from './worlds/loader.js';
+import { BaseDeDatosOcupada } from './db/cerrojo.js';
 
 export async function crearServidor(configParcial?: Partial<Config>) {
   const ctx = await crearContexto(configParcial);
@@ -43,6 +44,11 @@ async function arrancar() {
 // Solo arranca si se ejecuta directamente, no al importarlo desde las pruebas.
 if (process.argv[1]?.includes('index.ts') || process.argv[1]?.includes('index.js')) {
   arrancar().catch((error) => {
+    // Este caso tiene explicación y solución: no hace falta una traza.
+    if (error instanceof BaseDeDatosOcupada) {
+      console.error(`\n  ${error.message}\n`);
+      process.exit(1);
+    }
     console.error('No se pudo arrancar:', error);
     process.exit(1);
   });

@@ -8,6 +8,13 @@ build/
 # Base de datos local de desarrollo (PGlite)
 datos/
 packages/server/datos/
+packages/server/datos-copia-*/
+*.cerrojo
+rescate.json
+
+# Registros de arranque
+dev.log
+dev.err.log
 
 # Artefactos de prueba
 coverage/

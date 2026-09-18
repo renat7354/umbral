@@ -163,10 +163,25 @@ npm run build --workspace @umbral/web   # compilar el lector
 En desarrollo se usa **PGlite**: un Postgres de verdad corriendo dentro del
 proceso, sin instalar nada. Los datos quedan en `packages/server/datos/`.
 
-**Un solo proceso a la vez.** PGlite bloquea su directorio de datos, así que un
-script que intente abrir esa misma carpeta mientras el servidor corre se queda
-colgado sin decir por qué. Para hurgar en los datos, para el servidor primero, o
-usa una base en memoria como hacen las pruebas.
+**Un solo Umbral a la vez.** PGlite no se protege solo: dos procesos sobre el
+mismo directorio de datos lo corrompen de forma irrecuperable, sin avisar hasta
+el arranque siguiente. Por eso el servidor toma un cerrojo al abrir la base, y
+un segundo arranque se niega con un mensaje claro en vez de destruir la partida.
+
+Si ves **«Ya hay otro Umbral usando esta base de datos»**, tienes un `npm run
+dev` olvidado en otra terminal. Ciérralo y vuelve a intentarlo.
+
+Para hurgar en los datos con un script, para el servidor primero o usa una base
+en memoria como hacen las pruebas.
+
+### Si la base no abre
+
+```bash
+npm run rescatar --workspace @umbral/server -- ./datos/umbral rescate.json
+```
+
+Intenta abrirla y, si lo consigue, vuelca las historias a JSON. Antes de nada,
+**copia el directorio**: cualquier intento de reparación puede empeorarlo.
 
 Para producción, el mismo SQL corre en un Postgres gestionado:
 

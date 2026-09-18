@@ -12,6 +12,7 @@ import { dirname } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { vector } from '@electric-sql/pglite-pgvector';
 import pg from 'pg';
+import { tomarCerrojo, type Cerrojo } from './cerrojo.js';
 
 export interface Db {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
@@ -120,17 +121,34 @@ export async function crearDb(config: ConfigBd): Promise<Db> {
     return envolverPg(pool);
   }
 
+  let cerrojo: Cerrojo | null = null;
+
   if (config.ruta) {
     // PGlite no crea el directorio padre, solo el suyo: sin esto, un arranque
     // limpio falla con ENOENT.
     await mkdir(dirname(config.ruta), { recursive: true });
+
+    // Antes de abrir nada: dos procesos sobre el mismo directorio corrompen la
+    // base de datos sin previo aviso.
+    cerrojo = tomarCerrojo(config.ruta);
   }
 
   const cliente = config.ruta
     ? new PGlite(config.ruta, { extensions: { vector } })
     : new PGlite({ extensions: { vector } });
   await cliente.waitReady;
-  return envolverPglite(cliente as unknown as PGliteCompatible);
+
+  const db = envolverPglite(cliente as unknown as PGliteCompatible);
+  if (!cerrojo) return db;
+
+  const soltar = cerrojo.soltar;
+  return {
+    ...db,
+    async cerrar() {
+      await db.cerrar();
+      soltar();
+    },
+  };
 }
 
 /** Base de datos efímera en memoria, para pruebas. */
