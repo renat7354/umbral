@@ -4,7 +4,7 @@
  * Vive aparte de las rutas para que las rutas sean HTTP y nada más.
  */
 
-import type { FichaPersonaje, HistoriaCompleta, PersonajeEnEscena } from '@umbral/shared';
+import { JUGADOR, type FichaPersonaje, type HistoriaCompleta, type PersonajeEnEscena } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
@@ -100,9 +100,30 @@ export async function montarFichaPersonaje(
 
   const estado = estados.find((e) => e.personajeId === personajeId);
 
+  // Lo que el jugador ha presenciado de esta persona. Es lo único que puede
+  // enseñarse: el expediente contiene secretos que el personaje aún no ha
+  // contado, y mostrarlos reventaría los misterios del mundo.
+  const { rows: sabidos } = await db.query<{ texto: string; anclado: boolean }>(
+    `SELECT h.texto, h.anclado
+       FROM hecho h
+      WHERE h.historia_id = $1
+        AND h.superado_por IS NULL
+        AND EXISTS (
+          SELECT 1 FROM jsonb_array_elements_text(h.entidades) e WHERE e.value = $2
+        )
+        AND EXISTS (
+          SELECT 1 FROM hecho_testigo t
+           WHERE t.hecho_id = h.id AND t.personaje_id = $3
+        )
+      ORDER BY h.anclado DESC, h.creado_en DESC
+      LIMIT 40`,
+    [historiaId, personajeId, JUGADOR],
+  );
+
   return {
     personaje,
     rasgos: personaje.rasgos,
+    loQueSabes: sabidos,
     arco: sucesos.map((s) => ({
       turnoIndice: indicePorTurno.get(s.turnoId) ?? 0,
       suceso: s.suceso,

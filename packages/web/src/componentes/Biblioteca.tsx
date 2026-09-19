@@ -153,7 +153,7 @@ function Empezar({
               value={nombre}
               autoFocus
               onChange={(e) => setNombre(e.target.value)}
-              placeholder="Ingrid Sala"
+              placeholder={mundo.ejemploJugador.nombre}
             />
           </div>
 
@@ -164,7 +164,7 @@ function Empezar({
               rows={4}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
-              placeholder="Llevas un abrigo que no es tuyo y un billete sin destino. No recuerdas haber subido, y eso todavía no te asusta."
+              placeholder={mundo.ejemploJugador.descripcion}
             />
           </div>
 

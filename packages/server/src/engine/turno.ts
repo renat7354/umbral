@@ -55,6 +55,11 @@ export async function* jugarTurno(
 ): AsyncGenerator<EventoMotor, void, void> {
   const { db, proveedor, historiaId } = opciones;
 
+  // Cronómetro por fase. La latencia hasta la primera palabra es lo que decide
+  // si el turno se siente vivo o colgado, y sin medirla solo se puede suponer.
+  const cronometro = { inicio: Date.now(), precarga: 0, director: 0, narrador: 0 };
+  const marcar = () => Date.now() - cronometro.inicio;
+
   yield { tipo: 'pensando', fase: 'director' };
 
   const { entrada, turnoPadre, candidatos } = await montarEntradaDirector(db, {
@@ -69,7 +74,10 @@ export async function* jugarTurno(
       ? { id: opciones.padreForzado, indice: (turnoPadre?.indice ?? 0) }
       : turnoPadre;
 
+  cronometro.precarga = marcar();
+
   const { decision, uso: usoDirector, descartes } = await dirigir(proveedor, entrada);
+  cronometro.director = marcar();
   yield { tipo: 'decision', decision, descartes };
 
   yield { tipo: 'pensando', fase: 'narrador' };
@@ -79,14 +87,25 @@ export async function* jugarTurno(
   let prosa = '';
   let usoNarrador: Uso = { entrada: 0, salida: 0, cacheados: 0 };
 
+  let primeraPalabra = 0;
+
   for await (const fragmento of narrar(proveedor, contexto)) {
     if (fragmento.tipo === 'texto' && fragmento.texto) {
+      if (!primeraPalabra) primeraPalabra = marcar();
       prosa += fragmento.texto;
       yield { tipo: 'fragmento', texto: fragmento.texto };
     } else if (fragmento.tipo === 'fin' && fragmento.uso) {
       usoNarrador = fragmento.uso;
     }
   }
+  cronometro.narrador = marcar();
+
+  const seg = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+  console.log(
+    `  turno ${indiceDelTurno(padre)}: precarga ${seg(cronometro.precarga)} · ` +
+      `director ${seg(cronometro.director - cronometro.precarga)} · ` +
+      `primera palabra ${seg(primeraPalabra)} · total ${seg(cronometro.narrador)}`,
+  );
 
   const indice = (padre?.indice ?? -1) + 1;
   const turno: Turno = {
@@ -161,6 +180,9 @@ export async function abrirHistoria(
   await fijarTurnoActual(db, historiaId, turno.id);
   return turno;
 }
+
+const indiceDelTurno = (padre: { indice: number } | null | undefined) =>
+  (padre?.indice ?? -1) + 1;
 
 function sumarCoste(director: Uso, narrador: Uso): CosteTurno {
   return {

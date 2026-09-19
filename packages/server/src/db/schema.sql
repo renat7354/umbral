@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS mundo (
   tono              text NOT NULL,
   estilo_visual     jsonb NOT NULL DEFAULT '{}'::jsonb,
   escena_inicial    text NOT NULL,
+  ejemplo_jugador   jsonb NOT NULL DEFAULT '{"nombre":"","descripcion":""}'::jsonb,
   elenco_inicial    jsonb NOT NULL DEFAULT '[]'::jsonb,
   lugar_inicial     text NOT NULL DEFAULT '',
   reglas_narrativas jsonb NOT NULL DEFAULT '[]'::jsonb
@@ -180,3 +181,25 @@ CREATE TABLE IF NOT EXISTS efecto_turno (
 );
 
 CREATE INDEX IF NOT EXISTS idx_efecto_turno ON efecto_turno(turno_id);
+
+-- ---------------------------------------------------------------------------
+-- Cambios posteriores
+--
+-- Todo lo de arriba es CREATE TABLE IF NOT EXISTS, que sobre una base ya
+-- creada no hace absolutamente nada. Una columna añadida más tarde al bloque
+-- de arriba llega a las instalaciones nuevas y NO a las que ya existen, y el
+-- fallo aparece más tarde y en otro sitio: un INSERT que se queja de una
+-- columna que en el fichero está a la vista.
+--
+-- Por eso cada columna añadida después del esquema inicial se repite aquí como
+-- ALTER idempotente. Se aplican en cada arranque y no cuesta nada.
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS
+  elenco_inicial jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS
+  lugar_inicial text NOT NULL DEFAULT '';
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS
+  ejemplo_jugador jsonb NOT NULL DEFAULT '{"nombre":"","descripcion":""}'::jsonb;
+
+ALTER TABLE efecto_turno ADD COLUMN IF NOT EXISTS valor_nuevo jsonb;

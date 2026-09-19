@@ -8,7 +8,13 @@
     "paleta": "Ocres, verde botella, latón deslustrado, negro de ventana. Un solo punto de color cálido por escena."
   },
   "escenaInicial": "Despiertas con el traqueteo metido en la nuca, como si llevara años ahí.\n\nEl vagón huele a lana húmeda y a aceite caliente. Hay tres filas de asientos por delante de ti y todas están vacías; las de atrás no las ves sin girarte. Por la ventana pasa una oscuridad que no parece campo, ni túnel, ni nada: pasa, simplemente, a una velocidad que no se puede medir.\n\nNo recuerdas haber subido. Lo sabes de esa manera tranquila en que se saben las cosas al despertar, sin alarma todavía. En el bolsillo tienes un billete doblado en cuatro. La tinta está corrida y no pone ningún destino.\n\nAl fondo del vagón, una puerta se abre. Alguien viene por el pasillo con paso de quien lleva años haciendo el mismo recorrido.",
-  "elencoInicial": ["orso"],
+  "ejemploJugador": {
+    "nombre": "Ingrid Sala",
+    "descripcion": "Llevas un abrigo que no es tuyo y un billete sin destino. No recuerdas haber subido, y eso todavía no te asusta."
+  },
+  "elencoInicial": [
+    "orso"
+  ],
   "lugarInicial": "Vagón 3",
   "reglasNarrativas": [
     "El tren nunca se detiene del todo. Una vez cada noche reduce la marcha durante unos minutos; a eso lo llaman la hora lenta.",
@@ -22,7 +28,11 @@
       "id": "hora-lenta",
       "titulo": "La hora lenta",
       "descripcion": "Cada noche el tren reduce la marcha durante unos minutos. Hanne está convencida de que su hermano se bajó en una de ellas y de que se puede repetir. Ha empezado a buscar quién la acompañe.",
-      "participantes": ["hanne", "nuno", "mira"],
+      "participantes": [
+        "hanne",
+        "nuno",
+        "mira"
+      ],
       "estado": "abierto",
       "siguientePaso": "Hanne tantea a alguien nuevo para la próxima hora lenta.",
       "urgencia": 4
@@ -31,7 +41,11 @@
       "id": "vagon-sellado",
       "titulo": "El vagón once",
       "descripcion": "El vagón once está sellado desde antes de que nadie recuerde. Nuño y los suyos llevan semanas intentando abrirlo sin que Orso se entere. Vasi es el único que sabe cómo pasar por fuera.",
-      "participantes": ["nuno", "vasi", "orso"],
+      "participantes": [
+        "nuno",
+        "vasi",
+        "orso"
+      ],
       "estado": "abierto",
       "siguientePaso": "Nuño intenta convencer a Vasi de que cruce por el exterior.",
       "urgencia": 3
@@ -40,7 +54,11 @@
       "id": "billete-de-mira",
       "titulo": "El billete que no consta",
       "descripcion": "Mira subió hace tres semanas, lo que ya es raro de por sí. Lo verdaderamente raro es que Orso no la encuentra en el registro, y Orso nunca se equivoca con el registro. Él lo sabe y no se lo ha dicho a nadie.",
-      "participantes": ["mira", "orso", "pell"],
+      "participantes": [
+        "mira",
+        "orso",
+        "pell"
+      ],
       "estado": "abierto",
       "siguientePaso": "Orso decide si denuncia la irregularidad al señor Pell o la tapa.",
       "urgencia": 5

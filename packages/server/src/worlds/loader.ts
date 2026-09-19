@@ -56,6 +56,9 @@ const MundoEsquema = z.object({
   tono: z.string().min(1),
   estiloVisual: z.object({ descripcion: z.string(), paleta: z.string() }),
   escenaInicial: z.string().min(1),
+  ejemploJugador: z
+    .object({ nombre: z.string().min(1), descripcion: z.string().min(1) })
+    .default({ nombre: '', descripcion: '' }),
   elencoInicial: z.array(z.string()).default([]),
   lugarInicial: z.string().default(''),
   reglasNarrativas: z.array(z.string()).default([]),

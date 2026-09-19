@@ -9,6 +9,7 @@ interface FilaMundo {
   tono: string;
   estilo_visual: EstiloVisual;
   escena_inicial: string;
+  ejemplo_jugador: { nombre: string; descripcion: string };
   elenco_inicial: string[];
   lugar_inicial: string;
   reglas_narrativas: string[];
@@ -23,6 +24,7 @@ function aMundo(fila: FilaMundo): Mundo {
     tono: fila.tono,
     estiloVisual: fila.estilo_visual,
     escenaInicial: fila.escena_inicial,
+    ejemploJugador: fila.ejemplo_jugador ?? { nombre: '', descripcion: '' },
     elencoInicial: fila.elenco_inicial ?? [],
     lugarInicial: fila.lugar_inicial ?? '',
     reglasNarrativas: fila.reglas_narrativas,
@@ -32,8 +34,8 @@ function aMundo(fila: FilaMundo): Mundo {
 export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
   await db.query(
     `INSERT INTO mundo (id, nombre, premisa, biblia, tono, estilo_visual,
-                        escena_inicial, elenco_inicial, lugar_inicial, reglas_narrativas)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                        escena_inicial, ejemplo_jugador, elenco_inicial, lugar_inicial, reglas_narrativas)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        premisa = EXCLUDED.premisa,
@@ -41,6 +43,7 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
        tono = EXCLUDED.tono,
        estilo_visual = EXCLUDED.estilo_visual,
        escena_inicial = EXCLUDED.escena_inicial,
+       ejemplo_jugador = EXCLUDED.ejemplo_jugador,
        elenco_inicial = EXCLUDED.elenco_inicial,
        lugar_inicial = EXCLUDED.lugar_inicial,
        reglas_narrativas = EXCLUDED.reglas_narrativas`,
@@ -52,6 +55,7 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
       mundo.tono,
       JSON.stringify(mundo.estiloVisual),
       mundo.escenaInicial,
+      JSON.stringify(mundo.ejemploJugador),
       JSON.stringify(mundo.elencoInicial),
       mundo.lugarInicial,
       JSON.stringify(mundo.reglasNarrativas),
@@ -81,6 +85,7 @@ export async function listarMundos(db: Db): Promise<MundoResumen[]> {
     premisa: fila.premisa,
     tono: fila.tono,
     estiloVisual: fila.estilo_visual,
+    ejemploJugador: fila.ejemplo_jugador ?? { nombre: '', descripcion: '' },
     totalPersonajes: Number(fila.total_personajes),
     historiasAbiertas: Number(fila.historias_abiertas),
   }));

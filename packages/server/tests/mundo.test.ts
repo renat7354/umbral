@@ -143,6 +143,14 @@ describe('revisor de mundos', () => {
       expect(hilos.some((h) => h.estado === 'abierto')).toBe(true);
     });
 
+    // El formulario de creacion usa este ejemplo. Sin el, sugiere el
+    // personaje de OTRO mundo, que fue exactamente el primer fallo que
+    // aparecio al jugar como usuario nuevo.
+    it('trae un ejemplo de protagonista para el formulario', () => {
+      expect(mundo.ejemploJugador.nombre.length).toBeGreaterThan(2);
+      expect(mundo.ejemploJugador.descripcion.length).toBeGreaterThan(40);
+    });
+
     it('tiene biblia, reglas y escena de apertura', () => {
       expect(mundo.biblia.length).toBeGreaterThan(500);
       expect(mundo.reglasNarrativas.length).toBeGreaterThan(0);

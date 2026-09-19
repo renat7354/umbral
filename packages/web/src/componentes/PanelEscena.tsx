@@ -247,16 +247,27 @@ function Ficha({ ficha, alCerrar }: { ficha: FichaPersonaje; alCerrar: () => voi
         ))
       )}
 
-      {personaje.expediente ? (
-        <>
-          <p className="etiqueta" style={{ margin: 'var(--paso-6) 0 var(--paso-2)' }}>
-            Quién era
+      {/*
+        El expediente NO se muestra nunca. Contiene lo que el personaje calla
+        —quién vio qué, qué esconde— y enseñarlo aquí revienta los misterios
+        del mundo en el primer turno. Es material para el Narrador.
+        Lo que sí puedes ver es lo que has presenciado tú.
+      */}
+      <p className="etiqueta" style={{ margin: 'var(--paso-6) 0 var(--paso-2)' }}>
+        Lo que sabes
+      </p>
+      {ficha.loQueSabes.length === 0 ? (
+        <p className="vacio">
+          Nada todavía. Lo que veas y oigas de esta persona aparecerá aquí.
+        </p>
+      ) : (
+        ficha.loQueSabes.map((h, i) => (
+          <p key={i} className="ficha__linea">
+            {h.anclado ? '◆ ' : ''}
+            {h.texto}
           </p>
-          <p className="ficha__linea" style={{ whiteSpace: 'pre-wrap' }}>
-            {personaje.expediente}
-          </p>
-        </>
-      ) : null}
+        ))
+      )}
     </div>
   );
 }

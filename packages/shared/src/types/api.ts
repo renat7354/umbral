@@ -12,6 +12,7 @@ export interface MundoResumen {
   premisa: string;
   tono: string;
   estiloVisual: EstiloVisual;
+  ejemploJugador: { nombre: string; descripcion: string };
   totalPersonajes: number;
   historiasAbiertas: number;
 }
@@ -58,10 +59,19 @@ export interface HistoriaCompleta {
   variantes: Record<string, { total: number; posicion: number }>;
 }
 
-/** Ficha de personaje con su arco: quién era, qué lo marcó, quién es. */
+/**
+ * Ficha de personaje con su arco: quién era, qué lo marcó, quién es.
+ *
+ * Ojo con lo que se manda aquí: el expediente completo contiene los secretos
+ * que el personaje NO ha contado todavía, y enseñárselos al jugador revienta
+ * los misterios del mundo en el primer turno. Solo viaja lo que el jugador
+ * podría saber.
+ */
 export interface FichaPersonaje {
   personaje: Personaje;
   rasgos: Rasgo[];
+  /** Hechos que el jugador presenció sobre esta persona. */
+  loQueSabes: { texto: string; anclado: boolean }[];
   arco: {
     turnoIndice: number;
     suceso: string;

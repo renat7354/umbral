@@ -30,9 +30,14 @@ export default defineConfig({
       CLAVE_ACCESO: 'prueba',
     },
     include: ['packages/*/tests/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
-    // PGlite arranca un Postgres real por suite: damos margen en la primera carga.
-    testTimeout: 30_000,
-    hookTimeout: 30_000,
+    /*
+     * PGlite arranca un Postgres real (en WASM) por cada base de prueba, y eso
+     * cuesta segundos. Con 30s la suite pasaba en una máquina ociosa y fallaba
+     * con el servidor de desarrollo corriendo al lado — una suite que depende
+     * de lo ocupada que esté la máquina no sirve para nada.
+     */
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     pool: 'forks',
   },
 });

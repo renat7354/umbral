@@ -29,8 +29,35 @@ Esto no es un resumen. Es memoria: unidades pequeñas, concretas y duraderas.
 - **Autosuficiente.** Debe entenderse solo, sin el pasaje delante. Nada de
   "ella se lo dijo": escribe quién y qué.
 
-Extrae entre 0 y 6 hechos. **Cero es una respuesta correcta** si el pasaje fue
-puro tránsito. Más de seis casi siempre significa que estás extrayendo ruido.
+# Qué NO es un hecho
+
+Esto es lo que más se falla, así que léelo dos veces. **No extraigas reacciones
+de escena.** Quién miró a quién, quién se puso nervioso, quién se giró, qué se
+le cayó a alguien: eso ya está en el pasaje, que se conserva entero. Repetirlo
+aquí no añade memoria, la diluye.
+
+Ejemplos de lo que hay que descartar:
+
+- ~~"Midoriya se dio cuenta de que estaba mirando y se enderezó de golpe"~~ —
+  gesto de una escena concreta, sin consecuencias.
+- ~~"Uraraka se giró hacia el protagonista pero no supo cómo reaccionar"~~ —
+  ídem.
+- ~~"Aizawa observó fijamente sin parpadear antes de retomar la clase"~~ — ídem.
+
+La prueba, y es implacable: **si dentro de cincuenta turnos nadie podría
+contradecir ese hecho ni actuar en consecuencia, no es un hecho.** Es
+atmósfera, y la atmósfera ya la tienes en el texto.
+
+Sí lo es, en cambio, un rasgo físico permanente de un sitio o un objeto, algo
+que alguien dijo y compromete, lo que alguien descubrió o dejó de ignorar, y
+cualquier cambio que dure más que la escena.
+
+# Cuántos
+
+Extrae entre **0 y 4** hechos. **Cero es la respuesta correcta muy a menudo**:
+la mayoría de los pasajes son tránsito, conversación o atmósfera, y no dejan
+nada que recordar. Extraer cuatro debería ser raro y reservado para escenas en
+las que de verdad pasó algo.
 
 No repitas hechos que ya constaban en la historia establecida que te doy.
 
@@ -70,8 +97,12 @@ la escena.
 
 # Reloj narrativo
 
-Cómo queda el momento tras el pasaje, en palabras: "Tercera noche, antes del
-amanecer". Si no ha pasado tiempo apreciable, devuelve el mismo que te di.
+Cómo queda el momento tras el pasaje. **Cuatro o cinco palabras como mucho**:
+"Tercera noche, antes del amanecer", "Martes por la tarde". Es una etiqueta de
+tiempo, no un resumen de la escena — se muestra como encabezado en un panel
+estrecho y una frase larga ahí no cabe.
+
+Si no ha pasado tiempo apreciable, devuelve exactamente el mismo que te di.
 
 # El hilo
 

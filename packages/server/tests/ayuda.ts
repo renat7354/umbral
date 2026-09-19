@@ -21,6 +21,7 @@ export function mundoDePrueba(): Mundo {
     tono: 'novela adulta, melancólica',
     estiloVisual: { descripcion: 'acuarela desaturada', paleta: 'ocres y grises' },
     escenaInicial: 'Despiertas con el traqueteo bajo la nuca.',
+    ejemploJugador: { nombre: 'Ingrid Sala', descripcion: 'Un pasajero sin billete.' },
     elencoInicial: ['kaede'],
     lugarInicial: 'vagón 3',
     reglasNarrativas: ['El tren nunca se detiene.'],

@@ -45,6 +45,13 @@ export function Lector({
     finRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [prosaParcial, ocupado]);
 
+  function soltarInterfaz() {
+    setOcupado(false);
+    setFase(null);
+    setAccionEnCurso('');
+    setProsaParcial('');
+  }
+
   async function consumir(ruta: string, cuerpo: unknown, accion: string) {
     setOcupado(true);
     setError(null);
@@ -57,17 +64,27 @@ export function Lector({
         if (evento.tipo === 'fragmento') setProsaParcial((p) => p + evento.texto);
         if (evento.tipo === 'error') setError(evento.mensaje);
         if (evento.tipo === 'fin') {
-          // El servidor sigue con el post-proceso; aquí ya se puede leer.
+          /*
+           * El turno ya está guardado y se puede leer, pero el servidor
+           * mantiene el stream abierto mientras corre el post-proceso —lo hace
+           * a propósito, para que extraer la memoria termine aunque el lector
+           * se desconecte—.
+           *
+           * Así que hay que soltar la interfaz AQUÍ y no al cerrarse el
+           * stream. Esperar al cierre dejaba el pasaje duplicado en pantalla
+           * varios segundos (el turno ya recargado, más el bloque en curso) y
+           * la caja de escribir bloqueada, que es justo lo que el post-proceso
+           * asíncrono existía para evitar.
+           */
           await recargar();
+          soltarInterfaz();
         }
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo generar el pasaje.');
     } finally {
-      setOcupado(false);
-      setFase(null);
-      setAccionEnCurso('');
-      setProsaParcial('');
+      // Por si el stream acabó sin 'fin' (un error, o el turno se cortó).
+      soltarInterfaz();
     }
   }
 

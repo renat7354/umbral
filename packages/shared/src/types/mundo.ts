@@ -27,6 +27,14 @@ export interface Mundo {
   estiloVisual: EstiloVisual;
   /** El pasaje con el que arranca toda partida en este mundo. */
   escenaInicial: string;
+  /**
+   * Ejemplo de protagonista para el formulario de creación.
+   *
+   * Tiene que venir del mundo: un ejemplo escrito a mano en la interfaz
+   * sugiere el personaje equivocado en cuanto hay más de un mundo —proponía un
+   * pasajero de tren a quien iba a entrar en un instituto de héroes—.
+   */
+  ejemploJugador: { nombre: string; descripcion: string };
   /** Quién está presente en esa primera escena. Ids de personaje. */
   elencoInicial: string[];
   /** Dónde ocurre la apertura. */
