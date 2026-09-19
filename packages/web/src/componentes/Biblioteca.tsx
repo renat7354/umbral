@@ -13,13 +13,25 @@ export function Biblioteca({
   const [historias, setHistorias] = useState<HistoriaResumen[]>([]);
   const [empezando, setEmpezando] = useState<MundoResumen | null>(null);
   const [cargando, setCargando] = useState(true);
+  const [sinServidor, setSinServidor] = useState(false);
 
+  /*
+   * Hay que distinguir "no hay mundos" de "no hay servidor".
+   *
+   * Sin esta distinción, abrir la aplicación antes de arrancar el servidor
+   * —o durante un reinicio— mostraba "no hay ningún mundo cargado, añade una
+   * carpeta en worlds/", que es un diagnóstico falso y manda a mirar al sitio
+   * equivocado.
+   */
   const recargar = () =>
-    Promise.all([api.mundos(), api.historias()]).then(([m, h]) => {
-      setMundos(m);
-      setHistorias(h);
-      setCargando(false);
-    });
+    Promise.all([api.mundos(), api.historias()])
+      .then(([m, h]) => {
+        setMundos(m);
+        setHistorias(h);
+        setSinServidor(false);
+      })
+      .catch(() => setSinServidor(true))
+      .finally(() => setCargando(false));
 
   useEffect(() => {
     void recargar();
@@ -47,7 +59,29 @@ export function Biblioteca({
       </header>
 
       <div className="biblioteca">
-        <section className="biblioteca__seccion">
+        {sinServidor ? (
+          <section className="biblioteca__seccion">
+            <h2 className="biblioteca__titulo">No hay servidor</h2>
+            <p className="vacio">
+              El lector está en pie pero no encuentra al motor. Arráncalo con{' '}
+              <code>npm run dev</code> y vuelve a cargar esta página.
+            </p>
+            <button
+              className="boton-marco"
+              style={{ marginTop: 'var(--paso-4)' }}
+              onClick={() => {
+                setCargando(true);
+                void recargar();
+              }}
+            >
+              reintentar
+            </button>
+          </section>
+        ) : null}
+
+        {/* Sin servidor no se sabe nada, y afirmar "no has empezado ninguna
+            historia" seria mentir al lado mismo del aviso de que no hay motor. */}
+        <section className="biblioteca__seccion" hidden={sinServidor}>
           <h2 className="biblioteca__titulo">Donde lo dejaste</h2>
           {cargando ? (
             <p className="vacio">Buscando…</p>
@@ -75,9 +109,9 @@ export function Biblioteca({
           )}
         </section>
 
-        <section className="biblioteca__seccion">
+        <section className="biblioteca__seccion" hidden={sinServidor}>
           <h2 className="biblioteca__titulo">Mundos</h2>
-          {mundos.length === 0 && !cargando ? (
+          {mundos.length === 0 && !cargando && !sinServidor ? (
             <p className="vacio">
               No hay ningún mundo cargado. Añade una carpeta en <code>worlds/</code> y reinicia el
               servidor.

@@ -5,7 +5,7 @@
  * que aparezca aquí está en el sitio equivocado.
  */
 
-import { randomUUID } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Contexto } from './contexto.js';
@@ -33,7 +33,30 @@ import { montarFichaPersonaje, montarHistoriaCompleta } from './servicios/histor
 import { hilosInicialesDe, sembrarHilosIniciales } from './worlds/loader.js';
 
 const COOKIE = 'umbral_sesion';
-const sesiones = new Set<string>();
+
+/**
+ * La sesión va firmada, no guardada.
+ *
+ * Antes se guardaban los tokens en memoria, y eso significaba que **cada
+ * reinicio del servidor cerraba la sesión**. En desarrollo el servidor se
+ * reinicia con cada cambio, así que acababas escribiendo la clave cada dos
+ * minutos; y en producción, cada despliegue te echaba.
+ *
+ * Con una firma derivada de la clave de acceso no hace falta estado: el
+ * servidor recalcula y compara. Cambiar la clave invalida todas las sesiones,
+ * que para una aplicación de un solo usuario es exactamente el comportamiento
+ * que se quiere.
+ */
+function firmaDeSesion(claveAcceso: string): string {
+  return createHmac('sha256', claveAcceso).update('umbral-sesion-v1').digest('hex');
+}
+
+function firmaValida(recibida: string, esperada: string): boolean {
+  const a = Buffer.from(recibida);
+  const b = Buffer.from(esperada);
+  // Comparación en tiempo constante; timingSafeEqual exige la misma longitud.
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 function leerCookie(peticion: FastifyRequest): string | null {
   const cabecera = peticion.headers.cookie;
@@ -53,7 +76,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
   app.addHook('preHandler', async (peticion, respuesta) => {
     if (!peticion.url.startsWith('/api/') || publicas.has(peticion.url.split('?')[0]!)) return;
     const token = leerCookie(peticion);
-    if (!token || !sesiones.has(token)) {
+    if (!token || !firmaValida(token, firmaDeSesion(ctx.config.claveAcceso))) {
       return respuesta.code(401).send({ error: 'Necesitas entrar' });
     }
   });
@@ -71,8 +94,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     if (!cuerpo.success || cuerpo.data.clave !== ctx.config.claveAcceso) {
       return respuesta.code(401).send({ error: 'Clave incorrecta' });
     }
-    const token = randomUUID();
-    sesiones.add(token);
+    const token = firmaDeSesion(ctx.config.claveAcceso);
     return respuesta
       .header(
         'set-cookie',
@@ -81,9 +103,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       .send({ ok: true });
   });
 
-  app.post('/api/salir', async (peticion, respuesta) => {
-    const token = leerCookie(peticion);
-    if (token) sesiones.delete(token);
+  app.post('/api/salir', async (_peticion, respuesta) => {
     return respuesta.header('set-cookie', `${COOKIE}=; Path=/; Max-Age=0`).send({ ok: true });
   });
 

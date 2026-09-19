@@ -121,7 +121,11 @@ export async function montarFichaPersonaje(
   );
 
   return {
-    personaje,
+    // El expediente se recorta AQUÍ, no en la interfaz. Quitarlo solo de la
+    // pantalla lo dejaba viajando por la red, a la vista de cualquiera que
+    // abriera las herramientas del navegador y listo para que un cambio
+    // posterior de interfaz lo volviera a pintar sin que nadie se diera cuenta.
+    personaje: { ...personaje, expediente: null },
     rasgos: personaje.rasgos,
     loQueSabes: sabidos,
     arco: sucesos.map((s) => ({

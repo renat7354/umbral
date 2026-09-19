@@ -6,7 +6,7 @@
   "description": "Motor narrativo y API",
   "main": "./src/index.ts",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --watch-path=./src src/index.ts",
     "start": "tsx src/index.ts",
     "mundo:cargar": "tsx src/worlds/cli.ts",
     "probar": "tsx src/probar-api.ts",

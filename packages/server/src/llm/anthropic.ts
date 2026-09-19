@@ -87,9 +87,19 @@ export class ProveedorAnthropic implements ProveedorModelo {
         max_tokens: opciones.maxTokens ?? 8000,
         system: this.construirSistema(opciones.sistema, opciones.bloqueCacheado),
         messages: [{ role: 'user', content: opciones.usuario }],
+        /*
+         * Esfuerzo bajo a propósito.
+         *
+         * Medido: con esfuerzo medio el Director tardaba 24 s, y como su
+         * pasada va ANTES de que el Narrador empiece a escribir, esos 24 s son
+         * pantalla en blanco para el lector. Su trabajo es seleccionar y
+         * repartir sobre información que ya se le da masticada, no razonar en
+         * profundidad, así que es justo donde el esfuerzo alto menos aporta y
+         * más cuesta.
+         */
         output_config: {
           format: zodOutputFormat(opciones.esquema as never),
-          effort: this.opciones.esfuerzoDirector ?? 'medium',
+          effort: this.opciones.esfuerzoDirector ?? 'low',
         },
       });
 

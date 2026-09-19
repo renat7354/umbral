@@ -311,6 +311,34 @@ describe('ficha de personaje', () => {
     expect(ficha.arco).toEqual([]);
   });
 
+  // El expediente contiene los secretos que el personaje aun no ha contado.
+  // Enseñarlos reventaria los misterios del mundo en el primer turno, asi que
+  // no pueden ni salir del servidor: quitarlos solo de la pantalla los dejaba
+  // viajando por la red.
+  it('NUNCA envía el expediente al cliente', async () => {
+    const id = await crearHistoriaDePrueba();
+    const r = await app.inject({
+      method: 'GET',
+      url: `/api/historias/${id}/personajes/orso`,
+      headers: auth(),
+    });
+    const ficha = r.json() as { personaje: { expediente: string | null } };
+    expect(ficha.personaje.expediente).toBeNull();
+    // Y el secreto concreto no aparece por ningun lado del cuerpo.
+    expect(r.payload).not.toContain('registro');
+  });
+
+  it('en su lugar manda lo que el jugador ha presenciado', async () => {
+    const id = await crearHistoriaDePrueba();
+    const r = await app.inject({
+      method: 'GET',
+      url: `/api/historias/${id}/personajes/orso`,
+      headers: auth(),
+    });
+    const ficha = r.json() as { loQueSabes: unknown[] };
+    expect(Array.isArray(ficha.loQueSabes)).toBe(true);
+  });
+
   it('un personaje dormido también tiene ficha, con su reseña', async () => {
     const id = await crearHistoriaDePrueba();
     const r = await app.inject({
@@ -321,5 +349,64 @@ describe('ficha de personaje', () => {
     const ficha = r.json() as { personaje: { expediente: string | null; resena: string } };
     expect(ficha.personaje.expediente).toBeNull();
     expect(ficha.personaje.resena.length).toBeGreaterThan(20);
+  });
+});
+
+describe('la sesión sobrevive a un reinicio del servidor', () => {
+  // Las sesiones vivían en memoria, así que cada reinicio cerraba la sesión y
+  // en desarrollo —donde el servidor se reinicia con cada cambio— acababas
+  // metiendo la clave cada dos minutos.
+  it('una cookie emitida por otro proceso sigue valiendo', async () => {
+    const otro = await crearServidor({
+      rutaPglite: '',
+      claveAcceso: 'prueba',
+      proveedorModelo: 'simulado',
+      anthropicApiKey: '',
+    });
+    await otro.app.ready();
+
+    const entrada = await otro.app.inject({
+      method: 'POST',
+      url: '/api/entrar',
+      payload: { clave: 'prueba' },
+    });
+    const cookieAjena = entrada.headers['set-cookie'] as string;
+
+    // Esa cookie, en el servidor original, tiene que valer igual.
+    const r = await app.inject({
+      method: 'GET',
+      url: '/api/mundos',
+      headers: { cookie: cookieAjena },
+    });
+    expect(r.statusCode).toBe(200);
+
+    await otro.app.close();
+    await otro.ctx.db.cerrar();
+  });
+
+  it('una cookie firmada con otra clave no vale', async () => {
+    const otro = await crearServidor({
+      rutaPglite: '',
+      claveAcceso: 'otra-clave-distinta',
+      proveedorModelo: 'simulado',
+      anthropicApiKey: '',
+    });
+    await otro.app.ready();
+
+    const entrada = await otro.app.inject({
+      method: 'POST',
+      url: '/api/entrar',
+      payload: { clave: 'otra-clave-distinta' },
+    });
+
+    const r = await app.inject({
+      method: 'GET',
+      url: '/api/mundos',
+      headers: { cookie: entrada.headers['set-cookie'] as string },
+    });
+    expect(r.statusCode).toBe(401);
+
+    await otro.app.close();
+    await otro.ctx.db.cerrar();
   });
 });
