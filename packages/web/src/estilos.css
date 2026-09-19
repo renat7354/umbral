@@ -372,7 +372,21 @@ input::placeholder {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: var(--paso-1);
+  gap: var(--paso-2);
+  white-space: nowrap;
+}
+
+/* Las flechas de hojeo: el único sitio donde hace falta un blanco cómodo de
+   pulsar con el pulgar, así que se les da área táctil sin agrandar el texto. */
+.variantes button {
+  font-size: 1rem;
+  line-height: 1;
+  padding: var(--paso-1) var(--paso-2);
+  color: var(--tinta-media);
+}
+
+.variantes button:hover:not(:disabled) {
+  color: var(--laton);
 }
 
 /* El punto de latón que baja por el raíl mientras se escribe. */

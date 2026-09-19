@@ -58,6 +58,7 @@ export async function montarHistoriaCompleta(
       variantes[turno.id] = {
         total: hermanas.length,
         posicion: hermanas.findIndex((h) => h.id === turno.id),
+        ids: hermanas.map((h) => h.id),
       };
     }
   }

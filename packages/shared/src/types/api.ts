@@ -55,8 +55,13 @@ export interface HistoriaCompleta {
   rama: Turno[];
   enEscena: PersonajeEnEscena[];
   hilos: Hilo[];
-  /** Cuántas variantes hermanas tiene cada turno, para el hojeo. */
-  variantes: Record<string, { total: number; posicion: number }>;
+  /**
+   * Las variantes hermanas de cada turno, para poder hojearlas.
+   *
+   * Hacen falta los identificadores, no solo el recuento: con un "2 de 2" el
+   * lector sabe que existe otra versión y no tiene forma de ir a ella.
+   */
+  variantes: Record<string, { total: number; posicion: number; ids: string[] }>;
 }
 
 /**

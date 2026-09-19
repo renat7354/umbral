@@ -256,7 +256,17 @@ describe('rebobinar por la API', () => {
     expect(completa.rama[1]?.id).not.toBe(original);
     expect(completa.rama[1]?.notaDelJugador).toBe('Menos descripción, más incomodidad.');
     // La variante descartada sigue ahí, y la interfaz puede ofrecer hojearla.
-    expect(completa.variantes[completa.rama[1]!.id]?.total).toBe(2);
+    const info = completa.variantes[completa.rama[1]!.id];
+    expect(info?.total).toBe(2);
+
+    // Hacen falta los IDENTIFICADORES, no solo el recuento: con un "2 de 2" el
+    // lector sabe que existe otra version y no tiene forma de ir a ella. Fue
+    // exactamente el fallo: el hojeo estaba construido en el servidor y la
+    // interfaz nunca lo exponia.
+    expect(info?.ids).toHaveLength(2);
+    expect(info?.ids).toContain(original);
+    expect(info?.ids).toContain(completa.rama[1]!.id);
+    expect(info?.ids[info.posicion]).toBe(completa.rama[1]!.id);
   });
 });
 

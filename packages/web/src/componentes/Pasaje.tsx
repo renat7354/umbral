@@ -36,7 +36,7 @@ export function Pasaje({
 }: {
   turno: Turno;
   esActual: boolean;
-  variantes?: { total: number; posicion: number } | undefined;
+  variantes?: { total: number; posicion: number; ids: string[] } | undefined;
   acciones: AccionesPasaje;
   ocupado: boolean;
 }) {
@@ -79,9 +79,23 @@ export function Pasaje({
 
           {variantes && variantes.total > 1 ? (
             <span className="variantes">
+              <button
+                aria-label="Variante anterior"
+                disabled={ocupado || variantes.posicion === 0}
+                onClick={() => acciones.activar(variantes.ids[variantes.posicion - 1]!)}
+              >
+                ‹
+              </button>
               <span>
                 variante {variantes.posicion + 1} de {variantes.total}
               </span>
+              <button
+                aria-label="Variante siguiente"
+                disabled={ocupado || variantes.posicion === variantes.total - 1}
+                onClick={() => acciones.activar(variantes.ids[variantes.posicion + 1]!)}
+              >
+                ›
+              </button>
             </span>
           ) : null}
         </div>

@@ -38,6 +38,37 @@ export function Lector({
     void recargar();
   }, [recargar]);
 
+  /*
+   * Volver a mirar al recuperar el foco.
+   *
+   * La partida vive en el servidor, así que puede avanzar sin este lector
+   * delante: si recargas a mitad de un turno, el servidor lo termina igual y
+   * lo guarda —pero la página cargó antes de ese guardado y se quedaba
+   * enseñando la versión vieja, como si el turno se hubiera perdido.
+   *
+   * Y lo mismo sostiene la promesa de empezar en el ordenador y seguir en el
+   * móvil: al desbloquear el teléfono, lo primero es preguntar qué ha pasado.
+   */
+  useEffect(() => {
+    // Nunca durante un turno en curso: recargar pisaría lo que se está
+    // escribiendo en pantalla.
+    const alVolver = () => {
+      if (!enVuelo.current) void recargar();
+    };
+    // El cambio de visibilidad avisa tanto al ocultarse como al mostrarse;
+    // solo interesa lo segundo. Un `focus`, en cambio, ya implica que la
+    // ventana está delante, así que no necesita más comprobación.
+    const alCambiarVisibilidad = () => {
+      if (document.visibilityState === 'visible') alVolver();
+    };
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
+    window.addEventListener('focus', alVolver);
+    return () => {
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+      window.removeEventListener('focus', alVolver);
+    };
+  }, [recargar]);
+
   // Seguir el texto mientras se escribe, sin pelearse con quien esté releyendo
   // más arriba.
   useEffect(() => {
@@ -45,7 +76,21 @@ export function Lector({
     finRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [prosaParcial, ocupado]);
 
+  /**
+   * Guarda contra el doble envío.
+   *
+   * `ocupado` es estado de React y NO se actualiza en el mismo instante en que
+   * se pulsa: entre el clic y el re-render que desactiva el botón caben más
+   * clics. Medido con un triple clic impaciente: tres turnos generados, tres
+   * llamadas cobradas y tres variantes hermanas ensuciando el árbol.
+   *
+   * Un ref sí cambia de forma síncrona, así que la comprobación es fiable.
+   * `ocupado` se queda solo para lo visual.
+   */
+  const enVuelo = useRef(false);
+
   function soltarInterfaz() {
+    enVuelo.current = false;
     setOcupado(false);
     setFase(null);
     setAccionEnCurso('');
@@ -53,6 +98,8 @@ export function Lector({
   }
 
   async function consumir(ruta: string, cuerpo: unknown, accion: string) {
+    if (enVuelo.current) return;
+    enVuelo.current = true;
     setOcupado(true);
     setError(null);
     setAccionEnCurso(accion);
@@ -90,6 +137,8 @@ export function Lector({
 
   const acciones: AccionesPasaje = {
     rebobinar: async (turnoId) => {
+      if (enVuelo.current) return;
+      enVuelo.current = true;
       setOcupado(true);
       try {
         await api.rebobinar(turnoId);
@@ -97,6 +146,7 @@ export function Lector({
       } catch (e) {
         setError(e instanceof Error ? e.message : 'No se pudo rebobinar.');
       } finally {
+        enVuelo.current = false;
         setOcupado(false);
       }
     },
@@ -107,11 +157,16 @@ export function Lector({
         historia?.rama.find((t) => t.id === turnoId)?.entradaJugador ?? '',
       ),
     activar: async (turnoId) => {
+      if (enVuelo.current) return;
+      enVuelo.current = true;
       setOcupado(true);
       try {
         await api.activar(turnoId);
         await recargar();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'No se pudo cambiar de variante.');
       } finally {
+        enVuelo.current = false;
         setOcupado(false);
       }
     },
