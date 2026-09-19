@@ -9,6 +9,7 @@ import {
   obtenerExpedientes,
 } from '../src/db/repos/personaje.js';
 import { listarMundos, obtenerMundo } from '../src/db/repos/mundo.js';
+import { listarHistorias } from '../src/db/repos/historia.js';
 import { guardarTurno, hermanos, hojaDesde, ramaHasta } from '../src/db/repos/turno.js';
 import {
   guardarHecho,
@@ -237,5 +238,41 @@ describe('personajes de otro mundo', () => {
     await guardarPersonaje(db, { ...personajeDePrueba('ajeno', 'Ajeno'), mundoId: 'otro' });
     const delTren = await listarPersonajes(db, MUNDO_ID);
     expect(delTren.map((p) => p.id)).not.toContain('ajeno');
+  });
+});
+
+describe('el recuento de pasajes de la biblioteca', () => {
+  // Contar los turnos del arbol incluia las variantes descartadas: tras
+  // rebobinar, la tarjeta prometia siete pasajes donde solo se pueden leer
+  // tres.
+  it('cuenta la rama activa, no las variantes descartadas', async () => {
+    const turno = async (id: string, padreId: string | null, indice: number) => {
+      await guardarTurno(db, {
+        id,
+        historiaId: HISTORIA_ID,
+        padreId,
+        indice,
+        entradaJugador: '',
+        prosa: `prosa ${id}`,
+        decisionDirector: null,
+        notaDelJugador: null,
+        coste: null,
+        creadoEn: new Date().toISOString(),
+      });
+    };
+
+    await turno('t1', TURNO_RAIZ, 1);
+    await turno('variante-a', 't1', 2);
+    await turno('variante-b', 't1', 2);
+    await turno('variante-c', 't1', 2);
+
+    // Cuatro turnos en el árbol además de la raíz, pero la rama activa
+    // termina en una de las variantes: son tres pasajes legibles.
+    await db.query(`UPDATE historia SET turno_actual_id = 'variante-b' WHERE id = $1`, [
+      HISTORIA_ID,
+    ]);
+
+    const [resumen] = await listarHistorias(db);
+    expect(resumen?.totalTurnos).toBe(3);
   });
 });

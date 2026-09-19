@@ -66,7 +66,10 @@ export async function listarHistorias(db: Db): Promise<HistoriaResumen[]> {
   >(
     `SELECT h.*,
             m.nombre AS mundo_nombre,
-            (SELECT count(*) FROM turno t WHERE t.historia_id = h.id) AS total_turnos,
+            -- La longitud de la rama ACTIVA, no del árbol entero: contar los
+            -- turnos incluiría las variantes descartadas, y tras rebobinar la
+            -- tarjeta prometía siete pasajes donde solo se pueden leer tres.
+            (SELECT t.indice + 1 FROM turno t WHERE t.id = h.turno_actual_id) AS total_turnos,
             (SELECT t.prosa FROM turno t WHERE t.id = h.turno_actual_id) AS ultimo_fragmento
        FROM historia h
        JOIN mundo m ON m.id = h.mundo_id
