@@ -16,6 +16,8 @@
     "orso"
   ],
   "lugarInicial": "Vagón 3",
+  "propositoInicial": "Que descubras que el tren no para y que nadie a bordo lo trata como una emergencia.",
+  "condicionSalidaInicial": "Cuando salgas del vagón 3, o cuando alguien te explique por qué no puedes bajarte.",
   "reglasNarrativas": [
     "El tren nunca se detiene del todo. Una vez cada noche reduce la marcha durante unos minutos; a eso lo llaman la hora lenta.",
     "Lo que se ve por las ventanas no es de fiar y cambia según quién mire.",

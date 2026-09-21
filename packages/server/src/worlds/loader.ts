@@ -77,6 +77,8 @@ const MundoEsquema = z.object({
     .default({ nombre: '', descripcion: '' }),
   elencoInicial: z.array(z.string()).default([]),
   lugarInicial: z.string().default(''),
+  propositoInicial: z.string().default(''),
+  condicionSalidaInicial: z.string().default(''),
   reglasNarrativas: z.array(z.string()).default([]),
   calendario: CalendarioEsquema.default({
     inicio: '2026-04-07T08:20',

@@ -112,6 +112,11 @@ que leer se vuelva lento.
   nota para el Narrador.
 - Al cortar declaras a dónde saltas y qué escena abres: título, lugar,
   propósito y qué la cerrará. Un corte siempre aterriza en algún sitio.
+- **Una escena ocurre en UN sitio.** El lugar es un nombre corto y concreto
+  —"Aula 1-A", "Vestuarios"—, nunca dos separados por una barra: se pinta como
+  cabecera de capítulo, y si el jugador se mueve de sitio es que empieza otra
+  escena.
+- El título es corto, de tres o cuatro palabras. Es un título de capítulo.
 
 Destinos de salto: 'mas_tarde', 'esa_tarde' y 'esa_noche' son del mismo día.
 'dia_siguiente', 'dias_despues' y 'semana_despues' cruzan a otro día — y esos

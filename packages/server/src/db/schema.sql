@@ -231,6 +231,12 @@ ALTER TABLE efecto_turno ADD COLUMN IF NOT EXISTS valor_nuevo jsonb;
 -- las filas anteriores: el repositorio les da el calendario por defecto.
 ALTER TABLE mundo ADD COLUMN IF NOT EXISTS calendario jsonb;
 
+-- Para qué sirve la escena de apertura. Sin esto los primeros turnos de toda
+-- partida corrían sin propósito, porque el Director solo se lo pone a las
+-- escenas que abre él y la primera no la abre.
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS proposito_inicial text NOT NULL DEFAULT '';
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS condicion_salida_inicial text NOT NULL DEFAULT '';
+
 -- El reloj diegético: un entero, los minutos desde que empezó la partida.
 ALTER TABLE historia ADD COLUMN IF NOT EXISTS reloj_minuto bigint NOT NULL DEFAULT 0;
 ALTER TABLE historia ADD COLUMN IF NOT EXISTS clima text NOT NULL DEFAULT '';

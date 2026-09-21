@@ -13,6 +13,8 @@ interface FilaMundo {
   ejemplo_jugador: { nombre: string; descripcion: string };
   elenco_inicial: string[];
   lugar_inicial: string;
+  proposito_inicial: string;
+  condicion_salida_inicial: string;
   reglas_narrativas: string[];
   calendario: Calendario | null;
 }
@@ -29,6 +31,8 @@ function aMundo(fila: FilaMundo): Mundo {
     ejemploJugador: fila.ejemplo_jugador ?? { nombre: '', descripcion: '' },
     elencoInicial: fila.elenco_inicial ?? [],
     lugarInicial: fila.lugar_inicial ?? '',
+    propositoInicial: fila.proposito_inicial ?? '',
+    condicionSalidaInicial: fila.condicion_salida_inicial ?? '',
     reglasNarrativas: fila.reglas_narrativas,
     // Las filas anteriores a esta columna vienen a null: se les da el
     // calendario por defecto en vez de dejar que reviente el formateo.
@@ -40,8 +44,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
   await db.query(
     `INSERT INTO mundo (id, nombre, premisa, biblia, tono, estilo_visual,
                         escena_inicial, ejemplo_jugador, elenco_inicial, lugar_inicial, reglas_narrativas,
-                        calendario)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                        calendario, proposito_inicial, condicion_salida_inicial)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        premisa = EXCLUDED.premisa,
@@ -53,7 +57,9 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
        elenco_inicial = EXCLUDED.elenco_inicial,
        lugar_inicial = EXCLUDED.lugar_inicial,
        reglas_narrativas = EXCLUDED.reglas_narrativas,
-       calendario = EXCLUDED.calendario`,
+       calendario = EXCLUDED.calendario,
+       proposito_inicial = EXCLUDED.proposito_inicial,
+       condicion_salida_inicial = EXCLUDED.condicion_salida_inicial`,
     [
       mundo.id,
       mundo.nombre,
@@ -67,6 +73,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
       mundo.lugarInicial,
       JSON.stringify(mundo.reglasNarrativas),
       JSON.stringify(mundo.calendario),
+      mundo.propositoInicial,
+      mundo.condicionSalidaInicial,
     ],
   );
 }

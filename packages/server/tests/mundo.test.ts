@@ -207,4 +207,21 @@ describe('el calendario del mundo', () => {
       expect(mundo.calendario.inicio, nombre).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     }
   });
+
+  it('todos los mundos declaran para qué sirve su escena de apertura', () => {
+    // El Director solo pone propósito a las escenas que abre él, y la primera
+    // no la abre: sin esto, los primeros turnos corren sin objetivo.
+    for (const [nombre, { mundo }] of mundos) {
+      expect(mundo.propositoInicial.length, nombre).toBeGreaterThan(20);
+      expect(mundo.condicionSalidaInicial.length, nombre).toBeGreaterThan(20);
+    }
+  });
+
+  it('el lugar inicial de cada mundo es un sitio, no dos', () => {
+    // Una escena ocurre en un sitio: el lugar se pinta como cabecera de
+    // capítulo y "A / B" queda feo y además miente.
+    for (const [nombre, { mundo }] of mundos) {
+      expect(mundo.lugarInicial, nombre).not.toContain('/');
+    }
+  });
 });

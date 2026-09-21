@@ -24,6 +24,8 @@ export function mundoDePrueba(): Mundo {
     ejemploJugador: { nombre: 'Ingrid Sala', descripcion: 'Un pasajero sin billete.' },
     elencoInicial: ['kaede'],
     lugarInicial: 'vagón 3',
+    propositoInicial: 'Que descubras que el tren no para.',
+    condicionSalidaInicial: 'Cuando salgas del vagón 3.',
     reglasNarrativas: ['El tren nunca se detiene.'],
     calendario: {
       inicio: '2026-04-07T08:20',

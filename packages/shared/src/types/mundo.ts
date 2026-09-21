@@ -41,6 +41,16 @@ export interface Mundo {
   elencoInicial: string[];
   /** Dónde ocurre la apertura. */
   lugarInicial: string;
+  /**
+   * Para qué sirve la escena de apertura, y qué la cierra.
+   *
+   * Lo declara el mundo porque el Director solo pone propósito a las escenas
+   * que ABRE él, y la primera no la abre: sin esto, los primeros turnos de
+   * toda partida corrían sin objetivo, que es justo lo que el propósito venía
+   * a arreglar.
+   */
+  propositoInicial: string;
+  condicionSalidaInicial: string;
   /** Reglas duras que el Narrador no puede violar en este mundo concreto. */
   reglasNarrativas: string[];
   /**

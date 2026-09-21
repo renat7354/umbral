@@ -244,22 +244,26 @@ export async function abrirHistoria(
   db: Db,
   historiaId: string,
   escenaInicial: string,
-  lugarInicial = '',
-  tituloEscena = 'Apertura',
+  apertura: { lugar?: string; proposito?: string; condicionSalida?: string; titulo?: string } = {},
 ): Promise<Turno> {
   const historia = await obtenerHistoria(db, historiaId);
   if (!historia) throw new Error(`No existe la historia ${historiaId}`);
 
-  // La escena de apertura no tiene propósito declarado: nadie la ha dirigido
-  // todavía. El Director le pondrá uno, o la cortará, en el primer turno.
+  /*
+   * El propósito de la apertura lo declara el MUNDO.
+   *
+   * El Director solo le pone propósito a las escenas que abre él, y la primera
+   * no la abre: sin esto, los primeros turnos de toda partida corrían sin
+   * objetivo —y el propósito es justo lo que evita que el Narrador decore—.
+   */
   const escena: Escena = {
     id: nuevoId('esc'),
     historiaId,
     indice: 1,
-    titulo: tituloEscena,
-    lugar: lugarInicial,
-    proposito: '',
-    condicionSalida: '',
+    titulo: apertura.titulo ?? 'Apertura',
+    lugar: apertura.lugar ?? '',
+    proposito: apertura.proposito ?? '',
+    condicionSalida: apertura.condicionSalida ?? '',
     minutoInicio: 0,
     minutoFin: null,
     estado: 'abierta',
