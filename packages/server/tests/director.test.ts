@@ -126,3 +126,42 @@ describe('el compás no puede ser siempre el mismo', () => {
     expect(mensaje).not.toContain('Compases recientes');
   });
 });
+
+describe('la presión de escena sube de tono con los turnos', () => {
+  /*
+   * Con un contador a secas el Director leía lo mismo en el turno tres que en
+   * el ocho, y dejó correr una escena de apertura seis turnos enteros. Que el
+   * aviso escale es lo que convierte el dato en una decisión.
+   */
+  const conTurnos = async (turnos: number) => {
+    const entrada = await entradaDePrueba();
+    return mensajeVolatilDirector({
+      ...entrada,
+      escenaActual: {
+        titulo: 'El asiento vacío',
+        lugar: 'Aula 1-A',
+        proposito: 'Que descubras que Kaede miente',
+        condicionSalida: 'Cuando suene el timbre',
+        turnos,
+        minutos: turnos * 5,
+      },
+    });
+  };
+
+  it('pronto no mete prisa', async () => {
+    const m = await conTurnos(3);
+    expect(m).toContain('Lleva 3 turnos');
+    expect(m).not.toContain('tramo largo');
+    expect(m).not.toContain('Está pasada');
+  });
+
+  it('a partir de cinco avisa de que va larga', async () => {
+    expect(await conTurnos(5)).toContain('tramo largo');
+  });
+
+  it('a partir de siete exige cortarla o justificarla', async () => {
+    const m = await conTurnos(8);
+    expect(m).toContain('Está pasada');
+    expect(m).toContain('razón concreta');
+  });
+});

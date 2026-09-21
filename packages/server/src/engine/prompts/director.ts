@@ -300,6 +300,23 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
    * misma aula.
    */
   const e = entrada.escenaActual;
+
+  /*
+   * La presión crece con los turnos.
+   *
+   * Con un contador a secas —"lleva 6 turnos"— el Director leía lo mismo en el
+   * turno tres que en el ocho, y dejó correr una escena de apertura seis
+   * turnos enteros. Que el aviso suba de tono es lo que convierte el dato en
+   * una decisión.
+   */
+  const aviso =
+    !e || e.turnos < 5
+      ? ''
+      : e.turnos < 7
+        ? ' Ya está en su tramo largo: corta salvo que quede algo concreto por pasar aquí.'
+        : ' **Está pasada.** Córtala en este turno, o nombra en la nota para el' +
+          ' Narrador la razón concreta por la que sigue abierta.';
+
   const escena = e
     ? [
         '## Esta escena',
@@ -307,7 +324,7 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
         `${e.titulo} — ${e.lugar}`,
         `Propósito: ${e.proposito || '(sin declarar)'}`,
         `Se cierra cuando: ${e.condicionSalida || '(sin declarar)'}`,
-        `Lleva ${e.turnos} turnos y ${e.minutos} minutos.`,
+        `Lleva ${e.turnos} turnos y ${e.minutos} minutos.${aviso}`,
       ].join('\n')
     : '## Esta escena\n\n(ninguna abierta todavía: abre una cortando)';
 
