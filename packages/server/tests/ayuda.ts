@@ -25,6 +25,12 @@ export function mundoDePrueba(): Mundo {
     elencoInicial: ['kaede'],
     lugarInicial: 'vagón 3',
     reglasNarrativas: ['El tren nunca se detiene.'],
+    calendario: {
+      inicio: '2026-04-07T08:20',
+      etiquetaAno: null,
+      meses: null,
+      diasSemana: null,
+    },
   };
 }
 

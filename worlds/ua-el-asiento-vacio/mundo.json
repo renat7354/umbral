@@ -27,6 +27,12 @@
     "U.A. está bajo escrutinio público. Hay prensa en la verja casi todos los días y la dirección vigila lo que sale de dentro.",
     "Recovery Girl cura rápido, pero cobra en energía vital. Nadie sale de la enfermería como entró."
   ],
+  "calendario": {
+    "inicio": "2026-04-07T08:20",
+    "etiquetaAno": null,
+    "meses": null,
+    "diasSemana": null
+  },
   "hilosIniciales": [
     {
       "id": "asiento-vacio",

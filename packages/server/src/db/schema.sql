@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS mundo (
   ejemplo_jugador   jsonb NOT NULL DEFAULT '{"nombre":"","descripcion":""}'::jsonb,
   elenco_inicial    jsonb NOT NULL DEFAULT '[]'::jsonb,
   lugar_inicial     text NOT NULL DEFAULT '',
-  reglas_narrativas jsonb NOT NULL DEFAULT '[]'::jsonb
+  reglas_narrativas jsonb NOT NULL DEFAULT '[]'::jsonb,
+  calendario        jsonb
 );
 
 -- La ficha en dos niveles: `resena` siempre viaja en el contexto del Director,
@@ -203,3 +204,7 @@ ALTER TABLE mundo ADD COLUMN IF NOT EXISTS
   ejemplo_jugador jsonb NOT NULL DEFAULT '{"nombre":"","descripcion":""}'::jsonb;
 
 ALTER TABLE efecto_turno ADD COLUMN IF NOT EXISTS valor_nuevo jsonb;
+
+-- Cuándo empieza una partida en este mundo y cómo se llaman sus meses. Nulo en
+-- las filas anteriores: el repositorio les da el calendario por defecto.
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS calendario jsonb;

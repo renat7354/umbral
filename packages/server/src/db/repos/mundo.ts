@@ -1,5 +1,6 @@
-import type { EstiloVisual, Mundo, MundoResumen } from '@umbral/shared';
+import type { Calendario, EstiloVisual, Mundo, MundoResumen } from '@umbral/shared';
 import type { Db } from '../client.js';
+import { CALENDARIO_POR_DEFECTO } from '../../engine/reloj.js';
 
 interface FilaMundo {
   id: string;
@@ -13,6 +14,7 @@ interface FilaMundo {
   elenco_inicial: string[];
   lugar_inicial: string;
   reglas_narrativas: string[];
+  calendario: Calendario | null;
 }
 
 function aMundo(fila: FilaMundo): Mundo {
@@ -28,14 +30,18 @@ function aMundo(fila: FilaMundo): Mundo {
     elencoInicial: fila.elenco_inicial ?? [],
     lugarInicial: fila.lugar_inicial ?? '',
     reglasNarrativas: fila.reglas_narrativas,
+    // Las filas anteriores a esta columna vienen a null: se les da el
+    // calendario por defecto en vez de dejar que reviente el formateo.
+    calendario: fila.calendario ?? CALENDARIO_POR_DEFECTO,
   };
 }
 
 export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
   await db.query(
     `INSERT INTO mundo (id, nombre, premisa, biblia, tono, estilo_visual,
-                        escena_inicial, ejemplo_jugador, elenco_inicial, lugar_inicial, reglas_narrativas)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                        escena_inicial, ejemplo_jugador, elenco_inicial, lugar_inicial, reglas_narrativas,
+                        calendario)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        premisa = EXCLUDED.premisa,
@@ -46,7 +52,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
        ejemplo_jugador = EXCLUDED.ejemplo_jugador,
        elenco_inicial = EXCLUDED.elenco_inicial,
        lugar_inicial = EXCLUDED.lugar_inicial,
-       reglas_narrativas = EXCLUDED.reglas_narrativas`,
+       reglas_narrativas = EXCLUDED.reglas_narrativas,
+       calendario = EXCLUDED.calendario`,
     [
       mundo.id,
       mundo.nombre,
@@ -59,6 +66,7 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
       JSON.stringify(mundo.elencoInicial),
       mundo.lugarInicial,
       JSON.stringify(mundo.reglasNarrativas),
+      JSON.stringify(mundo.calendario),
     ],
   );
 }

@@ -7,6 +7,8 @@
  * ciego a nadie. El expediente solo se carga para quien va a actuar.
  */
 
+import type { Calendario } from './tiempo.js';
+
 /** Estilo visual del mundo, usado en la fase 4 al generar ilustraciones. */
 export interface EstiloVisual {
   /** p. ej. "acuarela desaturada, luz de invierno, grano de película" */
@@ -41,6 +43,14 @@ export interface Mundo {
   lugarInicial: string;
   /** Reglas duras que el Narrador no puede violar en este mundo concreto. */
   reglasNarrativas: string[];
+  /**
+   * Cuándo empieza una partida en este mundo y cómo se llaman sus meses.
+   *
+   * Vive en el mundo y no en el motor porque U.A. arranca en abril —cuando
+   * empieza el curso japonés— y un mundo de fantasía necesita poder decir
+   * "Año 412 / 1 de marzo" sin que el motor sepa nada de su cosmología.
+   */
+  calendario: Calendario;
 }
 
 /**

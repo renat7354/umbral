@@ -49,6 +49,22 @@ const HiloInicialEsquema = z.object({
   urgencia: z.number().int().min(0).max(10).default(3),
 });
 
+/**
+ * El calendario del fichero.
+ *
+ * `inicio` es ISO local sin zona a propósito: es un momento de la ficción, no
+ * un instante real, y adjuntarle una zona horaria invita a que alguien lo
+ * convierta y desplace el arranque de la novela una hora.
+ */
+const CalendarioEsquema = z.object({
+  inicio: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Formato esperado: 2026-04-07T08:20'),
+  etiquetaAno: z.string().nullable().default(null),
+  meses: z.array(z.string()).length(12).nullable().default(null),
+  diasSemana: z.array(z.string()).length(7).nullable().default(null),
+});
+
 const MundoEsquema = z.object({
   id: z.string().min(1),
   nombre: z.string().min(1),
@@ -62,6 +78,12 @@ const MundoEsquema = z.object({
   elencoInicial: z.array(z.string()).default([]),
   lugarInicial: z.string().default(''),
   reglasNarrativas: z.array(z.string()).default([]),
+  calendario: CalendarioEsquema.default({
+    inicio: '2026-04-07T08:20',
+    etiquetaAno: null,
+    meses: null,
+    diasSemana: null,
+  }),
   hilosIniciales: z.array(HiloInicialEsquema).default([]),
 });
 

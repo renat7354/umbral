@@ -21,7 +21,9 @@ import {
   type MundoEnDisco,
 } from '../src/worlds/loader.js';
 import { listarPersonajes } from '../src/db/repos/personaje.js';
-import { obtenerMundo } from '../src/db/repos/mundo.js';
+import { guardarMundo, obtenerMundo } from '../src/db/repos/mundo.js';
+import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
+import { MUNDO_ID, mundoDePrueba } from './ayuda.js';
 
 const EL_TREN = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
 
@@ -168,5 +170,41 @@ describe('revisor de mundos', () => {
         ).toBeLessThan(220);
       }
     });
+  });
+});
+
+describe('el calendario del mundo', () => {
+  it('se guarda y se vuelve a leer', async () => {
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    await guardarMundo(db, {
+      ...mundoDePrueba(),
+      calendario: {
+        inicio: '2026-04-07T08:20',
+        etiquetaAno: null,
+        meses: null,
+        diasSemana: null,
+      },
+    });
+
+    const leido = await obtenerMundo(db, MUNDO_ID);
+    expect(leido?.calendario.inicio).toBe('2026-04-07T08:20');
+  });
+
+  it('una fila anterior a esta columna recibe el calendario por defecto', async () => {
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    await guardarMundo(db, mundoDePrueba());
+    // Simula una fila vieja, de antes de que existiera la columna.
+    await db.query(`UPDATE mundo SET calendario = NULL WHERE id = $1`, [MUNDO_ID]);
+
+    const leido = await obtenerMundo(db, MUNDO_ID);
+    expect(leido?.calendario).toEqual(CALENDARIO_POR_DEFECTO);
+  });
+
+  it('todos los mundos de /worlds declaran un inicio válido', () => {
+    for (const [nombre, { mundo }] of mundos) {
+      expect(mundo.calendario.inicio, nombre).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    }
   });
 });

@@ -23,6 +23,12 @@
     "Nunca se muestra al maquinista ni el interior de la locomotora. Nadie que haya ido a buscarla ha vuelto para contarlo.",
     "La comida del vagón restaurante no se acaba nunca, y nadie sabe de dónde sale. Preguntarlo pone nervioso a todo el mundo."
   ],
+  "calendario": {
+    "inicio": "2026-11-14T23:40",
+    "etiquetaAno": null,
+    "meses": null,
+    "diasSemana": null
+  },
   "hilosIniciales": [
     {
       "id": "hora-lenta",
