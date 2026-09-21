@@ -215,3 +215,62 @@ de la primera noche, bórrala tú — preferí no adivinar con tus datos.
 - **La vista de capítulos.** Los datos están listos (cada escena tiene título,
   lugar e índice) pero no la construí: no la pediste y la cabecera ya hace de
   marca.
+
+---
+
+## Segunda tanda de pruebas, ya de día
+
+Me pediste que probara hasta quedarme satisfecho. Cuatro arcos completos más,
+y lo que salió:
+
+### Lo que faltaba por probar y ahora está cubierto
+
+- **Continuar tu partida de 42 pasajes**, que es anterior a las escenas. Era el
+  riesgo grande y no se podía reproducir creando una partida nueva. Cuatro
+  pruebas permanentes lo cubren: abre escena de relleno, el reloj arranca
+  limpio, los pasajes viejos se quedan sin cabecera y el Director puede
+  bautizar la escena después.
+- **Rebobinar, regenerar y hojear variantes con escenas de por medio.** Cinco
+  pruebas, incluida la peor: dos variantes que avanzaron tiempos distintos, ir
+  y volver entre ellas tres veces, y comprobar que el reloj y las escenas
+  siguen a la activa sin quedarse a la deriva.
+- **«Así no» en vivo.** La versión descartada queda hojeable, la nota se
+  guarda, y la prosa obedeció.
+
+### Tres defectos de disfrute que solo salieron jugando
+
+1. **Ocho turnos seguidos con el mismo compás.** Cada 'tension' parecía
+   razonable por separado —se eligen de uno en uno— y la lectura entera era
+   agotadora. El Director no podía verlo porque nadie se lo enseñaba. Ahora
+   recibe los compases recientes. Repetido el arco: tension, transicion,
+   respiro, respiro, tension, revelacion, respiro.
+2. **454 palabras en una revelación con techo de 350.** La longitud estaba como
+   tabla en el bloque cacheado; pasa a decírsele la cifra en el mensaje de cada
+   pasaje. Confirmado después: entre 238 y 296, sin picos.
+3. **La presión de escena era un dato plano.** «Lleva 6 turnos» se leía igual
+   en el turno tres que en el ocho, y el Director dejó correr la apertura seis
+   turnos enteros. Ahora el aviso sube de tono. Confirmado: corta en el quinto.
+
+### Un fallo de diseño mío, destapado mirando otra cosa
+
+Investigando por qué un turno tardó 64 segundos en el Director —era variación
+de la API— encontré que el `.refine()` que yo mismo había puesto en el esquema
+podía costar **la decisión entera**. Un refine no se puede expresar en JSON
+Schema, así que la API no lo impone y la validación falla en el cliente con la
+respuesta ya pagada; al fallar, el motor cae en la decisión de emergencia y se
+pierde el reparto, la memoria y el hilo por un solo campo mal puesto. Fuera, y
+además era redundante: el motor ya ignoraba los cortes incompletos.
+
+### Haiku de Director: medido y descartado
+
+Era la palanca que te ofrecí la primera noche. **Director de 0,7 s en vez de
+7-64, primera palabra en 4 s en vez de 17.** Pero seis turnos, seis
+'transicion', ningún corte, pasajes de 121-150 palabras. Cambia velocidad por
+justo las dos cosas de las que te quejabas. Se queda Sonnet.
+
+### Lo que sigue irregular y no voy a arreglar solo
+
+La latencia del Director oscila entre 7 y 64 segundos, con mediana en torno a
+14. No lo introduje yo y la única palanca real —cambiar de modelo— está medida
+y sale peor. Si alguna vez te molesta de verdad, la decisión es tuya y el
+cambio es una línea en `.env`.
