@@ -104,6 +104,21 @@ describe('biblioteca', () => {
     expect(completa.enEscena.map((p) => p.id)).toEqual(['orso']);
   });
 
+  it('la historia completa trae sus escenas y el momento de cada turno', async () => {
+    const id = await crearHistoriaDePrueba();
+
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    const completa = r.json() as HistoriaCompleta;
+
+    expect(completa.escenas).toHaveLength(1);
+    expect(completa.escenas[0]?.estado).toBe('abierta');
+
+    const primero = completa.rama[0]!;
+    expect(completa.momentos[primero.id]).toMatch(/^D1 · /);
+    // El tren arranca a las 23:40 de una noche de noviembre.
+    expect(completa.momentos[primero.id]).toContain('23:40');
+  });
+
   it('rechaza crear una historia en un mundo que no existe', async () => {
     const r = await app.inject({
       method: 'POST',

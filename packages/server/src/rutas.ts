@@ -147,7 +147,10 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     clima: '',
       creadaEn: new Date().toISOString(),
     });
-    await abrirHistoria(ctx.db, id, mundo.escenaInicial, mundo.lugarInicial, mundo.nombre);
+    // La escena de apertura se llama "Apertura" y no como el mundo: el nombre
+    // del mundo ya está en la barra de arriba, y repetirlo en el panel no dice
+    // nada. El Director pondrá títulos de verdad a partir de la segunda.
+    await abrirHistoria(ctx.db, id, mundo.escenaInicial, mundo.lugarInicial);
     // Los hilos son por partida: cada historia arranca con los suyos, y a
     // partir de ahí evolucionan por su cuenta.
     await sembrarHilosIniciales(ctx.db, id, await hilosInicialesDe(mundo.id));

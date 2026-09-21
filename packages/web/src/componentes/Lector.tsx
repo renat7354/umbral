@@ -3,6 +3,7 @@ import type { HistoriaCompleta } from '@umbral/shared';
 import { api, jugarTurno } from '../lib/api.js';
 import { Pasaje, type AccionesPasaje } from './Pasaje.js';
 import { PanelEscena } from './PanelEscena.js';
+import { MarcaDeEscena } from './MarcaDeEscena.js';
 
 export function Lector({
   historiaId,
@@ -209,16 +210,30 @@ export function Lector({
       <div className="lector" data-panel={panelAbierto ? 'abierto' : 'cerrado'}>
         <main className="novela">
           <div className="novela__columna">
-            {historia.rama.map((turno) => (
-              <Pasaje
-                key={turno.id}
-                turno={turno}
-                esActual={turno.id === ultimoId && !ocupado}
-                variantes={historia.variantes[turno.id]}
-                acciones={acciones}
-                ocupado={ocupado}
-              />
-            ))}
+            {historia.rama.map((turno, i) => {
+              const escena = historia.escenas.find((e) => e.id === turno.escenaId);
+              // La marca sale al cambiar de escena, que es lo que arrastra
+              // consigo el cambio de sitio y el de día.
+              const cambia = Boolean(escena) && turno.escenaId !== historia.rama[i - 1]?.escenaId;
+
+              return (
+                <div key={turno.id}>
+                  {cambia ? (
+                    <MarcaDeEscena
+                      momento={historia.momentos[turno.id] ?? ''}
+                      lugar={escena?.lugar ?? ''}
+                    />
+                  ) : null}
+                  <Pasaje
+                    turno={turno}
+                    esActual={turno.id === ultimoId && !ocupado}
+                    variantes={historia.variantes[turno.id]}
+                    acciones={acciones}
+                    ocupado={ocupado}
+                  />
+                </div>
+              );
+            })}
 
             {ocupado ? (
               <article className="pasaje generando" data-actual="si">

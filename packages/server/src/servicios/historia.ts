@@ -11,6 +11,8 @@ import { obtenerMundo } from '../db/repos/mundo.js';
 import { hermanos, ramaHasta } from '../db/repos/turno.js';
 import { listarEstados, obtenerExpedientes, obtenerPersonaje } from '../db/repos/personaje.js';
 import { arcoDe, listarHilos } from '../db/repos/hilo.js';
+import { escenasDe } from '../db/repos/escena.js';
+import { formatearMomento } from '../engine/reloj.js';
 import { elencoTrasDecision, motivosDeEscena } from '../engine/escena.js';
 
 export async function montarHistoriaCompleta(
@@ -63,8 +65,32 @@ export async function montarHistoriaCompleta(
     }
   }
 
+  const escenas = await escenasDe(db, historiaId);
+  const porEscena = new Map(escenas.map((e) => [e.id, e]));
+
+  /*
+   * El momento de cada turno.
+   *
+   * El reloj se guarda como estado actual de la historia, no como histórico:
+   * es un número que se mueve. Para los pasajes anteriores se usa el minuto en
+   * que empezó su escena, que es exactamente lo que la cabecera necesita,
+   * porque la cabecera solo aparece cuando la escena cambia.
+   */
+  const momentos: Record<string, string> = {};
+  for (const turno of rama) {
+    const escena = turno.escenaId ? porEscena.get(turno.escenaId) : undefined;
+    if (!escena) continue;
+    momentos[turno.id] = formatearMomento(
+      mundo.calendario,
+      escena.minutoInicio,
+      historia.clima,
+    );
+  }
+
   return {
     historia,
+    escenas,
+    momentos,
     mundo: {
       id: mundo.id,
       nombre: mundo.nombre,

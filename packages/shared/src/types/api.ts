@@ -2,7 +2,7 @@
 
 import type { DecisionDirector } from './director.js';
 import type { Hecho, Hilo } from './memoria.js';
-import type { Historia, Turno } from './historia.js';
+import type { Escena, Historia, Turno } from './historia.js';
 import type { EstiloVisual, Personaje, Rasgo } from './mundo.js';
 
 /** Lo que muestra la biblioteca de portada. */
@@ -65,6 +65,16 @@ export interface HistoriaCompleta {
    * lector sabe que existe otra versión y no tiene forma de ir a ella.
    */
   variantes: Record<string, { total: number; posicion: number; ids: string[] }>;
+  /** Las escenas de la partida, en orden. La última abierta es la actual. */
+  escenas: Escena[];
+  /**
+   * La cabecera ya formateada de cada turno, indexada por su id.
+   *
+   * Se calcula en el servidor y no en el lector porque el formateo necesita el
+   * calendario del mundo, y mandarlo entero al navegador para que repita la
+   * aritmética es duplicar la única fuente de verdad del reloj.
+   */
+  momentos: Record<string, string>;
 }
 
 /**
