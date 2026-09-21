@@ -17,7 +17,7 @@ import { guardarHilo } from '../src/db/repos/hilo.js';
 import { elencoTrasDecision } from '../src/engine/escena.js';
 
 /** Ritmo neutro: estas pruebas miran el reparto y la memoria, no el reloj. */
-const SIN_RITMO: { resolucion: ResolucionRitmo; escenaEnCurso: null; momento: string } = {
+const SIN_RITMO: { resolucion: ResolucionRitmo; escenaEnCurso: null; momento: string; momentoAnterior: string } = {
   resolucion: {
     minutoNuevo: 0,
     minutosTranscurridos: 0,
@@ -31,6 +31,7 @@ const SIN_RITMO: { resolucion: ResolucionRitmo; escenaEnCurso: null; momento: st
   },
   escenaEnCurso: null,
   momento: 'D1 · Martes 7 de abril · 08:20',
+  momentoAnterior: 'D1 · Martes 7 de abril · 08:20',
 };
 
 let db: Db;

@@ -26,7 +26,12 @@ import { nuevoId } from '../util/id.js';
 import { registrarCambio } from '../db/repos/efecto.js';
 import { abrirEscena, cerrarEscena, obtenerEscena } from '../db/repos/escena.js';
 import { fijarReloj } from '../db/repos/historia.js';
-import { bandaEfectiva, cruzaDeDia, minutoDeSalto, minutosDeBanda } from './reloj.js';
+import {
+  bandaEfectiva,
+  minutoDeSalto,
+  minutosDeBanda,
+  mismoDiaCalendario,
+} from './reloj.js';
 
 export interface OpcionesRitmo {
   decision: DecisionDirector;
@@ -118,8 +123,22 @@ export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
     nueva !== null &&
     (bastanteMadura || Boolean(opciones.saltoDelJugador));
 
+  /*
+   * Cruzar de día se decide por el minuto CALCULADO, no por el nombre del
+   * destino.
+   *
+   * 'mas_tarde' es nominalmente del mismo día, pero a las 23:57 el motor lo
+   * degrada a la mañana siguiente por dentro. Comprobando solo el nombre, ese
+   * salto se ejecutaba sin preguntar: el jugador se iba a dormir sábado por la
+   * noche y despertaba el domingo sin que nadie le hubiera ofrecido nada.
+   */
+  const minutoDestino =
+    corta && salto ? minutoDeSalto(calendario, relojActual, salto.hasta, aleatorio).minuto : null;
+  const cruzaDeVerdad =
+    minutoDestino !== null && !mismoDiaCalendario(calendario, relojActual, minutoDestino);
+
   // --- El corte que cruza de día: se ofrece, no se ejecuta ------------------
-  if (corta && cruzaDeDia(salto.hasta) && !opciones.saltoDelJugador) {
+  if (corta && cruzaDeVerdad && !opciones.saltoDelJugador) {
     const minutos = minutosDeBanda(
       bandaEfectiva(decision.avance, instantesSeguidos),
       aleatorio,
@@ -143,7 +162,7 @@ export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
 
   // --- El corte que se ejecuta ---------------------------------------------
   if (corta) {
-    const { minuto } = minutoDeSalto(calendario, relojActual, salto.hasta, aleatorio);
+    const minuto = minutoDestino!;
     const escena: Escena = {
       id: nuevoIdEscena(),
       historiaId: escenaAbierta?.historiaId ?? '',

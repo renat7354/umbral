@@ -174,6 +174,7 @@ export async function* jugarTurno(
       escenaEnCurso,
       // El momento de DESPUÉS del salto: el de la entrada es el de antes.
       momento: formatearMomento(calendario, resolucion.minutoNuevo, resolucion.clima),
+      momentoAnterior: entrada.historia.momento,
     },
   );
 

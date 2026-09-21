@@ -51,6 +51,14 @@ export interface ContextoNarracion {
      * cincuenta" en un pasaje que el reloj situaba a las 08:28.
      */
     momento: string;
+    /**
+     * El momento del pasaje ANTERIOR.
+     *
+     * Hace falta porque ahora los personajes citan horas: Orso reclamó "ayer,
+     * a las 23:44" un freno que el reloj situaba a las 23:57. Con la hora de
+     * antes delante, el Narrador no tiene que inventársela.
+     */
+    momentoAnterior: string;
   };
 }
 
@@ -67,7 +75,12 @@ export async function montarContextoNarracion(
   entrada: EntradaDirector,
   decision: DecisionDirector,
   candidatos: Hecho[],
-  ritmo: { resolucion: ResolucionRitmo; escenaEnCurso: Escena | null; momento: string },
+  ritmo: {
+    resolucion: ResolucionRitmo;
+    escenaEnCurso: Escena | null;
+    momento: string;
+    momentoAnterior: string;
+  },
 ): Promise<ContextoNarracion> {
   const enEscena = elencoTrasDecision(decision);
   const idsConSalientes = [...new Set([...enEscena, ...decision.salen.map((s) => s.personajeId)])];
@@ -99,6 +112,7 @@ export async function montarContextoNarracion(
       minutosDelSalto: resolucion.minutosDelSalto,
       etiquetaSalto: decision.escena.salto?.etiqueta ?? '',
       momento: ritmo.momento,
+      momentoAnterior: ritmo.momentoAnterior,
     },
   };
 }

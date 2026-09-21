@@ -130,6 +130,7 @@ export interface ContextoNarrador {
     minutosDelSalto: number;
     etiquetaSalto: string;
     momento: string;
+    momentoAnterior: string;
   };
   entrada: EntradaDirector;
   decision: DecisionDirector;
@@ -209,6 +210,10 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
 ` +
         `Han pasado ${enPalabras(contexto.ritmo.minutosDelSalto)} desde el pasaje anterior` +
         `${contexto.ritmo.etiquetaSalto ? ` (${contexto.ritmo.etiquetaSalto})` : ''}.
+
+` +
+        `El pasaje anterior ocurrió en: ${contexto.ritmo.momentoAnterior}. Si algún ` +
+        `personaje menciona cuándo pasó algo, usa esa hora y no otra.
 
 ` +
         `**Entra barriendo:** una o dos frases que cubran el hueco —qué se le fue ` +

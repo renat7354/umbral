@@ -31,7 +31,7 @@ const base = {
 };
 
 const corte = (
-  hasta: 'esa_tarde' | 'dia_siguiente',
+  hasta: 'esa_tarde' | 'dia_siguiente' | 'mas_tarde',
   etiqueta: string,
 ): DecisionDirector => ({
   ...decisionDeEmergencia([]),
@@ -282,5 +282,40 @@ describe('corregir la banda con la prosa ya escrita', () => {
   it('no toca un salto: ahí el tiempo lo pone el destino', () => {
     const salto = resolverRitmo({ ...base, decision: corte('esa_tarde', 'esa tarde') });
     expect(corregirPorProsa(salto, conDialogo)).toEqual(salto);
+  });
+});
+
+describe('regresión: cruzar la noche sin preguntar', () => {
+  /*
+   * 'mas_tarde' es nominalmente del mismo día, pero a las 23:57 el motor lo
+   * degrada a la mañana siguiente por dentro. Comprobando solo el nombre del
+   * destino, ese salto se ejecutaba sin ofrecerlo: jugando El último tren
+   * pasé de las 23:57 del sábado a las 08:31 del domingo sin que nadie me
+   * preguntara, que es justo lo contrario del trato.
+   */
+  it('un "más tarde" desde casi medianoche se ofrece, no se ejecuta', () => {
+    const r = resolverRitmo({
+      ...base,
+      // El calendario arranca a las 08:20, así que 937 minutos son las 23:57.
+      relojActual: 937,
+      decision: corte('mas_tarde', 'un rato después'),
+      aleatorio: () => 0,
+    });
+
+    expect(r.ofertaDeSalto).not.toBeNull();
+    expect(r.escenaACerrar).toBeNull();
+    expect(r.minutosTranscurridos).toBeLessThan(30);
+  });
+
+  it('el mismo "más tarde" a media mañana sí se ejecuta', () => {
+    const r = resolverRitmo({
+      ...base,
+      relojActual: 100,
+      decision: corte('mas_tarde', 'un rato después'),
+      aleatorio: () => 0,
+    });
+
+    expect(r.ofertaDeSalto).toBeNull();
+    expect(r.escenaACerrar).toBe('esc-1');
   });
 });
