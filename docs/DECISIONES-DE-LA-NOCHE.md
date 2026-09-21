@@ -143,3 +143,75 @@ marcha, hilos que avanzan fuera de escena), fase 3 (la PWA pulida), fase 4
 
 Y las dos preguntas tuyas que siguen pendientes: **qué franquicia** quieres para
 el mundo de anime, y **si el nombre Umbral** te vale.
+
+---
+
+# Segunda noche: el tiempo, la escena y el pulso
+
+21 de septiembre de 2026. Me dejaste implementando el ritmo y probándolo, seis
+partidas, arreglando entre cada una. Esto es lo que decidí sin preguntarte.
+
+## Decisiones de diseño que no estaban en la spec
+
+### 1. El propósito de la escena de apertura lo declara el mundo
+
+Jugando descubrí que el Director solo le pone propósito a las escenas que
+**abre él**, y la primera no la abre. Resultado: los tres o cuatro primeros
+turnos de toda partida —la primera impresión— corrían sin objetivo, que es
+justo lo que el propósito venía a arreglar.
+
+Lo declara ahora `mundo.json` (`propositoInicial`, `condicionSalidaInicial`) y
+el revisor de mundos lo exige. Si escribes un mundo nuevo, tendrás que
+rellenarlos; es una línea de cada.
+
+### 2. Tres reglas que el motor impone al modelo
+
+La spec ya tenía el suelo de `instante`. Jugando aparecieron dos más, y las
+tres siguen el mismo principio: **lo que el modelo tiende a hacer mal, lo
+arregla el motor**, porque una instrucción de prompt es una sugerencia.
+
+- **Ninguna escena se corta antes de tres turnos.** El Director llegó a cortar
+  la escena de apertura después de UN turno del jugador, con su propósito sin
+  cumplir. El salto que pides tú está exento: el ritmo es tuyo.
+- **Un pasaje con conversación no dura un minuto.** La banda se elige antes de
+  que exista la prosa, así que el Director apuesta; marcó 'instante' en un
+  pasaje de 370 palabras con cuatro réplicas. El motor sí ve la prosa cuando
+  aplica el reloj, así que la enmienda.
+- **Cruzar de día se decide por el minuto calculado, no por el nombre del
+  destino.** Ver el punto 4.
+
+### 3. Un evento nuevo en el stream: `listo`
+
+El lector se pintaba con el evento `fin`, que llega **antes** de que el
+post-proceso escriba. Las sugerencias son justamente lo que el post-proceso
+produce para ti, así que no aparecían nunca. Ahora el motor emite `listo`
+detrás del post-proceso —el stream ya se mantenía abierto para eso— y el lector
+vuelve a pedir la historia sin tocarte la caja de escribir.
+
+### 4. Un caso límite que me pasó jugando, y que era grave
+
+En *El último tren* pasé de las 23:57 del sábado a las 08:31 del domingo de un
+turno a otro, **sin que nadie me preguntara**. El Director había pedido
+'mas_tarde', que es nominalmente del mismo día, y el motor lo degrada a la
+mañana siguiente por dentro — pero la comprobación de si había que ofrecerlo
+miraba el nombre del destino, no el minuto resultante.
+
+Era exactamente lo contrario del trato que acordamos. Está arreglado y con
+prueba de regresión.
+
+## Lo que borré
+
+Las **once partidas de prueba** que creé esta noche (Nao Kirisawa y Vera
+Solms). No toqué las tres anteriores: Renato Moreno (42 pasajes), Teo Marén y
+Rin Sakaki. Esa última tiene cinco pasajes y del 19 de septiembre; si era mía
+de la primera noche, bórrala tú — preferí no adivinar con tus datos.
+
+## Lo que sigue pendiente
+
+- **El registro** (`2026-09-19-registro-ficha-design.md`): stats, inventario,
+  relaciones. Acordamos hacerlo después de esto.
+- **No hay botón de borrar partida en la interfaz.** La API existe; lo hice por
+  consola. Sigue siendo el hueco que te señalé anteanoche.
+- **La vista de capítulos.** Los datos están listos (cada escena tiene título,
+  lugar e índice) pero no la construí: no la pediste y la cabecera ya hace de
+  marca.
