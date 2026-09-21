@@ -319,3 +319,44 @@ describe('regresión: cruzar la noche sin preguntar', () => {
     expect(r.escenaACerrar).toBe('esc-1');
   });
 });
+
+describe('un corte incompleto no corta, y no tira el turno', () => {
+  /*
+   * El esquema acepta `corta` sin destino ni escena porque rechazarlo costaba
+   * la decisión entera. Le toca al motor ignorarlo con elegancia: el resto de
+   * la decisión —reparto, memoria, hilo— sigue siendo buena.
+   */
+  it('sin destino ni escena, el turno continúa con normalidad', () => {
+    const r = resolverRitmo({
+      ...base,
+      decision: {
+        ...decisionDeEmergencia([]),
+        escena: { accion: 'corta', salto: null, nueva: null },
+        avance: 'escena',
+      },
+    });
+
+    expect(r.escenaACerrar).toBeNull();
+    expect(r.escenaNueva).toBeNull();
+    expect(r.ofertaDeSalto).toBeNull();
+    expect(r.escenaId).toBe('esc-1');
+    expect(r.minutosTranscurridos).toBe(12);
+  });
+
+  it('con destino pero sin escena tampoco corta', () => {
+    const r = resolverRitmo({
+      ...base,
+      decision: {
+        ...decisionDeEmergencia([]),
+        escena: {
+          accion: 'corta',
+          salto: { hasta: 'esa_tarde', etiqueta: 'esa tarde' },
+          nueva: null,
+        },
+      },
+    });
+
+    expect(r.escenaACerrar).toBeNull();
+    expect(r.escenaId).toBe('esc-1');
+  });
+});

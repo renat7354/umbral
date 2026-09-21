@@ -118,18 +118,20 @@ export const DecisionDirectorEsquema = z.object({
    *
    * No existe «cerrar» a secas: un corte siempre aterriza en algún sitio,
    * porque una escena nunca se cierra hacia la nada.
+   *
+   * Esa coherencia —que un corte traiga destino y escena— la comprueba el
+   * MOTOR, no el esquema. Aquí había un `.refine()` y era un error: un refine
+   * no se puede expresar en JSON Schema, así que la API no lo impone y la
+   * validación falla en el cliente, ya con la respuesta pagada. Y al fallar se
+   * tira la decisión ENTERA y el motor cae en la de emergencia, perdiendo el
+   * reparto, la memoria elegida y el hilo por un solo campo mal puesto. Un
+   * corte incompleto simplemente no corta, que es mucho más barato.
    */
-  escena: z
-    .object({
-      accion: z.enum(['continua', 'corta']),
-      salto: z
-        .object({ hasta: DestinoSaltoEsquema, etiqueta: z.string().min(1) })
-        .nullable(),
-      nueva: EscenaNuevaEsquema.nullable(),
-    })
-    .refine((e) => e.accion === 'continua' || (e.salto !== null && e.nueva !== null), {
-      message: 'Un corte necesita destino y escena nueva: no se cierra hacia la nada',
-    }),
+  escena: z.object({
+    accion: z.enum(['continua', 'corta']),
+    salto: z.object({ hasta: DestinoSaltoEsquema, etiqueta: z.string().min(1) }).nullable(),
+    nueva: EscenaNuevaEsquema.nullable(),
+  }),
 
   /**
    * Cuánto tiempo cubre este turno. Nunca una hora: el motor hace la cuenta.

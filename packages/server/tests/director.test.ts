@@ -49,12 +49,19 @@ describe('el esquema de la escena', () => {
     expect(resultado.success).toBe(true);
   });
 
-  it('rechaza un corte sin escena a la que aterrizar', () => {
+  it('acepta un corte incompleto: la coherencia la impone el motor', () => {
+    /*
+     * Aquí hubo un `.refine()` exigiendo destino y escena, y era un error: un
+     * refine no se puede expresar en JSON Schema, así que la API no lo impone
+     * y la validación falla en el cliente con la respuesta ya pagada. Al
+     * fallar se tiraba la decisión ENTERA —reparto, memoria, hilo— por un solo
+     * campo. Un corte incompleto simplemente no corta.
+     */
     const resultado = DecisionDirectorEsquema.safeParse({
       ...decisionDeEmergencia([]),
       escena: { accion: 'corta', salto: null, nueva: null },
     });
-    expect(resultado.success).toBe(false);
+    expect(resultado.success).toBe(true);
   });
 
   it('rechaza una banda de avance inventada', () => {
