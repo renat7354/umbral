@@ -1,3 +1,4 @@
+export * from './types/tiempo.js';
 export * from './types/mundo.js';
 export * from './types/historia.js';
 export * from './types/memoria.js';
