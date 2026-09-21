@@ -146,6 +146,39 @@ describe('biblioteca', () => {
     expect(r.statusCode).toBe(400);
   });
 
+  it('borra una historia aunque el DELETE traiga content-type json y cuerpo vacío', async () => {
+    /*
+     * Fastify rechaza de serie un cuerpo vacío con content-type json, y eso es
+     * lo que manda medio cliente HTTP en un DELETE. El lector no cae porque
+     * solo pone la cabecera cuando hay cuerpo, pero depender de eso es frágil:
+     * el fallo llega como un 400 que no se parece en nada a su causa.
+     */
+    const id = await crearHistoriaDePrueba();
+
+    const r = await app.inject({
+      method: 'DELETE',
+      url: `/api/historias/${id}`,
+      headers: { ...auth(), 'content-type': 'application/json' },
+    });
+
+    expect(r.statusCode).toBe(200);
+
+    const lista = await app.inject({ method: 'GET', url: '/api/historias', headers: auth() });
+    expect((lista.json() as { id: string }[]).some((h) => h.id === id)).toBe(false);
+  });
+
+  it('un cuerpo json mal formado sigue siendo un error', async () => {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/historias',
+      headers: { ...auth(), 'content-type': 'application/json' },
+      payload: '{ esto no es json',
+    });
+    // 400 y no 500: lo manda el cliente. El analizador de serie lo marcaba
+    // así y el nuestro tiene que hacer lo mismo.
+    expect(r.statusCode).toBe(400);
+  });
+
   it('rechaza crear una historia en un mundo que no existe', async () => {
     const r = await app.inject({
       method: 'POST',

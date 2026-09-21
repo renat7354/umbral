@@ -15,6 +15,34 @@ export async function crearServidor(configParcial?: Partial<Config>) {
     bodyLimit: 4 * 1024 * 1024,
   });
 
+  /*
+   * Un cuerpo vacío con `content-type: application/json` es válido.
+   *
+   * Fastify lo rechaza de serie con un 400, y un DELETE sin cuerpo que lleva
+   * esa cabecera es lo que manda medio cliente HTTP del mundo —incluido el mío
+   * mientras probaba, que se pasó diez minutos "borrando" partidas que seguían
+   * ahí—. El lector no cae en ello porque solo pone la cabecera cuando hay
+   * cuerpo, pero depender de eso es frágil y el fallo no se parece en nada a
+   * su causa.
+   */
+  app.addContentTypeParser(
+    'application/json',
+    { parseAs: 'string' },
+    (_peticion, cuerpo, hecho) => {
+      const texto = (cuerpo as string).trim();
+      if (texto === '') return hecho(null, {});
+      try {
+        hecho(null, JSON.parse(texto));
+      } catch (error) {
+        // Un JSON roto lo manda el cliente, así que es un 400 y no un 500. El
+        // analizador de serie lo marcaba y el nuestro tiene que hacerlo igual.
+        const fallo = error as Error & { statusCode?: number };
+        fallo.statusCode = 400;
+        hecho(fallo, undefined);
+      }
+    },
+  );
+
   await app.register(cors, {
     origin: (origen, cb) => cb(null, true),
     credentials: true,
