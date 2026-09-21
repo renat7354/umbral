@@ -978,3 +978,41 @@ input::placeholder {
 .saltar__menu > button:hover {
   color: var(--laton);
 }
+
+/* ---------------------------------------------------------------------------
+   Las sugerencias
+
+   Secundarias por diseño: la caja de escribir es el camino principal y estas
+   no pueden competir con ella. Sin fondo sólido, en letra de máquina, del
+   tamaño de una nota al margen.
+   --------------------------------------------------------------------------- */
+
+.sugerencias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--paso-2);
+  margin: var(--paso-6) 0 var(--paso-3);
+}
+
+.sugerencias__opcion {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--tinta-tenue);
+  border: 1px solid var(--linea);
+  padding: var(--paso-2) var(--paso-3);
+  text-align: left;
+  background: none;
+}
+
+.sugerencias__opcion:hover {
+  color: var(--laton);
+  border-color: var(--laton-apagado);
+}
+
+@media (max-width: 640px) {
+  /* En columna: tres cajas en fila a 375 px salen ilegibles. */
+  .sugerencias {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

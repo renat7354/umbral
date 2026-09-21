@@ -5,6 +5,7 @@ import { Pasaje, type AccionesPasaje } from './Pasaje.js';
 import { PanelEscena } from './PanelEscena.js';
 import { MarcaDeEscena } from './MarcaDeEscena.js';
 import { OfertaDeSalto } from './OfertaDeSalto.js';
+import { Sugerencias } from './Sugerencias.js';
 
 export function Lector({
   historiaId,
@@ -265,6 +266,15 @@ export function Lector({
             ) : null}
 
             {error ? <p className="error">{error}</p> : null}
+
+            {/* Solo en el último pasaje, y se apagan en cuanto el jugador
+                empieza a escribir: la caja manda. */}
+            {!ocupado && !textoComponer.trim() ? (
+              <Sugerencias
+                opciones={historia.rama[historia.rama.length - 1]?.sugerencias ?? []}
+                alElegir={setTextoComponer}
+              />
+            ) : null}
 
             {oferta && !ocupado ? (
               <OfertaDeSalto
