@@ -562,10 +562,14 @@ describe('el reloj y las escenas durante una partida', () => {
   });
 
   it('un corte cierra la escena anterior y abre la nueva', async () => {
+    // Dos turnos antes del corte: el suelo de escena impide cortar una que
+    // acaba de empezar, y la apertura ya cuenta como uno.
     guionar(decision(), 'Uno.', extraccion({}));
     await turno('a');
-    guionar(decisionQueCorta(), 'Dos.', extraccion({}));
+    guionar(decision(), 'Dos.', extraccion({}));
     await turno('b');
+    guionar(decisionQueCorta(), 'Tres.', extraccion({}));
+    await turno('c');
 
     const escenas = await escenasDe(db, HISTORIA_ID);
     expect(escenas.length).toBeGreaterThan(1);
@@ -577,14 +581,16 @@ describe('el reloj y las escenas durante una partida', () => {
 
   it('rebobinar por encima de un borde de escena borra la escena nueva', async () => {
     guionar(decision(), 'Uno.', extraccion({}));
-    const t1 = await turno('a');
-    guionar(decisionQueCorta(), 'Dos.', extraccion({}));
+    await turno('a');
+    guionar(decision(), 'Dos.', extraccion({}));
     const t2 = await turno('b');
+    guionar(decisionQueCorta(), 'Tres.', extraccion({}));
+    const t3 = await turno('c');
 
     const antes = await escenasDe(db, HISTORIA_ID);
     expect(antes).toHaveLength(2);
 
-    await rebobinar(db, HISTORIA_ID, t2.id);
+    await rebobinar(db, HISTORIA_ID, t3.id);
 
     // La escena que abrió el turno deshecho desaparece, y la anterior vuelve
     // a estar abierta: rebobinar no deja bordes a medio cerrar.
@@ -592,7 +598,7 @@ describe('el reloj y las escenas durante una partida', () => {
     expect(despues).toHaveLength(1);
     expect(despues[0]!.estado).toBe('abierta');
     expect(despues[0]!.minutoFin).toBeNull();
-    expect((await obtenerHistoria(db, HISTORIA_ID))?.turnoActualId).toBe(t1.id);
+    expect((await obtenerHistoria(db, HISTORIA_ID))?.turnoActualId).toBe(t2.id);
   });
 });
 

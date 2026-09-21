@@ -11,6 +11,7 @@
 
 import type {
   Calendario,
+  DestinoSalto,
   EntradaDirector,
   Escena,
   Hecho,
@@ -33,6 +34,7 @@ export interface OpcionesPrecarga {
   historiaId: string;
   entradaJugador: string;
   notaDelJugador?: string | null;
+  saltoPedido?: { hasta: DestinoSalto; etiqueta: string } | null;
   embeddings?: ProveedorEmbeddings;
   /** Cuántos turnos van en literal. La escena en curso jamás se resume. */
   ventanaTurnos?: number;
@@ -153,6 +155,7 @@ export async function montarEntradaDirector(
     memoriasCandidatas: candidatos,
     entradaJugador: opciones.entradaJugador,
     notaDelJugador: opciones.notaDelJugador ?? null,
+    saltoPedido: opciones.saltoPedido ?? null,
   };
 
   return {

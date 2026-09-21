@@ -204,6 +204,15 @@ export interface EntradaDirector {
   entradaJugador: string;
   /** La nota del "así no", cuando el jugador rebobina dirigiendo. */
   notaDelJugador: string | null;
+  /**
+   * El jugador ha pedido saltar adelante en el tiempo.
+   *
+   * El Director tiene que saberlo ANTES de decidir. Si se entera después, la
+   * escena que propuso la planeó para otro momento: pedir "mañana por la
+   * mañana" abría un comedor a las 07:37 porque el Director había decidido
+   * cortar a la hora de comer.
+   */
+  saltoPedido: { hasta: DestinoSalto; etiqueta: string } | null;
 }
 
 /**

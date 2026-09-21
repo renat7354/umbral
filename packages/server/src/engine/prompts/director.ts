@@ -239,6 +239,27 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
         .join('\n\n---\n\n')
     : '(la historia acaba de empezar)';
 
+  /*
+   * El salto del jugador es una orden, no una sugerencia.
+   *
+   * Tiene que llegar aquí y no aplicarse después: si el Director decide sin
+   * saberlo, planea la escena de aterrizaje para el momento equivocado —pedir
+   * "mañana por la mañana" abría un comedor a las siete y media—.
+   */
+  const salto = entrada.saltoPedido
+    ? `
+# El jugador ha pedido saltar adelante
+
+` +
+      `Quiere continuar **${entrada.saltoPedido.etiqueta}**.
+
+` +
+      `No es negociable: devuelve accion 'corta' con salto.hasta = ` +
+      `'${entrada.saltoPedido.hasta}' y declara la escena en la que aterriza, ` +
+      `coherente con ese momento del día.
+`
+    : '';
+
   const nota = entrada.notaDelJugador
     ? `\n# Corrección del jugador\n\nEl jugador ha rebobinado este turno y pide que lo replantees así:\n\n**${entrada.notaDelJugador}**\n\nTómalo como una instrucción, no como una sugerencia.\n`
     : '';
@@ -290,7 +311,7 @@ ${memorias}
 ## Los últimos turnos, en literal
 
 ${turnos}
-${nota}
+${salto}${nota}
 # Lo que acaba de hacer el jugador
 
 ${entrada.entradaJugador || '(la escena arranca; el jugador aún no ha actuado)'}

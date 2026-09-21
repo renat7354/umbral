@@ -25,7 +25,7 @@ import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { nuevoId } from '../util/id.js';
 import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
 import { guardarTurno } from '../db/repos/turno.js';
-import { abrirEscena, siguienteIndiceDeEscena } from '../db/repos/escena.js';
+import { abrirEscena, siguienteIndiceDeEscena, turnosEnEscena } from '../db/repos/escena.js';
 import { aplicarRitmo, instantesSeguidosEn, resolverRitmo } from './ritmo.js';
 import { montarEntradaDirector } from './precarga.js';
 import { dirigir } from './director.js';
@@ -119,6 +119,13 @@ export async function* jugarTurno(
   const historiaActual = await obtenerHistoria(db, historiaId);
   if (!historiaActual) throw new Error(`No existe la historia ${historiaId}`);
 
+  /*
+   * El destino lo fija el motor aunque el Director ya lo sepa.
+   *
+   * Es un cinturón: al Director se le ha dicho el salto en su prompt y debería
+   * devolverlo tal cual, pero si se desvía, el jugador pidió una cosa concreta
+   * y eso es lo que tiene que pasar.
+   */
   const decisionEfectiva: DecisionDirector = opciones.saltoPedido
     ? {
         ...decision,
@@ -146,6 +153,7 @@ export async function* jugarTurno(
     escenaAbierta: escenaEnCurso,
     siguienteIndice: await siguienteIndiceDeEscena(db, historiaId),
     instantesSeguidos: instantesSeguidosEn(rama),
+    turnosEnEscena: escenaEnCurso ? await turnosEnEscena(db, escenaEnCurso.id) : 0,
     saltoDelJugador: Boolean(opciones.saltoPedido),
   });
 

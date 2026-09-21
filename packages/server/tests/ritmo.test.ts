@@ -24,6 +24,8 @@ const base = {
   escenaAbierta: ESCENA_ABIERTA,
   siguienteIndice: 2,
   instantesSeguidos: 0,
+  // Madura: estas pruebas miran el corte, no el suelo que lo impide.
+  turnosEnEscena: 4,
   nuevoIdEscena: () => 'esc-2',
   aleatorio: () => 0,
 };
@@ -161,5 +163,34 @@ describe('instantesSeguidosEn', () => {
 
   it('una rama vacía son cero', () => {
     expect(instantesSeguidosEn([])).toBe(0);
+  });
+});
+
+describe('el suelo de escena', () => {
+  const corteTemprano = corte('esa_tarde', 'esa tarde');
+
+  it('no corta una escena que acaba de empezar', () => {
+    const r = resolverRitmo({ ...base, turnosEnEscena: 2, decision: corteTemprano });
+
+    expect(r.escenaACerrar).toBeNull();
+    expect(r.escenaNueva).toBeNull();
+    expect(r.escenaId).toBe('esc-1');
+    // Y el turno avanza como uno normal, no se queda parado.
+    expect(r.minutosTranscurridos).toBeGreaterThan(0);
+  });
+
+  it('corta en cuanto la escena tiene tres turnos', () => {
+    const r = resolverRitmo({ ...base, turnosEnEscena: 3, decision: corteTemprano });
+    expect(r.escenaACerrar).toBe('esc-1');
+  });
+
+  it('el salto del jugador se salta el suelo: el ritmo es suyo', () => {
+    const r = resolverRitmo({
+      ...base,
+      turnosEnEscena: 1,
+      saltoDelJugador: true,
+      decision: corteTemprano,
+    });
+    expect(r.escenaACerrar).toBe('esc-1');
   });
 });

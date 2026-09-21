@@ -106,9 +106,9 @@ export async function subirUrgenciaPorTiempo(
   db: Db,
   historiaId: string,
   minutos: number,
-): Promise<void> {
+): Promise<boolean> {
   const subida = Math.min(SUBIDA_MAXIMA, Math.floor(minutos / MINUTOS_POR_PUNTO));
-  if (subida <= 0) return;
+  if (subida <= 0) return false;
 
   await db.query(
     `UPDATE hilo
@@ -116,6 +116,7 @@ export async function subirUrgenciaPorTiempo(
       WHERE historia_id = $1 AND estado = 'abierto' AND urgencia < 10`,
     [historiaId, subida],
   );
+  return true;
 }
 
 // --- Relaciones -----------------------------------------------------------

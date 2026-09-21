@@ -37,6 +37,8 @@ export interface OpcionesRitmo {
   siguienteIndice: number;
   /** Cuántos `instante` seguidos lleva la rama. Lo cuenta `instantesSeguidosEn`. */
   instantesSeguidos: number;
+  /** Cuántos turnos lleva la escena abierta. Gobierna el suelo del corte. */
+  turnosEnEscena: number;
   /** El jugador pidió este salto: no hay nada que ofrecerle, ya dijo que sí. */
   saltoDelJugador?: boolean;
   nuevoIdEscena?: () => string;
@@ -65,6 +67,13 @@ export interface ResolucionRitmo {
   minutosDelSalto: number;
 }
 
+/**
+ * Turnos que una escena debe tener antes de poder cortarse.
+ *
+ * Cuenta el turno de apertura, así que tres son la apertura más dos jugadas.
+ */
+const TURNOS_MINIMOS_DE_ESCENA = 3;
+
 export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
   const {
     decision,
@@ -82,7 +91,23 @@ export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
 
   const salto = decision.escena.salto;
   const nueva = decision.escena.nueva;
-  const corta = decision.escena.accion === 'corta' && salto !== null && nueva !== null;
+
+  /*
+   * Suelo de escena: ninguna se corta antes de tres turnos.
+   *
+   * El prompt ya pide "entre tres y seis turnos", pero eso es una sugerencia y
+   * el Director llegó a cortar la escena de apertura después de UN turno del
+   * jugador, con su propósito sin cumplir. Igual que con las bandas de avance,
+   * lo que el modelo tiende a hacer mal lo arregla el motor.
+   *
+   * El salto que pide el jugador está exento: el ritmo es suyo.
+   */
+  const bastanteMadura = opciones.turnosEnEscena >= TURNOS_MINIMOS_DE_ESCENA;
+  const corta =
+    decision.escena.accion === 'corta' &&
+    salto !== null &&
+    nueva !== null &&
+    (bastanteMadura || Boolean(opciones.saltoDelJugador));
 
   // --- El corte que cruza de día: se ofrece, no se ejecuta ------------------
   if (corta && cruzaDeDia(salto.hasta) && !opciones.saltoDelJugador) {

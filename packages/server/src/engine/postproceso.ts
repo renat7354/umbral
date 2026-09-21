@@ -206,10 +206,21 @@ export async function postprocesar(
   // Los hilos que llevan tiempo parados se vuelven más insistentes. No se
   // registra como efecto del turno: es deriva del mundo, no consecuencia de
   // esta escena, y rebobinar no debería congelar el mundo.
-  await subirUrgenciaDeIgnorados(db, historiaId, indice);
-  // Y por tiempo de ficción: un salto nocturno les da una noche entera para
-  // moverse, mientras que un turno de charla no les da nada.
-  await subirUrgenciaPorTiempo(db, historiaId, opciones.minutosTranscurridos);
+  /*
+   * El mundo aprieta por tiempo, y si no pasó tiempo, por turnos ignorados.
+   *
+   * Las dos a la vez sumaban hasta cuatro puntos en un solo turno: tras un
+   * salto nocturno había dos hilos clavados en 10 de 10, y con dos hilos
+   * gritando a la vez el Director acaba amontonándolos en la misma escena.
+   */
+  const subioPorTiempo = await subirUrgenciaPorTiempo(
+    db,
+    historiaId,
+    opciones.minutosTranscurridos,
+  );
+  if (!subioPorTiempo) {
+    await subirUrgenciaDeIgnorados(db, historiaId, indice);
+  }
 
   // Sellar cierra el registro del turno: guarda también el estado FINAL de
   // cada fila tocada, que es lo que permite rehacer estos cambios si el
