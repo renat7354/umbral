@@ -194,3 +194,45 @@ describe('el suelo de escena', () => {
     expect(r.escenaACerrar).toBe('esc-1');
   });
 });
+
+describe('bautizar una escena que nació sin propósito', () => {
+  /*
+   * Pasa cuando el jugador salta y el Director no declara dónde aterriza: el
+   * motor abre una escena de respaldo, y sin esto se quedaba para siempre sin
+   * título ni propósito. Igual con las partidas anteriores a las escenas.
+   */
+  const sinProposito: Escena = { ...ESCENA_ABIERTA, titulo: 'Más adelante', proposito: '', condicionSalida: '' };
+
+  const declarando: DecisionDirector = {
+    ...decisionDeEmergencia([]),
+    escena: {
+      accion: 'continua',
+      salto: null,
+      nueva: {
+        titulo: 'El patio al amanecer',
+        lugar: 'Patio de U.A.',
+        proposito: 'Que veas quién no ha dormido',
+        condicionSalida: 'Cuando empiece la clase',
+      },
+    },
+  };
+
+  it('el Director puede ponerle nombre sin abrir una escena nueva', () => {
+    const r = resolverRitmo({ ...base, escenaAbierta: sinProposito, decision: declarando });
+
+    expect(r.escenaABautizar).toMatchObject({
+      id: 'esc-1',
+      titulo: 'El patio al amanecer',
+      proposito: 'Que veas quién no ha dormido',
+    });
+    // No abre ninguna escena: sigue en la misma.
+    expect(r.escenaNueva).toBeNull();
+    expect(r.escenaACerrar).toBeNull();
+    expect(r.escenaId).toBe('esc-1');
+  });
+
+  it('una escena que ya tiene propósito no se rebautiza', () => {
+    const r = resolverRitmo({ ...base, decision: declarando });
+    expect(r.escenaABautizar).toBeNull();
+  });
+});

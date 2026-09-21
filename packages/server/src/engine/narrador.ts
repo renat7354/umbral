@@ -43,6 +43,14 @@ export interface ContextoNarracion {
     lugar: string;
     minutosDelSalto: number;
     etiquetaSalto: string;
+    /**
+     * El momento YA resuelto de este pasaje.
+     *
+     * No vale el de `entrada.historia`: ese es el de antes del turno, y tras
+     * un salto el Narrador escribía la hora vieja. Llegó a poner "las once y
+     * cincuenta" en un pasaje que el reloj situaba a las 08:28.
+     */
+    momento: string;
   };
 }
 
@@ -59,7 +67,7 @@ export async function montarContextoNarracion(
   entrada: EntradaDirector,
   decision: DecisionDirector,
   candidatos: Hecho[],
-  ritmo: { resolucion: ResolucionRitmo; escenaEnCurso: Escena | null },
+  ritmo: { resolucion: ResolucionRitmo; escenaEnCurso: Escena | null; momento: string },
 ): Promise<ContextoNarracion> {
   const enEscena = elencoTrasDecision(decision);
   const idsConSalientes = [...new Set([...enEscena, ...decision.salen.map((s) => s.personajeId)])];
@@ -90,6 +98,7 @@ export async function montarContextoNarracion(
       lugar: resolucion.escenaNueva?.lugar ?? escenaEnCurso?.lugar ?? '',
       minutosDelSalto: resolucion.minutosDelSalto,
       etiquetaSalto: decision.escena.salto?.etiqueta ?? '',
+      momento: ritmo.momento,
     },
   };
 }

@@ -27,6 +27,7 @@ import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
 import { guardarTurno } from '../db/repos/turno.js';
 import { abrirEscena, siguienteIndiceDeEscena, turnosEnEscena } from '../db/repos/escena.js';
 import { aplicarRitmo, instantesSeguidosEn, resolverRitmo } from './ritmo.js';
+import { formatearMomento } from './reloj.js';
 import { montarEntradaDirector } from './precarga.js';
 import { dirigir } from './director.js';
 import { montarContextoNarracion, narrar } from './narrador.js';
@@ -163,7 +164,12 @@ export async function* jugarTurno(
     entrada,
     decision,
     candidatos,
-    { resolucion, escenaEnCurso },
+    {
+      resolucion,
+      escenaEnCurso,
+      // El momento de DESPUÉS del salto: el de la entrada es el de antes.
+      momento: formatearMomento(calendario, resolucion.minutoNuevo, resolucion.clima),
+    },
   );
 
   let prosa = '';

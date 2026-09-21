@@ -124,6 +124,7 @@ export interface ContextoNarrador {
     lugar: string;
     minutosDelSalto: number;
     etiquetaSalto: string;
+    momento: string;
   };
   entrada: EntradaDirector;
   decision: DecisionDirector;
@@ -224,7 +225,7 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
 Escribes en segunda persona dirigiéndote a él. Recuerda: describes lo que
 percibe y lo que ocurre, nunca lo que decide.
 
-**Cuándo:** ${entrada.historia.momento}
+**Cuándo:** ${contexto.ritmo.momento}
 
 # Quién está en escena
 

@@ -24,7 +24,7 @@ import type {
 import type { Db } from '../db/client.js';
 import { nuevoId } from '../util/id.js';
 import { registrarCambio } from '../db/repos/efecto.js';
-import { abrirEscena, cerrarEscena } from '../db/repos/escena.js';
+import { abrirEscena, cerrarEscena, obtenerEscena } from '../db/repos/escena.js';
 import { fijarReloj } from '../db/repos/historia.js';
 import { bandaEfectiva, cruzaDeDia, minutoDeSalto, minutosDeBanda } from './reloj.js';
 
@@ -55,6 +55,15 @@ export interface ResolucionRitmo {
   escenaNueva: Escena | null;
   /** El id de la escena que hay que cerrar, si el turno corta. */
   escenaACerrar: string | null;
+  /**
+   * La escena abierta a la que hay que ponerle nombre y propósito.
+   *
+   * Una escena puede nacer sin propósito: el respaldo cuando el jugador salta
+   * y el Director no declaró dónde aterriza, o el relleno de una partida
+   * anterior a las escenas. Sin esto se quedaban huérfanas para siempre, y el
+   * propósito es justo lo que evita que el Narrador decore.
+   */
+  escenaABautizar: { id: string; titulo: string; lugar: string; proposito: string; condicionSalida: string } | null;
   /**
    * El salto que NO se ha ejecutado porque cruza de día.
    *
@@ -126,6 +135,7 @@ export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
       escenaId: escenaAbierta?.id ?? deRelleno!.id,
       escenaNueva: deRelleno,
       escenaACerrar: null,
+      escenaABautizar: null,
       ofertaDeSalto: { hasta: salto.hasta, etiqueta: salto.etiqueta },
       minutosDelSalto: 0,
     };
@@ -154,6 +164,7 @@ export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
       escenaId: escena.id,
       escenaNueva: escena,
       escenaACerrar: escenaAbierta?.id ?? null,
+      escenaABautizar: null,
       ofertaDeSalto: null,
       minutosDelSalto: minuto - relojActual,
     };
@@ -175,6 +186,21 @@ export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
     escenaId: escenaAbierta?.id ?? deRelleno!.id,
     escenaNueva: deRelleno,
     escenaACerrar: null,
+    /*
+     * Continuar y declarar a la vez: si la escena abierta no tiene propósito y
+     * el Director ha rellenado `nueva`, no está abriendo una escena — le está
+     * poniendo nombre a la que ya hay.
+     */
+    escenaABautizar:
+      escenaAbierta && !escenaAbierta.proposito && nueva
+        ? {
+            id: escenaAbierta.id,
+            titulo: nueva.titulo,
+            lugar: nueva.lugar,
+            proposito: nueva.proposito,
+            condicionSalida: nueva.condicionSalida,
+          }
+        : null,
     ofertaDeSalto: null,
     minutosDelSalto: 0,
   };
@@ -232,6 +258,21 @@ export async function aplicarRitmo(
   if (resolucion.escenaNueva) {
     await registrarCambio(db, turnoId, 'escena', [resolucion.escenaNueva.id]);
     await abrirEscena(db, { ...resolucion.escenaNueva, historiaId });
+  }
+
+  if (resolucion.escenaABautizar) {
+    const b = resolucion.escenaABautizar;
+    const actual = await obtenerEscena(db, b.id);
+    if (actual) {
+      await registrarCambio(db, turnoId, 'escena', [b.id]);
+      await abrirEscena(db, {
+        ...actual,
+        titulo: b.titulo,
+        lugar: b.lugar,
+        proposito: b.proposito,
+        condicionSalida: b.condicionSalida,
+      });
+    }
   }
 
   if (resolucion.escenaACerrar) {

@@ -56,4 +56,10 @@ for (const [i, accion] of acciones.entries()) {
   console.log(`   sugerencias: ${JSON.stringify(ultimo.sugerencias)}`);
   console.log(`   hilos: ${c.hilos.map((h: any) => `${h.titulo.slice(0,20)}(${h.urgencia})`).join(', ')}`);
   console.log();
+  if (process.env.PROSA) {
+    console.log(prosa);
+    console.log(`
+${"-".repeat(70)}
+`);
+  }
 }

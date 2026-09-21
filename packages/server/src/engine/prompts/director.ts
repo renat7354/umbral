@@ -118,6 +118,13 @@ que leer se vuelva lento.
   escena.
 - El título es corto, de tres o cuatro palabras. Es un título de capítulo.
 
+**Si la escena en curso aparece con el propósito «(sin declarar)»**, tu primera
+tarea es ponérselo: devuelve 'continua' y rellena igualmente 'escena.nueva' con
+el título, el lugar, el propósito y la condición de salida **de la escena que
+ya estás jugando**. El motor entiende que no abres una nueva, sino que bautizas
+la que hay. Una escena sin propósito hace que el Narrador decore, que es el
+defecto que más se nota al leer.
+
 Destinos de salto: 'mas_tarde', 'esa_tarde' y 'esa_noche' son del mismo día.
 'dia_siguiente', 'dias_despues' y 'semana_despues' cruzan a otro día — y esos
 NO los ejecuta el motor por su cuenta: se los ofrece al jugador, que decide.
