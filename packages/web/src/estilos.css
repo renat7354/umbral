@@ -1016,3 +1016,23 @@ input::placeholder {
     align-items: stretch;
   }
 }
+
+/* En el móvil la fila del compositor se parte y el control de saltar queda
+   pegado al borde izquierdo. Anclado a la derecha, el menú se desplegaba hacia
+   fuera de la pantalla: medido a 375 px, el borde izquierdo caía en -38 y la
+   opción más larga quedaba cortada. Ahí se ancla al revés. */
+@media (max-width: 640px) {
+  .saltar__menu {
+    right: auto;
+    left: 0;
+  }
+
+  /* Y el tirador gana superficie: "⋯" a 40 px de ancho es poco dedo. */
+  .saltar > summary {
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

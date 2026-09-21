@@ -677,3 +677,84 @@ describe('regresión: el lector tiene que enterarse del post-proceso', () => {
     expect(tipos.indexOf('fin')).toBeLessThan(tipos.indexOf('listo'));
   });
 });
+
+describe('regresión: continuar una partida anterior a las escenas', () => {
+  /*
+   * La partida real del jugador tiene 42 pasajes y es de antes de que
+   * existieran las escenas: sus turnos llevan `escena_id` a null y no hay
+   * ninguna fila en `escena`. Es el caso que más probabilidades tiene de
+   * romperse al abrir la aplicación, y es justo el que no se puede probar
+   * creando una partida nueva.
+   */
+  async function partidaVieja() {
+    // Deshacer lo que abrirHistoria dejó montado: turno sin escena y sin
+    // ninguna fila en `escena`, exactamente como una partida de antes.
+    await db.query(`UPDATE turno SET escena_id = NULL WHERE historia_id = $1`, [HISTORIA_ID]);
+    await db.query(`DELETE FROM escena WHERE historia_id = $1`, [HISTORIA_ID]);
+  }
+
+  it('juega un turno sin reventar y le abre una escena', async () => {
+    await partidaVieja();
+    expect(await escenasDe(db, HISTORIA_ID)).toHaveLength(0);
+
+    guionar(decision(), 'Sigue la historia.', extraccion({}));
+    const t = await turno('continúo donde lo dejé');
+
+    expect(t.prosa).toBe('Sigue la historia.');
+    const escenas = await escenasDe(db, HISTORIA_ID);
+    expect(escenas).toHaveLength(1);
+    expect(escenas[0]!.estado).toBe('abierta');
+    expect(t.escenaId).toBe(escenas[0]!.id);
+  });
+
+  it('el reloj arranca desde cero, no desde un NaN', async () => {
+    await partidaVieja();
+    guionar(decision(), 'Sigue.', extraccion({}));
+    await turno('sigo');
+
+    const historia = await obtenerHistoria(db, HISTORIA_ID);
+    expect(Number.isFinite(historia!.relojMinuto)).toBe(true);
+    expect(historia!.relojMinuto).toBeGreaterThan(0);
+  });
+
+  it('los pasajes viejos siguen ahí y sin cabecera', async () => {
+    await partidaVieja();
+    guionar(decision(), 'Sigue.', extraccion({}));
+    await turno('sigo');
+
+    const rama = await ramaHasta(db, (await obtenerHistoria(db, HISTORIA_ID))!.turnoActualId!);
+    // El de apertura sigue existiendo y sin escena: se pinta sin cabecera.
+    expect(rama).toHaveLength(2);
+    expect(rama[0]!.escenaId).toBeNull();
+  });
+
+  it('el Director puede bautizar la escena de relleno', async () => {
+    await partidaVieja();
+    guionar(decision(), 'Uno.', extraccion({}));
+    await turno('sigo');
+
+    // La escena de relleno nace sin propósito; el Director le pone nombre.
+    guionar(
+      decision({
+        escena: {
+          accion: 'continua',
+          salto: null,
+          nueva: {
+            titulo: 'El vagón a oscuras',
+            lugar: 'vagón 3',
+            proposito: 'Que retomes el hilo donde lo dejaste',
+            condicionSalida: 'Cuando alguien te hable',
+          },
+        },
+      }),
+      'Dos.',
+      extraccion({}),
+    );
+    await turno('sigo otra vez');
+
+    const escenas = await escenasDe(db, HISTORIA_ID);
+    expect(escenas).toHaveLength(1);
+    expect(escenas[0]!.titulo).toBe('El vagón a oscuras');
+    expect(escenas[0]!.proposito).toBe('Que retomes el hilo donde lo dejaste');
+  });
+});
