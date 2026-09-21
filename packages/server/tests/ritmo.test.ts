@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DecisionDirector, Escena, Turno } from '@umbral/shared';
 import { decisionDeEmergencia } from '@umbral/shared';
 import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
-import { instantesSeguidosEn, resolverRitmo } from '../src/engine/ritmo.js';
+import { corregirPorProsa, instantesSeguidosEn, resolverRitmo } from '../src/engine/ritmo.js';
 
 const ESCENA_ABIERTA: Escena = {
   id: 'esc-1',
@@ -234,5 +234,53 @@ describe('bautizar una escena que nació sin propósito', () => {
   it('una escena que ya tiene propósito no se rebautiza', () => {
     const r = resolverRitmo({ ...base, decision: declarando });
     expect(r.escenaABautizar).toBeNull();
+  });
+});
+
+describe('corregir la banda con la prosa ya escrita', () => {
+  const comoInstante = resolverRitmo({
+    ...base,
+    decision: { ...decisionDeEmergencia([]), avance: 'instante' },
+    aleatorio: () => 0,
+  });
+
+  const conDialogo = [
+    'El cajón sale con un tirón.',
+    '',
+    '—Eso no estaba ahí —dice Midoriya.',
+    '',
+    '—Midoriya —dice Aizawa, sin subir la voz.',
+  ].join(String.fromCharCode(10));
+
+  it('un pasaje con conversación deja de durar un minuto', () => {
+    const r = corregirPorProsa(comoInstante, conDialogo, () => 0);
+
+    expect(comoInstante.minutosTranscurridos).toBe(1);
+    expect(r.minutosTranscurridos).toBe(3);
+    expect(r.minutoNuevo).toBe(comoInstante.minutoNuevo + 2);
+  });
+
+  it('un pasaje sin diálogo se queda como estaba', () => {
+    const r = corregirPorProsa(comoInstante, 'El cajón sale con un tirón. Dentro no hay nada.');
+    expect(r).toEqual(comoInstante);
+  });
+
+  it('una sola réplica no basta: puede ser un latido', () => {
+    const r = corregirPorProsa(comoInstante, `Se para.${String.fromCharCode(10, 10)}—Cinco —dice.`);
+    expect(r).toEqual(comoInstante);
+  });
+
+  it('no toca un turno que ya avanzaba de sobra', () => {
+    const largo = resolverRitmo({
+      ...base,
+      decision: { ...decisionDeEmergencia([]), avance: 'largo' },
+      aleatorio: () => 0,
+    });
+    expect(corregirPorProsa(largo, conDialogo)).toEqual(largo);
+  });
+
+  it('no toca un salto: ahí el tiempo lo pone el destino', () => {
+    const salto = resolverRitmo({ ...base, decision: corte('esa_tarde', 'esa tarde') });
+    expect(corregirPorProsa(salto, conDialogo)).toEqual(salto);
   });
 });

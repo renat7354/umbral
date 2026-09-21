@@ -233,6 +233,37 @@ function escenaDeRelleno(
   };
 }
 
+/**
+ * Corrige la banda a la vista de lo que el Narrador acabó escribiendo.
+ *
+ * La banda se elige ANTES de que exista la prosa, así que el Director está
+ * apostando. Y apuesta mal en una dirección concreta: llegó a marcar
+ * 'instante' —un minuto— en un pasaje de 370 palabras donde se abre un cajón,
+ * se examinan dos objetos y dos personajes hablan cuatro veces.
+ *
+ * El motor sí ve la prosa cuando aplica el reloj, así que puede enmendarlo.
+ * Un pasaje con conversación no dura un minuto, y punto.
+ */
+export function corregirPorProsa(
+  resolucion: ResolucionRitmo,
+  prosa: string,
+  aleatorio: () => number = Math.random,
+): ResolucionRitmo {
+  // Un salto ya tiene su tiempo puesto por el destino: no se toca.
+  if (resolucion.minutosDelSalto > 0) return resolucion;
+  if (resolucion.minutosTranscurridos > 2) return resolucion;
+
+  const replicas = (prosa.match(/^\s*[—–-]\s*\S/gm) ?? []).length;
+  if (replicas < 2) return resolucion;
+
+  const minutos = minutosDeBanda('breve', aleatorio);
+  return {
+    ...resolucion,
+    minutosTranscurridos: minutos,
+    minutoNuevo: resolucion.minutoNuevo - resolucion.minutosTranscurridos + minutos,
+  };
+}
+
 /** Cuántos `instante` seguidos hay al final de la rama activa. */
 export function instantesSeguidosEn(rama: Turno[]): number {
   let cuenta = 0;

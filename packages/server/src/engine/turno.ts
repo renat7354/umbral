@@ -26,7 +26,12 @@ import { nuevoId } from '../util/id.js';
 import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
 import { guardarTurno } from '../db/repos/turno.js';
 import { abrirEscena, siguienteIndiceDeEscena, turnosEnEscena } from '../db/repos/escena.js';
-import { aplicarRitmo, instantesSeguidosEn, resolverRitmo } from './ritmo.js';
+import {
+  aplicarRitmo,
+  corregirPorProsa,
+  instantesSeguidosEn,
+  resolverRitmo,
+} from './ritmo.js';
 import { formatearMomento } from './reloj.js';
 import { montarEntradaDirector } from './precarga.js';
 import { dirigir } from './director.js';
@@ -195,6 +200,10 @@ export async function* jugarTurno(
       `primera palabra ${seg(primeraPalabra)} · total ${seg(cronometro.narrador)}`,
   );
 
+  // Con la prosa ya escrita, el motor puede enmendar una banda que el Director
+  // eligió a ciegas: un pasaje con conversación no dura un minuto.
+  const ritmoFinal = corregirPorProsa(resolucion, prosa);
+
   const indice = (padre?.indice ?? -1) + 1;
   const turno: Turno = {
     id: nuevoId('turno'),
@@ -205,16 +214,16 @@ export async function* jugarTurno(
     prosa,
     // La oferta de salto la pone el motor, no el modelo: es lo que el Director
     // pidió y el motor decidió preguntar antes de hacer.
-    decisionDirector: { ...decision, ofertaDeSalto: resolucion.ofertaDeSalto },
+    decisionDirector: { ...decision, ofertaDeSalto: ritmoFinal.ofertaDeSalto },
     notaDelJugador: opciones.notaDelJugador ?? null,
     coste: sumarCoste(usoDirector, usoNarrador),
-    escenaId: resolucion.escenaId,
+    escenaId: ritmoFinal.escenaId,
     sugerencias: [],
     creadoEn: new Date().toISOString(),
   };
 
   await guardarTurno(db, turno);
-  await aplicarRitmo(db, turno.id, historiaId, resolucion);
+  await aplicarRitmo(db, turno.id, historiaId, ritmoFinal);
   await fijarTurnoActual(db, historiaId, turno.id);
 
   // El jugador ya puede leer. Todo lo que viene después es trabajo invisible.
@@ -230,7 +239,7 @@ export async function* jugarTurno(
     entrada,
     decision,
     prosa,
-    minutosTranscurridos: resolucion.minutosTranscurridos,
+    minutosTranscurridos: ritmoFinal.minutosTranscurridos,
     proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
   });
 

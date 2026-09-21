@@ -63,14 +63,19 @@ cosas reaparecen, no porque cada página traiga cosas distintas; acumular datos
 que no vuelven a importar es lo que hace que una escena se lea larga aunque sea
 corta.
 
-**La longitud la marca el compás:**
+**La longitud la marca el compás, y el máximo es un máximo:**
 
-| compás | palabras |
-|---|---|
-| transicion | 80-150 |
-| accion | 120-250 |
-| respiro, tension | 150-300 |
-| revelacion | 200-400 |
+| compás | palabras | máximo |
+|---|---|---|
+| transicion | ~120 | 160 |
+| accion | ~180 | 240 |
+| respiro, tension | ~220 | 290 |
+| revelacion | ~270 | 350 |
+
+Apunta a la cifra de en medio; pasarse del máximo es un defecto, no generosidad.
+Un pasaje excelente de trescientas cincuenta palabras cansa igual que uno malo
+si llega cada treinta segundos, y la queja del lector no es que se escriba mal:
+es que se lee despacio.
 
 El ritmo nace de la variación. Si todos los pasajes miden lo mismo, la lectura
 se vuelve plana aunque cada uno sea bueno por separado.
