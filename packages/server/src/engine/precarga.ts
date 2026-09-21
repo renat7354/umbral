@@ -152,6 +152,10 @@ export async function montarEntradaDirector(
     enEscenaAhora,
     hilos,
     ultimosTurnos,
+    compasesRecientes: rama
+      .slice(-6)
+      .map((t) => t.decisionDirector?.compas)
+      .filter((c): c is NonNullable<typeof c> => Boolean(c)),
     memoriasCandidatas: candidatos,
     entradaJugador: opciones.entradaJugador,
     notaDelJugador: opciones.notaDelJugador ?? null,

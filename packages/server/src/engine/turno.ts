@@ -194,16 +194,46 @@ export async function* jugarTurno(
   }
   cronometro.narrador = marcar();
 
+  // Con la prosa ya escrita, el motor puede enmendar una banda que el Director
+  // eligió a ciegas: un pasaje con conversación no dura un minuto.
+  const ritmoFinal = corregirPorProsa(resolucion, prosa);
+  const enmendado = ritmoFinal.minutosTranscurridos !== resolucion.minutosTranscurridos;
+
+  /*
+   * El registro por turno.
+   *
+   * Lleva el ritmo además de la latencia porque las dos cosas se miran juntas:
+   * "va lento" puede ser el Director tardando o la ficción sin avanzar, y son
+   * problemas distintos con arreglos distintos.
+   */
   const seg = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
   console.log(
     `  turno ${indiceDelTurno(padre)}: precarga ${seg(cronometro.precarga)} · ` +
       `director ${seg(cronometro.director - cronometro.precarga)} · ` +
       `primera palabra ${seg(primeraPalabra)} · total ${seg(cronometro.narrador)}`,
   );
+  /*
+   * Lo que el motor HIZO, no lo que el Director pidió.
+   *
+   * El registro decía "corta" en turnos donde el suelo de escena había
+   * bloqueado el corte, que es justo la información que uno necesita cuando
+   * está mirando por qué el ritmo va como va.
+   */
+  const queHizo = ritmoFinal.ofertaDeSalto
+    ? 'ofrece corte'
+    : ritmoFinal.escenaACerrar
+      ? 'corta'
+      : decision.escena.accion === 'corta'
+        ? 'continua (corte bloqueado)'
+        : 'continua';
 
-  // Con la prosa ya escrita, el motor puede enmendar una banda que el Director
-  // eligió a ciegas: un pasaje con conversación no dura un minuto.
-  const ritmoFinal = corregirPorProsa(resolucion, prosa);
+  console.log(
+    `           ${queHizo} · ${decision.avance}` +
+      `${enmendado ? ' → breve (enmendado por la prosa)' : ''} · ` +
+      `+${ritmoFinal.minutosTranscurridos} min · ` +
+      `${prosa.split(/\s+/).filter(Boolean).length} palabras (${decision.compas})` +
+      `${ritmoFinal.ofertaDeSalto ? ` → ${ritmoFinal.ofertaDeSalto.etiqueta}` : ''}`,
+  );
 
   const indice = (padre?.indice ?? -1) + 1;
   const turno: Turno = {

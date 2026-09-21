@@ -510,3 +510,44 @@ describe('el reparto entre bloque cacheado y volátil', () => {
     expect(bloqueEstableDirector(a.entrada)).toBe(bloqueEstableDirector(b.entrada));
   });
 });
+
+describe('la longitud se le dice al Narrador en cada pasaje', () => {
+  /*
+   * Estaba como tabla en el bloque cacheado y el Narrador la desbordaba: 454
+   * palabras en una revelación con techo de 350. Una cifra concreta en el
+   * mensaje de este pasaje pesa mucho más que una tabla leída mil turnos atrás.
+   */
+  it('una transición pide menos palabras que una revelación', async () => {
+    const { db } = await sembrar();
+    const { entrada, candidatos } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+
+    const corto = mensajeVolatilNarrador(
+      await montarContextoNarracion(
+        db,
+        HISTORIA_ID,
+        entrada,
+        decision({ compas: 'transicion' }),
+        candidatos,
+        SIN_RITMO,
+      ),
+    );
+    const largo = mensajeVolatilNarrador(
+      await montarContextoNarracion(
+        db,
+        HISTORIA_ID,
+        entrada,
+        decision({ compas: 'revelacion' }),
+        candidatos,
+        SIN_RITMO,
+      ),
+    );
+
+    expect(corto).toContain('unas 120 palabras');
+    expect(corto).toContain('no pases de 160');
+    expect(largo).toContain('unas 270 palabras');
+    expect(largo).toContain('no pases de 350');
+  });
+});

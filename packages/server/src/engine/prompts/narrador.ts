@@ -63,19 +63,11 @@ cosas reaparecen, no porque cada página traiga cosas distintas; acumular datos
 que no vuelven a importar es lo que hace que una escena se lea larga aunque sea
 corta.
 
-**La longitud la marca el compás, y el máximo es un máximo:**
-
-| compás | palabras | máximo |
-|---|---|---|
-| transicion | ~120 | 160 |
-| accion | ~180 | 240 |
-| respiro, tension | ~220 | 290 |
-| revelacion | ~270 | 350 |
-
-Apunta a la cifra de en medio; pasarse del máximo es un defecto, no generosidad.
-Un pasaje excelente de trescientas cincuenta palabras cansa igual que uno malo
-si llega cada treinta segundos, y la queja del lector no es que se escriba mal:
-es que se lee despacio.
+**La longitud la marca el compás**, y con cada escena te digo la cifra exacta a
+la que apuntar. Pasarse del máximo es un defecto, no generosidad: un pasaje
+excelente de cuatrocientas palabras cansa igual que uno malo si llega cada
+treinta segundos, y la queja del lector no es que se escriba mal — es que se lee
+despacio.
 
 El ritmo nace de la variación. Si todos los pasajes miden lo mismo, la lectura
 se vuelve plana aunque cada uno sea bueno por separado.
@@ -122,6 +114,15 @@ ${entrada.mundo.biblia}
 
 ${entrada.mundo.reglasNarrativas.map((r) => `- ${r}`).join('\n') || '- (ninguna)'}`;
 }
+
+/** Palabras a las que apuntar y techo, por compás. */
+const LARGO_POR_COMPAS: Record<DecisionDirector['compas'], [number, number]> = {
+  transicion: [120, 160],
+  accion: [180, 240],
+  respiro: [220, 290],
+  tension: [220, 290],
+  revelacion: [270, 350],
+};
 
 export interface ContextoNarrador {
   ritmo: {
@@ -222,6 +223,15 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
 `
       : '';
 
+  /*
+   * La longitud, dicha por turno.
+   *
+   * Estaba como tabla en el bloque cacheado y el Narrador la desbordaba: 454
+   * palabras en una revelación con techo de 350. Una cifra concreta en el
+   * mensaje de este pasaje pesa mucho más que una tabla leída mil turnos atrás.
+   */
+  const [objetivo, techo] = LARGO_POR_COMPAS[decision.compas];
+
   const turnos = entrada.ultimosTurnos.length
     ? entrada.ultimosTurnos
         .map((t) => (t.entradaJugador ? `> ${t.entradaJugador}\n\n${t.prosa}` : t.prosa))
@@ -259,7 +269,7 @@ ${entrada.entradaJugador || '(la escena arranca)'}
 
 # Intención de esta escena
 
-**Compás:** ${decision.compas}
+**Compás:** ${decision.compas} — apunta a unas ${objetivo} palabras, y no pases de ${techo}.
 ${decision.notaParaNarrador}
 ${proposito}
 

@@ -199,6 +199,14 @@ export interface EntradaDirector {
   hilos: Hilo[];
   /** Los últimos turnos, literales. La escena en curso jamás se resume. */
   ultimosTurnos: { entradaJugador: string; prosa: string }[];
+  /**
+   * Los compases recientes, del más antiguo al más nuevo.
+   *
+   * Sin verlos, el Director no tiene forma de saber que lleva ocho turnos
+   * seguidos en 'tension' — y los elige de uno en uno, así que cada uno parece
+   * razonable por separado mientras la lectura entera se vuelve agotadora.
+   */
+  compasesRecientes: Compas[];
   /** Candidatos de memoria. Generosos a propósito: filtrar es tarea del Director. */
   memoriasCandidatas: Hecho[];
   entradaJugador: string;

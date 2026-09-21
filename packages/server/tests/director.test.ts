@@ -100,3 +100,29 @@ describe('la presión de escena en el prompt', () => {
     expect(mensaje).toContain('ninguna abierta todavía');
   });
 });
+
+describe('el compás no puede ser siempre el mismo', () => {
+  /*
+   * Ocho turnos seguidos salieron en 'tension' jugando de verdad. Cada uno
+   * parecía razonable por separado —se eligen de uno en uno— y la lectura
+   * entera se volvía agotadora: ocho pasajes al mismo pitch, todos de
+   * doscientas cincuenta palabras. El Director no podía verlo porque nadie se
+   * lo enseñaba.
+   */
+  it('le enseña los compases recientes, del más antiguo al más nuevo', async () => {
+    const entrada = await entradaDePrueba();
+    const mensaje = mensajeVolatilDirector({
+      ...entrada,
+      compasesRecientes: ['tension', 'tension', 'tension'],
+    });
+
+    expect(mensaje).toContain('Compases recientes');
+    expect(mensaje).toContain('tension → tension → tension');
+  });
+
+  it('al principio de la partida no inventa una racha que no existe', async () => {
+    const entrada = await entradaDePrueba();
+    const mensaje = mensajeVolatilDirector({ ...entrada, compasesRecientes: [] });
+    expect(mensaje).not.toContain('Compases recientes');
+  });
+});

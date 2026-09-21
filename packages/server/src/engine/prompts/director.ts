@@ -131,6 +131,21 @@ NO los ejecuta el motor por su cuenta: se los ofrece al jugador, que decide.
 Así que si cortas cruzando de día, escribe en la nota para el Narrador que
 cierre la escena actual: puede que el salto no ocurra todavía.
 
+# El compás, y por qué no puede ser siempre el mismo
+
+El compás marca el pulso de la escena y decide cuánto escribe el Narrador.
+Elegido turno a turno, cada 'tension' parece razonable por separado — y así es
+como salen ocho pasajes seguidos al mismo pitch, todos de doscientas cincuenta
+palabras, que agotan al lector aunque cada uno esté bien.
+
+Te doy los compases recientes. **Tres iguales seguidos es una señal**: busca
+dónde bajar. Un 'respiro' después de una tensión sostenida no es tiempo
+perdido, es lo que hace que la siguiente tensión se note. Una 'transicion'
+corta limpia el paladar.
+
+No alternes por alternar: si el momento pide tensión, dale tensión. Pero
+cuando la escena permita respirar, respira.
+
 # El tiempo que cubre el turno
 
 Elige una banda en 'avance' según **cuánto tiempo cubre el pasaje entero**, no
@@ -267,6 +282,13 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
 `
     : '';
 
+  const compases = entrada.compasesRecientes.length
+    ? `
+**Compases recientes** (del más antiguo al más nuevo): ` +
+      `${entrada.compasesRecientes.join(' → ')}
+`
+    : '';
+
   const nota = entrada.notaDelJugador
     ? `\n# Corrección del jugador\n\nEl jugador ha rebobinado este turno y pide que lo replantees así:\n\n**${entrada.notaDelJugador}**\n\nTómalo como una instrucción, no como una sugerencia.\n`
     : '';
@@ -295,7 +317,7 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
 **Cuándo:** ${entrada.historia.momento}
 
 ${escena}
-
+${compases}
 ## Ahora mismo en escena
 
 ${enEscena}
