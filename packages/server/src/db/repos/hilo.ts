@@ -89,6 +89,35 @@ export async function subirUrgenciaDeIgnorados(
   );
 }
 
+/** Cada cuántos minutos de ficción un hilo abierto gana un punto de urgencia. */
+const MINUTOS_POR_PUNTO = 240;
+/** Tope por turno: ni el salto más largo dispara todos los hilos a la vez. */
+const SUBIDA_MAXIMA = 3;
+
+/**
+ * El mundo se mueve mientras el jugador no mira.
+ *
+ * Antes la urgencia subía por número de turnos, lo que hacía que tres minutos
+ * y tres días pesaran igual. Atarla al tiempo transcurrido es lo que convierte
+ * un salto nocturno en algo que se nota: al abrir la escena siguiente, las
+ * tramas han tenido una noche entera para moverse.
+ */
+export async function subirUrgenciaPorTiempo(
+  db: Db,
+  historiaId: string,
+  minutos: number,
+): Promise<void> {
+  const subida = Math.min(SUBIDA_MAXIMA, Math.floor(minutos / MINUTOS_POR_PUNTO));
+  if (subida <= 0) return;
+
+  await db.query(
+    `UPDATE hilo
+        SET urgencia = LEAST(10, urgencia + $2)
+      WHERE historia_id = $1 AND estado = 'abierto' AND urgencia < 10`,
+    [historiaId, subida],
+  );
+}
+
 // --- Relaciones -----------------------------------------------------------
 
 interface FilaRelacion {

@@ -46,14 +46,34 @@ y corta ahí. Es del jugador.
 
 - Prosa de novela: párrafos, no viñetas. Diálogo entre guiones o comillas,
   integrado en el texto, nunca como lista de mensajes.
-- Entre 150 y 350 palabras. Una escena, no un capítulo. Si el compás es
-  'transición', puede ser más corto.
 - Concreto antes que abstracto. Un detalle físico exacto vale más que tres
   adjetivos.
 - Los personajes tienen voz propia: hablan distinto entre sí. Su expediente
   dice cómo.
-- No resumas lo que podrías dramatizar. "Discutieron un rato" es una renuncia.
 - No expliques al lector lo que acaba de leer.
+
+**Dramatiza lo que sirve al propósito de la escena; barre lo que no.** Una
+novela avanza sobre todo por lo que no cuenta. "Discutieron un rato" es una
+renuncia si la discusión era la escena, y es exactamente lo correcto si la
+escena es lo que viene después.
+
+**Uno o dos detalles nuevos del mundo por pasaje, y que vuelvan.** El resto de
+la textura sale de lo ya establecido. Un mundo se siente sólido porque sus
+cosas reaparecen, no porque cada página traiga cosas distintas; acumular datos
+que no vuelven a importar es lo que hace que una escena se lea larga aunque sea
+corta.
+
+**La longitud la marca el compás:**
+
+| compás | palabras |
+|---|---|
+| transicion | 80-150 |
+| accion | 120-250 |
+| respiro, tension | 150-300 |
+| revelacion | 200-400 |
+
+El ritmo nace de la variación. Si todos los pasajes miden lo mismo, la lectura
+se vuelve plana aunque cada uno sea bueno por separado.
 
 # Cómo terminar
 
@@ -167,6 +187,30 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
       `Lo que no apunte ahí, resúmelo o déjalo fuera.`
     : '';
 
+  /*
+   * La elipsis.
+   *
+   * Es lo que el motor no sabía hacer: cada turno era el instante siguiente al
+   * anterior, sin excepción, así que la novela solo podía avanzar al paso. Un
+   * pasaje que abre después de un salto tiene que cubrir el hueco en dos
+   * frases y aterrizar.
+   */
+  const barrido =
+    contexto.ritmo.minutosDelSalto > 0
+      ? `
+# Este pasaje abre después de un salto
+
+` +
+        `Han pasado ${enPalabras(contexto.ritmo.minutosDelSalto)} desde el pasaje anterior` +
+        `${contexto.ritmo.etiquetaSalto ? ` (${contexto.ritmo.etiquetaSalto})` : ''}.
+
+` +
+        `**Entra barriendo:** una o dos frases que cubran el hueco —qué se le fue ` +
+        `al protagonista en ese tiempo, en resumen y sin escenificarlo— y luego ` +
+        `aterriza en el momento nuevo.
+`
+      : '';
+
   const turnos = entrada.ultimosTurnos.length
     ? entrada.ultimosTurnos
         .map((t) => (t.entradaJugador ? `> ${t.entradaJugador}\n\n${t.prosa}` : t.prosa))
@@ -197,6 +241,7 @@ ${hilo}
 
 ${turnos}
 
+${barrido}
 # Lo que acaba de hacer el protagonista
 
 ${entrada.entradaJugador || '(la escena arranca)'}
@@ -234,4 +279,12 @@ function quienEsAhora(p: Personaje): string {
   });
 
   return `\n**En quién se ha convertido:**\n${lineas.join('\n')}`;
+}
+
+/** Cuánto tiempo ha pasado, dicho como lo diría una persona. */
+function enPalabras(minutos: number): string {
+  if (minutos < 60) return `${minutos} minutos`;
+  const horas = Math.round(minutos / 60);
+  if (horas < 36) return `${horas} horas`;
+  return `${Math.round(horas / 24)} días`;
 }
