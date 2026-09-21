@@ -99,6 +99,12 @@ ${entrada.mundo.reglasNarrativas.map((r) => `- ${r}`).join('\n') || '- (ninguna)
 }
 
 export interface ContextoNarrador {
+  ritmo: {
+    proposito: string;
+    lugar: string;
+    minutosDelSalto: number;
+    etiquetaSalto: string;
+  };
   entrada: EntradaDirector;
   decision: DecisionDirector;
   /** Solo de quien actúa. El resto del elenco no llega aquí. */
@@ -147,6 +153,20 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
     ? `\n## Un hilo avanza este turno\n\n${decision.hiloQueAvanza.paso}\n\nHazlo notar de refilón. Casi siempre, fuera de cámara.\n`
     : '';
 
+  /*
+   * El propósito de la escena.
+   *
+   * Es la pieza que arregla los datos que no importan: sin un objetivo
+   * delante, el Narrador decora, porque decorar es lo único que puede hacer
+   * cuando no sabe para qué sirve el pasaje que escribe.
+   */
+  const proposito = contexto.ritmo.proposito
+    ? `
+**Para qué sirve esta escena:** ${contexto.ritmo.proposito}
+` +
+      `Lo que no apunte ahí, resúmelo o déjalo fuera.`
+    : '';
+
   const turnos = entrada.ultimosTurnos.length
     ? entrada.ultimosTurnos
         .map((t) => (t.entradaJugador ? `> ${t.entradaJugador}\n\n${t.prosa}` : t.prosa))
@@ -185,6 +205,7 @@ ${entrada.entradaJugador || '(la escena arranca)'}
 
 **Compás:** ${decision.compas}
 ${decision.notaParaNarrador}
+${proposito}
 
 ---
 

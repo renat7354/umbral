@@ -147,7 +147,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     clima: '',
       creadaEn: new Date().toISOString(),
     });
-    await abrirHistoria(ctx.db, id, mundo.escenaInicial);
+    await abrirHistoria(ctx.db, id, mundo.escenaInicial, mundo.lugarInicial, mundo.nombre);
     // Los hilos son por partida: cada historia arranca con los suyos, y a
     // partir de ahí evolucionan por su cuenta.
     await sembrarHilosIniciales(ctx.db, id, await hilosInicialesDe(mundo.id));

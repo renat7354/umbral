@@ -16,6 +16,7 @@ import { listarHechos } from '../src/db/repos/memoria.js';
 import { listarEstados, listarPersonajes } from '../src/db/repos/personaje.js';
 import { listarHilos, arcoDe, guardarHilo } from '../src/db/repos/hilo.js';
 import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
+import { escenasDe } from '../src/db/repos/escena.js';
 import { registrarCambio, sellarEfectos } from '../src/db/repos/efecto.js';
 import { hermanos, ramaHasta } from '../src/db/repos/turno.js';
 import type { Extraccion } from '../src/engine/postproceso.js';
@@ -52,6 +53,22 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     ofertaDeSalto: null,
     ...parcial,
   };
+}
+
+/** Una decisión que corta la escena y abre otra el mismo día. */
+function decisionQueCorta(): DecisionDirector {
+  return decision({
+    escena: {
+      accion: 'corta',
+      salto: { hasta: 'esa_tarde', etiqueta: 'esa tarde' },
+      nueva: {
+        titulo: 'El vagón restaurante',
+        lugar: 'vagón 4',
+        proposito: 'Que veas quién come solo',
+        condicionSalida: 'Cuando retiren los platos',
+      },
+    },
+  });
 }
 
 function extraccion(parcial: Partial<Extraccion> = {}): Extraccion {
@@ -478,6 +495,10 @@ describe('regresión: el rebobinado no puede arrasar la partida', () => {
   it('deshacer un cambio en la fila `historia` no arrasa la partida', async () => {
     guionar(decision(), 'Uno.', extraccion({}));
     const t1 = await turno('a');
+    // El reloj ya se ha movido: es el motor quien lo mueve ahora, no el
+    // extractor, así que el punto al que hay que volver no es cero.
+    const relojTrasElPrimero = (await obtenerHistoria(db, HISTORIA_ID))!.relojMinuto;
+
     guionar(decision(), 'Dos.', extraccion({}));
     const t2 = await turno('b');
 
@@ -495,12 +516,82 @@ describe('regresión: el rebobinado no puede arrasar la partida', () => {
 
     const historia = await obtenerHistoria(db, HISTORIA_ID);
     expect(historia).not.toBeNull();
-    expect(historia?.relojMinuto).toBe(0);
+    expect(historia?.relojMinuto).toBe(relojTrasElPrimero);
     expect(historia?.clima).toBe('');
     expect(historia?.turnoActualId).toBe(t1.id);
 
     // Y, sobre todo: los turnos anteriores siguen existiendo.
     const rama = await ramaHasta(db, t1.id);
     expect(rama).toHaveLength(2);
+  });
+});
+
+describe('el reloj y las escenas durante una partida', () => {
+  it('el reloj avanza con cada turno y nunca retrocede', async () => {
+    const relojes: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      guionar(decision(), `Pasaje ${i}.`, extraccion({}));
+      await turno(`accion ${i}`);
+      relojes.push((await obtenerHistoria(db, HISTORIA_ID))!.relojMinuto);
+    }
+
+    expect(relojes[0]).toBeGreaterThan(0);
+    for (let i = 1; i < relojes.length; i++) {
+      expect(relojes[i]).toBeGreaterThan(relojes[i - 1]!);
+    }
+  });
+
+  it('rebobinar devuelve el reloj al minuto exacto', async () => {
+    guionar(decision(), 'Uno.', extraccion({}));
+    await turno('a');
+    const antes = (await obtenerHistoria(db, HISTORIA_ID))!.relojMinuto;
+
+    guionar(decision(), 'Dos.', extraccion({}));
+    const t2 = await turno('b');
+    expect((await obtenerHistoria(db, HISTORIA_ID))!.relojMinuto).toBeGreaterThan(antes);
+
+    await rebobinar(db, HISTORIA_ID, t2.id);
+    expect((await obtenerHistoria(db, HISTORIA_ID))!.relojMinuto).toBe(antes);
+  });
+
+  it('el turno raíz cuelga de la escena de apertura', async () => {
+    const escenas = await escenasDe(db, HISTORIA_ID);
+    expect(escenas).toHaveLength(1);
+    expect(escenas[0]!.estado).toBe('abierta');
+    expect(escenas[0]!.minutoInicio).toBe(0);
+  });
+
+  it('un corte cierra la escena anterior y abre la nueva', async () => {
+    guionar(decision(), 'Uno.', extraccion({}));
+    await turno('a');
+    guionar(decisionQueCorta(), 'Dos.', extraccion({}));
+    await turno('b');
+
+    const escenas = await escenasDe(db, HISTORIA_ID);
+    expect(escenas.length).toBeGreaterThan(1);
+    // Solo una abierta, siempre.
+    expect(escenas.filter((e) => e.estado === 'abierta')).toHaveLength(1);
+    // Y la cerrada tiene fin.
+    expect(escenas.find((e) => e.estado === 'cerrada')?.minutoFin).not.toBeNull();
+  });
+
+  it('rebobinar por encima de un borde de escena borra la escena nueva', async () => {
+    guionar(decision(), 'Uno.', extraccion({}));
+    const t1 = await turno('a');
+    guionar(decisionQueCorta(), 'Dos.', extraccion({}));
+    const t2 = await turno('b');
+
+    const antes = await escenasDe(db, HISTORIA_ID);
+    expect(antes).toHaveLength(2);
+
+    await rebobinar(db, HISTORIA_ID, t2.id);
+
+    // La escena que abrió el turno deshecho desaparece, y la anterior vuelve
+    // a estar abierta: rebobinar no deja bordes a medio cerrar.
+    const despues = await escenasDe(db, HISTORIA_ID);
+    expect(despues).toHaveLength(1);
+    expect(despues[0]!.estado).toBe('abierta');
+    expect(despues[0]!.minutoFin).toBeNull();
+    expect((await obtenerHistoria(db, HISTORIA_ID))?.turnoActualId).toBe(t1.id);
   });
 });

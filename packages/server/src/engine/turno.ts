@@ -12,13 +12,21 @@
  * ritmo de una lectura.
  */
 
-import type { CosteTurno, DecisionDirector, Turno } from '@umbral/shared';
+import type {
+  CosteTurno,
+  DecisionDirector,
+  DestinoSalto,
+  Escena,
+  Turno,
+} from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import type { ProveedorModelo, Uso } from '../llm/provider.js';
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { nuevoId } from '../util/id.js';
 import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
 import { guardarTurno } from '../db/repos/turno.js';
+import { abrirEscena, siguienteIndiceDeEscena } from '../db/repos/escena.js';
+import { aplicarRitmo, instantesSeguidosEn, resolverRitmo } from './ritmo.js';
 import { montarEntradaDirector } from './precarga.js';
 import { dirigir } from './director.js';
 import { montarContextoNarracion, narrar } from './narrador.js';
@@ -34,6 +42,12 @@ export interface OpcionesTurno {
   notaDelJugador?: string | null;
   /** Para regenerar: el turno del que debe colgar el nuevo. */
   padreForzado?: string | null;
+  /**
+   * El salto que pide el jugador, aceptando la oferta del Director o cortando
+   * por su cuenta. Cuando viene, manda sobre lo que el Director decidiera: el
+   * ritmo es suyo, y esa es la mitad del trato que le devuelve el control.
+   */
+  saltoPedido?: DestinoSalto | null;
 }
 
 export type EventoMotor =
@@ -62,12 +76,13 @@ export async function* jugarTurno(
 
   yield { tipo: 'pensando', fase: 'director' };
 
-  const { entrada, turnoPadre, candidatos } = await montarEntradaDirector(db, {
+  const { entrada, turnoPadre, candidatos, calendario, escenaEnCurso, rama } =
+    await montarEntradaDirector(db, {
     historiaId,
     entradaJugador: opciones.entradaJugador,
     notaDelJugador: opciones.notaDelJugador ?? null,
-    ...(opciones.embeddings ? { embeddings: opciones.embeddings } : {}),
-  });
+      ...(opciones.embeddings ? { embeddings: opciones.embeddings } : {}),
+    });
 
   const padre =
     opciones.padreForzado !== undefined && opciones.padreForzado !== null
@@ -82,7 +97,55 @@ export async function* jugarTurno(
 
   yield { tipo: 'pensando', fase: 'narrador' };
 
-  const contexto = await montarContextoNarracion(db, historiaId, entrada, decision, candidatos);
+  /*
+   * El ritmo se resuelve aquí, entre el Director y el Narrador.
+   *
+   * Tiene que ser antes de narrar porque el Narrador necesita el propósito de
+   * la escena y saber si su pasaje abre después de un salto. Y solo se
+   * RESUELVE: escribir es más abajo, cuando el turno ya exista y los efectos
+   * puedan colgar de él.
+   */
+  const historiaActual = await obtenerHistoria(db, historiaId);
+  if (!historiaActual) throw new Error(`No existe la historia ${historiaId}`);
+
+  const decisionEfectiva: DecisionDirector = opciones.saltoPedido
+    ? {
+        ...decision,
+        escena: {
+          accion: 'corta',
+          salto: {
+            hasta: opciones.saltoPedido,
+            etiqueta: etiquetaDe(opciones.saltoPedido),
+          },
+          nueva: decision.escena.nueva ?? {
+            titulo: 'Más adelante',
+            lugar: escenaEnCurso?.lugar ?? '',
+            proposito: '',
+            condicionSalida: '',
+          },
+        },
+      }
+    : decision;
+
+  const resolucion = resolverRitmo({
+    decision: decisionEfectiva,
+    calendario,
+    relojActual: historiaActual.relojMinuto,
+    climaActual: historiaActual.clima,
+    escenaAbierta: escenaEnCurso,
+    siguienteIndice: await siguienteIndiceDeEscena(db, historiaId),
+    instantesSeguidos: instantesSeguidosEn(rama),
+    saltoDelJugador: Boolean(opciones.saltoPedido),
+  });
+
+  const contexto = await montarContextoNarracion(
+    db,
+    historiaId,
+    entrada,
+    decision,
+    candidatos,
+    { resolucion, escenaEnCurso },
+  );
 
   let prosa = '';
   let usoNarrador: Uso = { entrada: 0, salida: 0, cacheados: 0 };
@@ -115,15 +178,18 @@ export async function* jugarTurno(
     indice,
     entradaJugador: opciones.entradaJugador,
     prosa,
-    decisionDirector: decision,
+    // La oferta de salto la pone el motor, no el modelo: es lo que el Director
+    // pidió y el motor decidió preguntar antes de hacer.
+    decisionDirector: { ...decision, ofertaDeSalto: resolucion.ofertaDeSalto },
     notaDelJugador: opciones.notaDelJugador ?? null,
     coste: sumarCoste(usoDirector, usoNarrador),
-    escenaId: null,
+    escenaId: resolucion.escenaId,
     sugerencias: [],
     creadoEn: new Date().toISOString(),
   };
 
   await guardarTurno(db, turno);
+  await aplicarRitmo(db, turno.id, historiaId, resolucion);
   await fijarTurnoActual(db, historiaId, turno.id);
 
   // El jugador ya puede leer. Todo lo que viene después es trabajo invisible.
@@ -139,6 +205,8 @@ export async function* jugarTurno(
     entrada,
     decision,
     prosa,
+    minutosTranscurridos: resolucion.minutosTranscurridos,
+    proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
   });
 }
 
@@ -161,9 +229,27 @@ export async function abrirHistoria(
   db: Db,
   historiaId: string,
   escenaInicial: string,
+  lugarInicial = '',
+  tituloEscena = 'Apertura',
 ): Promise<Turno> {
   const historia = await obtenerHistoria(db, historiaId);
   if (!historia) throw new Error(`No existe la historia ${historiaId}`);
+
+  // La escena de apertura no tiene propósito declarado: nadie la ha dirigido
+  // todavía. El Director le pondrá uno, o la cortará, en el primer turno.
+  const escena: Escena = {
+    id: nuevoId('esc'),
+    historiaId,
+    indice: 1,
+    titulo: tituloEscena,
+    lugar: lugarInicial,
+    proposito: '',
+    condicionSalida: '',
+    minutoInicio: 0,
+    minutoFin: null,
+    estado: 'abierta',
+  };
+  await abrirEscena(db, escena);
 
   const turno: Turno = {
     id: nuevoId('turno'),
@@ -175,7 +261,7 @@ export async function abrirHistoria(
     decisionDirector: null,
     notaDelJugador: null,
     coste: null,
-    escenaId: null,
+    escenaId: escena.id,
     sugerencias: [],
     creadoEn: new Date().toISOString(),
   };
@@ -184,6 +270,23 @@ export async function abrirHistoria(
   await fijarTurnoActual(db, historiaId, turno.id);
   return turno;
 }
+
+/**
+ * Cómo se lee cada salto en voz alta.
+ *
+ * Vive aquí y no en el reloj porque es texto de cara al jugador: el reloj hace
+ * aritmética, esto es la etiqueta del botón.
+ */
+const ETIQUETAS: Record<DestinoSalto, string> = {
+  mas_tarde: 'un rato después',
+  esa_tarde: 'esa tarde',
+  esa_noche: 'esa noche',
+  dia_siguiente: 'a la mañana siguiente',
+  dias_despues: 'unos días después',
+  semana_despues: 'una semana después',
+};
+
+const etiquetaDe = (destino: DestinoSalto) => ETIQUETAS[destino];
 
 const indiceDelTurno = (padre: { indice: number } | null | undefined) =>
   (padre?.indice ?? -1) + 1;

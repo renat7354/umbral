@@ -3,6 +3,7 @@ import type { DecisionDirector } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, MUNDO_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
+import type { ResolucionRitmo } from '../src/engine/ritmo.js';
 import { dirigir, sanearDecision } from '../src/engine/director.js';
 import { montarContextoNarracion, narrar } from '../src/engine/narrador.js';
 import { mensajeVolatilNarrador, bloqueEstableNarrador } from '../src/engine/prompts/narrador.js';
@@ -14,6 +15,21 @@ import { guardarEstado } from '../src/db/repos/personaje.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
 import { guardarHilo } from '../src/db/repos/hilo.js';
 import { elencoTrasDecision } from '../src/engine/escena.js';
+
+/** Ritmo neutro: estas pruebas miran el reparto y la memoria, no el reloj. */
+const SIN_RITMO: { resolucion: ResolucionRitmo; escenaEnCurso: null } = {
+  resolucion: {
+    minutoNuevo: 0,
+    minutosTranscurridos: 0,
+    clima: '',
+    escenaId: 'esc-x',
+    escenaNueva: null,
+    escenaACerrar: null,
+    ofertaDeSalto: null,
+    minutosDelSalto: 0,
+  },
+  escenaEnCurso: null,
+};
 
 let db: Db;
 
@@ -366,7 +382,7 @@ describe('el Narrador', () => {
       entran: [{ personajeId: 'orso', motivoDiegetico: 'entra' }],
     });
 
-    const contexto = await montarContextoNarracion(db, HISTORIA_ID, entrada, d, candidatos);
+    const contexto = await montarContextoNarracion(db, HISTORIA_ID, entrada, d, candidatos, SIN_RITMO);
     expect(contexto.expedientes.map((p) => p.id).sort()).toEqual(['kaede', 'orso']);
 
     const mensaje = mensajeVolatilNarrador(contexto);
@@ -402,6 +418,7 @@ describe('el Narrador', () => {
       entrada,
       decision({ memoriasUsadas: ['h1'] }),
       candidatos,
+      SIN_RITMO,
     );
 
     expect(contexto.memorias.map((h) => h.id)).toEqual(['h1']);
@@ -434,6 +451,7 @@ describe('el Narrador', () => {
       entrada,
       decision(),
       candidatos,
+      SIN_RITMO,
     );
     const proveedor = new ProveedorSimulado({
       guionTexto: ['La puerta cede con un chirrido largo.'],

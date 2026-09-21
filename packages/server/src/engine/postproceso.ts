@@ -74,6 +74,10 @@ export interface OpcionesPostproceso {
   entrada: EntradaDirector;
   decision: DecisionDirector;
   prosa: string;
+  /** Cuánto tiempo de ficción cubrió este turno. Mueve la urgencia de los hilos. */
+  minutosTranscurridos: number;
+  /** Para qué sirve la escena. Alimenta las sugerencias. */
+  proposito: string;
 }
 
 export interface ResultadoPostproceso {

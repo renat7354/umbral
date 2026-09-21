@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import type { DecisionDirector, Escena, Turno } from '@umbral/shared';
+import { decisionDeEmergencia } from '@umbral/shared';
+import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
+import { instantesSeguidosEn, resolverRitmo } from '../src/engine/ritmo.js';
+
+const ESCENA_ABIERTA: Escena = {
+  id: 'esc-1',
+  historiaId: 'h',
+  indice: 1,
+  titulo: 'El asiento vacío',
+  lugar: 'Aula 1-A',
+  proposito: 'Que descubras que Kaede miente',
+  condicionSalida: 'Cuando suene el timbre',
+  minutoInicio: 0,
+  minutoFin: null,
+  estado: 'abierta',
+};
+
+const base = {
+  calendario: CALENDARIO_POR_DEFECTO,
+  relojActual: 100,
+  climaActual: 'despejado',
+  escenaAbierta: ESCENA_ABIERTA,
+  siguienteIndice: 2,
+  instantesSeguidos: 0,
+  nuevoIdEscena: () => 'esc-2',
+  aleatorio: () => 0,
+};
+
+const corte = (
+  hasta: 'esa_tarde' | 'dia_siguiente',
+  etiqueta: string,
+): DecisionDirector => ({
+  ...decisionDeEmergencia([]),
+  escena: {
+    accion: 'corta',
+    salto: { hasta, etiqueta },
+    nueva: {
+      titulo: 'El patio',
+      lugar: 'Patio de U.A.',
+      proposito: 'Que veas quién se queda solo',
+      condicionSalida: 'Cuando alguien te hable',
+    },
+  },
+});
+
+describe('resolverRitmo: continuar', () => {
+  it('avanza el reloj según la banda y se queda en la escena', () => {
+    const r = resolverRitmo({
+      ...base,
+      decision: { ...decisionDeEmergencia([]), avance: 'escena' },
+    });
+    expect(r.minutosTranscurridos).toBe(12);
+    expect(r.minutoNuevo).toBe(112);
+    expect(r.escenaId).toBe('esc-1');
+    expect(r.escenaNueva).toBeNull();
+    expect(r.escenaACerrar).toBeNull();
+  });
+
+  it('el cuarto instante seguido se convierte en breve', () => {
+    const r = resolverRitmo({
+      ...base,
+      instantesSeguidos: 3,
+      decision: { ...decisionDeEmergencia([]), avance: 'instante' },
+    });
+    expect(r.minutosTranscurridos).toBe(3);
+  });
+
+  it('el clima solo cambia si el Director lo cambia', () => {
+    const igual = resolverRitmo({
+      ...base,
+      decision: { ...decisionDeEmergencia([]), clima: null },
+    });
+    expect(igual.clima).toBe('despejado');
+
+    const distinto = resolverRitmo({
+      ...base,
+      decision: { ...decisionDeEmergencia([]), clima: 'lluvia fina' },
+    });
+    expect(distinto.clima).toBe('lluvia fina');
+  });
+
+  it('sin escena abierta abre una, aunque el Director diga continuar', () => {
+    const r = resolverRitmo({
+      ...base,
+      escenaAbierta: null,
+      decision: decisionDeEmergencia([]),
+    });
+    expect(r.escenaNueva).not.toBeNull();
+    expect(r.escenaId).toBe('esc-2');
+  });
+});
+
+describe('resolverRitmo: cortar dentro del día', () => {
+  it('cierra la anterior, abre la nueva y mueve el reloj', () => {
+    const r = resolverRitmo({ ...base, decision: corte('esa_tarde', 'esa tarde') });
+
+    expect(r.escenaACerrar).toBe('esc-1');
+    expect(r.escenaNueva?.titulo).toBe('El patio');
+    expect(r.escenaId).toBe('esc-2');
+    // 08:20 + 100 min = 10:00; 'esa_tarde' aterriza a las 15:00 del mismo día.
+    expect(r.minutoNuevo).toBe(6 * 60 + 40);
+    expect(r.ofertaDeSalto).toBeNull();
+  });
+
+  it('la escena nueva empieza donde aterriza el salto, no donde acabó la vieja', () => {
+    const r = resolverRitmo({ ...base, decision: corte('esa_tarde', 'esa tarde') });
+    expect(r.escenaNueva?.minutoInicio).toBe(r.minutoNuevo);
+  });
+});
+
+describe('resolverRitmo: cortar cruzando de día', () => {
+  it('no ejecuta el salto: lo ofrece', () => {
+    const r = resolverRitmo({
+      ...base,
+      decision: corte('dia_siguiente', 'a la mañana siguiente'),
+    });
+
+    expect(r.ofertaDeSalto).toEqual({
+      hasta: 'dia_siguiente',
+      etiqueta: 'a la mañana siguiente',
+    });
+    expect(r.escenaACerrar).toBeNull();
+    expect(r.escenaNueva).toBeNull();
+    expect(r.escenaId).toBe('esc-1');
+  });
+
+  it('el reloj avanza poco, no catorce horas', () => {
+    const r = resolverRitmo({
+      ...base,
+      decision: corte('dia_siguiente', 'a la mañana siguiente'),
+    });
+    expect(r.minutosTranscurridos).toBeLessThan(30);
+    expect(r.minutoNuevo).toBeGreaterThan(base.relojActual);
+  });
+
+  it('si el salto lo pidió el jugador, se ejecuta sin preguntar', () => {
+    const r = resolverRitmo({
+      ...base,
+      saltoDelJugador: true,
+      decision: corte('dia_siguiente', 'a la mañana siguiente'),
+    });
+
+    expect(r.ofertaDeSalto).toBeNull();
+    expect(r.escenaACerrar).toBe('esc-1');
+    expect(r.minutosTranscurridos).toBeGreaterThan(12 * 60);
+  });
+});
+
+describe('instantesSeguidosEn', () => {
+  const turno = (avance: string) => ({ decisionDirector: { avance } }) as unknown as Turno;
+
+  it('cuenta los instantes al final de la rama', () => {
+    expect(instantesSeguidosEn([turno('instante'), turno('instante')])).toBe(2);
+  });
+
+  it('una banda distinta reinicia la cuenta', () => {
+    expect(instantesSeguidosEn([turno('instante'), turno('largo')])).toBe(0);
+  });
+
+  it('una rama vacía son cero', () => {
+    expect(instantesSeguidosEn([])).toBe(0);
+  });
+});

@@ -6,7 +6,14 @@
  * a que aparezca un bloque de texto y ver cómo se escribe la página.
  */
 
-import type { DecisionDirector, EntradaDirector, Hecho, Personaje } from '@umbral/shared';
+import type {
+  DecisionDirector,
+  EntradaDirector,
+  Escena,
+  Hecho,
+  Personaje,
+} from '@umbral/shared';
+import type { ResolucionRitmo } from './ritmo.js';
 import type { ProveedorModelo, Uso } from '../llm/provider.js';
 import type { Db } from '../db/client.js';
 import { obtenerExpedientes } from '../db/repos/personaje.js';
@@ -30,6 +37,13 @@ export interface ContextoNarracion {
   expedientes: Personaje[];
   memorias: Hecho[];
   estados: Record<string, { ubicacion: string | null; situacionActual: string }>;
+  /** Para qué sirve esta escena y si el pasaje abre después de un salto. */
+  ritmo: {
+    proposito: string;
+    lugar: string;
+    minutosDelSalto: number;
+    etiquetaSalto: string;
+  };
 }
 
 /**
@@ -45,6 +59,7 @@ export async function montarContextoNarracion(
   entrada: EntradaDirector,
   decision: DecisionDirector,
   candidatos: Hecho[],
+  ritmo: { resolucion: ResolucionRitmo; escenaEnCurso: Escena | null },
 ): Promise<ContextoNarracion> {
   const enEscena = elencoTrasDecision(decision);
   const idsConSalientes = [...new Set([...enEscena, ...decision.salen.map((s) => s.personajeId)])];
@@ -62,7 +77,21 @@ export async function montarContextoNarracion(
     porId[e.personajeId] = { ubicacion: e.ubicacion, situacionActual: e.situacionActual };
   }
 
-  return { entrada, decision, expedientes, memorias, estados: porId };
+  const { resolucion, escenaEnCurso } = ritmo;
+
+  return {
+    entrada,
+    decision,
+    expedientes,
+    memorias,
+    estados: porId,
+    ritmo: {
+      proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
+      lugar: resolucion.escenaNueva?.lugar ?? escenaEnCurso?.lugar ?? '',
+      minutosDelSalto: resolucion.minutosDelSalto,
+      etiquetaSalto: decision.escena.salto?.etiqueta ?? '',
+    },
+  };
 }
 
 export async function* narrar(

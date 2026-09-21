@@ -1,0 +1,225 @@
+/**
+ * Qué le pasa al reloj y a la escena en este turno.
+ *
+ * Partido en dos mitades a propósito:
+ *
+ * - `resolverRitmo` es **puro**: recibe el estado ya leído y devuelve qué
+ *   debería pasar. Se puede probar entero sin base de datos.
+ * - `aplicarRitmo` **escribe**, y lo hace registrando cada cambio para que el
+ *   rebobinado siga siendo exacto.
+ *
+ * La separación no es estética. La decisión se necesita ANTES de narrar —el
+ * Narrador tiene que saber el propósito de la escena y si su pasaje abre
+ * después de un salto—, pero no se puede escribir hasta DESPUÉS, porque los
+ * efectos cuelgan de un turno que en ese momento todavía no existe.
+ */
+
+import type {
+  Calendario,
+  DecisionDirector,
+  DestinoSalto,
+  Escena,
+  Turno,
+} from '@umbral/shared';
+import type { Db } from '../db/client.js';
+import { nuevoId } from '../util/id.js';
+import { registrarCambio } from '../db/repos/efecto.js';
+import { abrirEscena, cerrarEscena } from '../db/repos/escena.js';
+import { fijarReloj } from '../db/repos/historia.js';
+import { bandaEfectiva, cruzaDeDia, minutoDeSalto, minutosDeBanda } from './reloj.js';
+
+export interface OpcionesRitmo {
+  decision: DecisionDirector;
+  calendario: Calendario;
+  relojActual: number;
+  climaActual: string;
+  escenaAbierta: Escena | null;
+  siguienteIndice: number;
+  /** Cuántos `instante` seguidos lleva la rama. Lo cuenta `instantesSeguidosEn`. */
+  instantesSeguidos: number;
+  /** El jugador pidió este salto: no hay nada que ofrecerle, ya dijo que sí. */
+  saltoDelJugador?: boolean;
+  nuevoIdEscena?: () => string;
+  aleatorio?: () => number;
+}
+
+export interface ResolucionRitmo {
+  minutoNuevo: number;
+  minutosTranscurridos: number;
+  clima: string;
+  /** La escena a la que pertenece este turno. */
+  escenaId: string;
+  /** La escena que hay que crear, si el turno abre una. */
+  escenaNueva: Escena | null;
+  /** El id de la escena que hay que cerrar, si el turno corta. */
+  escenaACerrar: string | null;
+  /**
+   * El salto que NO se ha ejecutado porque cruza de día.
+   *
+   * Viaja dentro de la decisión del turno y el lector lo ofrece al jugador. Es
+   * la mitad del trato que le devuelve el control del ritmo: el Director cierra
+   * escenas dentro del día por su cuenta, pero cruzar una noche se pregunta.
+   */
+  ofertaDeSalto: { hasta: DestinoSalto; etiqueta: string } | null;
+  /** Si este turno abre tras un salto, cuánto tiempo hay que barrer. */
+  minutosDelSalto: number;
+}
+
+export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
+  const {
+    decision,
+    calendario,
+    relojActual,
+    climaActual,
+    escenaAbierta,
+    siguienteIndice,
+    instantesSeguidos,
+  } = opciones;
+
+  const nuevoIdEscena = opciones.nuevoIdEscena ?? (() => nuevoId('esc'));
+  const aleatorio = opciones.aleatorio ?? Math.random;
+  const clima = decision.clima ?? climaActual;
+
+  const salto = decision.escena.salto;
+  const nueva = decision.escena.nueva;
+  const corta = decision.escena.accion === 'corta' && salto !== null && nueva !== null;
+
+  // --- El corte que cruza de día: se ofrece, no se ejecuta ------------------
+  if (corta && cruzaDeDia(salto.hasta) && !opciones.saltoDelJugador) {
+    const minutos = minutosDeBanda(
+      bandaEfectiva(decision.avance, instantesSeguidos),
+      aleatorio,
+    );
+    const deRelleno = escenaAbierta
+      ? null
+      : escenaDeRelleno(opciones, nuevoIdEscena, relojActual);
+
+    return {
+      minutoNuevo: relojActual + minutos,
+      minutosTranscurridos: minutos,
+      clima,
+      escenaId: escenaAbierta?.id ?? deRelleno!.id,
+      escenaNueva: deRelleno,
+      escenaACerrar: null,
+      ofertaDeSalto: { hasta: salto.hasta, etiqueta: salto.etiqueta },
+      minutosDelSalto: 0,
+    };
+  }
+
+  // --- El corte que se ejecuta ---------------------------------------------
+  if (corta) {
+    const { minuto } = minutoDeSalto(calendario, relojActual, salto.hasta, aleatorio);
+    const escena: Escena = {
+      id: nuevoIdEscena(),
+      historiaId: escenaAbierta?.historiaId ?? '',
+      indice: siguienteIndice,
+      titulo: nueva.titulo,
+      lugar: nueva.lugar,
+      proposito: nueva.proposito,
+      condicionSalida: nueva.condicionSalida,
+      minutoInicio: minuto,
+      minutoFin: null,
+      estado: 'abierta',
+    };
+
+    return {
+      minutoNuevo: minuto,
+      minutosTranscurridos: minuto - relojActual,
+      clima,
+      escenaId: escena.id,
+      escenaNueva: escena,
+      escenaACerrar: escenaAbierta?.id ?? null,
+      ofertaDeSalto: null,
+      minutosDelSalto: minuto - relojActual,
+    };
+  }
+
+  // --- Continuar -----------------------------------------------------------
+  const minutos = minutosDeBanda(
+    bandaEfectiva(decision.avance, instantesSeguidos),
+    aleatorio,
+  );
+  const deRelleno = escenaAbierta
+    ? null
+    : escenaDeRelleno(opciones, nuevoIdEscena, relojActual);
+
+  return {
+    minutoNuevo: relojActual + minutos,
+    minutosTranscurridos: minutos,
+    clima,
+    escenaId: escenaAbierta?.id ?? deRelleno!.id,
+    escenaNueva: deRelleno,
+    escenaACerrar: null,
+    ofertaDeSalto: null,
+    minutosDelSalto: 0,
+  };
+}
+
+/**
+ * Una escena mínima para cuando no hay ninguna abierta y el Director no la ha
+ * declarado.
+ *
+ * Pasa en el primer turno de una partida anterior a las escenas: mejor una
+ * escena sin propósito que un turno huérfano al que la interfaz no sabe
+ * ponerle cabecera.
+ */
+function escenaDeRelleno(
+  opciones: OpcionesRitmo,
+  nuevoIdEscena: () => string,
+  minuto: number,
+): Escena {
+  return {
+    id: nuevoIdEscena(),
+    historiaId: opciones.escenaAbierta?.historiaId ?? '',
+    indice: opciones.siguienteIndice,
+    titulo: 'La escena en curso',
+    lugar: '',
+    proposito: '',
+    condicionSalida: '',
+    minutoInicio: minuto,
+    minutoFin: null,
+    estado: 'abierta',
+  };
+}
+
+/** Cuántos `instante` seguidos hay al final de la rama activa. */
+export function instantesSeguidosEn(rama: Turno[]): number {
+  let cuenta = 0;
+  for (let i = rama.length - 1; i >= 0; i--) {
+    if (rama[i]?.decisionDirector?.avance !== 'instante') break;
+    cuenta++;
+  }
+  return cuenta;
+}
+
+/**
+ * Escribe lo que `resolverRitmo` decidió.
+ *
+ * Se llama DESPUÉS de guardar el turno: cada cambio se registra contra él, y
+ * `efecto_turno` tiene clave foránea al turno.
+ */
+export async function aplicarRitmo(
+  db: Db,
+  turnoId: string,
+  historiaId: string,
+  resolucion: ResolucionRitmo,
+): Promise<void> {
+  if (resolucion.escenaNueva) {
+    await registrarCambio(db, turnoId, 'escena', [resolucion.escenaNueva.id]);
+    await abrirEscena(db, { ...resolucion.escenaNueva, historiaId });
+  }
+
+  if (resolucion.escenaACerrar) {
+    await registrarCambio(db, turnoId, 'escena', [resolucion.escenaACerrar]);
+    // La escena anterior termina donde estaba el reloj antes del salto, no
+    // donde aterriza: el hueco pertenece al blanco entre escenas.
+    await cerrarEscena(
+      db,
+      resolucion.escenaACerrar,
+      resolucion.minutoNuevo - resolucion.minutosDelSalto,
+    );
+  }
+
+  await registrarCambio(db, turnoId, 'historia', [historiaId]);
+  await fijarReloj(db, historiaId, resolucion.minutoNuevo, resolucion.clima);
+}
