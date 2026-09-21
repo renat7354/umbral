@@ -140,7 +140,7 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
 # Contexto
 
 **Protagonista:** [__jugador__] ${entrada.historia.nombreJugador}
-**Momento antes del pasaje:** ${entrada.historia.relojNarrativo}
+**Momento antes del pasaje:** ${entrada.historia.momento}
 
 ## Quién estuvo en escena
 

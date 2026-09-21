@@ -1,0 +1,102 @@
+/** El contrato del Director: las dos acciones de escena y la banda de avance. */
+
+import { describe, expect, it } from 'vitest';
+import { DecisionDirectorEsquema, decisionDeEmergencia } from '@umbral/shared';
+import { HISTORIA_ID, sembrar } from './ayuda.js';
+import { montarEntradaDirector } from '../src/engine/precarga.js';
+import { mensajeVolatilDirector } from '../src/engine/prompts/director.js';
+
+async function entradaDePrueba() {
+  const { db } = await sembrar();
+  const { entrada } = await montarEntradaDirector(db, {
+    historiaId: HISTORIA_ID,
+    entradaJugador: 'Miro por la ventana',
+  });
+  return entrada;
+}
+
+describe('la decisión de emergencia', () => {
+  it('continúa la escena y avanza poco', () => {
+    const decision = decisionDeEmergencia(['kaede']);
+    expect(decision.escena.accion).toBe('continua');
+    expect(decision.escena.nueva).toBeNull();
+    expect(decision.escena.salto).toBeNull();
+    expect(decision.avance).toBe('breve');
+    expect(decision.clima).toBeNull();
+    expect(decision.ofertaDeSalto).toBeNull();
+  });
+
+  it('sigue validando contra el esquema', () => {
+    expect(DecisionDirectorEsquema.safeParse(decisionDeEmergencia([])).success).toBe(true);
+  });
+});
+
+describe('el esquema de la escena', () => {
+  it('acepta un corte con salto y escena nueva', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionDeEmergencia([]),
+      escena: {
+        accion: 'corta',
+        salto: { hasta: 'dia_siguiente', etiqueta: 'a la mañana siguiente' },
+        nueva: {
+          titulo: 'El patio al amanecer',
+          lugar: 'Patio de U.A.',
+          proposito: 'Que veas quién no ha dormido',
+          condicionSalida: 'Cuando empiece la primera clase',
+        },
+      },
+    });
+    expect(resultado.success).toBe(true);
+  });
+
+  it('rechaza un corte sin escena a la que aterrizar', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionDeEmergencia([]),
+      escena: { accion: 'corta', salto: null, nueva: null },
+    });
+    expect(resultado.success).toBe(false);
+  });
+
+  it('rechaza una banda de avance inventada', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionDeEmergencia([]),
+      avance: 'eterno',
+    });
+    expect(resultado.success).toBe(false);
+  });
+
+  it('la oferta de salto la pone el motor, así que el modelo puede omitirla', () => {
+    const { ofertaDeSalto, ...sinOferta } = decisionDeEmergencia([]);
+    void ofertaDeSalto;
+    const resultado = DecisionDirectorEsquema.safeParse(sinOferta);
+    expect(resultado.success).toBe(true);
+    expect(resultado.success && resultado.data.ofertaDeSalto).toBeNull();
+  });
+});
+
+describe('la presión de escena en el prompt', () => {
+  it('le enseña al Director cuánto lleva durando y para qué sirve', async () => {
+    const entrada = await entradaDePrueba();
+    const mensaje = mensajeVolatilDirector({
+      ...entrada,
+      escenaActual: {
+        titulo: 'El asiento vacío',
+        lugar: 'Aula 1-A',
+        proposito: 'Que descubras que Kaede miente',
+        condicionSalida: 'Cuando suene el timbre',
+        turnos: 6,
+        minutos: 22,
+      },
+    });
+
+    expect(mensaje).toContain('Lleva 6 turnos y 22 minutos');
+    expect(mensaje).toContain('Que descubras que Kaede miente');
+    expect(mensaje).toContain('Cuando suene el timbre');
+  });
+
+  it('sin escena abierta lo dice en vez de callarse', async () => {
+    const entrada = await entradaDePrueba();
+    const mensaje = mensajeVolatilDirector({ ...entrada, escenaActual: null });
+    expect(mensaje).toContain('ninguna abierta todavía');
+  });
+});

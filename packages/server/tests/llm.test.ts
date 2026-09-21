@@ -115,6 +115,11 @@ describe('el simulado con el esquema real del Director', () => {
       formativo: [],
       personajeNuevoNecesario: null,
       notaParaNarrador: 'Escena tranquila.',
+      escena: { accion: 'continua', salto: null, nueva: null },
+      avance: 'breve',
+      clima: null,
+      // `ofertaDeSalto` se omite a propósito: lo pone el motor, no el modelo,
+      // y el esquema tiene que dejar pasar una decisión que no lo traiga.
     };
     const p = new ProveedorSimulado({ guionJson: [decision] });
     const { valor } = await p.generarJson({

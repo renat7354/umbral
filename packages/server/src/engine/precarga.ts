@@ -9,13 +9,22 @@
  * Nunca un subconjunto.
  */
 
-import type { EntradaDirector, Hecho, ResenaEnContexto, Turno } from '@umbral/shared';
+import type {
+  Calendario,
+  EntradaDirector,
+  Escena,
+  Hecho,
+  ResenaEnContexto,
+  Turno,
+} from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { listarEstados, listarPersonajes } from '../db/repos/personaje.js';
 import { listarHilos } from '../db/repos/hilo.js';
+import { escenaAbierta, turnosEnEscena } from '../db/repos/escena.js';
+import { formatearMomento } from './reloj.js';
 import { obtenerTurno, ramaHasta } from '../db/repos/turno.js';
 import { elencoTrasDecision } from './escena.js';
 import { recuperarCandidatos } from './recuperacion.js';
@@ -36,6 +45,12 @@ export interface ResultadoPrecarga {
   /** De dónde salió cada candidato de memoria. */
   procedencia: Record<string, string[]>;
   candidatos: Hecho[];
+  /** El calendario del mundo, para que el motor no lo vuelva a leer. */
+  calendario: Calendario;
+  /** La escena en curso, si la hay. */
+  escenaEnCurso: Escena | null;
+  /** La rama activa completa, para contar instantes seguidos. */
+  rama: Turno[];
 }
 
 export async function montarEntradaDirector(
@@ -73,6 +88,9 @@ export async function montarEntradaDirector(
     listarEstados(db, historia.id),
     listarHilos(db, historia.id),
   ]);
+
+  const enCurso = await escenaAbierta(db, historia.id);
+  const turnosDeEscena = enCurso ? await turnosEnEscena(db, enCurso.id) : 0;
 
   const estadoPorId = new Map(estados.map((e) => [e.personajeId, e]));
 
@@ -115,8 +133,19 @@ export async function montarEntradaDirector(
     historia: {
       nombreJugador: historia.nombreJugador,
       descripcionJugador: historia.descripcionJugador,
-      relojNarrativo: String(historia.relojMinuto),
+      momento: formatearMomento(mundo.calendario, historia.relojMinuto, historia.clima),
+      relojMinuto: historia.relojMinuto,
     },
+    escenaActual: enCurso
+      ? {
+          titulo: enCurso.titulo,
+          lugar: enCurso.lugar,
+          proposito: enCurso.proposito,
+          condicionSalida: enCurso.condicionSalida,
+          turnos: turnosDeEscena,
+          minutos: historia.relojMinuto - enCurso.minutoInicio,
+        }
+      : null,
     elenco,
     enEscenaAhora,
     hilos,
@@ -126,5 +155,13 @@ export async function montarEntradaDirector(
     notaDelJugador: opciones.notaDelJugador ?? null,
   };
 
-  return { entrada, turnoPadre, procedencia, candidatos };
+  return {
+    entrada,
+    turnoPadre,
+    procedencia,
+    candidatos,
+    calendario: mundo.calendario,
+    escenaEnCurso: enCurso,
+    rama,
+  };
 }

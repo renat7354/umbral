@@ -12,6 +12,27 @@
 import { z } from 'zod';
 import type { Hecho, Hilo } from './memoria.js';
 import type { SituacionPersonaje } from './mundo.js';
+import type { BandaAvance, DestinoSalto } from './tiempo.js';
+
+export type { BandaAvance, DestinoSalto };
+
+export const BandaAvanceEsquema = z.enum(['instante', 'breve', 'escena', 'largo']);
+
+export const DestinoSaltoEsquema = z.enum([
+  'mas_tarde',
+  'esa_tarde',
+  'esa_noche',
+  'dia_siguiente',
+  'dias_despues',
+  'semana_despues',
+]);
+
+const EscenaNuevaEsquema = z.object({
+  titulo: z.string().min(1),
+  lugar: z.string().min(1),
+  proposito: z.string().min(1),
+  condicionSalida: z.string().min(1),
+});
 
 /** El tipo de escena que pide el momento. Gobierna el tamaño del reparto. */
 export const CompasEsquema = z.enum([
@@ -91,6 +112,46 @@ export const DecisionDirectorEsquema = z.object({
 
   /** Indicación breve de intención para el Narrador. No es prosa. */
   notaParaNarrador: z.string(),
+
+  /**
+   * Continuar la escena o cortarla.
+   *
+   * No existe «cerrar» a secas: un corte siempre aterriza en algún sitio,
+   * porque una escena nunca se cierra hacia la nada.
+   */
+  escena: z
+    .object({
+      accion: z.enum(['continua', 'corta']),
+      salto: z
+        .object({ hasta: DestinoSaltoEsquema, etiqueta: z.string().min(1) })
+        .nullable(),
+      nueva: EscenaNuevaEsquema.nullable(),
+    })
+    .refine((e) => e.accion === 'continua' || (e.salto !== null && e.nueva !== null), {
+      message: 'Un corte necesita destino y escena nueva: no se cierra hacia la nada',
+    }),
+
+  /**
+   * Cuánto tiempo cubre este turno. Nunca una hora: el motor hace la cuenta.
+   * Se ignora cuando la acción es 'corta' — ahí manda el salto.
+   */
+  avance: BandaAvanceEsquema,
+
+  /** Solo si el tiempo cambia de verdad. `null` deja el que había. */
+  clima: z.string().nullable(),
+
+  /**
+   * El salto que el motor NO ejecutó porque cruzaba de día.
+   *
+   * Lo escribe el motor, no el modelo. Viaja dentro de la decisión porque la
+   * decisión ya se guarda con el turno: así la oferta sobrevive a recargar,
+   * desaparece sola cuando se escribe el turno siguiente, y el rebobinado la
+   * devuelve sin necesidad de una sola columna nueva.
+   */
+  ofertaDeSalto: z
+    .object({ hasta: DestinoSaltoEsquema, etiqueta: z.string().min(1) })
+    .nullable()
+    .default(null),
 });
 
 export type DecisionDirector = z.infer<typeof DecisionDirectorEsquema>;
@@ -118,8 +179,20 @@ export interface EntradaDirector {
   historia: {
     nombreJugador: string;
     descripcionJugador: string;
-    relojNarrativo: string;
+    /** Ya formateado: "D3 · Jueves 9 de abril · 15:20 · despejado". */
+    momento: string;
+    /** El reloj en crudo, para que el motor calcule sin reformatear. */
+    relojMinuto: number;
   };
+  /** La escena en curso y cuánto lleva durando. `null` antes de la primera. */
+  escenaActual: {
+    titulo: string;
+    lugar: string;
+    proposito: string;
+    condicionSalida: string;
+    turnos: number;
+    minutos: number;
+  } | null;
   /** TODOS los personajes del mundo, en reseña. Nunca un subconjunto. */
   elenco: ResenaEnContexto[];
   enEscenaAhora: string[];
@@ -151,5 +224,9 @@ export function decisionDeEmergencia(enEscenaAhora: string[]): DecisionDirector 
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Continúa la escena con naturalidad, sin introducir elementos nuevos.',
+    escena: { accion: 'continua', salto: null, nueva: null },
+    avance: 'breve',
+    clima: null,
+    ofertaDeSalto: null,
   };
 }

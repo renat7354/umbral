@@ -46,6 +46,10 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Breve y tensa.',
+    escena: { accion: 'continua' as const, salto: null, nueva: null },
+    avance: 'breve' as const,
+    clima: null,
+    ofertaDeSalto: null,
     ...parcial,
   };
 }

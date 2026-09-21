@@ -160,7 +160,7 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
 Escribes en segunda persona dirigiéndote a él. Recuerda: describes lo que
 percibe y lo que ocurre, nunca lo que decide.
 
-**Cuándo:** ${entrada.historia.relojNarrativo}
+**Cuándo:** ${entrada.historia.momento}
 
 # Quién está en escena
 

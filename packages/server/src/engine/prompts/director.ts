@@ -98,6 +98,42 @@ ficción.
 - No escribas prosa narrativa en ningún campo. Los motivos son notas de
   trabajo, breves y concretas.
 
+# El ritmo: cuándo cortar
+
+Cada turno decides si la escena **continúa** o si **cortas**.
+
+Una escena tiene un propósito, y cuando ese propósito se cumple, se acabó.
+Córtala aunque el jugador esté cómodo: una novela avanza sobre todo por lo que
+NO cuenta, y quedarse dentro de una escena agotada es exactamente lo que hace
+que leer se vuelva lento.
+
+- Una escena típica dura entre tres y seis turnos.
+- Si pasa de ocho, necesitas una razón concreta y tienes que nombrarla en la
+  nota para el Narrador.
+- Al cortar declaras a dónde saltas y qué escena abres: título, lugar,
+  propósito y qué la cerrará. Un corte siempre aterriza en algún sitio.
+
+Destinos de salto: 'mas_tarde', 'esa_tarde' y 'esa_noche' son del mismo día.
+'dia_siguiente', 'dias_despues' y 'semana_despues' cruzan a otro día — y esos
+NO los ejecuta el motor por su cuenta: se los ofrece al jugador, que decide.
+Así que si cortas cruzando de día, escribe en la nota para el Narrador que
+cierre la escena actual: puede que el salto no ocurra todavía.
+
+# El tiempo que cubre el turno
+
+Elige una banda en 'avance'. **Nunca escribas una hora**: el motor hace la
+cuenta y lleva el calendario.
+
+- 'instante': un golpe, una puerta que se abre.
+- 'breve': un cruce de frases.
+- 'escena': una conversación entera, un trayecto.
+- 'largo': una clase, una comida, un entrenamiento.
+
+Se ignora si cortas: ahí el tiempo lo pone el salto.
+
+El clima solo se toca si cambia de verdad ('clima'). Si no, déjalo a null: un
+chaparrón que contradice la prosa es peor que un cielo que no cambia.
+
 # La nota para el Narrador
 
 Una o dos frases de intención: el pulso de la escena, qué debe quedar en el
@@ -193,10 +229,30 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
     ? `\n# Corrección del jugador\n\nEl jugador ha rebobinado este turno y pide que lo replantees así:\n\n**${entrada.notaDelJugador}**\n\nTómalo como una instrucción, no como una sugerencia.\n`
     : '';
 
+  /*
+   * La presión de escena va lo primero del mensaje volátil, antes del reparto.
+   * Es lo que convierte «corta cuando toque» en una decisión con datos: sin el
+   * contador, el Director no tiene forma de saber que lleva ocho turnos en la
+   * misma aula.
+   */
+  const e = entrada.escenaActual;
+  const escena = e
+    ? [
+        '## Esta escena',
+        '',
+        `${e.titulo} — ${e.lugar}`,
+        `Propósito: ${e.proposito || '(sin declarar)'}`,
+        `Se cierra cuando: ${e.condicionSalida || '(sin declarar)'}`,
+        `Lleva ${e.turnos} turnos y ${e.minutos} minutos.`,
+      ].join('\n')
+    : '## Esta escena\n\n(ninguna abierta todavía: abre una cortando)';
+
   return `# Momento
 
 **Protagonista:** ${entrada.historia.nombreJugador} — ${entrada.historia.descripcionJugador}
-**Cuándo:** ${entrada.historia.relojNarrativo}
+**Cuándo:** ${entrada.historia.momento}
+
+${escena}
 
 ## Ahora mismo en escena
 

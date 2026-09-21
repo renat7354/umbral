@@ -17,6 +17,10 @@ function decisionValida(): DecisionDirector {
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Cierra la escena con la puerta abriéndose.',
+    escena: { accion: 'continua' as const, salto: null, nueva: null },
+    avance: 'breve' as const,
+    clima: null,
+    ofertaDeSalto: null,
   };
 }
 

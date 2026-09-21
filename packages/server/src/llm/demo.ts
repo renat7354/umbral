@@ -95,6 +95,12 @@ export function decisionDeDemostracion(opciones: OpcionesJson<unknown>): unknown
 
   const compas = COMPASES[(accion.length + enEscena.length) % COMPASES.length];
 
+  // El simulado lee la presión de escena del propio prompt, igual que hace con
+  // todo lo demás: si la escena lleva cinco turnos o más, corta. Con eso las
+  // pruebas de ritmo ven escenas abrirse y cerrarse sin el modelo real.
+  const turnosDeEscena = Number(prompt.match(/Lleva (\d+) turnos/)?.[1] ?? 0);
+  const cortaAhora = turnosDeEscena >= 5;
+
   return {
     enEscena: enEscena.map((p) => ({ personajeId: p.id, motivo: 'continúa en la escena' })),
     entran,
@@ -105,6 +111,21 @@ export function decisionDeDemostracion(opciones: OpcionesJson<unknown>): unknown
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Narrador simulado: escena de relleno.',
+    escena: cortaAhora
+      ? {
+          accion: 'corta' as const,
+          salto: { hasta: 'mas_tarde' as const, etiqueta: 'un rato después' },
+          nueva: {
+            titulo: 'Otro sitio del tren',
+            lugar: 'vagón 4',
+            proposito: 'Que el trayecto siga y algo cambie de sitio',
+            condicionSalida: 'Cuando alguien vuelva a hablar',
+          },
+        }
+      : { accion: 'continua' as const, salto: null, nueva: null },
+    avance: (['instante', 'breve', 'escena', 'largo'] as const)[accion.length % 4]!,
+    clima: null,
+    ofertaDeSalto: null,
   };
 }
 
