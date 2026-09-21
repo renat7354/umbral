@@ -23,7 +23,10 @@ export interface HistoriaResumen {
   mundoNombre: string;
   titulo: string;
   nombreJugador: string;
-  relojNarrativo: string;
+  relojMinuto: number;
+  clima: string;
+  /** La cabecera ya formateada, para la tarjeta: "D3 · Jueves 9 de abril · 15:20". */
+  momento: string;
   totalTurnos: number;
   ultimoFragmento: string;
   creadaEn: string;

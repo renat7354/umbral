@@ -107,6 +107,8 @@ describe('árbol de turnos', () => {
       decisionDirector: null,
       notaDelJugador: null,
       coste: null,
+      escenaId: null,
+      sugerencias: [],
       creadoEn: new Date().toISOString(),
     });
   }
@@ -257,6 +259,8 @@ describe('el recuento de pasajes de la biblioteca', () => {
         decisionDirector: null,
         notaDelJugador: null,
         coste: null,
+        escenaId: null,
+        sugerencias: [],
         creadoEn: new Date().toISOString(),
       });
     };

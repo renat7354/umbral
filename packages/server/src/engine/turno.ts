@@ -118,6 +118,8 @@ export async function* jugarTurno(
     decisionDirector: decision,
     notaDelJugador: opciones.notaDelJugador ?? null,
     coste: sumarCoste(usoDirector, usoNarrador),
+    escenaId: null,
+    sugerencias: [],
     creadoEn: new Date().toISOString(),
   };
 
@@ -173,6 +175,8 @@ export async function abrirHistoria(
     decisionDirector: null,
     notaDelJugador: null,
     coste: null,
+    escenaId: null,
+    sugerencias: [],
     creadoEn: new Date().toISOString(),
   };
 

@@ -143,7 +143,8 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       nombreJugador: cuerpo.data.nombreJugador,
       descripcionJugador: cuerpo.data.descripcionJugador,
       turnoActualId: null,
-      relojNarrativo: 'El principio',
+      relojMinuto: 0,
+    clima: '',
       creadaEn: new Date().toISOString(),
     });
     await abrirHistoria(ctx.db, id, mundo.escenaInicial);

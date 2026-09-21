@@ -115,7 +115,7 @@ export async function montarEntradaDirector(
     historia: {
       nombreJugador: historia.nombreJugador,
       descripcionJugador: historia.descripcionJugador,
-      relojNarrativo: historia.relojNarrativo,
+      relojNarrativo: String(historia.relojMinuto),
     },
     elenco,
     enEscenaAhora,

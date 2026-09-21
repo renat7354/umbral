@@ -1,5 +1,6 @@
-import type { Historia, HistoriaResumen } from '@umbral/shared';
+import type { Calendario, Historia, HistoriaResumen } from '@umbral/shared';
 import type { Db } from '../client.js';
+import { CALENDARIO_POR_DEFECTO, formatearMomento } from '../../engine/reloj.js';
 
 interface FilaHistoria {
   id: string;
@@ -8,7 +9,8 @@ interface FilaHistoria {
   nombre_jugador: string;
   descripcion_jugador: string;
   turno_actual_id: string | null;
-  reloj_narrativo: string;
+  reloj_minuto: string | number;
+  clima: string;
   creada_en: Date | string;
 }
 
@@ -20,7 +22,8 @@ function aHistoria(fila: FilaHistoria): Historia {
     nombreJugador: fila.nombre_jugador,
     descripcionJugador: fila.descripcion_jugador,
     turnoActualId: fila.turno_actual_id,
-    relojNarrativo: fila.reloj_narrativo,
+    relojMinuto: Number(fila.reloj_minuto),
+    clima: fila.clima ?? '',
     creadaEn: new Date(fila.creada_en).toISOString(),
   };
 }
@@ -28,8 +31,8 @@ function aHistoria(fila: FilaHistoria): Historia {
 export async function crearHistoria(db: Db, historia: Historia): Promise<void> {
   await db.query(
     `INSERT INTO historia (id, mundo_id, titulo, nombre_jugador, descripcion_jugador,
-                           turno_actual_id, reloj_narrativo)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                           turno_actual_id, reloj_minuto, clima)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [
       historia.id,
       historia.mundoId,
@@ -37,7 +40,8 @@ export async function crearHistoria(db: Db, historia: Historia): Promise<void> {
       historia.nombreJugador,
       historia.descripcionJugador,
       historia.turnoActualId,
-      historia.relojNarrativo,
+      historia.relojMinuto,
+      historia.clima,
     ],
   );
 }
@@ -52,20 +56,32 @@ export async function fijarTurnoActual(db: Db, historiaId: string, turnoId: stri
   await db.query(`UPDATE historia SET turno_actual_id = $2 WHERE id = $1`, [historiaId, turnoId]);
 }
 
-export async function fijarRelojNarrativo(
+/** Mueve el reloj y el clima a la vez: siempre cambian en el mismo momento. */
+export async function fijarReloj(
   db: Db,
   historiaId: string,
-  reloj: string,
+  minuto: number,
+  clima: string,
 ): Promise<void> {
-  await db.query(`UPDATE historia SET reloj_narrativo = $2 WHERE id = $1`, [historiaId, reloj]);
+  await db.query(`UPDATE historia SET reloj_minuto = $2, clima = $3 WHERE id = $1`, [
+    historiaId,
+    minuto,
+    clima,
+  ]);
 }
 
 export async function listarHistorias(db: Db): Promise<HistoriaResumen[]> {
   const { rows } = await db.query<
-    FilaHistoria & { mundo_nombre: string; total_turnos: string; ultimo_fragmento: string | null }
+    FilaHistoria & {
+      mundo_nombre: string;
+      calendario: Calendario | null;
+      total_turnos: string;
+      ultimo_fragmento: string | null;
+    }
   >(
     `SELECT h.*,
             m.nombre AS mundo_nombre,
+            m.calendario AS calendario,
             -- La longitud de la rama ACTIVA, no del árbol entero: contar los
             -- turnos incluiría las variantes descartadas, y tras rebobinar la
             -- tarjeta prometía siete pasajes donde solo se pueden leer tres.
@@ -81,7 +97,13 @@ export async function listarHistorias(db: Db): Promise<HistoriaResumen[]> {
     mundoNombre: fila.mundo_nombre,
     titulo: fila.titulo,
     nombreJugador: fila.nombre_jugador,
-    relojNarrativo: fila.reloj_narrativo,
+    relojMinuto: Number(fila.reloj_minuto),
+    clima: fila.clima ?? '',
+    momento: formatearMomento(
+      fila.calendario ?? CALENDARIO_POR_DEFECTO,
+      Number(fila.reloj_minuto),
+      fila.clima ?? '',
+    ),
     totalTurnos: Number(fila.total_turnos),
     ultimoFragmento: (fila.ultimo_fragmento ?? '').slice(0, 220),
     creadaEn: new Date(fila.creada_en).toISOString(),

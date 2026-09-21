@@ -162,6 +162,28 @@ CREATE INDEX IF NOT EXISTS idx_formativo_personaje
   ON suceso_formativo(personaje_id, historia_id);
 CREATE INDEX IF NOT EXISTS idx_formativo_turno ON suceso_formativo(turno_id);
 
+-- --- La escena ------------------------------------------------------------
+
+-- Una escena tiene identidad propia porque es la unidad de ritmo: un propósito
+-- declarado, una condición de salida, y un contador de cuánto lleva durando.
+-- Sin eso el motor no sabe cortar, y una conversación de pasillo se come media
+-- sesión sin que nada la detenga.
+CREATE TABLE IF NOT EXISTS escena (
+  id                text PRIMARY KEY,
+  historia_id       text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  indice            integer NOT NULL,
+  titulo            text NOT NULL DEFAULT '',
+  lugar             text NOT NULL DEFAULT '',
+  proposito         text NOT NULL DEFAULT '',
+  condicion_salida  text NOT NULL DEFAULT '',
+  minuto_inicio     bigint NOT NULL DEFAULT 0,
+  minuto_fin        bigint,
+  estado            text NOT NULL DEFAULT 'abierta'
+                    CHECK (estado IN ('abierta', 'cerrada'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_escena_historia ON escena(historia_id);
+
 -- --- El rebobinado exacto -------------------------------------------------
 
 -- Sin esta tabla, rebobinar borraría el texto pero la partida seguiría
@@ -208,3 +230,15 @@ ALTER TABLE efecto_turno ADD COLUMN IF NOT EXISTS valor_nuevo jsonb;
 -- Cuándo empieza una partida en este mundo y cómo se llaman sus meses. Nulo en
 -- las filas anteriores: el repositorio les da el calendario por defecto.
 ALTER TABLE mundo ADD COLUMN IF NOT EXISTS calendario jsonb;
+
+-- El reloj diegético: un entero, los minutos desde que empezó la partida.
+ALTER TABLE historia ADD COLUMN IF NOT EXISTS reloj_minuto bigint NOT NULL DEFAULT 0;
+ALTER TABLE historia ADD COLUMN IF NOT EXISTS clima text NOT NULL DEFAULT '';
+
+-- Sin clave foránea, por el mismo motivo que `historia.turno_actual_id`: la
+-- escena se registra como efecto del turno que la abre, así que el turno tiene
+-- que existir antes que ella, y la referencia sería circular.
+ALTER TABLE turno ADD COLUMN IF NOT EXISTS escena_id text;
+ALTER TABLE turno ADD COLUMN IF NOT EXISTS sugerencias jsonb;
+
+CREATE INDEX IF NOT EXISTS idx_turno_escena ON turno(escena_id);

@@ -46,7 +46,8 @@ beforeEach(async () => {
     nombreJugador: 'Ingrid Sala',
     descripcionJugador: 'Una pasajera con un billete sin destino.',
     turnoActualId: null,
-    relojNarrativo: 'El principio',
+    relojMinuto: 0,
+    clima: '',
     creadaEn: new Date().toISOString(),
   });
 
@@ -106,7 +107,6 @@ function proveedorDePartidaLarga() {
                 },
               ],
         estados: [],
-        relojNarrativo: `Noche ${Math.ceil(turno / 8)}`,
         siguientePasoDelHilo: null,
       };
       return extraccion;

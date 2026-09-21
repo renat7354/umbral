@@ -17,9 +17,33 @@ export interface Historia {
   descripcionJugador: string;
   /** La hoja de la rama activa. `null` solo antes del primer turno. */
   turnoActualId: string | null;
-  /** Tiempo narrativo, en palabras: "Tercera noche, antes del amanecer". */
-  relojNarrativo: string;
+  /** Minutos transcurridos desde que empezó la partida. El reloj entero. */
+  relojMinuto: number;
+  /** "despejado", "lluvia fina". Lo cambia el Director; nunca es aleatorio. */
+  clima: string;
   creadaEn: string;
+}
+
+/**
+ * Una escena: la unidad de ritmo de la novela.
+ *
+ * `proposito` y `condicionSalida` son notas de trabajo del Director, no prosa.
+ * Son lo que permite cerrar una escena porque ha cumplido su función, en vez
+ * de porque el jugador dejó de escribir.
+ */
+export interface Escena {
+  id: string;
+  historiaId: string;
+  /** 1, 2, 3... dentro de la historia. Hace de número de capítulo. */
+  indice: number;
+  titulo: string;
+  lugar: string;
+  proposito: string;
+  condicionSalida: string;
+  minutoInicio: number;
+  /** `null` mientras sigue abierta. */
+  minutoFin: number | null;
+  estado: 'abierta' | 'cerrada';
 }
 
 export interface Turno {
@@ -39,6 +63,10 @@ export interface Turno {
   notaDelJugador: string | null;
   /** Coste en tokens, para vigilar el gasto por turno. */
   coste: CosteTurno | null;
+  /** La escena a la que pertenece. `null` en turnos anteriores a las escenas. */
+  escenaId: string | null;
+  /** Tres aperturas sugeridas. Vacío si no se generaron o si falló la llamada. */
+  sugerencias: string[];
   creadoEn: string;
 }
 

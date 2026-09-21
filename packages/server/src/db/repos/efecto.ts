@@ -32,6 +32,7 @@ const CLAVES_POR_TABLA: Record<string, string[]> = {
   relacion: ['id'],
   suceso_formativo: ['id'],
   historia: ['id'],
+  escena: ['id'],
 };
 
 function validarTabla(tabla: string): string[] {

@@ -15,7 +15,8 @@ import { activarTurno, rebobinar, variantesDe } from '../src/engine/rebobinado.j
 import { listarHechos } from '../src/db/repos/memoria.js';
 import { listarEstados, listarPersonajes } from '../src/db/repos/personaje.js';
 import { listarHilos, arcoDe, guardarHilo } from '../src/db/repos/hilo.js';
-import { obtenerHistoria } from '../src/db/repos/historia.js';
+import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
+import { registrarCambio, sellarEfectos } from '../src/db/repos/efecto.js';
 import { hermanos, ramaHasta } from '../src/db/repos/turno.js';
 import type { Extraccion } from '../src/engine/postproceso.js';
 
@@ -53,7 +54,6 @@ function extraccion(parcial: Partial<Extraccion> = {}): Extraccion {
   return {
     hechos: [],
     estados: [],
-    relojNarrativo: 'Primera noche',
     siguientePasoDelHilo: null,
     ...parcial,
   };
@@ -301,7 +301,6 @@ describe('rebobinado', () => {
         estados: [
           { personajeId: 'kaede', ubicacion: 'locomotora', situacionActual: 'Descompuesta.' },
         ],
-        relojNarrativo: 'Segunda noche',
       }),
     );
     const t2 = await turno('segunda acción');
@@ -472,21 +471,28 @@ describe('regresión: el rebobinado no puede arrasar la partida', () => {
   // Restaurar una fila de `historia` con DELETE + INSERT borraba en cascada
   // todos los turnos y todos los hechos. Un rebobinado dejaba la partida
   // vacía. Esta prueba existe para que no vuelva a pasar.
-  it('rebobinar un turno que cambió el reloj narrativo conserva la historia', async () => {
-    guionar(decision(), 'Uno.', extraccion({ relojNarrativo: 'Primera noche' }));
+  it('deshacer un cambio en la fila `historia` no arrasa la partida', async () => {
+    guionar(decision(), 'Uno.', extraccion({}));
     const t1 = await turno('a');
-    guionar(decision(), 'Dos.', extraccion({ relojNarrativo: 'Segunda noche, con niebla' }));
+    guionar(decision(), 'Dos.', extraccion({}));
     const t2 = await turno('b');
 
-    expect((await obtenerHistoria(db, HISTORIA_ID))?.relojNarrativo).toBe(
-      'Segunda noche, con niebla',
-    );
+    // El reloj vive en la fila `historia`, y esa fila es la peligrosa: tiene
+    // turnos, hechos y personajes colgando por cascada. Se toca a mano para
+    // que la prueba ataque exactamente eso y no dependa de qué campo mueva el
+    // motor en cada momento.
+    await registrarCambio(db, t2.id, 'historia', [HISTORIA_ID]);
+    await fijarReloj(db, HISTORIA_ID, 999, 'niebla');
+    await sellarEfectos(db, t2.id);
+
+    expect((await obtenerHistoria(db, HISTORIA_ID))?.relojMinuto).toBe(999);
 
     await rebobinar(db, HISTORIA_ID, t2.id);
 
     const historia = await obtenerHistoria(db, HISTORIA_ID);
     expect(historia).not.toBeNull();
-    expect(historia?.relojNarrativo).toBe('Primera noche');
+    expect(historia?.relojMinuto).toBe(0);
+    expect(historia?.clima).toBe('');
     expect(historia?.turnoActualId).toBe(t1.id);
 
     // Y, sobre todo: los turnos anteriores siguen existiendo.

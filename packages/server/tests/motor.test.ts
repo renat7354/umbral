@@ -78,6 +78,8 @@ describe('pre-carga', () => {
       decisionDirector: decision(),
       notaDelJugador: null,
       coste: null,
+      escenaId: null,
+      sugerencias: [],
       creadoEn: new Date().toISOString(),
     });
     await db.query(`UPDATE historia SET turno_actual_id = 't1' WHERE id = $1`, [HISTORIA_ID]);
@@ -106,6 +108,8 @@ describe('pre-carga', () => {
         decisionDirector: decision(),
         notaDelJugador: null,
         coste: null,
+        escenaId: null,
+        sugerencias: [],
         creadoEn: new Date().toISOString(),
       });
       padre = id;
@@ -133,6 +137,8 @@ describe('pre-carga', () => {
       decisionDirector: decision(),
       notaDelJugador: null,
       coste: null,
+      escenaId: null,
+      sugerencias: [],
       creadoEn: new Date().toISOString(),
     });
     await db.query(`UPDATE historia SET turno_actual_id = 't5' WHERE id = $1`, [HISTORIA_ID]);

@@ -99,7 +99,7 @@ export function Biblioteca({
                 <div className="tarjeta__datos">
                   <span>{h.mundoNombre}</span>
                   <span>{h.nombreJugador}</span>
-                  <span>{h.relojNarrativo}</span>
+                  <span>{h.momento}</span>
                   <span>
                     {h.totalTurnos} {h.totalTurnos === 1 ? 'pasaje' : 'pasajes'}
                   </span>

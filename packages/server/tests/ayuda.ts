@@ -61,7 +61,8 @@ export function historiaDePrueba(): Historia {
     nombreJugador: 'Nadie',
     descripcionJugador: 'Un pasajero sin billete.',
     turnoActualId: null,
-    relojNarrativo: 'Primera noche',
+    relojMinuto: 0,
+    clima: '',
     creadaEn: new Date().toISOString(),
   };
 }
@@ -91,6 +92,8 @@ export async function sembrar(): Promise<{ db: Db; historiaId: string; turnoRaiz
     decisionDirector: null,
     notaDelJugador: null,
     coste: null,
+    escenaId: null,
+    sugerencias: [],
     creadoEn: new Date().toISOString(),
   });
   await db.query(`UPDATE historia SET turno_actual_id = $1 WHERE id = $2`, [

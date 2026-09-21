@@ -19,6 +19,8 @@ interface FilaTurno {
   decision_director: DecisionDirector | null;
   nota_del_jugador: string | null;
   coste: CosteTurno | null;
+  escena_id: string | null;
+  sugerencias: string[] | null;
   creado_en: Date | string;
 }
 
@@ -33,6 +35,8 @@ function aTurno(fila: FilaTurno): Turno {
     decisionDirector: fila.decision_director,
     notaDelJugador: fila.nota_del_jugador,
     coste: fila.coste,
+    escenaId: fila.escena_id,
+    sugerencias: fila.sugerencias ?? [],
     creadoEn: new Date(fila.creado_en).toISOString(),
   };
 }
@@ -40,12 +44,14 @@ function aTurno(fila: FilaTurno): Turno {
 export async function guardarTurno(db: Db, turno: Turno): Promise<void> {
   await db.query(
     `INSERT INTO turno (id, historia_id, padre_id, indice, entrada_jugador, prosa,
-                        decision_director, nota_del_jugador, coste)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                        decision_director, nota_del_jugador, coste, escena_id, sugerencias)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT (id) DO UPDATE SET
        prosa = EXCLUDED.prosa,
        decision_director = EXCLUDED.decision_director,
-       coste = EXCLUDED.coste`,
+       coste = EXCLUDED.coste,
+       escena_id = EXCLUDED.escena_id,
+       sugerencias = EXCLUDED.sugerencias`,
     [
       turno.id,
       turno.historiaId,
@@ -56,6 +62,8 @@ export async function guardarTurno(db: Db, turno: Turno): Promise<void> {
       turno.decisionDirector ? JSON.stringify(turno.decisionDirector) : null,
       turno.notaDelJugador,
       turno.coste ? JSON.stringify(turno.coste) : null,
+      turno.escenaId,
+      JSON.stringify(turno.sugerencias),
     ],
   );
 }
@@ -117,4 +125,22 @@ export async function contarTurnos(db: Db, historiaId: string): Promise<number> 
     [historiaId],
   );
   return Number(rows[0]?.n ?? 0);
+}
+
+/**
+ * Guarda las sugerencias de un turno ya escrito.
+ *
+ * Van por su cuenta porque llegan del post-proceso, segundos después de que el
+ * jugador ya esté leyendo. No se registran como efecto del turno: son una
+ * comodidad de la interfaz, no un hecho de la ficción.
+ */
+export async function guardarSugerencias(
+  db: Db,
+  turnoId: string,
+  sugerencias: string[],
+): Promise<void> {
+  await db.query(`UPDATE turno SET sugerencias = $2 WHERE id = $1`, [
+    turnoId,
+    JSON.stringify(sugerencias),
+  ]);
 }

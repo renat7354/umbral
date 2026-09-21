@@ -37,7 +37,6 @@ import {
   guardarHilo,
   subirUrgenciaDeIgnorados,
 } from '../db/repos/hilo.js';
-import { fijarRelojNarrativo } from '../db/repos/historia.js';
 import { elencoTrasDecision } from './escena.js';
 import { SISTEMA_EXTRACTOR, mensajeExtractor } from './prompts/extractor.js';
 
@@ -60,7 +59,6 @@ export const ExtraccionEsquema = z.object({
       situacionActual: z.string(),
     }),
   ),
-  relojNarrativo: z.string(),
   siguientePasoDelHilo: z.string().nullable(),
 });
 
@@ -183,12 +181,6 @@ export async function postprocesar(
   // esta escena, y rebobinar no debería congelar el mundo.
   await subirUrgenciaDeIgnorados(db, historiaId, indice);
 
-  // --- Reloj narrativo ----------------------------------------------------
-  if (extraccion.relojNarrativo && extraccion.relojNarrativo !== opciones.entrada.historia.relojNarrativo) {
-    await registrarCambio(db, turnoId, 'historia', [historiaId]);
-    await fijarRelojNarrativo(db, historiaId, extraccion.relojNarrativo);
-  }
-
   // Sellar cierra el registro del turno: guarda también el estado FINAL de
   // cada fila tocada, que es lo que permite rehacer estos cambios si el
   // jugador vuelve a entrar en esta rama después de haberla abandonado.
@@ -224,7 +216,6 @@ async function extraer(
     return {
       hechos: [],
       estados: [],
-      relojNarrativo: opciones.entrada.historia.relojNarrativo,
       siguientePasoDelHilo: null,
     };
   }

@@ -65,7 +65,7 @@ function Escena({
   return (
     <>
       <p className="etiqueta" style={{ marginBottom: 'var(--paso-4)' }}>
-        {historia.historia.relojNarrativo}
+        {historia.historia.relojMinuto}
       </p>
       {historia.enEscena.map((p) => (
         <div key={p.id} className="ficha">

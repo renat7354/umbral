@@ -30,6 +30,8 @@ beforeEach(async () => {
     decisionDirector: null,
     notaDelJugador: null,
     coste: null,
+    escenaId: null,
+    sugerencias: [],
     creadoEn: new Date().toISOString(),
   });
 });

@@ -48,7 +48,8 @@ async function medir(carpeta: string) {
     nombreJugador: 'Alguien',
     descripcionJugador: 'Un protagonista cualquiera.',
     turnoActualId: null,
-    relojNarrativo: 'El principio',
+    relojMinuto: 0,
+    clima: '',
     creadaEn: new Date().toISOString(),
   });
   await abrirHistoria(db, historiaId, enDisco.mundo.escenaInicial);

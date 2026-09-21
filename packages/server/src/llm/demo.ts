@@ -110,7 +110,6 @@ export function decisionDeDemostracion(opciones: OpcionesJson<unknown>): unknown
 
 function extraccionDeDemostracion(prompt: string): unknown {
   const accion = (prompt.match(/# Lo que hizo el protagonista\n\n([\s\S]*?)\n\n#/)?.[1] ?? '').trim();
-  const reloj = prompt.match(/\*\*Momento antes del pasaje:\*\* (.+)/)?.[1] ?? '';
 
   return {
     hechos:
@@ -125,7 +124,6 @@ function extraccionDeDemostracion(prompt: string): unknown {
           ]
         : [],
     estados: [],
-    relojNarrativo: reloj,
     siguientePasoDelHilo: null,
   };
 }
