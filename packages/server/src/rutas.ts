@@ -177,10 +177,26 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     const { id } = peticion.params as { id: string };
     const cuerpo = z
       .object({
-        entradaJugador: z.string().min(1),
+        entradaJugador: z.string().default(''),
         notaDelJugador: z.string().optional(),
         padreForzado: z.string().optional(),
+        /**
+         * Un salto pedido por el jugador: acepta la oferta del Director, o
+         * corta por su cuenta desde el control de la caja de escribir.
+         */
+        salto: z
+          .enum([
+            'mas_tarde',
+            'esa_tarde',
+            'esa_noche',
+            'dia_siguiente',
+            'dias_despues',
+            'semana_despues',
+          ])
+          .optional(),
       })
+      // Un turno necesita una de las dos cosas: algo que hacer, o un salto.
+      .refine((c) => c.entradaJugador.trim().length > 0 || c.salto !== undefined)
       .safeParse(peticion.body);
 
     if (!cuerpo.success) {
@@ -199,6 +215,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
         entradaJugador: cuerpo.data.entradaJugador,
         notaDelJugador: cuerpo.data.notaDelJugador ?? null,
         padreForzado: cuerpo.data.padreForzado ?? null,
+        saltoPedido: cuerpo.data.salto ?? null,
       }),
     );
   });

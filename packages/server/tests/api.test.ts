@@ -119,6 +119,32 @@ describe('biblioteca', () => {
     expect(completa.momentos[primero.id]).toContain('23:40');
   });
 
+  it('se puede pedir un turno que solo salta, sin escribir nada', async () => {
+    const id = await crearHistoriaDePrueba();
+
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { salto: 'dia_siguiente' },
+    });
+
+    expect(r.statusCode).toBe(200);
+  });
+
+  it('un turno sin entrada y sin salto se rechaza', async () => {
+    const id = await crearHistoriaDePrueba();
+
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: {},
+    });
+
+    expect(r.statusCode).toBe(400);
+  });
+
   it('rechaza crear una historia en un mundo que no existe', async () => {
     const r = await app.inject({
       method: 'POST',

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { HistoriaCompleta } from '@umbral/shared';
+import type { DestinoSalto, HistoriaCompleta } from '@umbral/shared';
 import { api, jugarTurno } from '../lib/api.js';
 import { Pasaje, type AccionesPasaje } from './Pasaje.js';
 import { PanelEscena } from './PanelEscena.js';
 import { MarcaDeEscena } from './MarcaDeEscena.js';
+import { OfertaDeSalto } from './OfertaDeSalto.js';
 
 export function Lector({
   historiaId,
@@ -22,6 +23,7 @@ export function Lector({
   const [accionEnCurso, setAccionEnCurso] = useState('');
   const [prosaParcial, setProsaParcial] = useState('');
 
+  const [textoComponer, setTextoComponer] = useState('');
   const [panelAbierto, setPanelAbierto] = useState(true);
   const [hojaAbierta, setHojaAbierta] = useState(false);
 
@@ -188,6 +190,16 @@ export function Lector({
 
   const ultimoId = historia.rama[historia.rama.length - 1]?.id;
 
+  /*
+   * La oferta viaja dentro de la decisión del último turno, así que basta con
+   * mirarla: sobrevive a recargar y desaparece sola cuando se escribe el turno
+   * siguiente, sin estado que mantener aquí.
+   */
+  const oferta = historia.rama[historia.rama.length - 1]?.decisionDirector?.ofertaDeSalto;
+
+  const saltar = (destino: DestinoSalto, etiqueta: string) =>
+    consumir(`/api/historias/${historiaId}/turnos`, { salto: destino }, etiqueta);
+
   return (
     <>
       <header className="cabecera">
@@ -254,11 +266,22 @@ export function Lector({
 
             {error ? <p className="error">{error}</p> : null}
 
+            {oferta && !ocupado ? (
+              <OfertaDeSalto
+                etiqueta={oferta.etiqueta}
+                ocupado={ocupado}
+                alAceptar={() => saltar(oferta.hasta, oferta.etiqueta)}
+              />
+            ) : null}
+
             <Componer
+              texto={textoComponer}
+              alCambiarTexto={setTextoComponer}
               ocupado={ocupado}
               alEnviar={(texto) =>
                 consumir(`/api/historias/${historiaId}/turnos`, { entradaJugador: texto }, texto)
               }
+              alSaltar={saltar}
             />
 
             <div ref={finRef} />
@@ -315,13 +338,19 @@ export function Lector({
 }
 
 function Componer({
+  texto,
+  alCambiarTexto,
   ocupado,
   alEnviar,
+  alSaltar,
 }: {
+  texto: string;
+  alCambiarTexto: (texto: string) => void;
   ocupado: boolean;
   alEnviar: (texto: string) => void;
+  alSaltar: (destino: DestinoSalto, etiqueta: string) => void;
 }) {
-  const [texto, setTexto] = useState('');
+  const setTexto = alCambiarTexto;
 
   const enviar = () => {
     const limpio = texto.trim();
@@ -350,9 +379,36 @@ function Componer({
         />
         <div className="componer__fila">
           <span className="componer__pista">Intro envía · Mayús+Intro salta de línea</span>
-          <button className="boton-solido" disabled={ocupado || !texto.trim()} onClick={enviar}>
-            {ocupado ? 'Escribiendo…' : 'Continuar'}
-          </button>
+          <div className="componer__acciones">
+            {/* El corte del jugador. La queja de fondo no era que las escenas
+                fueran largas: era no controlar el ritmo. Que el Director sepa
+                cortar está bien; que puedas cortar tú es mejor. */}
+            <details className="saltar">
+              <summary aria-label="Saltar adelante en el tiempo" title="Saltar adelante">
+                ⋯
+              </summary>
+              <div className="saltar__menu">
+                {(
+                  [
+                    ['mas_tarde', 'más tarde'],
+                    ['esa_noche', 'esta noche'],
+                    ['dia_siguiente', 'mañana'],
+                  ] as const
+                ).map(([destino, etiqueta]) => (
+                  <button
+                    key={destino}
+                    disabled={ocupado}
+                    onClick={() => alSaltar(destino, etiqueta)}
+                  >
+                    {etiqueta}
+                  </button>
+                ))}
+              </div>
+            </details>
+            <button className="boton-solido" disabled={ocupado || !texto.trim()} onClick={enviar}>
+              {ocupado ? 'Escribiendo…' : 'Continuar'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

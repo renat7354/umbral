@@ -895,3 +895,86 @@ input::placeholder {
   font-size: 0.75rem;
   color: var(--tinta-tenue);
 }
+
+/* ---------------------------------------------------------------------------
+   El corte: la oferta del Director y el salto del jugador
+   --------------------------------------------------------------------------- */
+
+/* En voz baja: es una salida, no una llamada a la acción. */
+.oferta-salto {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--paso-3);
+  margin: var(--paso-6) 0 var(--paso-4);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+
+.oferta-salto__nota {
+  color: var(--tinta-tenue);
+}
+
+.oferta-salto__boton {
+  color: var(--laton);
+  border-bottom: 1px solid currentColor;
+  background: none;
+  padding: 0 0 2px;
+}
+
+.oferta-salto__boton:disabled {
+  color: var(--tinta-tenue);
+}
+
+.componer__acciones {
+  display: flex;
+  align-items: center;
+  gap: var(--paso-3);
+}
+
+.saltar {
+  position: relative;
+}
+
+.saltar > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: var(--paso-1) var(--paso-3);
+  font-family: var(--mono);
+  color: var(--tinta-tenue);
+  letter-spacing: 0.1em;
+}
+
+.saltar > summary::-webkit-details-marker {
+  display: none;
+}
+
+.saltar > summary:hover {
+  color: var(--laton);
+}
+
+.saltar__menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--paso-2));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--fondo-alto);
+  border: 1px solid var(--linea);
+  padding: var(--paso-2);
+  z-index: 2;
+  white-space: nowrap;
+}
+
+.saltar__menu > button {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--tinta-media);
+  padding: var(--paso-2) var(--paso-3);
+  text-align: left;
+}
+
+.saltar__menu > button:hover {
+  color: var(--laton);
+}
