@@ -115,6 +115,7 @@ export type EventoTurno =
   | { tipo: 'decision'; decision: DecisionDirector }
   | { tipo: 'fragmento'; texto: string }
   | { tipo: 'fin'; turno: Turno }
+  | { tipo: 'listo' }
   | { tipo: 'error'; mensaje: string };
 
 export interface RespuestaMemoria {

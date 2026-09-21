@@ -38,7 +38,16 @@ export async function generarSugerencias(
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 3);
-  } catch {
+  } catch (error) {
+    /*
+     * Se traga el error a propósito —un turno sin sugerencias es mejor que un
+     * turno roto—, pero deja rastro: la primera versión callaba del todo y un
+     * 400 de la API pasó desapercibido durante toda una partida.
+     */
+    console.warn(
+      '  sugerencias: no se pudieron generar —',
+      error instanceof Error ? error.message : error,
+    );
     return [];
   }
 }

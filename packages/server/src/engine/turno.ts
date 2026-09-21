@@ -55,6 +55,17 @@ export type EventoMotor =
   | { tipo: 'decision'; decision: DecisionDirector; descartes: string[] }
   | { tipo: 'fragmento'; texto: string }
   | { tipo: 'fin'; turno: Turno }
+  | {
+      /**
+       * El post-proceso ha terminado.
+       *
+       * Llega segundos después de 'fin', con el stream todavía abierto. Sin
+       * él, las sugerencias y los estados que el post-proceso escribe no se
+       * veían hasta la siguiente recarga: el lector se pintaba en 'fin', que
+       * es antes de que existieran.
+       */
+      tipo: 'listo';
+    }
   | { tipo: 'error'; mensaje: string };
 
 /**
@@ -208,6 +219,10 @@ export async function* jugarTurno(
     minutosTranscurridos: resolucion.minutosTranscurridos,
     proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
   });
+
+  // El post-proceso ha escrito sugerencias, estados y memoria. El lector se
+  // pintó en 'fin', que fue antes de todo eso: hay que avisarle.
+  yield { tipo: 'listo' };
 }
 
 /**

@@ -10,7 +10,7 @@ import type { DecisionDirector } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, sembrar } from './ayuda.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
-import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
+import { abrirHistoria, jugarTurno, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { activarTurno, rebobinar, variantesDe } from '../src/engine/rebobinado.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
 import { listarEstados, listarPersonajes } from '../src/db/repos/personaje.js';
@@ -633,5 +633,41 @@ describe('regresión: las sugerencias no pueden robarle el turno al Director', (
 
     const guardado = await obtenerTurno(db, t.id);
     expect(guardado?.sugerencias).toHaveLength(3);
+  });
+});
+
+describe('regresión: el lector tiene que enterarse del post-proceso', () => {
+  /*
+   * El lector se pinta con el evento 'fin', que llega ANTES de que el
+   * post-proceso escriba sugerencias, estados y memoria. Sin un aviso
+   * posterior, nada de eso se veía hasta que el jugador recargaba la página
+   * —y las sugerencias, que es justo lo que el post-proceso produce para él,
+   * no aparecían nunca—.
+   */
+  it('emite listo después de fin, cuando el post-proceso ya escribió', async () => {
+    guionar(decision(), 'Uno.', extraccion({}));
+
+    const tipos: string[] = [];
+    let turnoId = '';
+    for await (const evento of jugarTurno({
+      db,
+      proveedor,
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'algo',
+    })) {
+      tipos.push(evento.tipo);
+      if (evento.tipo === 'fin') {
+        turnoId = evento.turno.id;
+        // En este instante el turno ya se lee, pero todavía no tiene
+        // sugerencias: por eso hace falta el aviso de después.
+        expect((await obtenerTurno(db, turnoId))?.sugerencias).toEqual([]);
+      }
+      if (evento.tipo === 'listo') {
+        expect((await obtenerTurno(db, turnoId))?.sugerencias).toHaveLength(3);
+      }
+    }
+
+    expect(tipos.at(-1)).toBe('listo');
+    expect(tipos.indexOf('fin')).toBeLessThan(tipos.indexOf('listo'));
   });
 });

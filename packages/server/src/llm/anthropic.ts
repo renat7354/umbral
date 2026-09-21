@@ -102,10 +102,21 @@ export class ProveedorAnthropic implements ProveedorModelo {
          * profundidad, así que es justo donde el esfuerzo alto menos aporta y
          * más cuesta.
          */
-        output_config: {
-          format: zodOutputFormat(opciones.esquema as never),
-          effort: this.opciones.esfuerzoDirector ?? 'low',
-        },
+        /*
+         * `effort` solo en el carril del Director.
+         *
+         * Los modelos pequeños del carril rápido NO admiten el parámetro y la
+         * API responde 400. Como la llamada de sugerencias se traga sus
+         * propios errores para no tumbar el turno, el fallo era invisible: no
+         * salían sugerencias y no aparecía nada en el registro.
+         */
+        output_config:
+          opciones.modelo === 'rapido'
+            ? { format: zodOutputFormat(opciones.esquema as never) }
+            : {
+                format: zodOutputFormat(opciones.esquema as never),
+                effort: this.opciones.esfuerzoDirector ?? 'low',
+              },
       });
 
       if (respuesta.stop_reason === 'refusal') {

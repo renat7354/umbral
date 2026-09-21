@@ -114,6 +114,13 @@ export function Lector({
         if (evento.tipo === 'pensando') setFase(evento.fase);
         if (evento.tipo === 'fragmento') setProsaParcial((p) => p + evento.texto);
         if (evento.tipo === 'error') setError(evento.mensaje);
+        /*
+         * El post-proceso terminó: sugerencias, estados y memoria ya están
+         * escritos. Se vuelve a pedir la historia sin tocar la interfaz —el
+         * jugador ya puede escribir desde hace rato— para que aparezcan sin
+         * que tenga que recargar.
+         */
+        if (evento.tipo === 'listo') await recargar();
         if (evento.tipo === 'fin') {
           /*
            * El turno ya está guardado y se puede leer, pero el servidor
