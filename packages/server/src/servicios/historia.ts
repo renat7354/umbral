@@ -91,6 +91,7 @@ export async function montarHistoriaCompleta(
     historia,
     escenas,
     momentos,
+    momentoActual: formatearMomento(mundo.calendario, historia.relojMinuto, historia.clima),
     mundo: {
       id: mundo.id,
       nombre: mundo.nombre,

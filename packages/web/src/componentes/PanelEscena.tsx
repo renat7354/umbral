@@ -70,7 +70,7 @@ function Escena({
         {historia.escenas.find((e) => e.estado === 'abierta')?.titulo ?? 'Sin escena'}
       </p>
       <p className="etiqueta" style={{ marginBottom: 'var(--paso-4)' }}>
-        {historia.momentos[historia.rama[historia.rama.length - 1]?.id ?? ''] ?? ''}
+        {historia.momentoActual}
       </p>
       {historia.enEscena.map((p) => (
         <div key={p.id} className="ficha">

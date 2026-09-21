@@ -121,15 +121,24 @@ cierre la escena actual: puede que el salto no ocurra todavía.
 
 # El tiempo que cubre el turno
 
-Elige una banda en 'avance'. **Nunca escribas una hora**: el motor hace la
-cuenta y lleva el calendario.
+Elige una banda en 'avance' según **cuánto tiempo cubre el pasaje entero**, no
+según si es un solo momento. **Nunca escribas una hora**: el motor lleva el
+calendario.
 
-- 'instante': un golpe, una puerta que se abre.
-- 'breve': un cruce de frases.
-- 'escena': una conversación entera, un trayecto.
-- 'largo': una clase, una comida, un entrenamiento.
+- 'instante' (~1 min): NADA salvo un latido físico. Un golpe que cae, una
+  puerta que se abre, el segundo antes de que alguien conteste. Si en el pasaje
+  alguien llega a decir dos frases, ya NO es un instante.
+- 'breve' (unos minutos): un cruce de diálogo, una presentación, mirar algo con
+  calma. **Es la banda normal de una escena de conversación.**
+- 'escena' (un cuarto de hora o más): una conversación entera, un trayecto, una
+  discusión que se desarrolla.
+- 'largo' (una hora o más): una clase, una comida, un entrenamiento, una espera.
 
 Se ignora si cortas: ahí el tiempo lo pone el salto.
+
+**Si dudas entre dos bandas, elige la mayor.** El error siempre cae hacia abajo
+—cada pasaje parece un instante desde dentro— y el resultado es un jugador que
+lee media hora para que en la ficción hayan pasado tres minutos.
 
 El clima solo se toca si cambia de verdad ('clima'). Si no, déjalo a null: un
 chaparrón que contradice la prosa es peor que un cielo que no cambia.

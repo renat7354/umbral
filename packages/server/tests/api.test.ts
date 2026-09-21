@@ -117,6 +117,7 @@ describe('biblioteca', () => {
     expect(completa.momentos[primero.id]).toMatch(/^D1 · /);
     // El tren arranca a las 23:40 de una noche de noviembre.
     expect(completa.momentos[primero.id]).toContain('23:40');
+    expect(completa.momentoActual).toContain('23:40');
   });
 
   it('se puede pedir un turno que solo salta, sin escribir nada', async () => {

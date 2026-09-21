@@ -75,6 +75,15 @@ export interface HistoriaCompleta {
    * aritmética es duplicar la única fuente de verdad del reloj.
    */
   momentos: Record<string, string>;
+  /**
+   * El reloj vivo, ahora mismo.
+   *
+   * No es lo mismo que `momentos` del último turno: esos son el minuto en que
+   * empezó cada escena, que es lo que la cabecera necesita. Dentro de una
+   * escena la cabecera no vuelve a salir, así que la hora que corre tiene que
+   * verse en alguna parte, y esa parte es el panel.
+   */
+  momentoActual: string;
 }
 
 /**
