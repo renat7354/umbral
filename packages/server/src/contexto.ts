@@ -35,6 +35,7 @@ export async function crearContexto(configParcial?: Partial<Config>): Promise<Co
             apiKey: config.anthropicApiKey,
             modeloNarrador: config.modeloNarrador,
             modeloDirector: config.modeloDirector,
+            modeloRapido: config.modeloRapido,
           }),
         )
       : // Sin clave, el proveedor simulado tira de los ganchos de demostración:

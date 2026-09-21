@@ -53,6 +53,8 @@ export interface Config {
   anthropicApiKey: string;
   modeloNarrador: string;
   modeloDirector: string;
+  /** Para las tareas pequeñas del post-proceso. */
+  modeloRapido: string;
   proveedorEmbeddings: 'ninguno' | 'openai' | 'voyage';
   openaiApiKey: string;
   voyageApiKey: string;
@@ -77,6 +79,7 @@ export function cargarConfig(): Config {
     anthropicApiKey: clave,
     modeloNarrador: texto('MODELO_NARRADOR', 'claude-opus-5'),
     modeloDirector: texto('MODELO_DIRECTOR', 'claude-sonnet-5'),
+    modeloRapido: texto('MODELO_RAPIDO', 'claude-haiku-4-5-20251001'),
     proveedorEmbeddings: texto('PROVEEDOR_EMBEDDINGS', 'ninguno') as Config['proveedorEmbeddings'],
     openaiApiKey: texto('OPENAI_API_KEY', ''),
     voyageApiKey: texto('VOYAGE_API_KEY', ''),

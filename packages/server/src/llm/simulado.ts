@@ -64,6 +64,24 @@ export class ProveedorSimulado implements ProveedorModelo {
   }
 
   async generarJson<T>(opciones: OpcionesJson<T>): Promise<ResultadoJson<T>> {
+    /*
+     * El carril rápido tiene su propia respuesta y NO toca la cola.
+     *
+     * Las sugerencias corren en paralelo con el extractor, así que si comieran
+     * de la misma cola se llevarían por delante lo que la prueba encoló para
+     * el turno siguiente —y el fallo aparecería tres turnos más tarde, en otro
+     * sitio y sin relación aparente—.
+     */
+    if (opciones.modelo === 'rapido') {
+      return {
+        valor: (opciones.esquema as ZodType<T>).parse({
+          sugerencias: ['Preguntar por lo que acaba de pasar', 'Callar y mirar', 'Marcharte'],
+        }),
+        uso: usoEstimado(opciones.usuario, ''),
+        reintentos: 0,
+      };
+    }
+
     const crudo = this.colaJson.length > 0
       ? this.colaJson.shift()
       : this.opciones.alGenerarJson?.(opciones as OpcionesJson<unknown>);

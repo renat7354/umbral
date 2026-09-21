@@ -31,6 +31,12 @@ export interface OpcionesJson<T> {
   nombreHerramienta?: string;
   descripcionHerramienta?: string;
   maxTokens?: number;
+  /**
+   * Qué modelo usar. 'director' es el de razonar; 'rapido' es para tareas
+   * pequeñas del post-proceso —las sugerencias— donde pagar el modelo grande
+   * no compra nada.
+   */
+  modelo?: 'director' | 'rapido';
 }
 
 export interface OpcionesStream {

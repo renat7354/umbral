@@ -40,6 +40,8 @@ import {
 } from '../db/repos/hilo.js';
 import { elencoTrasDecision } from './escena.js';
 import { SISTEMA_EXTRACTOR, mensajeExtractor } from './prompts/extractor.js';
+import { generarSugerencias } from './sugerencias.js';
+import { guardarSugerencias } from '../db/repos/turno.js';
 
 /** Cuántos turnos aguanta una grieta sin refuerzo antes de cerrarse. */
 const TURNOS_PARA_QUE_CIERRE_UNA_GRIETA = 12;
@@ -95,7 +97,27 @@ export async function postprocesar(
   const { db, historiaId, turnoId, indice, decision, prosa } = opciones;
   const enEscena = elencoTrasDecision(decision);
 
-  const extraccion = await extraer(opciones, enEscena);
+  /*
+   * En paralelo: extraer la memoria y pedir las sugerencias.
+   *
+   * Son independientes y ninguna debe esperar a la otra. Y las dos corren
+   * cuando el jugador ya está leyendo, así que lo que tarden no se nota.
+   */
+  const [extraccion, sugerencias] = await Promise.all([
+    extraer(opciones, enEscena),
+    generarSugerencias(opciones.proveedor, {
+      prosa: opciones.prosa,
+      proposito: opciones.proposito,
+      presentes: opciones.entrada.elenco
+        .filter((p) => enEscena.includes(p.personajeId))
+        .map((p) => ({ nombre: p.nombre, resena: p.resena })),
+      ultimaAccion: opciones.entrada.entradaJugador,
+    }),
+  ]);
+
+  if (sugerencias.length > 0) {
+    await guardarSugerencias(db, turnoId, sugerencias);
+  }
 
   const resultado: ResultadoPostproceso = {
     hechosCreados: 0,

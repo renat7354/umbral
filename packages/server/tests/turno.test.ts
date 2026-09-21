@@ -18,7 +18,7 @@ import { listarHilos, arcoDe, guardarHilo } from '../src/db/repos/hilo.js';
 import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
 import { escenasDe } from '../src/db/repos/escena.js';
 import { registrarCambio, sellarEfectos } from '../src/db/repos/efecto.js';
-import { hermanos, ramaHasta } from '../src/db/repos/turno.js';
+import { hermanos, obtenerTurno, ramaHasta } from '../src/db/repos/turno.js';
 import type { Extraccion } from '../src/engine/postproceso.js';
 
 let db: Db;
@@ -593,5 +593,45 @@ describe('el reloj y las escenas durante una partida', () => {
     expect(despues[0]!.estado).toBe('abierta');
     expect(despues[0]!.minutoFin).toBeNull();
     expect((await obtenerHistoria(db, HISTORIA_ID))?.turnoActualId).toBe(t1.id);
+  });
+});
+
+describe('regresión: las sugerencias no pueden robarle el turno al Director', () => {
+  /*
+   * Las sugerencias corren en paralelo con el extractor y las dos piden JSON.
+   * Si el carril rápido comiera de la misma cola que el Director, se llevaría
+   * por delante la decisión del turno siguiente — y el fallo aparecería tres
+   * turnos después, en otro sitio y sin relación aparente.
+   */
+  it('dos turnos encolados de golpe se juegan con su propia decisión', async () => {
+    proveedor.encolarJson(decision({ compas: 'respiro' }), extraccion({}));
+    proveedor.encolarJson(decision({ compas: 'accion' }), extraccion({}));
+    proveedor.encolarTexto('Primero.', 'Segundo.');
+
+    const t1 = await jugarTurnoCompleto({
+      db,
+      proveedor,
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'uno',
+    });
+    const t2 = await jugarTurnoCompleto({
+      db,
+      proveedor,
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'dos',
+    });
+
+    expect(t1.decisionDirector?.compas).toBe('respiro');
+    expect(t2.decisionDirector?.compas).toBe('accion');
+    expect(t1.prosa).toBe('Primero.');
+    expect(t2.prosa).toBe('Segundo.');
+  });
+
+  it('el turno acaba guardando sus sugerencias', async () => {
+    guionar(decision(), 'Uno.', extraccion({}));
+    const t = await turno('a');
+
+    const guardado = await obtenerTurno(db, t.id);
+    expect(guardado?.sugerencias).toHaveLength(3);
   });
 });

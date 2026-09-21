@@ -35,6 +35,8 @@ export interface OpcionesAnthropic {
   esfuerzoDirector?: Esfuerzo;
   /** El Narrador escribe. Pensar de más le añade coste sin mejorar la prosa. */
   esfuerzoNarrador?: Esfuerzo;
+  /** Para tareas pequeñas del post-proceso. Por defecto, el del Director. */
+  modeloRapido?: string;
 }
 
 interface UsoCrudo {
@@ -83,7 +85,10 @@ export class ProveedorAnthropic implements ProveedorModelo {
   async generarJson<T>(opciones: OpcionesJson<T>): Promise<ResultadoJson<T>> {
     try {
       const respuesta = await this.cliente.messages.parse({
-        model: this.opciones.modeloDirector,
+        model:
+          opciones.modelo === 'rapido'
+            ? (this.opciones.modeloRapido ?? this.opciones.modeloDirector)
+            : this.opciones.modeloDirector,
         max_tokens: opciones.maxTokens ?? 8000,
         system: this.construirSistema(opciones.sistema, opciones.bloqueCacheado),
         messages: [{ role: 'user', content: opciones.usuario }],
