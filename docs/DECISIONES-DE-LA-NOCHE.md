@@ -274,3 +274,17 @@ La latencia del Director oscila entre 7 y 64 segundos, con mediana en torno a
 14. No lo introduje yo y la única palanca real —cambiar de modelo— está medida
 y sale peor. Si alguna vez te molesta de verdad, la decisión es tuya y el
 cambio es una línea en `.env`.
+
+### La vista previa se engancha, no arranca
+
+`.claude/launch.json` le decía a la herramienta de vista previa que ejecutara
+`npm run dev`. En este proyecto eso **nunca** puede funcionar cuando ya hay uno
+corriendo: la base tiene cerrojo de instancia única y Vite ahora tiene
+`strictPort`, así que la segunda copia muere. Y si no muriera sería peor — un
+servidor arrancado desde mi sesión se apaga cuando la sesión termina, que es
+exactamente el fallo que te dejó la página sin nada al otro lado.
+
+Ahora la configuración lleva `url` y ningún comando, que hace que se enganche
+al que tú tengas levantado. Si no hay ninguno, falla diciéndolo, que es la
+respuesta correcta: **el servidor lo arrancas tú**, con `npm run dev`, y así no
+depende de nadie más.
