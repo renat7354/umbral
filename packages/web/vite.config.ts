@@ -44,6 +44,18 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    /*
+     * Si el puerto está ocupado, fallar en vez de buscarse otro.
+     *
+     * Vite se mudaba a 5174 en silencio, y eso deja media aplicación en pie:
+     * el motor no arranca porque el cerrojo de la base ya lo tiene el otro
+     * proceso, pero la web sí, en otro puerto, hablando por el proxy con un
+     * servidor que no es el suyo. Cuando el primero muere, la página se queda
+     * sin nada al otro lado y el fallo no se parece en nada a su causa.
+     *
+     * Con esto, un segundo `npm run dev` muere entero y a la vista.
+     */
+    strictPort: true,
     // El móvil entra por la IP de la red local.
     host: true,
     proxy: {

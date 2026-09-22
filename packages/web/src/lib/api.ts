@@ -7,6 +7,34 @@ import type {
 } from '@umbral/shared';
 import type { EventoMotor } from './eventos.js';
 
+/**
+ * Código para "no hay nadie al otro lado".
+ *
+ * No es un estado HTTP porque no hubo respuesta: `fetch` ni siquiera llegó a
+ * conectar. Merece número propio porque es el error MÁS probable de esta
+ * aplicación —el motor se arranca a mano, en un portátil— y porque el lector
+ * tiene que poder distinguirlo para enseñar qué hacer en vez de un fallo genérico.
+ */
+export const SIN_SERVIDOR = 0;
+
+const MENSAJE_SIN_SERVIDOR =
+  'No hay servidor. El lector está en pie pero no encuentra al motor.';
+
+/**
+ * Los estados con los que un intermediario dice "no alcanzo al de atrás".
+ *
+ * En desarrollo la web la sirve Vite, que hace de proxy hacia el motor, y con
+ * el motor caído NO falla la conexión: responde 502 con el cuerpo vacío. Es
+ * decir, un `fetch` que "funciona" significa exactamente lo mismo que uno que
+ * no conecta, y hay que tratarlo igual. Lo mismo valdrá el día que haya un
+ * nginx o un Vercel delante.
+ *
+ * Un 500 NO entra aquí: ese lo manda el motor, que está vivo y se ha roto por
+ * dentro. Decirle al jugador que arranque el servidor sería mandarlo a mirar
+ * al sitio equivocado.
+ */
+const ESTADOS_SIN_MOTOR = new Set([502, 503, 504]);
+
 export class ErrorApi extends Error {
   constructor(
     mensaje: string,
@@ -14,16 +42,36 @@ export class ErrorApi extends Error {
   ) {
     super(mensaje);
   }
+
+  /** ¿Es que el motor no está, en vez de que haya respondido mal? */
+  get sinServidor(): boolean {
+    return this.codigo === SIN_SERVIDOR;
+  }
+}
+
+/**
+ * `fetch` rechaza con un TypeError cuando no puede conectar, y su mensaje es
+ * "Failed to fetch": jerga del navegador, en inglés, delante de un jugador.
+ */
+async function conectar(ruta: string, opciones: RequestInit): Promise<Response> {
+  try {
+    return await fetch(ruta, opciones);
+  } catch {
+    throw new ErrorApi(MENSAJE_SIN_SERVIDOR, SIN_SERVIDOR);
+  }
 }
 
 async function pedir<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
-  const respuesta = await fetch(ruta, {
+  const respuesta = await conectar(ruta, {
     credentials: 'include',
     headers: opciones.body ? { 'content-type': 'application/json' } : {},
     ...opciones,
   });
 
   if (!respuesta.ok) {
+    if (ESTADOS_SIN_MOTOR.has(respuesta.status)) {
+      throw new ErrorApi(MENSAJE_SIN_SERVIDOR, SIN_SERVIDOR);
+    }
     const cuerpo = (await respuesta.json().catch(() => ({}))) as { error?: string };
     throw new ErrorApi(cuerpo.error ?? 'Algo ha fallado', respuesta.status);
   }
@@ -95,7 +143,7 @@ export async function* jugarTurno(
   ruta: string,
   cuerpo: unknown,
 ): AsyncGenerator<EventoMotor, void, void> {
-  const respuesta = await fetch(ruta, {
+  const respuesta = await conectar(ruta, {
     method: 'POST',
     credentials: 'include',
     headers: { 'content-type': 'application/json' },
@@ -103,6 +151,9 @@ export async function* jugarTurno(
   });
 
   if (!respuesta.ok || !respuesta.body) {
+    if (ESTADOS_SIN_MOTOR.has(respuesta.status)) {
+      throw new ErrorApi(MENSAJE_SIN_SERVIDOR, SIN_SERVIDOR);
+    }
     const datos = (await respuesta.json().catch(() => ({}))) as { error?: string };
     throw new ErrorApi(datos.error ?? 'No se pudo generar el turno', respuesta.status);
   }

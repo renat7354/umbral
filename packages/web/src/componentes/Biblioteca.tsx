@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { HistoriaResumen, MundoResumen } from '@umbral/shared';
-import { api } from '../lib/api.js';
+import { ErrorApi, api } from '../lib/api.js';
 
 export function Biblioteca({
   alAbrir,
@@ -30,7 +30,10 @@ export function Biblioteca({
         setHistorias(h);
         setSinServidor(false);
       })
-      .catch(() => setSinServidor(true))
+      // Solo "no hay motor" enciende ese panel. Un fallo del propio servidor
+      // -vivo y roto por dentro- diciendo "arranca el servidor" manda a mirar
+      // al sitio equivocado, que es el error que este panel venia a evitar.
+      .catch((e: unknown) => setSinServidor(e instanceof ErrorApi ? e.sinServidor : true))
       .finally(() => setCargando(false));
 
   useEffect(() => {

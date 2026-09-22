@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DestinoSalto, HistoriaCompleta } from '@umbral/shared';
-import { api, jugarTurno } from '../lib/api.js';
+import { ErrorApi, api, jugarTurno } from '../lib/api.js';
 import { Pasaje, type AccionesPasaje } from './Pasaje.js';
 import { PanelEscena } from './PanelEscena.js';
 import { MarcaDeEscena } from './MarcaDeEscena.js';
@@ -18,6 +18,15 @@ export function Lector({
 }) {
   const [historia, setHistoria] = useState<HistoriaCompleta | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /*
+   * "No hay motor" no es un error más.
+   *
+   * El servidor se arranca a mano, así que desaparecer a mitad de partida es
+   * su fallo más probable —pasó: murió entre turnos y el lector se quedó
+   * mudo—. Merece pantalla propia con qué hacer, y no una línea roja perdida
+   * entre los pasajes.
+   */
+  const [sinServidor, setSinServidor] = useState(false);
 
   const [ocupado, setOcupado] = useState(false);
   const [fase, setFase] = useState<'director' | 'narrador' | null>(null);
@@ -33,7 +42,12 @@ export function Lector({
   const recargar = useCallback(async () => {
     try {
       setHistoria(await api.historia(historiaId));
-    } catch {
+      setSinServidor(false);
+    } catch (e) {
+      if (e instanceof ErrorApi && e.sinServidor) {
+        setSinServidor(true);
+        return;
+      }
       setError('No se pudo abrir la historia.');
     }
   }, [historiaId]);
@@ -139,6 +153,7 @@ export function Lector({
         }
       }
     } catch (e) {
+      if (e instanceof ErrorApi && e.sinServidor) setSinServidor(true);
       setError(e instanceof Error ? e.message : 'No se pudo generar el pasaje.');
     } finally {
       // Por si el stream acabó sin 'fin' (un error, o el turno se cortó).
@@ -182,6 +197,37 @@ export function Lector({
       }
     },
   };
+
+  /*
+   * Sin motor no hay nada que hacer aquí, se haya cargado la historia o no.
+   *
+   * Va por delante de todo lo demás a propósito: lo que pasó de verdad es que
+   * el servidor murió entre dos turnos y el lector se quedó enseñando la
+   * partida como si nada, con la caja de escribir esperando una respuesta que
+   * no iba a llegar nunca.
+   */
+  if (sinServidor) {
+    return (
+      <>
+        <header className="cabecera">
+          <button onClick={alSalir} aria-label="Volver a la biblioteca">
+            ←
+          </button>
+          <h1 className="cabecera__titulo">{historia?.historia.titulo ?? 'Umbral'}</h1>
+        </header>
+        <div className="centrado">
+          <h2 className="biblioteca__titulo">No hay servidor</h2>
+          <p className="vacio">
+            El motor no responde. Arráncalo con <code>npm run dev</code> y vuelve a
+            intentarlo: la partida está guardada, no has perdido nada.
+          </p>
+          <button className="boton-marco" onClick={() => void recargar()}>
+            Volver a intentarlo
+          </button>
+        </div>
+      </>
+    );
+  }
 
   if (!historia) {
     return (
