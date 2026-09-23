@@ -184,6 +184,25 @@ describe('el suelo de escena', () => {
     expect(r.escenaACerrar).toBe('esc-1');
   });
 
+  it('si el corte lo provoca el jugador yéndose, el suelo no lo frena', () => {
+    /*
+     * El jugador propuso subir a comer a la azotea, el Director cortó, y el
+     * suelo lo bloqueó porque la escena tenía dos turnos: se pasaron tres
+     * pasajes más en el aula con alguien preguntando "¿subimos?". El suelo
+     * existe para los cortes prematuros del Director, no para cuando el
+     * jugador se mueve.
+     */
+    const r = resolverRitmo({
+      ...base,
+      turnosEnEscena: 1,
+      decision: {
+        ...corteTemprano,
+        escena: { ...corteTemprano.escena, laPideElJugador: true },
+      },
+    });
+    expect(r.escenaACerrar).toBe('esc-1');
+  });
+
   it('el salto del jugador se salta el suelo: el ritmo es suyo', () => {
     const r = resolverRitmo({
       ...base,

@@ -102,6 +102,10 @@ ha quedado esperando su respuesta. Le devuelve la palabra desde dentro de la
 ficción. Si no hay nadie a quien dársela, corta en una puerta que se abre o un
 silencio que se alarga.
 
+**No repitas la pregunta del pasaje anterior.** Si ya se le preguntó algo y el
+protagonista no lo contestó, nadie lo vuelve a preguntar: el mundo sigue sin
+esperarle —se ponen en marcha, cambian de tema, lo dan por hecho—.
+
 **No remates con misterios nuevos.** Una nota bajo la mesa, una luz que
 parpadea, alguien que observa desde lejos: solo si te digo que un hilo avanza,
 y entonces que sea de ese hilo. Un misterio que no pertenece a ningún hilo es

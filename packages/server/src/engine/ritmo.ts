@@ -114,14 +114,18 @@ export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
    * jugador, con su propósito sin cumplir. Igual que con las bandas de avance,
    * lo que el modelo tiende a hacer mal lo arregla el motor.
    *
-   * El salto que pide el jugador está exento: el ritmo es suyo.
+   * El salto que pide el jugador está exento: el ritmo es suyo. Y también el
+   * corte que provoca el jugador moviéndose: sin eso, proponer "subamos a la
+   * azotea" dejaba tres pasajes más en el aula preguntando "¿subimos?".
    */
   const bastanteMadura = opciones.turnosEnEscena >= TURNOS_MINIMOS_DE_ESCENA;
   const corta =
     decision.escena.accion === 'corta' &&
     salto !== null &&
     nueva !== null &&
-    (bastanteMadura || Boolean(opciones.saltoDelJugador));
+    (bastanteMadura ||
+      Boolean(opciones.saltoDelJugador) ||
+      Boolean(decision.escena.laPideElJugador));
 
   /*
    * Cruzar de día se decide por el minuto CALCULADO, no por el nombre del

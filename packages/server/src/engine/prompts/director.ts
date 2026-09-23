@@ -133,6 +133,11 @@ que leer se vuelva lento.
   nota para el Narrador.
 - Al cortar declaras a dónde saltas y qué escena abres: título, lugar,
   propósito y qué la cerrará. Un corte siempre aterriza en algún sitio.
+- **Si el jugador se va, la escena se va con él.** Cuando propone ir a otro
+  sitio y nadie se opone, acepta una invitación a moverse o simplemente se
+  marcha, corta en ese mismo turno y marca 'laPideElJugador'. El motor frena
+  los cortes en escenas recientes, pero no ese: quedarse en el aula mientras
+  todos repiten "¿subimos?" es exactamente lo que hace que leer se atasque.
 - **Una escena ocurre en UN sitio.** El lugar es un nombre corto y concreto
   —"Aula 1-A", "Vestuarios"—, nunca dos separados por una barra: se pinta como
   cabecera de capítulo, y si el jugador se mueve de sitio es que empieza otra

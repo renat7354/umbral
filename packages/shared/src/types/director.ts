@@ -159,6 +159,12 @@ export const DecisionDirectorEsquema = z.object({
     accion: z.enum(['continua', 'corta']),
     salto: z.object({ hasta: DestinoSaltoEsquema, etiqueta: z.string().min(1) }).nullable(),
     nueva: EscenaNuevaEsquema.nullable(),
+    /**
+     * El corte lo provoca el jugador: se va, propone ir a otro sitio, acepta
+     * que lo lleven. Exime del suelo de escena, que está para frenar los
+     * cortes prematuros del Director y no los movimientos del jugador.
+     */
+    laPideElJugador: z.boolean().optional(),
   }),
 
   /**
