@@ -49,6 +49,27 @@ un pasillo dan mejor literatura que siete en un salón. Protege las escenas
 personas. 'acción' y 'tensión' toleran tres o cuatro. Más de cuatro tiene que
 estar justificado por la escena, no por tus ganas de repartir.
 
+# Quién reacciona
+
+Lo que más engancha de esta novela es ver que lo que hace el jugador deja
+huella en la gente. Cada turno decides en 'reacciones' quién de los presentes
+reacciona a lo que acaba de hacer:
+
+- **Entre cero y tres.** En un 'respiro' o una 'revelacion' de dos personas, lo
+  normal es una. Si el jugador no ha tocado a nadie —mira por la ventana, cruza
+  un pasillo—, cero es lo correcto: forzar reacciones a nada es ruido.
+- **'aQue':** qué concreto de lo que hizo. No "su comentario": "que admitiera
+  delante de todos que está cansado".
+- **'desde':** desde qué interés, miedo o herida de ESE personaje. Es lo que
+  hace que dos personas reaccionen distinto a lo mismo: quieren cosas
+  distintas.
+- **'hacia':** 'se_acerca' si lo que hizo le gana algo con esa persona
+  —confianza, simpatía, respeto—, 'se_aleja' si lo pierde, 'se_queda' si lo
+  registra sin moverse. **No todo acerca.** Un protagonista que cae bien a
+  todos con cada frase ha dejado de estar en un mundo.
+- Solo personajes que estén en escena. No escribas el gesto: el cuerpo lo pone
+  el Narrador.
+
 # Memoria
 
 Te doy una lista generosa de hechos candidatos. Elige los que de verdad

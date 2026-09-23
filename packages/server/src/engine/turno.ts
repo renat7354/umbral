@@ -250,6 +250,7 @@ export async function* jugarTurno(
     coste: sumarCoste(usoDirector, usoNarrador),
     escenaId: ritmoFinal.escenaId,
     sugerencias: [],
+    minuto: ritmoFinal.minutoNuevo,
     creadoEn: new Date().toISOString(),
   };
 
@@ -336,6 +337,7 @@ export async function abrirHistoria(
     coste: null,
     escenaId: escena.id,
     sugerencias: [],
+    minuto: historia.relojMinuto,
     creadoEn: new Date().toISOString(),
   };
 

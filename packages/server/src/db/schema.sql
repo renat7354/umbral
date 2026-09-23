@@ -247,4 +247,9 @@ ALTER TABLE historia ADD COLUMN IF NOT EXISTS clima text NOT NULL DEFAULT '';
 ALTER TABLE turno ADD COLUMN IF NOT EXISTS escena_id text;
 ALTER TABLE turno ADD COLUMN IF NOT EXISTS sugerencias jsonb;
 
+-- El minuto del reloj al cerrar cada pasaje. El reloj de la historia es un
+-- número que se mueve, y sin esto los pasajes anteriores no saben qué hora
+-- era. Nulo en los turnos que se escribieron antes.
+ALTER TABLE turno ADD COLUMN IF NOT EXISTS minuto integer;
+
 CREATE INDEX IF NOT EXISTS idx_turno_escena ON turno(escena_id);

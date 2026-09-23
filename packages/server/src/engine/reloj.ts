@@ -83,6 +83,12 @@ export function momentoDe(calendario: Calendario, minutos: number): Momento {
 
 const dosCifras = (n: number) => String(n).padStart(2, '0');
 
+/** "15:20". La hora sola, para la línea pequeña de cada pasaje. */
+export function formatearHora(calendario: Calendario, minutos: number): string {
+  const m = momentoDe(calendario, minutos);
+  return `${dosCifras(m.hora)}:${dosCifras(m.minuto)}`;
+}
+
 /** "D3 · Jueves 9 de abril · 15:20 · despejado" */
 export function formatearMomento(
   calendario: Calendario,

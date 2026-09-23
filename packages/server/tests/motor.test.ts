@@ -52,6 +52,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     memoriasUsadas: [],
     hiloQueAvanza: null,
     compas: 'tension',
+    reacciones: [],
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Escena breve.',
@@ -257,6 +258,44 @@ describe('saneado de la decisión del Director', () => {
     );
     expect(limpia.entran).toHaveLength(0);
     expect(descartes.join(' ')).toMatch(/fuera de la historia/);
+  });
+
+  it('solo reacciona quien está delante, una vez y como mucho tres', async () => {
+    const entrada = await entradaBase();
+    const r = (personajeId: string) => ({
+      personajeId,
+      aQue: 'tu propuesta',
+      desde: 'lo suyo',
+      hacia: 'se_acerca' as const,
+    });
+    const { decision: limpia, descartes } = sanearDecision(
+      decision({
+        enEscena: [
+          { personajeId: 'kaede', motivo: 'a' },
+          { personajeId: 'orso', motivo: 'b' },
+          { personajeId: 'teodor', motivo: 'c' },
+        ],
+        entran: [{ personajeId: 'mira', motivoDiegetico: 'd' }],
+        // Kaede repetida; Mira, que entra, sí cuenta; la cuarta sobra.
+        reacciones: [r('kaede'), r('kaede'), r('mira'), r('orso'), r('teodor'), r('fantasma')],
+      }),
+      entrada,
+    );
+    expect(limpia.reacciones.map((x) => x.personajeId)).toEqual(['kaede', 'mira', 'orso']);
+    expect(descartes.join(' ')).toMatch(/ya reaccionaba/);
+    expect(descartes.join(' ')).toMatch(/coro/);
+  });
+
+  it('descarta la reacción de quien no está en escena', async () => {
+    const entrada = await entradaBase();
+    const { decision: limpia, descartes } = sanearDecision(
+      decision({
+        reacciones: [{ personajeId: 'orso', aQue: 'a', desde: 'b', hacia: 'se_aleja' }],
+      }),
+      entrada,
+    );
+    expect(limpia.reacciones).toEqual([]);
+    expect(descartes.join(' ')).toMatch(/no está en escena/);
   });
 
   it('descarta memorias que no estaban entre los candidatos', async () => {
@@ -545,9 +584,50 @@ describe('la longitud se le dice al Narrador en cada pasaje', () => {
       ),
     );
 
-    expect(corto).toContain('unas 120 palabras');
-    expect(corto).toContain('no pases de 160');
-    expect(largo).toContain('unas 270 palabras');
-    expect(largo).toContain('no pases de 350');
+    expect(corto).toContain('unas 160 palabras');
+    expect(corto).toContain('no pases de 220');
+    expect(largo).toContain('unas 420 palabras');
+    expect(largo).toContain('no pases de 600');
+  });
+});
+
+describe('el reparto reacciona a lo que hace el jugador', () => {
+  async function mensajeCon(parcial: Partial<DecisionDirector>) {
+    const { entrada, candidatos } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'Propongo votar',
+    });
+    return mensajeVolatilNarrador(
+      await montarContextoNarracion(db, HISTORIA_ID, entrada, decision(parcial), candidatos, SIN_RITMO),
+    );
+  }
+
+  it('le dice al Narrador quién reacciona, a qué y hacia dónde, con nombre', async () => {
+    const mensaje = await mensajeCon({
+      reacciones: [
+        { personajeId: 'kaede', aQue: 'tu propuesta de votar', desde: 'sus ganas de que alguien mande', hacia: 'se_acerca' },
+      ],
+    });
+    expect(mensaje).toContain('Quién reacciona');
+    expect(mensaje).toContain('**Kaede**, a tu propuesta de votar');
+    expect(mensaje).toContain('se acerca a ti');
+    // Las direcciones llegan en palabras: el Narrador no ve etiquetas de motor.
+    expect(mensaje).not.toContain('se_acerca');
+  });
+
+  it('sin reacciones no inventa la sección', async () => {
+    const mensaje = await mensajeCon({ reacciones: [] });
+    expect(mensaje).not.toContain('Quién reacciona');
+  });
+
+  it('sin hilo que avance, prohíbe rematar con un misterio nuevo', async () => {
+    const mensaje = await mensajeCon({ hiloQueAvanza: null });
+    expect(mensaje).toContain('no remates con un misterio nuevo');
+  });
+
+  it('con un hilo avanzando, el anzuelo tiene que ser de ese hilo', async () => {
+    const mensaje = await mensajeCon({ hiloQueAvanza: { hiloId: 'h', paso: 'Alguien pregunta por ti en portería' } });
+    expect(mensaje).not.toContain('no remates con un misterio nuevo');
+    expect(mensaje).toContain('que sea de este hilo');
   });
 });

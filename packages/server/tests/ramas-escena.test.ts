@@ -44,6 +44,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     memoriasUsadas: [],
     hiloQueAvanza: null,
     compas: 'tension',
+    reacciones: [],
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Breve y tensa.',

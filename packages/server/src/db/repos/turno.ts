@@ -21,6 +21,7 @@ interface FilaTurno {
   coste: CosteTurno | null;
   escena_id: string | null;
   sugerencias: string[] | null;
+  minuto: number | null;
   creado_en: Date | string;
 }
 
@@ -37,6 +38,7 @@ function aTurno(fila: FilaTurno): Turno {
     coste: fila.coste,
     escenaId: fila.escena_id,
     sugerencias: fila.sugerencias ?? [],
+    minuto: fila.minuto ?? null,
     creadoEn: new Date(fila.creado_en).toISOString(),
   };
 }
@@ -44,14 +46,16 @@ function aTurno(fila: FilaTurno): Turno {
 export async function guardarTurno(db: Db, turno: Turno): Promise<void> {
   await db.query(
     `INSERT INTO turno (id, historia_id, padre_id, indice, entrada_jugador, prosa,
-                        decision_director, nota_del_jugador, coste, escena_id, sugerencias)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                        decision_director, nota_del_jugador, coste, escena_id, sugerencias,
+                        minuto)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      ON CONFLICT (id) DO UPDATE SET
        prosa = EXCLUDED.prosa,
        decision_director = EXCLUDED.decision_director,
        coste = EXCLUDED.coste,
        escena_id = EXCLUDED.escena_id,
-       sugerencias = EXCLUDED.sugerencias`,
+       sugerencias = EXCLUDED.sugerencias,
+       minuto = EXCLUDED.minuto`,
     [
       turno.id,
       turno.historiaId,
@@ -64,6 +68,7 @@ export async function guardarTurno(db: Db, turno: Turno): Promise<void> {
       turno.coste ? JSON.stringify(turno.coste) : null,
       turno.escenaId,
       JSON.stringify(turno.sugerencias),
+      turno.minuto ?? null,
     ],
   );
 }

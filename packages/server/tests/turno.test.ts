@@ -44,6 +44,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     memoriasUsadas: [],
     hiloQueAvanza: null,
     compas: 'tension',
+    reacciones: [],
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Breve y tensa.',
@@ -539,6 +540,14 @@ describe('el reloj y las escenas durante una partida', () => {
     for (let i = 1; i < relojes.length; i++) {
       expect(relojes[i]).toBeGreaterThan(relojes[i - 1]!);
     }
+  });
+
+  it('cada turno guarda el minuto en que cerró', async () => {
+    guionar(decision(), 'Uno.', extraccion({}));
+    const t1 = await turno('a');
+    const reloj = (await obtenerHistoria(db, HISTORIA_ID))!.relojMinuto;
+    expect(t1.minuto).toBe(reloj);
+    expect((await obtenerTurno(db, t1.id))!.minuto).toBe(reloj);
   });
 
   it('rebobinar devuelve el reloj al minuto exacto', async () => {

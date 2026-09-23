@@ -3,6 +3,7 @@ import type { Calendario } from '@umbral/shared';
 import {
   CALENDARIO_POR_DEFECTO,
   bandaEfectiva,
+  formatearHora,
   formatearMomento,
   minutosDeBanda,
   mismoDiaCalendario,
@@ -34,6 +35,13 @@ describe('momentoDe', () => {
 
   it('el 7 de abril de 2026 es martes', () => {
     expect(momentoDe(CAL, 0).diaSemana).toBe(2);
+  });
+});
+
+describe('formatearHora', () => {
+  it('da solo la hora, con dos cifras', () => {
+    expect(formatearHora(CAL, 0)).toBe('08:20');
+    expect(formatearHora(CAL, 16 * 60)).toBe('00:20');
   });
 });
 

@@ -76,6 +76,11 @@ export interface HistoriaCompleta {
    */
   momentos: Record<string, string>;
   /**
+   * La hora al cerrar cada pasaje ("15:20"), para la línea pequeña que llevan
+   * los pasajes que no abren escena. Falta en los turnos antiguos.
+   */
+  horas: Record<string, string>;
+  /**
    * El reloj vivo, ahora mismo.
    *
    * No es lo mismo que `momentos` del último turno: esos son el minuto en que

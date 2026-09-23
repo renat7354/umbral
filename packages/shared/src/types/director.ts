@@ -44,6 +44,26 @@ export const CompasEsquema = z.enum([
 ]);
 export type Compas = z.infer<typeof CompasEsquema>;
 
+/**
+ * Alguien de la escena reacciona a lo que acaba de hacer el jugador.
+ *
+ * Es lo que hace que una acción deje huella a la vista. El Director decide el
+ * movimiento —hacia dónde se mueve esa persona y desde qué interés suyo—; el
+ * gesto concreto lo pone el Narrador, porque es prosa.
+ */
+export const ReaccionEsquema = z.object({
+  personajeId: z.string().min(1),
+  /** A qué de lo que hizo el jugador. "Tu propuesta de votar la película". */
+  aQue: z.string().min(1),
+  /** Desde qué interés o herida propia. Es lo que impide que todos reaccionen igual. */
+  desde: z.string().min(1),
+  hacia: z.enum(['se_acerca', 'se_aleja', 'se_queda']),
+});
+export type Reaccion = z.infer<typeof ReaccionEsquema>;
+
+/** Más de tres reacciones por turno ya no es un reparto: es un coro. */
+export const MAX_REACCIONES = 3;
+
 export const DecisionDirectorEsquema = z.object({
   /** Quién sigue en escena y por qué. */
   enEscena: z.array(
@@ -84,6 +104,14 @@ export const DecisionDirectorEsquema = z.object({
     .nullable(),
 
   compas: CompasEsquema,
+
+  /**
+   * Quién reacciona a la acción del jugador, y hacia dónde.
+   *
+   * Con default para que las decisiones guardadas antes de que existiera
+   * sigan validando al releerlas.
+   */
+  reacciones: z.array(ReaccionEsquema).default([]),
 
   /**
    * Sucesos que marcan a alguien. Debe ser RARO: la mayoría de las escenas no
@@ -240,6 +268,7 @@ export function decisionDeEmergencia(enEscenaAhora: string[]): DecisionDirector 
     memoriasUsadas: [],
     hiloQueAvanza: null,
     compas: 'transicion',
+    reacciones: [],
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Continúa la escena con naturalidad, sin introducir elementos nuevos.',

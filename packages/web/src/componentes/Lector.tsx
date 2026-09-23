@@ -289,6 +289,13 @@ export function Lector({
                       momento={historia.momentos[turno.id] ?? ''}
                       lugar={escena?.lugar ?? ''}
                     />
+                  ) : historia.horas?.[turno.id] ? (
+                    // Dentro de la escena, solo la hora y el sitio, en pequeño:
+                    // que se vea correr el tiempo sin repetir la cabecera.
+                    <p className="hora-pasaje">
+                      {historia.horas[turno.id]}
+                      {escena?.lugar ? ` · ${escena.lugar}` : ''}
+                    </p>
                   ) : null}
                   <Pasaje
                     turno={turno}

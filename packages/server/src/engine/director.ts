@@ -10,6 +10,7 @@
 
 import {
   DecisionDirectorEsquema,
+  MAX_REACCIONES,
   decisionDeEmergencia,
   type DecisionDirector,
   type EntradaDirector,
@@ -123,6 +124,27 @@ export function sanearDecision(
     personajeValido(f.personajeId, 'suceso formativo'),
   );
 
+  /*
+   * Solo reacciona quien está delante.
+   *
+   * Quien sale también cuenta: un portazo es una reacción. Quien no está en la
+   * escena no puede hacer un gesto que el protagonista vea, y dejarlo pasar
+   * sería pedirle al Narrador que meta en escena a alguien que no está.
+   */
+  const presentes = yaDentro;
+  const reacciones: DecisionDirector['reacciones'] = [];
+  for (const r of cruda.reacciones ?? []) {
+    if (!presentes.has(r.personajeId)) {
+      descartes.push(`reacción: ${porId.get(r.personajeId)?.nombre ?? r.personajeId} no está en escena`);
+    } else if (reacciones.some((x) => x.personajeId === r.personajeId)) {
+      descartes.push(`reacción: ${porId.get(r.personajeId)?.nombre} ya reaccionaba`);
+    } else if (reacciones.length >= MAX_REACCIONES) {
+      descartes.push(`reacción: más de ${MAX_REACCIONES} es un coro, sobra la de ${porId.get(r.personajeId)?.nombre}`);
+    } else {
+      reacciones.push(r);
+    }
+  }
+
   return {
     decision: {
       ...cruda,
@@ -131,6 +153,7 @@ export function sanearDecision(
       salen,
       memoriasUsadas,
       hiloQueAvanza,
+      reacciones,
       formativo,
     },
     descartes,

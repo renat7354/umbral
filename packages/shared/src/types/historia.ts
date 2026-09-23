@@ -67,6 +67,11 @@ export interface Turno {
   escenaId: string | null;
   /** Tres aperturas sugeridas. Vacío si no se generaron o si falló la llamada. */
   sugerencias: string[];
+  /**
+   * El minuto del reloj al terminar este pasaje. Es lo que pinta la hora de
+   * cada pasaje. Ausente o nulo en los turnos anteriores a guardarlo.
+   */
+  minuto?: number | null;
   creadoEn: string;
 }
 

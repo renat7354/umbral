@@ -81,6 +81,39 @@ describe('el esquema de la escena', () => {
   });
 });
 
+describe('las reacciones del reparto', () => {
+  it('una decisión guardada antes de que existieran sigue validando', () => {
+    const { reacciones, ...antigua } = decisionDeEmergencia([]);
+    void reacciones;
+    const resultado = DecisionDirectorEsquema.safeParse(antigua);
+    expect(resultado.success).toBe(true);
+    expect(resultado.success && resultado.data.reacciones).toEqual([]);
+  });
+
+  it('acepta quién reacciona, a qué, desde dónde y hacia dónde', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionDeEmergencia(['midoriya']),
+      reacciones: [
+        {
+          personajeId: 'midoriya',
+          aQue: 'que le pidas ayuda con el plan',
+          desde: 'su necesidad de ser útil',
+          hacia: 'se_acerca',
+        },
+      ],
+    });
+    expect(resultado.success).toBe(true);
+  });
+
+  it('rechaza una dirección inventada', () => {
+    const resultado = DecisionDirectorEsquema.safeParse({
+      ...decisionDeEmergencia(['midoriya']),
+      reacciones: [{ personajeId: 'midoriya', aQue: 'a', desde: 'b', hacia: 'se_enamora' }],
+    });
+    expect(resultado.success).toBe(false);
+  });
+});
+
 describe('la presión de escena en el prompt', () => {
   it('le enseña al Director cuánto lleva durando y para qué sirve', async () => {
     const entrada = await entradaDePrueba();

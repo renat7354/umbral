@@ -120,6 +120,26 @@ describe('biblioteca', () => {
     expect(completa.momentoActual).toContain('23:40');
   });
 
+  it('cada pasaje lleva la hora a la que empieza, que es la de cierre del anterior', async () => {
+    const id = await crearHistoriaDePrueba();
+
+    await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Miro por la ventanilla' },
+    });
+
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    const completa = r.json() as HistoriaCompleta;
+
+    const [apertura, segundo] = completa.rama;
+    // La apertura no tiene pasaje anterior del que tomar la hora.
+    expect(completa.horas[apertura!.id]).toBeUndefined();
+    // El segundo empieza cuando cerró la apertura: las 23:40 del tren.
+    expect(completa.horas[segundo!.id]).toBe('23:40');
+  });
+
   it('se puede pedir un turno que solo salta, sin escribir nada', async () => {
     const id = await crearHistoriaDePrueba();
 

@@ -12,7 +12,7 @@ import { hermanos, ramaHasta } from '../db/repos/turno.js';
 import { listarEstados, obtenerExpedientes, obtenerPersonaje } from '../db/repos/personaje.js';
 import { arcoDe, listarHilos } from '../db/repos/hilo.js';
 import { escenasDe } from '../db/repos/escena.js';
-import { formatearMomento } from '../engine/reloj.js';
+import { formatearHora, formatearMomento } from '../engine/reloj.js';
 import { elencoTrasDecision, motivosDeEscena } from '../engine/escena.js';
 
 export async function montarHistoriaCompleta(
@@ -87,10 +87,27 @@ export async function montarHistoriaCompleta(
     );
   }
 
+  /*
+   * La hora de cada pasaje, para la línea pequeña que llevan los que no abren
+   * escena.
+   *
+   * Es la hora a la que EMPIEZA el pasaje —la de cierre del anterior—, porque
+   * se pinta encima, como una cabecera: un entrenamiento de una hora tiene que
+   * decir a qué hora empezó, no a cuál acabó. Los turnos escritos antes de
+   * guardar el minuto no tienen, y simplemente no la muestran.
+   */
+  const horas: Record<string, string> = {};
+  rama.forEach((turno, i) => {
+    const inicio = rama[i - 1]?.minuto;
+    if (inicio === null || inicio === undefined) return;
+    horas[turno.id] = formatearHora(mundo.calendario, inicio);
+  });
+
   return {
     historia,
     escenas,
     momentos,
+    horas,
     momentoActual: formatearMomento(mundo.calendario, historia.relojMinuto, historia.clima),
     mundo: {
       id: mundo.id,

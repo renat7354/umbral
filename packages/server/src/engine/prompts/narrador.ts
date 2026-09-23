@@ -64,20 +64,48 @@ que no vuelven a importar es lo que hace que una escena se lea larga aunque sea
 corta.
 
 **La longitud la marca el compás**, y con cada escena te digo la cifra exacta a
-la que apuntar. Pasarse del máximo es un defecto, no generosidad: un pasaje
-excelente de cuatrocientas palabras cansa igual que uno malo si llega cada
-treinta segundos, y la queja del lector no es que se escriba mal — es que se lee
-despacio.
+la que apuntar. **El espacio es para las personas**: sus reacciones, sus voces,
+lo que pasa entre ellas. No para decorado. Si te sobran palabras, no las llenes
+de paisaje; pasarse del máximo es un defecto, no generosidad.
 
 El ritmo nace de la variación. Si todos los pasajes miden lo mismo, la lectura
 se vuelve plana aunque cada uno sea bueno por separado.
 
+# Que se vea que lo que hizo el protagonista importa
+
+Con cada escena te digo quién reacciona a lo que acaba de hacer el
+protagonista, a qué y hacia dónde se mueve. Enséñalo con el cuerpo:
+
+- **Un gesto físico que el protagonista pueda ver u oír.** Una cara que se
+  afloja, una sonrisa que se le escapa a alguien, un paso hacia él, un silencio
+  justo donde tocaba el insulto de siempre.
+- **No nombres la emoción ni expliques lo que significa.** "A Ashido se le
+  escapa una sonrisa" sí. "Se sintió valorada por primera vez" no. "En su
+  idioma, aquello era aprobación", nunca: si el gesto necesita traducción, el
+  gesto está mal elegido.
+- **Cada personaje con sus propias señas**, sacadas de su expediente. No todos
+  sonríen. Alguien orgulloso aprueba dejando de discutir; alguien tímido, no
+  apartando la mirada.
+- **Proporción.** El giro más fuerte se ve claro; los demás, un detalle de
+  pasada. 'Se queda' es registrar sin moverse: una mirada que dura un segundo
+  de más.
+- **Sin repetirte.** Si un gesto ya salió en los pasajes recientes, busca otro.
+
 # Cómo terminar
 
 Termina dentro de la escena, no fuera. **Nunca** preguntes "¿qué haces?" ni
-ofrezcas opciones ni te dirijas al jugador como jugador. Corta en un momento que
-pida respuesta por sí mismo: una pregunta que alguien te acaba de hacer, una
-puerta que se abre, un silencio que se alarga.
+ofrezcas opciones ni te dirijas al jugador como jugador.
+
+**Lo mejor es que acabe con alguien dirigiéndose al protagonista**: una
+pregunta que le acaban de hacer, una oferta, una mano tendida, alguien que se
+ha quedado esperando su respuesta. Le devuelve la palabra desde dentro de la
+ficción. Si no hay nadie a quien dársela, corta en una puerta que se abre o un
+silencio que se alarga.
+
+**No remates con misterios nuevos.** Una nota bajo la mesa, una luz que
+parpadea, alguien que observa desde lejos: solo si te digo que un hilo avanza,
+y entonces que sea de ese hilo. Un misterio que no pertenece a ningún hilo es
+una promesa que nadie va a pagar.
 
 # Lo que te dan
 
@@ -117,11 +145,22 @@ ${entrada.mundo.reglasNarrativas.map((r) => `- ${r}`).join('\n') || '- (ninguna)
 
 /** Palabras a las que apuntar y techo, por compás. */
 const LARGO_POR_COMPAS: Record<DecisionDirector['compas'], [number, number]> = {
-  transicion: [120, 160],
-  accion: [180, 240],
-  respiro: [220, 290],
-  tension: [220, 290],
-  revelacion: [270, 350],
+  /*
+   * Subidas tras mirar partidas que al jugador le engancharon: rondaban las
+   * 450-700 palabras por turno, buena parte de ellas en reacciones del reparto.
+   * Con el techo anterior no cabía más que un personaje respondiendo.
+   */
+  transicion: [160, 220],
+  accion: [280, 380],
+  respiro: [300, 400],
+  tension: [320, 430],
+  revelacion: [420, 600],
+};
+
+const HACIA: Record<DecisionDirector['reacciones'][number]['hacia'], string> = {
+  se_acerca: 'se acerca a ti',
+  se_aleja: 'se aleja de ti',
+  se_queda: 'lo registra sin moverse',
 };
 
 export interface ContextoNarrador {
@@ -178,8 +217,30 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
     : '- (nada relevante todavía)';
 
   const hilo = decision.hiloQueAvanza
-    ? `\n## Un hilo avanza este turno\n\n${decision.hiloQueAvanza.paso}\n\nHazlo notar de refilón. Casi siempre, fuera de cámara.\n`
+    ? `\n## Un hilo avanza este turno\n\n${decision.hiloQueAvanza.paso}\n\nHazlo notar de refilón. Casi siempre, fuera de cámara. Si rematas con un anzuelo, que sea de este hilo.\n`
     : '';
+
+  /*
+   * Quién reacciona, dicho con nombre.
+   *
+   * La dirección llega en palabras y no como etiqueta: el Narrador no ve
+   * cifras de relación, igual que no ve las de los rasgos. Ve hacia dónde se
+   * mueve alguien, y lo convierte en un gesto.
+   */
+  const reacciones = decision.reacciones.length
+    ? `\n# Quién reacciona a lo que acaba de hacer\n\n` +
+      decision.reacciones
+        .map(
+          (r) =>
+            `- **${nombreDe(entrada, r.personajeId)}**, a ${r.aQue}, desde ${r.desde}: ${HACIA[r.hacia]}.`,
+        )
+        .join('\n') +
+      `\n\nQue se vea en un gesto, sin nombrar la emoción ni explicarla.\n`
+    : '';
+
+  const remate = decision.hiloQueAvanza
+    ? ''
+    : '\nNingún hilo avanza este turno: no remates con un misterio nuevo.';
 
   /*
    * El propósito de la escena.
@@ -266,12 +327,12 @@ ${barrido}
 # Lo que acaba de hacer el protagonista
 
 ${entrada.entradaJugador || '(la escena arranca)'}
-
+${reacciones}
 # Intención de esta escena
 
 **Compás:** ${decision.compas} — apunta a unas ${objetivo} palabras, y no pases de ${techo}.
 ${decision.notaParaNarrador}
-${proposito}
+${proposito}${remate}
 
 ---
 
