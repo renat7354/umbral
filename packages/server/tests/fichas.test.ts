@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { JUGADOR } from '@umbral/shared';
+import type { Db } from '../src/db/client.js';
+import { HISTORIA_ID, sembrar } from './ayuda.js';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { asegurarFicha, asegurarFichas } from '../src/engine/fichas.js';
+import { obtenerFicha } from '../src/db/repos/registro.js';
+import { obtenerRelacion } from '../src/db/repos/hilo.js';
+
+let db: Db;
+beforeEach(async () => {
+  ({ db } = await sembrar());
+});
+afterEach(async () => {
+  await db.cerrar();
+});
+
+const generada = {
+  titulo: 'Revisora del vagón 3',
+  afiliacion: 'Tripulación',
+  estado: 'entera',
+  talentos: [
+    { clave: 'cuerpo', valor: 6 },
+    { clave: 'mente', valor: 14 },
+  ],
+  atributos: [
+    { clave: 'cuerpo', valor: 44, evidencia: 'lleva veinte años de pie' },
+    { clave: 'inventado', valor: 90, evidencia: '' },
+  ],
+  habilidades: [{ nombre: 'Leer billetes', descripcion: '', valor: 70, procedencia: 'oficio' }],
+  objetos: [{ nombre: 'Taladradora de billetes', descripcion: '', cantidad: 1 }],
+  dinero: 12,
+  relacionContigo: { intensidad: 12, naturaleza: 'te vigila' },
+};
+
+describe('generar la ficha', () => {
+  it('guarda lo generado, rellena lo que falta y descarta ejes que el mundo no tiene', async () => {
+    const proveedor = new ProveedorSimulado({ alGenerarFicha: () => generada });
+    expect(
+      await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede' }),
+    ).toBe(true);
+
+    const ficha = await obtenerFicha(db, HISTORIA_ID, 'kaede');
+    expect(ficha?.cabecera.titulo).toBe('Revisora del vagón 3');
+    // Los cuatro ejes del sistema por defecto, ni uno más.
+    expect(ficha?.atributos.map((a) => a.clave).sort()).toEqual([
+      'cuerpo',
+      'mente',
+      'temple',
+      'trato',
+    ]);
+    expect(ficha?.atributos.find((a) => a.clave === 'cuerpo')).toMatchObject({ valor: 44, base: 44 });
+    // Lo que no vino, a valores neutros.
+    expect(ficha?.atributos.find((a) => a.clave === 'temple')?.valor).toBe(10);
+    // El talento se acota a 1-10 aunque el modelo se pase.
+    expect(ficha?.talentos.find((t) => t.clave === 'mente')?.valor).toBe(10);
+    expect(ficha?.talentos.find((t) => t.clave === 'temple')?.valor).toBe(5);
+    expect(ficha?.objetos[0]?.nombre).toBe('Taladradora de billetes');
+
+    const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
+    expect(rel).toMatchObject({ intensidad: 12, naturaleza: 'te vigila' });
+  });
+
+  it('no se regenera: la segunda vez no llama al modelo', async () => {
+    let llamadas = 0;
+    const proveedor = new ProveedorSimulado({
+      alGenerarFicha: () => {
+        llamadas++;
+        return generada;
+      },
+    });
+    await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede' });
+    expect(
+      await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede' }),
+    ).toBe(false);
+    expect(llamadas).toBe(1);
+  });
+
+  it('el jugador tiene ficha, sabe todo de sí mismo y no tiene relación consigo', async () => {
+    const proveedor = new ProveedorSimulado({ alGenerarFicha: () => generada });
+    await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: JUGADOR });
+    const ficha = await obtenerFicha(db, HISTORIA_ID, JUGADOR);
+    expect(ficha?.cabecera.conocimiento).toBe(100);
+    expect(await obtenerRelacion(db, HISTORIA_ID, JUGADOR, JUGADOR)).toBeNull();
+  });
+
+  it('si el modelo falla, asegurarFichas no revienta y no deja una ficha a medias', async () => {
+    const proveedor = new ProveedorSimulado({
+      alGenerarFicha: () => {
+        throw new Error('caído');
+      },
+    });
+    await expect(
+      asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID }, ['kaede']),
+    ).resolves.toBeUndefined();
+    expect(await obtenerFicha(db, HISTORIA_ID, 'kaede')).toBeNull();
+  });
+
+  it('sin respuesta guionada, el simulado devuelve una ficha neutra válida', async () => {
+    const proveedor = new ProveedorSimulado();
+    await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede' });
+    expect((await obtenerFicha(db, HISTORIA_ID, 'kaede'))?.atributos).toHaveLength(4);
+  });
+});

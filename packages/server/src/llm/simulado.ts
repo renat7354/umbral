@@ -31,7 +31,27 @@ export interface OpcionesSimulado {
   alGenerarJson?: (opciones: OpcionesJson<unknown>) => unknown;
   /** Qué narrar cuando la cola de textos se agota. */
   alGenerarTexto?: (opciones: OpcionesStream) => string;
+  /**
+   * Qué devolver cuando se pide una ficha de personaje. Tiene carril propio,
+   * fuera de la cola, por lo mismo que las sugerencias: la generación corre en
+   * paralelo con el extractor y se llevaría por delante lo que la prueba
+   * encoló para él.
+   */
+  alGenerarFicha?: (opciones: OpcionesJson<unknown>) => unknown;
 }
+
+/** Una ficha sin nada: el generador la rellena con valores neutros. */
+const FICHA_NEUTRA = {
+  titulo: '',
+  afiliacion: '',
+  estado: 'entero',
+  talentos: [],
+  atributos: [],
+  habilidades: [],
+  objetos: [],
+  dinero: 0,
+  relacionContigo: null,
+};
 
 /** Uso ficticio, proporcional al tamaño real, para que los contadores no mientan del todo. */
 function usoEstimado(entrada: string, salida: string): Uso {
@@ -64,6 +84,17 @@ export class ProveedorSimulado implements ProveedorModelo {
   }
 
   async generarJson<T>(opciones: OpcionesJson<T>): Promise<ResultadoJson<T>> {
+    if (opciones.nombreHerramienta === 'generar_ficha') {
+      const valor = this.opciones.alGenerarFicha
+        ? this.opciones.alGenerarFicha(opciones as OpcionesJson<unknown>)
+        : FICHA_NEUTRA;
+      return {
+        valor: (opciones.esquema as ZodType<T>).parse(valor),
+        uso: usoEstimado(opciones.usuario, ''),
+        reintentos: 0,
+      };
+    }
+
     /*
      * El carril rápido tiene su propia respuesta y NO toca la cola.
      *
