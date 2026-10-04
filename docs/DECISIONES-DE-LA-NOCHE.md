@@ -288,3 +288,78 @@ Ahora la configuración lleva `url` y ningún comando, que hace que se enganche
 al que tú tengas levantado. Si no hay ninguno, falla diciéndolo, que es la
 respuesta correcta: **el servidor lo arrancas tú**, con `npm run dev`, y así no
 depende de nadie más.
+
+---
+
+## El registro (paso A) y un mundo nuevo
+
+Rama `registro-paso-a`, encima de `tiempo-escena-pacing`. Plan en
+`docs/superpowers/plans/2026-10-03-registro-paso-a.md`.
+
+### Lo que hay
+
+Cada personaje —tú incluido— tiene una ficha por partida: rango, estado,
+talento, atributos, habilidades, lo que lleva, dinero y cómo te ve. Se genera
+sola la primera vez que hace falta, a partir de cómo está escrito (y, en una
+partida antigua, de lo que ya ha pasado con él). Lo que pasa en la prosa la
+mueve: el extractor dice qué se movió y por qué, y la economía del diseño
+calcula cuánto. Rebobinar lo deshace todo.
+
+- El **Director** ve las fichas con cifras, para que la escala de poder sea
+  coherente entre escenas.
+- El **Narrador** no ve ni una cifra: recibe "en Potencia está muy por encima
+  de ti" y lo que llevas encima. Hay una prueba que lo vigila.
+- **Tú** ves tu ficha exacta en la pestaña "registro" (también en el móvil,
+  con su botón en la barra de abajo), con un triángulo en lo que cambió que,
+  al pulsarlo, dice por qué. La de los demás se ve según lo que sepas de
+  ellos: una impresión, letras aproximadas o la letra exacta con la prueba.
+  Nada aparece sobre el pasaje: solo un punto de latón en la pestaña.
+
+### Desviaciones del diseño, y por qué
+
+- **La cabecera de la ficha vive en una tabla `ficha` propia**, no en
+  `personaje_estado`: esa tabla tiene clave foránea a `personaje` y el
+  jugador no es un personaje del mundo. Su ficha no habría cabido.
+- **Un desconocido empieza en 50, no en 10.** Lo vi jugando: la fórmula de
+  las relaciones mide la distancia al extremo, así que con el desconocido
+  abajo cada gesto amable sumaba +1 y hacían falta veinte turnos para notar
+  nada. En 50, Uraraka pasó de 50 a 66 en tres turnos de trato amable, y
+  Bakugo de 34 a 25 con dos desplantes.
+- **"Sin heridas" en vez de "entero"**, que tiene género.
+
+### Un fallo viejo que se fue con esto
+
+Los rasgos de personalidad vivían en el personaje del mundo y el cargador los
+reescribía desde disco en cada arranque: el arco de un personaje se borraba al
+reiniciar el servidor, y dos partidas del mismo mundo compartían el suyo.
+Ahora son de cada partida.
+
+### La partida larga, cortada por el saldo
+
+La prueba de veinte turnos se cortó en el séptimo: **la cuenta de la API se
+quedó sin saldo** ("Your credit balance is too low"). Los siete turnos que
+salieron enseñan lo que tenían que enseñar —ficha generada con sentido,
+esfuerzo que sube Control con su motivo, un objeto ganado, relaciones en las
+dos direcciones, ninguna cifra en la prosa— y el rebobinado de tres turnos
+devolvió el registro exacto. Lo que no pude ver con Claude real es el
+conocimiento de alguien subiendo lo bastante como para cambiar lo que su
+ficha enseña: eso está cubierto por las pruebas, no por una partida.
+
+### La Séptima Invocación
+
+Mundo isekai nuevo, con tus respuestas: aventura con peso, invocación, sistema
+dentro de la historia (la Lectura de la tablilla es literalmente tu ficha) y
+arranque en la sala del Círculo. Lo que le añadí:
+
+- **La Marea no mata, borra.** Lo que se traga, el mundo lo olvida sin saber
+  que lo ha olvidado. Los invocados son los únicos que no olvidan.
+- Por eso **nadie recuerda la sexta invocación**: solo quedan rastros que
+  nadie sabe leer.
+- **Cada Don tiene precio**: Valentina cura heridas y se queda el dolor;
+  Marcus da fuerza a quien le obedece y deja de sentirse persona.
+- Debajo, un secreto que el Director administra: cada invocación hace crecer
+  la Marea, y el Rito de Retorno no está escrito en ninguna parte.
+
+Quince personajes, seis invocados adultos de seis países (una enfermera
+chilena entre ellos), cuatro hilos de arranque. No lo he podido jugar con
+Claude real por el saldo; pasa todas las validaciones de mundo y de coste.

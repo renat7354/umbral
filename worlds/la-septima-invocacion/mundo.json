@@ -1,0 +1,98 @@
+{
+  "id": "la-septima-invocacion",
+  "nombre": "La Séptima Invocación",
+  "premisa": "Un reino te invoca junto a seis desconocidos para frenar la Marea, una niebla que borra todo lo que toca. Es la séptima invocación de su historia. Nadie recuerda nada de la sexta.",
+  "tono": "Aventura con peso. Humor y camaradería de siete desconocidos de otro mundo que solo se tienen a sí mismos, maravilla ante un reino de piedra, campanas y magia; pero la gente puede morir, los Dones duelen y el reino que te pide ayuda no te cuenta toda la verdad.",
+  "estiloVisual": {
+    "descripcion": "Fantasía pictórica luminosa, como ilustración de novela ligera cuidada: piedra clara, vidrieras, luz de velas y luz de luna. La Marea siempre en gris perla, sin bordes, como un hueco en el cuadro.",
+    "paleta": "Blanco hueso, oro viejo, azul de vidriera. El gris perla de la Marea es el único color que no pertenece a nada."
+  },
+  "escenaInicial": "Lo primero es el frío del suelo contra la mejilla.\n\nPiedra. Lisa, pulida por siglos, con líneas grabadas que brillan todavía con una luz azul que se va apagando como una brasa. Estás en el suelo, dentro de un círculo enorme, y no estás solo: hay más gente en el suelo, en la misma postura de quien acaba de caerse de algo muy alto. Un hombre con traje y corbata que se palpa el pecho buscando el móvil. Una mujer con un pijama sanitario azul que ya está de rodillas, mirando a los demás como si contara heridos. Un hombre mayor, enorme, que se ha puesto en pie el primero y no dice nada.\n\nArriba, a tres metros, una galería de piedra llena de gente. Túnicas blancas y doradas, armaduras pulidas, vestidos de terciopelo. Nadie habla. Huele a cera, a incienso y a algo quemado, como un cable que se ha fundido.\n\nEn lo alto suenan campanas. Muchas, a la vez, sin ritmo, como si las tocara el viento.\n\nUna mujer baja por una escalera estrecha hasta el borde del círculo. Lleva una corona fina sobre el pelo recogido y una capa que arrastra por los escalones, y se detiene justo donde terminan las líneas azules, como si tuviera prohibido cruzarlas. A su lado, apoyada en un bastón y con la cara gris de agotamiento, una mujer de pelo blanco te mira directamente a ti. Solo a ti.\n\n—Bienvenidos a Aster —dice la de la corona, y la voz le tiembla apenas al final—. Sé que tenéis preguntas. Os prometo que las contestaré todas.\n\nLa del bastón no aparta los ojos de ti. Mueve los labios sin sonido, como quien comprueba una cuenta, y luego habla en voz baja, solo para el círculo.\n\n—Siete —dice—. Sois siete. ¿Alguno recuerda haber oído las campanas antes de despertar?",
+  "ejemploJugador": {
+    "nombre": "Tomás Arrieta",
+    "descripcion": "Treinta y un años, repartidor en bicicleta en Santiago. Ibas a cruzar con el semáforo en verde y despertaste aquí. Sabes primeros auxilios básicos y cocinar bien con casi nada. Tu Don todavía no se ha leído."
+  },
+  "elencoInicial": ["aurelia", "ysolde", "haruto", "valentina", "marcus"],
+  "lugarInicial": "Sala del Círculo",
+  "propositoInicial": "Que entiendas dónde estás y quién te ha traído, y notes que la archimaga te mira a ti más que a nadie.",
+  "condicionSalidaInicial": "Cuando la corte os saque del Círculo para llevaros ante la tablilla de Lectura, o cuando alguien se niegue a ir.",
+  "reglasNarrativas": [
+    "Todos los invocados son adultos, de diecinueve a cincuenta y dos años. Puede haber romance entre adultos; nada de sexo explícito.",
+    "La Marea no mata: borra. Lo que entra en ella deja de haber existido para el mundo, que lo olvida sin saber que ha olvidado. Los invocados son los únicos que no olvidan, y nadie en Aster lo sabe todavía.",
+    "La Lectura mide Cuerpo, Destreza, Maná y Espíritu con letras de la F a la SS, y da un rango de metal: Hierro, Bronce, Plata, Oro, Mitril. Los personajes hablan de letras y rangos con naturalidad, pero nunca dicen cifras exactas.",
+    "Cada invocado tiene un Don único, y todo Don tiene un precio que se paga al usarlo. Un Don sin coste no es un Don.",
+    "Los invocados hablan y entienden la lengua de Aster desde que llegan, pero no saben leerla.",
+    "Nadie en Aster recuerda la sexta invocación: ni nombres, ni caras. Solo quedan rastros físicos, y quien los encuentra no sabe qué son.",
+    "No hay ningún camino conocido de vuelta a casa. La corte lo promete de buena fe; nadie ha visto nunca a un invocado volver."
+  ],
+  "calendario": {
+    "inicio": "1021-03-14T23:10",
+    "etiquetaAno": "año",
+    "meses": ["Escarcha", "Deshielo", "Siembra", "Brotes", "Flores", "Sol Alto", "Siega", "Vendimia", "Niebla", "Hojarasca", "Ceniza", "Vigilia"],
+    "diasSemana": ["Soldía", "Lunadía", "Hierrodía", "Aguadía", "Robledía", "Orodía", "Balanzadía"]
+  },
+  "sistema": {
+    "atributos": [
+      { "clave": "cuerpo", "nombre": "Cuerpo", "descripcion": "Fuerza, aguante, resistir golpes, frío y cansancio." },
+      { "clave": "destreza", "nombre": "Destreza", "descripcion": "Precisión, agilidad, reflejos; manejar un arma o una cerradura." },
+      { "clave": "mana", "nombre": "Maná", "descripcion": "Cuánta magia puedes mover y cuánto aguantas canalizándola. Los Dones beben de aquí." },
+      { "clave": "espiritu", "nombre": "Espíritu", "descripcion": "Voluntad, temple, resistir el miedo, la Marea y la nostalgia de la Llamada." }
+    ],
+    "bandas": [
+      { "letra": "F", "hasta": 20 }, { "letra": "E", "hasta": 35 },
+      { "letra": "D", "hasta": 50 }, { "letra": "C", "hasta": 65 },
+      { "letra": "B", "hasta": 78 }, { "letra": "A", "hasta": 89 },
+      { "letra": "S", "hasta": 97 }, { "letra": "SS", "hasta": 100 }
+    ],
+    "rangos": {
+      "base": "media",
+      "escalones": [
+        { "nombre": "Hierro", "umbral": 0 },
+        { "nombre": "Bronce", "umbral": 25 },
+        { "nombre": "Plata", "umbral": 45 },
+        { "nombre": "Oro", "umbral": 65 },
+        { "nombre": "Mitril", "umbral": 85 }
+      ]
+    },
+    "moneda": { "nombre": "coronas", "simbolo": "cor" },
+    "guiaDeEscala": "Una persona corriente de Aster está en F-E. Un invocado recién llegado también, salvo a veces en lo que toca a su Don, que puede empezar en D. Un aventurero Plata del Gremio tiene C-D en lo suyo; un Oro, B-A; los Mitril son leyendas vivas, con alguna letra en S. La princesa y la corte, aunque mandan, no pasan de E-D en casi nada."
+  },
+  "hilosIniciales": [
+    {
+      "id": "la-sexta",
+      "titulo": "Lo que queda de la sexta",
+      "descripcion": "Los registros dicen que la sexta invocación volvió a casa hace veintidós años, pero sus nombres están en blanco y nadie recuerda una cara. Quedan rastros: escritura extraña en una viga del palacio, un mechero en el bolsillo de un criado, un dibujo de siete personas en el archivo de la Iglesia.",
+      "participantes": ["ysolde", "pip", "sin-sombra", "oberon"],
+      "estado": "abierto",
+      "siguientePaso": "Pip encuentra la forma de enseñarle a un invocado el mechero que guarda desde niño, sin que nadie de la corte lo vea.",
+      "urgencia": 4
+    },
+    {
+      "id": "la-marea",
+      "titulo": "La Marea avanza",
+      "descripcion": "Al este, la Marea se ha tragado otra aldea de las Marcas. Nadie recuerda cómo se llamaba; solo hay un camino que ya no lleva a ningún sitio. La corte necesita que los invocados estén listos antes del deshielo.",
+      "participantes": ["aurelia", "brenna", "kestrel"],
+      "estado": "abierto",
+      "siguientePaso": "Llega al palacio un mensajero de las Marcas con una carta dirigida a alguien que nadie conoce.",
+      "urgencia": 5
+    },
+    {
+      "id": "la-tutela",
+      "titulo": "La tutela de los invocados",
+      "descripcion": "El duque Corvin Ashgrave y su facción quieren poner a cada invocado bajo la tutela de una casa noble: armas con nombre, prestadas a quien pague. Necesitan que la Lectura salga baja para argumentar que los invocados no saben valerse solos.",
+      "participantes": ["corvin", "oberon", "aurelia"],
+      "estado": "latente",
+      "siguientePaso": "Ashgrave pide en el consejo que la Lectura de los invocados se haga en público.",
+      "urgencia": 3
+    },
+    {
+      "id": "el-retorno",
+      "titulo": "La promesa de volver",
+      "descripcion": "La princesa promete que existe un Rito de Retorno para cuando todo acabe. Lo cree de verdad. La archimaga ha buscado ese rito en todos los archivos y no lo ha encontrado escrito en ninguna parte.",
+      "participantes": ["ysolde", "aurelia", "haruto"],
+      "estado": "latente",
+      "siguientePaso": "Haruto pregunta en voz alta, delante de todos, cuándo podrán volver a casa.",
+      "urgencia": 2
+    }
+  ]
+}
