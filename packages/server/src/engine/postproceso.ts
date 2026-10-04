@@ -43,6 +43,10 @@ import { elencoTrasDecision } from './escena.js';
 import { SISTEMA_EXTRACTOR, mensajeExtractor } from './prompts/extractor.js';
 import { generarSugerencias } from './sugerencias.js';
 import { guardarSugerencias } from '../db/repos/turno.js';
+import { asegurarFichas } from './fichas.js';
+import { obtenerHistoria } from '../db/repos/historia.js';
+import { obtenerMundo } from '../db/repos/mundo.js';
+import { aplicarRegistro } from './registro.js';
 
 /** Cuántos turnos aguanta una grieta sin refuerzo antes de cerrarse. */
 const TURNOS_PARA_QUE_CIERRE_UNA_GRIETA = 12;
@@ -61,12 +65,61 @@ export const ExtraccionEsquema = z.object({
       personajeId: z.string().min(1),
       ubicacion: z.string(),
       situacionActual: z.string(),
+      /** Etiqueta corta del registro: entera, herida, agotada. Vacío si no cambia. */
+      estado: z.string().default(''),
     }),
   ),
   siguientePasoDelHilo: z.string().nullable(),
+
+  // --- El registro. Todo con default: un extractor que no lo rellena no rompe nada.
+
+  /** Esfuerzo dirigido que la escena muestra. QUÉ y por qué; el cuánto es del motor. */
+  esfuerzos: z
+    .array(
+      z.object({
+        personajeId: z.string().min(1),
+        clave: z.string().min(1),
+        motivo: z.string().min(1),
+      }),
+    )
+    .default([]),
+  /** Cómo cambió lo que alguien de la escena siente hacia el protagonista. */
+  relaciones: z
+    .array(
+      z.object({
+        personajeId: z.string().min(1),
+        direccion: z.enum(['sube', 'baja']),
+        naturaleza: z.string(),
+        motivo: z.string().min(1),
+      }),
+    )
+    .default([]),
+  objetos: z
+    .array(
+      z.object({
+        poseedorId: z.string().min(1),
+        nombre: z.string().min(1),
+        descripcion: z.string(),
+        cantidad: z.number().int().min(1),
+        accion: z.enum(['gana', 'pierde']),
+      }),
+    )
+    .default([]),
+  dinero: z
+    .array(
+      z.object({ personajeId: z.string().min(1), cambio: z.number().int(), motivo: z.string() }),
+    )
+    .default([]),
+  /** A quién ha visto el protagonista actuar, fallar, entrenar o abrirse. */
+  conocido: z
+    .array(z.object({ personajeId: z.string().min(1), motivo: z.string().min(1) }))
+    .default([]),
 });
 
 export type Extraccion = z.infer<typeof ExtraccionEsquema>;
+
+/** Lo que devuelve el modelo antes de validar: los campos con default pueden faltar. */
+export type EntradaExtraccion = z.input<typeof ExtraccionEsquema>;
 
 export interface OpcionesPostproceso {
   db: Db;
@@ -114,6 +167,9 @@ export async function postprocesar(
         .map((p) => ({ nombre: p.nombre, resena: p.resena })),
       ultimaAccion: opciones.entrada.entradaJugador,
     }),
+    // Las fichas de quien estuvo aquí, en paralelo: lo que se aplica más abajo
+    // necesita que existan, y generarlas no depende de la extracción.
+    asegurarFichas({ db, proveedor: opciones.proveedor, historiaId }, [JUGADOR, ...enEscena]),
   ]);
 
   if (sugerencias.length > 0) {
@@ -226,6 +282,9 @@ export async function postprocesar(
   // Sellar cierra el registro del turno: guarda también el estado FINAL de
   // cada fila tocada, que es lo que permite rehacer estos cambios si el
   // jugador vuelve a entrar en esta rama después de haberla abandonado.
+  // --- Registro -----------------------------------------------------------
+  await aplicarRegistro(opciones, extraccion, enEscena);
+
   await sellarEfectos(db, turnoId);
 
   void prosa;
@@ -239,6 +298,8 @@ async function extraer(
   enEscena: string[],
 ): Promise<Extraccion> {
   try {
+    const historia = await obtenerHistoria(opciones.db, opciones.historiaId);
+    const mundo = historia ? await obtenerMundo(opciones.db, historia.mundoId) : null;
     const { valor } = await opciones.proveedor.generarJson({
       sistema: SISTEMA_EXTRACTOR,
       usuario: mensajeExtractor({
@@ -246,6 +307,7 @@ async function extraer(
         decision: opciones.decision,
         prosa: opciones.prosa,
         enEscena,
+        ejes: (mundo?.sistema.atributos ?? []).map(({ clave, nombre }) => ({ clave, nombre })),
       }),
       esquema: ExtraccionEsquema,
       maxTokens: 4000,
@@ -259,6 +321,11 @@ async function extraer(
       hechos: [],
       estados: [],
       siguientePasoDelHilo: null,
+      esfuerzos: [],
+      relaciones: [],
+      objetos: [],
+      dinero: [],
+      conocido: [],
     };
   }
 }

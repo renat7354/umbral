@@ -107,13 +107,42 @@ Si no ha pasado tiempo apreciable, devuelve exactamente el mismo que te di.
 # El hilo
 
 Si te digo que un hilo ha avanzado, escribe cuál es ahora su siguiente paso
-previsto, a la luz de lo ocurrido. Si no avanzó ninguno, devuelve null.`;
+previsto, a la luz de lo ocurrido. Si no avanzó ninguno, devuelve null.
+
+# El registro
+
+Además de la memoria, anota lo que se ha MOVIDO en las personas. Tú dices qué
+y por qué; cuánto lo calcula el motor, así que nunca escribas una cifra salvo
+en el dinero.
+
+- **esfuerzos**: alguien de la escena ha empujado uno de sus ejes, o una
+  habilidad suya, con esfuerzo dirigido: entrenar de verdad, aguantar más de
+  lo que creía, ejecutar algo difícil. **Solo cuando la escena lo muestra
+  costando.** Que el protagonista escriba "entreno" no es entrenar. Como
+  mucho uno por persona, y casi siempre ninguno. 'clave' es un eje de los que
+  te doy, o el nombre exacto de una habilidad.
+- **relaciones**: alguien de la escena ha cambiado lo que siente hacia el
+  protagonista por algo que este hizo. 'sube' o 'baja', la naturaleza en tres
+  o cuatro palabras ("te respeta", "molesta contigo") y el motivo en una
+  frase. Te digo qué reacciones planeó el Director: confirma solo las que la
+  prosa enseña de verdad, y añade alguna si la prosa la muestra y no estaba.
+- **objetos**: algo que alguien gana o pierde y que importa. No los bolígrafos.
+- **dinero**: solo si cambia de manos de forma explícita. Cifra con signo.
+- **conocido**: a quién ha visto el protagonista actuar, fallar, entrenar o
+  abrirse de un modo que le enseña algo nuevo de esa persona.
+- En **estados**, 'estado' es una palabra (herida, agotada, entera) y solo si
+  cambia. Si no, vacío.
+
+La mayoría de los pasajes mueven poco o nada del registro. Vacío es una
+respuesta correcta.`;
 
 export interface ContextoExtractor {
   entrada: EntradaDirector;
   decision: DecisionDirector;
   prosa: string;
   enEscena: string[];
+  /** Los ejes del registro en este mundo, para que el extractor no invente otros. */
+  ejes: { clave: string; nombre: string }[];
 }
 
 export function mensajeExtractor(contexto: ContextoExtractor): string {
@@ -131,6 +160,17 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
     .map((h) => `- ${h.texto}`)
     .join('\n');
 
+  const ejes = contexto.ejes.length
+    ? contexto.ejes.map((e) => `- '${e.clave}' — ${e.nombre}`).join('\n')
+    : '- (este mundo no tiene ejes)';
+
+  const HACIA = { se_acerca: 'se acerca', se_aleja: 'se aleja', se_queda: 'se queda' } as const;
+  const reacciones = decision.reacciones.length
+    ? decision.reacciones
+        .map((r) => `- [${r.personajeId}] ${HACIA[r.hacia]}: ${r.aQue}`)
+        .join('\n')
+    : '- (ninguna)';
+
   const hilo = decision.hiloQueAvanza
     ? `\n# El hilo que avanzó\n\n${decision.hiloQueAvanza.paso}\n`
     : '\n# Hilos\n\nNinguno avanzó: devuelve null en siguientePasoDelHilo.\n';
@@ -145,6 +185,14 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
 ## Quién estuvo en escena
 
 ${presentes || '- (nadie más que el protagonista)'}
+
+## Los ejes del registro en este mundo
+
+${ejes}
+
+## Las reacciones que planeó el Director
+
+${reacciones}
 
 ## Historia ya establecida (no la repitas)
 

@@ -19,7 +19,7 @@ import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
 import { escenasDe } from '../src/db/repos/escena.js';
 import { registrarCambio, sellarEfectos } from '../src/db/repos/efecto.js';
 import { hermanos, obtenerTurno, ramaHasta } from '../src/db/repos/turno.js';
-import type { Extraccion } from '../src/engine/postproceso.js';
+import type { EntradaExtraccion as Extraccion } from '../src/engine/postproceso.js';
 
 let db: Db;
 let proveedor: ProveedorSimulado;
@@ -77,6 +77,11 @@ function extraccion(parcial: Partial<Extraccion> = {}): Extraccion {
     hechos: [],
     estados: [],
     siguientePasoDelHilo: null,
+    esfuerzos: [],
+    relaciones: [],
+    objetos: [],
+    dinero: [],
+    conocido: [],
     ...parcial,
   };
 }

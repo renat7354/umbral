@@ -17,7 +17,7 @@ import { activarTurno, rebobinar } from '../src/engine/rebobinado.js';
 import { escenasDe } from '../src/db/repos/escena.js';
 import { obtenerHistoria } from '../src/db/repos/historia.js';
 import { hermanos } from '../src/db/repos/turno.js';
-import type { Extraccion } from '../src/engine/postproceso.js';
+import type { EntradaExtraccion as Extraccion } from '../src/engine/postproceso.js';
 
 let db: Db;
 let proveedor: ProveedorSimulado;

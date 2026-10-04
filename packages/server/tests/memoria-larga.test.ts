@@ -22,7 +22,7 @@ import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
 import { obtenerMundo } from '../src/db/repos/mundo.js';
-import type { Extraccion } from '../src/engine/postproceso.js';
+import type { EntradaExtraccion as Extraccion } from '../src/engine/postproceso.js';
 
 const HISTORIA = 'partida-larga';
 const TURNOS = 55;

@@ -1,0 +1,272 @@
+/**
+ * Lo que el extractor encontró en la prosa, convertido en movimientos del
+ * registro.
+ *
+ * Aquí se aplica la regla que impide la inflación: el extractor dice QUÉ se
+ * movió y por qué; la cantidad la calcula `economia.ts`. Y se filtra lo que
+ * el modelo pueda haber inventado: nadie que no estuviera en escena se mueve,
+ * ningún eje que el mundo no tenga existe, y cada persona cuenta como mucho
+ * un esfuerzo por turno —escribir «entreno» no es entrenar—.
+ *
+ * Antes de cada escritura, `registrarCambio`: es lo que hace que rebobinar
+ * devuelva también las subidas, los objetos y las relaciones.
+ */
+
+import { JUGADOR } from '@umbral/shared';
+import { nuevoId } from '../util/id.js';
+import { registrarCambio } from '../db/repos/efecto.js';
+import { guardarHecho } from '../db/repos/memoria.js';
+import { guardarRelacion, obtenerRelacion } from '../db/repos/hilo.js';
+import { obtenerHistoria } from '../db/repos/historia.js';
+import { obtenerMundo } from '../db/repos/mundo.js';
+import {
+  guardarAtributo,
+  guardarCabecera,
+  guardarHabilidad,
+  guardarObjeto,
+  listarAtributos,
+  listarHabilidades,
+  listarObjetos,
+  listarTalentos,
+  obtenerCabecera,
+} from '../db/repos/registro.js';
+import { acotar100, cambioRelacion, subidaAtributo, subidaConocimiento } from './economia.js';
+import type { Extraccion, OpcionesPostproceso } from './postproceso.js';
+
+const TALENTO_NEUTRO = 5;
+const RELACION_DESCONOCIDO = 10;
+
+export interface ResultadoRegistro {
+  esfuerzos: number;
+  relaciones: number;
+  objetos: number;
+}
+
+export async function aplicarRegistro(
+  o: OpcionesPostproceso,
+  extraccion: Extraccion,
+  enEscena: string[],
+): Promise<ResultadoRegistro> {
+  const { db, historiaId } = o;
+  const resultado: ResultadoRegistro = { esfuerzos: 0, relaciones: 0, objetos: 0 };
+
+  const historia = await obtenerHistoria(db, historiaId);
+  const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
+  if (!mundo) return resultado;
+
+  const presentes = new Set([...enEscena, JUGADOR]);
+  const ejes = new Set(mundo.sistema.atributos.map((a) => a.clave));
+
+  resultado.esfuerzos = await aplicarEsfuerzos(o, extraccion, presentes, ejes);
+  resultado.relaciones = await aplicarRelaciones(o, extraccion, enEscena);
+  resultado.objetos = await aplicarObjetos(o, extraccion, presentes, enEscena);
+  await aplicarCabeceras(o, extraccion, presentes);
+
+  return resultado;
+}
+
+/** Uno por persona y turno, sobre un eje del mundo o una habilidad que ya tiene. */
+async function aplicarEsfuerzos(
+  o: OpcionesPostproceso,
+  extraccion: Extraccion,
+  presentes: Set<string>,
+  ejes: Set<string>,
+): Promise<number> {
+  const { db, historiaId, turnoId, indice } = o;
+  const yaSeEsforzo = new Set<string>();
+  let aplicados = 0;
+
+  for (const e of extraccion.esfuerzos) {
+    if (!presentes.has(e.personajeId) || yaSeEsforzo.has(e.personajeId)) continue;
+
+    if (ejes.has(e.clave)) {
+      const atributo = (await listarAtributos(db, historiaId, e.personajeId)).find(
+        (a) => a.clave === e.clave,
+      );
+      if (!atributo) continue;
+      yaSeEsforzo.add(e.personajeId);
+
+      const talento =
+        (await listarTalentos(db, historiaId, e.personajeId)).find((t) => t.clave === e.clave)
+          ?.valor ?? TALENTO_NEUTRO;
+      const subida = subidaAtributo(talento, atributo.valor);
+      // Llegar a 0 es deliberado: ha tocado su techo por ese camino.
+      if (subida === 0) continue;
+
+      await registrarCambio(db, turnoId, 'atributo', [historiaId, e.personajeId, e.clave]);
+      await guardarAtributo(db, {
+        ...atributo,
+        valor: acotar100(atributo.valor + subida),
+        evidencia: e.motivo,
+        ultimoCambio: indice,
+      });
+      aplicados++;
+      continue;
+    }
+
+    const habilidad = (await listarHabilidades(db, historiaId, e.personajeId)).find(
+      (h) => h.nombre.toLowerCase() === e.clave.toLowerCase(),
+    );
+    if (!habilidad) continue;
+    yaSeEsforzo.add(e.personajeId);
+
+    const subida = subidaAtributo(TALENTO_NEUTRO, habilidad.valor);
+    if (subida === 0) continue;
+    await registrarCambio(db, turnoId, 'habilidad', [habilidad.id]);
+    await guardarHabilidad(db, {
+      ...habilidad,
+      valor: acotar100(habilidad.valor + subida),
+      ultimoCambio: indice,
+    });
+    aplicados++;
+  }
+
+  return aplicados;
+}
+
+/** De alguien de la escena hacia el protagonista, y solo en esa dirección. */
+async function aplicarRelaciones(
+  o: OpcionesPostproceso,
+  extraccion: Extraccion,
+  enEscena: string[],
+): Promise<number> {
+  const { db, historiaId, turnoId, indice } = o;
+  const yaMovida = new Set<string>();
+  let aplicadas = 0;
+
+  for (const r of extraccion.relaciones) {
+    if (r.personajeId === JUGADOR || !enEscena.includes(r.personajeId)) continue;
+    if (yaMovida.has(r.personajeId)) continue;
+    yaMovida.add(r.personajeId);
+
+    const actual = await obtenerRelacion(db, historiaId, r.personajeId, JUGADOR);
+    const id = actual?.id ?? nuevoId('rel');
+    const desde = actual?.intensidad ?? RELACION_DESCONOCIDO;
+
+    await registrarCambio(db, turnoId, 'relacion', [id]);
+    await guardarRelacion(db, {
+      id,
+      historiaId,
+      deId: r.personajeId,
+      aId: JUGADOR,
+      naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
+      intensidad: acotar100(desde + cambioRelacion(desde, r.direccion)),
+      notaReciente: r.motivo,
+      ultimoCambio: indice,
+      ultimaDireccion: r.direccion,
+    });
+    aplicadas++;
+  }
+
+  return aplicadas;
+}
+
+/** Se ganan con un hecho anclado al lado; se pierden marcándolos, nunca borrándolos. */
+async function aplicarObjetos(
+  o: OpcionesPostproceso,
+  extraccion: Extraccion,
+  presentes: Set<string>,
+  enEscena: string[],
+): Promise<number> {
+  const { db, historiaId, turnoId, indice } = o;
+  let aplicados = 0;
+
+  for (const obj of extraccion.objetos) {
+    if (!presentes.has(obj.poseedorId)) continue;
+    const nombre = obj.nombre.trim();
+
+    if (obj.accion === 'pierde') {
+      const tiene = (await listarObjetos(db, historiaId, obj.poseedorId)).find(
+        (x) => x.nombre.toLowerCase() === nombre.toLowerCase(),
+      );
+      if (!tiene) continue;
+      await registrarCambio(db, turnoId, 'objeto', [tiene.id]);
+      await guardarObjeto(db, { ...tiene, perdidoEnTurno: indice });
+      aplicados++;
+      continue;
+    }
+
+    const id = nuevoId('obj');
+    await registrarCambio(db, turnoId, 'objeto', [id]);
+    await guardarObjeto(db, {
+      id,
+      historiaId,
+      poseedorId: obj.poseedorId,
+      nombre,
+      descripcion: obj.descripcion,
+      cantidad: obj.cantidad,
+      obtenidoEnTurno: indice,
+      perdidoEnTurno: null,
+    });
+
+    /*
+     * Cada objeto obtenido crea además un hecho anclado, así que la llave del
+     * vagón once queda sostenida por dos sistemas a la vez: la ficha y la
+     * memoria que el Narrador sí lee.
+     */
+    const hechoId = nuevoId('hecho');
+    const quien =
+      obj.poseedorId === JUGADOR
+        ? o.entrada.historia.nombreJugador
+        : (o.entrada.elenco.find((p) => p.personajeId === obj.poseedorId)?.nombre ??
+          obj.poseedorId);
+    await registrarCambio(db, turnoId, 'hecho', [hechoId]);
+    await guardarHecho(
+      db,
+      {
+        id: hechoId,
+        historiaId,
+        turnoOrigenId: turnoId,
+        texto: `${quien} tiene ${nombre}${obj.descripcion ? ` (${obj.descripcion})` : ''}.`,
+        importancia: 3,
+        anclado: true,
+        superadoPor: null,
+        entidades: [obj.poseedorId],
+        testigos: [...enEscena, JUGADOR],
+        creadoEn: new Date().toISOString(),
+      },
+      null,
+    );
+    aplicados++;
+  }
+
+  return aplicados;
+}
+
+/** Dinero, estado y conocimiento: lo que vive en la cabecera de la ficha. */
+async function aplicarCabeceras(
+  o: OpcionesPostproceso,
+  extraccion: Extraccion,
+  presentes: Set<string>,
+): Promise<void> {
+  const { db, historiaId, turnoId } = o;
+
+  const tocados = new Set([
+    ...extraccion.dinero.map((d) => d.personajeId),
+    ...extraccion.estados.filter((e) => e.estado.trim()).map((e) => e.personajeId),
+    ...extraccion.conocido.map((c) => c.personajeId),
+  ]);
+
+  for (const personajeId of tocados) {
+    if (!presentes.has(personajeId)) continue;
+    const cabecera = await obtenerCabecera(db, historiaId, personajeId);
+    if (!cabecera) continue;
+
+    const dinero = extraccion.dinero
+      .filter((d) => d.personajeId === personajeId)
+      .reduce((total, d) => total + d.cambio, cabecera.dinero);
+    const estado = extraccion.estados.find((e) => e.personajeId === personajeId)?.estado.trim();
+    const conocido =
+      personajeId !== JUGADOR && extraccion.conocido.some((c) => c.personajeId === personajeId);
+
+    await registrarCambio(db, turnoId, 'ficha', [historiaId, personajeId]);
+    await guardarCabecera(db, {
+      ...cabecera,
+      dinero: Math.max(0, dinero),
+      estado: estado || cabecera.estado,
+      conocimiento: conocido
+        ? Math.min(100, cabecera.conocimiento + subidaConocimiento(cabecera.conocimiento))
+        : cabecera.conocimiento,
+    });
+  }
+}

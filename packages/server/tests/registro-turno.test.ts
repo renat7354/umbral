@@ -1,0 +1,169 @@
+/**
+ * Un turno mueve el registro, y rebobinar lo deshace sin dejar rastro.
+ */
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { JUGADOR, decisionDeEmergencia } from '@umbral/shared';
+import type { Db } from '../src/db/client.js';
+import { HISTORIA_ID, sembrar } from './ayuda.js';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
+import { rebobinar } from '../src/engine/rebobinado.js';
+import { obtenerFicha } from '../src/db/repos/registro.js';
+import { obtenerRelacion } from '../src/db/repos/hilo.js';
+import { listarHechos } from '../src/db/repos/memoria.js';
+
+let db: Db;
+let proveedor: ProveedorSimulado;
+
+const fichaNeutra = {
+  titulo: '',
+  afiliacion: '',
+  estado: 'entero',
+  talentos: [],
+  atributos: [],
+  habilidades: [],
+  objetos: [],
+  dinero: 100,
+  relacionContigo: { intensidad: 20, naturaleza: 'cordial' },
+};
+
+beforeEach(async () => {
+  ({ db } = await sembrar());
+  proveedor = new ProveedorSimulado({ alGenerarFicha: () => fichaNeutra });
+  await abrirHistoria(db, HISTORIA_ID, 'Despiertas.');
+});
+
+afterEach(async () => {
+  await db.cerrar();
+});
+
+const extraccionBase = { hechos: [], estados: [], siguientePasoDelHilo: null };
+
+async function turno(extra: Record<string, unknown>) {
+  proveedor.encolarJson(decisionDeEmergencia(['kaede']));
+  proveedor.encolarTexto('Kaede sostiene la puerta mientras tú empujas.');
+  proveedor.encolarJson({ ...extraccionBase, ...extra });
+  return jugarTurnoCompleto({
+    db,
+    proveedor,
+    historiaId: HISTORIA_ID,
+    entradaJugador: 'Empujo la puerta',
+  });
+}
+
+const atributo = async (personajeId: string, clave: string) =>
+  (await obtenerFicha(db, HISTORIA_ID, personajeId))!.atributos.find((a) => a.clave === clave)!;
+
+describe('el registro durante un turno', () => {
+  it('asegura la ficha del jugador y de quien está en escena', async () => {
+    await turno({});
+    expect(await obtenerFicha(db, HISTORIA_ID, JUGADOR)).not.toBeNull();
+    expect(await obtenerFicha(db, HISTORIA_ID, 'kaede')).not.toBeNull();
+  });
+
+  it('un esfuerzo sube el atributo lo que dice la fórmula, con su motivo', async () => {
+    await turno({
+      esfuerzos: [{ personajeId: JUGADOR, clave: 'cuerpo', motivo: 'empujaste la puerta atascada' }],
+    });
+    const cuerpo = await atributo(JUGADOR, 'cuerpo');
+    // Talento neutro 5 desde 10: 6 × 1 × 0,9^1,5 = 5,1 → 5.
+    expect(cuerpo.valor).toBe(15);
+    expect(cuerpo.evidencia).toBe('empujaste la puerta atascada');
+    expect(cuerpo.ultimoCambio).toBe(1);
+  });
+
+  it('dos esfuerzos de la misma persona en un turno cuentan como uno', async () => {
+    await turno({
+      esfuerzos: [
+        { personajeId: JUGADOR, clave: 'cuerpo', motivo: 'a' },
+        { personajeId: JUGADOR, clave: 'mente', motivo: 'b' },
+      ],
+    });
+    const f = (await obtenerFicha(db, HISTORIA_ID, JUGADOR))!;
+    expect(f.atributos.filter((a) => a.ultimoCambio === 1)).toHaveLength(1);
+  });
+
+  it('nadie fuera de escena se mueve, ni un eje que el mundo no tiene', async () => {
+    await turno({
+      esfuerzos: [
+        { personajeId: 'orso', clave: 'cuerpo', motivo: 'x' },
+        { personajeId: JUGADOR, clave: 'vuelo', motivo: 'x' },
+      ],
+    });
+    expect(await obtenerFicha(db, HISTORIA_ID, 'orso')).toBeNull();
+    const f = (await obtenerFicha(db, HISTORIA_ID, JUGADOR))!;
+    expect(f.atributos.every((a) => a.ultimoCambio === null)).toBe(true);
+  });
+
+  it('la relación se mueve con la fórmula y guarda dirección y motivo', async () => {
+    await turno({
+      relaciones: [
+        { personajeId: 'kaede', direccion: 'sube', naturaleza: 'te respeta', motivo: 'no la dejaste sola' },
+      ],
+    });
+    const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
+    // Desde 20 subiendo: 8 × 0,2^1,5 = 0,72 → el mínimo, 1.
+    expect(rel).toMatchObject({
+      intensidad: 21,
+      naturaleza: 'te respeta',
+      ultimaDireccion: 'sube',
+      ultimoCambio: 1,
+      notaReciente: 'no la dejaste sola',
+    });
+  });
+
+  it('un objeto ganado entra en la ficha y deja un hecho anclado', async () => {
+    await turno({
+      objetos: [
+        { poseedorId: JUGADOR, nombre: 'Llave del vagón once', descripcion: 'oxidada', cantidad: 1, accion: 'gana' },
+      ],
+    });
+    const f = (await obtenerFicha(db, HISTORIA_ID, JUGADOR))!;
+    expect(f.objetos.map((o) => o.nombre)).toContain('Llave del vagón once');
+    const hechos = await listarHechos(db, HISTORIA_ID);
+    expect(hechos.some((h) => h.anclado && h.texto.includes('Llave del vagón once'))).toBe(true);
+  });
+
+  it('perder un objeto lo marca, no lo borra', async () => {
+    await turno({
+      objetos: [{ poseedorId: JUGADOR, nombre: 'Llave', descripcion: '', cantidad: 1, accion: 'gana' }],
+    });
+    await turno({
+      objetos: [{ poseedorId: JUGADOR, nombre: 'llave', descripcion: '', cantidad: 1, accion: 'pierde' }],
+    });
+    expect((await obtenerFicha(db, HISTORIA_ID, JUGADOR))!.objetos).toHaveLength(0);
+    const { rows } = await db.query(`SELECT * FROM objeto WHERE nombre = 'Llave'`);
+    expect(rows).toHaveLength(1);
+  });
+
+  it('el dinero nunca baja de cero', async () => {
+    await turno({ dinero: [{ personajeId: JUGADOR, cambio: -500, motivo: 'pagaste la multa' }] });
+    expect((await obtenerFicha(db, HISTORIA_ID, JUGADOR))!.cabecera.dinero).toBe(0);
+  });
+
+  it('ver actuar a alguien sube lo que sabes de él', async () => {
+    await turno({ conocido: [{ personajeId: 'kaede', motivo: 'la viste sostener la puerta' }] });
+    expect((await obtenerFicha(db, HISTORIA_ID, 'kaede'))!.cabecera.conocimiento).toBeGreaterThan(0);
+  });
+
+  it('rebobinar deshace atributo, objeto, relación, dinero y conocimiento', async () => {
+    await turno({});
+    const antes = await obtenerFicha(db, HISTORIA_ID, JUGADOR);
+    const relAntes = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
+    const kaedeAntes = await obtenerFicha(db, HISTORIA_ID, 'kaede');
+
+    const t = await turno({
+      esfuerzos: [{ personajeId: JUGADOR, clave: 'cuerpo', motivo: 'empujaste' }],
+      relaciones: [{ personajeId: 'kaede', direccion: 'baja', naturaleza: 'molesta', motivo: 'la empujaste' }],
+      objetos: [{ poseedorId: JUGADOR, nombre: 'Llave', descripcion: '', cantidad: 1, accion: 'gana' }],
+      dinero: [{ personajeId: JUGADOR, cambio: -30, motivo: 'pagaste' }],
+      conocido: [{ personajeId: 'kaede', motivo: 'la viste' }],
+    });
+    await rebobinar(db, HISTORIA_ID, t.id);
+
+    expect(await obtenerFicha(db, HISTORIA_ID, JUGADOR)).toEqual(antes);
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR)).toEqual(relAntes);
+    expect(await obtenerFicha(db, HISTORIA_ID, 'kaede')).toEqual(kaedeAntes);
+  });
+});
