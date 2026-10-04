@@ -163,6 +163,20 @@ export async function guardarRelacion(db: Db, r: Relacion): Promise<void> {
   );
 }
 
+/** Lo que `deId` siente hacia `aId`. Tiene dirección: no es lo mismo al revés. */
+export async function obtenerRelacion(
+  db: Db,
+  historiaId: string,
+  deId: string,
+  aId: string,
+): Promise<Relacion | null> {
+  const { rows } = await db.query<FilaRelacion>(
+    `SELECT * FROM relacion WHERE historia_id = $1 AND de_id = $2 AND a_id = $3`,
+    [historiaId, deId, aId],
+  );
+  return rows[0] ? aRelacion(rows[0]) : null;
+}
+
 export async function listarRelaciones(db: Db, historiaId: string): Promise<Relacion[]> {
   const { rows } = await db.query<FilaRelacion>(
     `SELECT * FROM relacion WHERE historia_id = $1`,
