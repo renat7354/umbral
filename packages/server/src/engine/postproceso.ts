@@ -28,7 +28,8 @@ import {
   guardarEstado,
   obtenerEstado,
   obtenerExpedientes,
-  actualizarRasgos,
+  conRasgosDePartida,
+  guardarRasgosEnPartida,
 } from '../db/repos/personaje.js';
 import {
   formativosPrevios,
@@ -288,7 +289,12 @@ async function aplicarFormativo(
 ): Promise<'grieta' | 'consolidado' | 'ninguno'> {
   const { db, historiaId, turnoId, indice } = opciones;
 
-  const [personaje] = await obtenerExpedientes(db, [formativo.personajeId]);
+  // Los rasgos de ESTA partida: los del mundo son solo el punto de partida.
+  const [personaje] = await conRasgosDePartida(
+    db,
+    historiaId,
+    await obtenerExpedientes(db, [formativo.personajeId]),
+  );
   if (!personaje) return 'ninguno';
 
   const previos = await formativosPrevios(
@@ -314,9 +320,10 @@ async function aplicarFormativo(
     creadoEn: new Date().toISOString(),
   });
 
-  await registrarCambio(db, turnoId, 'personaje', [personaje.id]);
-  await actualizarRasgos(
+  await registrarCambio(db, turnoId, 'personaje_estado', [personaje.id, historiaId]);
+  await guardarRasgosEnPartida(
     db,
+    historiaId,
     personaje.id,
     moverRasgo(personaje, formativo, consolida, indice),
   );
@@ -375,10 +382,14 @@ async function cerrarGrietasOlvidadas(
   opciones: OpcionesPostproceso,
   enEscena: string[],
 ): Promise<number> {
-  const { db, turnoId, indice } = opciones;
+  const { db, historiaId, turnoId, indice } = opciones;
   if (enEscena.length === 0) return 0;
 
-  const personajes = await obtenerExpedientes(db, enEscena);
+  const personajes = await conRasgosDePartida(
+    db,
+    historiaId,
+    await obtenerExpedientes(db, enEscena),
+  );
   let cerradas = 0;
 
   for (const p of personajes) {
@@ -390,9 +401,10 @@ async function cerrarGrietasOlvidadas(
     );
     if (caducadas.length === 0) continue;
 
-    await registrarCambio(db, turnoId, 'personaje', [p.id]);
-    await actualizarRasgos(
+    await registrarCambio(db, turnoId, 'personaje_estado', [p.id, historiaId]);
+    await guardarRasgosEnPartida(
       db,
+      historiaId,
       p.id,
       p.rasgos.map((r) =>
         caducadas.includes(r)

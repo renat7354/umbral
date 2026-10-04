@@ -88,8 +88,46 @@ export async function despertar(db: Db, id: string, expediente: string): Promise
   );
 }
 
-export async function actualizarRasgos(db: Db, id: string, rasgos: Rasgo[]): Promise<void> {
-  await db.query(`UPDATE personaje SET rasgos = $2 WHERE id = $1`, [id, JSON.stringify(rasgos)]);
+// --- Rasgos de la partida --------------------------------------------------
+//
+// Los rasgos de `personaje` son los del MUNDO: la base de cada partida, que el
+// cargador reescribe desde disco en cada arranque. Lo que la historia mueve
+// vive en `personaje_estado.rasgos`, por partida.
+
+/** Los rasgos de este personaje EN ESTA PARTIDA; si nada los ha movido, los del mundo. */
+export async function rasgosEnPartida(
+  db: Db,
+  historiaId: string,
+  personajeId: string,
+): Promise<Rasgo[]> {
+  const estado = await obtenerEstado(db, historiaId, personajeId);
+  if (estado?.rasgos) return estado.rasgos;
+  return (await obtenerPersonaje(db, personajeId))?.rasgos ?? [];
+}
+
+export async function guardarRasgosEnPartida(
+  db: Db,
+  historiaId: string,
+  personajeId: string,
+  rasgos: Rasgo[],
+): Promise<void> {
+  await db.query(
+    `INSERT INTO personaje_estado (personaje_id, historia_id, rasgos) VALUES ($1, $2, $3)
+     ON CONFLICT (personaje_id, historia_id) DO UPDATE SET rasgos = EXCLUDED.rasgos`,
+    [personajeId, historiaId, JSON.stringify(rasgos)],
+  );
+}
+
+/** Copias de los personajes con los rasgos de la partida en lugar de los del mundo. */
+export async function conRasgosDePartida(
+  db: Db,
+  historiaId: string,
+  personajes: Personaje[],
+): Promise<Personaje[]> {
+  if (personajes.length === 0) return [];
+  const estados = await listarEstados(db, historiaId);
+  const porId = new Map(estados.map((e) => [e.personajeId, e.rasgos]));
+  return personajes.map((p) => ({ ...p, rasgos: porId.get(p.id) ?? p.rasgos }));
 }
 
 // --- Estado del personaje dentro de una partida ---------------------------

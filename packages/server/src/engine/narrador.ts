@@ -16,8 +16,11 @@ import type {
 import type { ResolucionRitmo } from './ritmo.js';
 import type { ProveedorModelo, Uso } from '../llm/provider.js';
 import type { Db } from '../db/client.js';
-import { obtenerExpedientes } from '../db/repos/personaje.js';
-import { listarEstados } from '../db/repos/personaje.js';
+import {
+  conRasgosDePartida,
+  listarEstados,
+  obtenerExpedientes,
+} from '../db/repos/personaje.js';
 import {
   SISTEMA_NARRADOR,
   bloqueEstableNarrador,
@@ -85,10 +88,12 @@ export async function montarContextoNarracion(
   const enEscena = elencoTrasDecision(decision);
   const idsConSalientes = [...new Set([...enEscena, ...decision.salen.map((s) => s.personajeId)])];
 
-  const [expedientes, estados] = await Promise.all([
+  const [delMundo, estados] = await Promise.all([
     obtenerExpedientes(db, idsConSalientes),
     listarEstados(db, historiaId),
   ]);
+  // En quién se ha convertido cada uno EN ESTA PARTIDA, no en el mundo.
+  const expedientes = await conRasgosDePartida(db, historiaId, delMundo);
 
   const elegidas = new Set(decision.memoriasUsadas);
   const memorias = candidatos.filter((h) => elegidas.has(h.id));

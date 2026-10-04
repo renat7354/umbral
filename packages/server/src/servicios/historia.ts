@@ -9,7 +9,12 @@ import type { Db } from '../db/client.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { hermanos, ramaHasta } from '../db/repos/turno.js';
-import { listarEstados, obtenerExpedientes, obtenerPersonaje } from '../db/repos/personaje.js';
+import {
+  listarEstados,
+  obtenerExpedientes,
+  obtenerPersonaje,
+  rasgosEnPartida,
+} from '../db/repos/personaje.js';
 import { arcoDe, listarHilos } from '../db/repos/hilo.js';
 import { escenasDe } from '../db/repos/escena.js';
 import { formatearHora, formatearMomento } from '../engine/reloj.js';
@@ -131,9 +136,10 @@ export async function montarFichaPersonaje(
   const personaje = await obtenerPersonaje(db, personajeId);
   if (!personaje) return null;
 
-  const [sucesos, estados] = await Promise.all([
+  const [sucesos, estados, rasgos] = await Promise.all([
     arcoDe(db, historiaId, personajeId),
     listarEstados(db, historiaId),
+    rasgosEnPartida(db, historiaId, personajeId),
   ]);
 
   const { rows } = await db.query<{ indice: number; turno_id: string }>(
@@ -170,8 +176,8 @@ export async function montarFichaPersonaje(
     // pantalla lo dejaba viajando por la red, a la vista de cualquiera que
     // abriera las herramientas del navegador y listo para que un cambio
     // posterior de interfaz lo volviera a pintar sin que nadie se diera cuenta.
-    personaje: { ...personaje, expediente: null },
-    rasgos: personaje.rasgos,
+    personaje: { ...personaje, rasgos, expediente: null },
+    rasgos,
     loQueSabes: sabidos,
     arco: sucesos.map((s) => ({
       turnoIndice: indicePorTurno.get(s.turnoId) ?? 0,

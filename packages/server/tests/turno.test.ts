@@ -13,7 +13,7 @@ import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { abrirHistoria, jugarTurno, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { activarTurno, rebobinar, variantesDe } from '../src/engine/rebobinado.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
-import { listarEstados, listarPersonajes } from '../src/db/repos/personaje.js';
+import { listarEstados, listarPersonajes, rasgosEnPartida } from '../src/db/repos/personaje.js';
 import { listarHilos, arcoDe, guardarHilo } from '../src/db/repos/hilo.js';
 import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
 import { escenasDe } from '../src/db/repos/escena.js';
@@ -229,8 +229,8 @@ describe('evolución de personaje', () => {
     guionar(golpe(), 'prosa', extraccion());
     await turno('x');
 
-    const [kaede] = (await listarPersonajes(db, 'mundo-prueba')).filter((p) => p.id === 'kaede');
-    const rasgo = kaede?.rasgos.find((r) => r.nombre === 'arrogancia');
+    const rasgos = await rasgosEnPartida(db, HISTORIA_ID, 'kaede');
+    const rasgo = rasgos.find((r) => r.nombre === 'arrogancia');
     expect(rasgo?.estado).toBe('grieta');
     expect(rasgo?.actual).toBe(6); // base 7, un paso
     expect(rasgo?.base).toBe(7); // quién era no se toca nunca
@@ -245,8 +245,8 @@ describe('evolución de personaje', () => {
     guionar(golpe(), 'prosa dos', extraccion());
     await turno('y');
 
-    const [kaede] = (await listarPersonajes(db, 'mundo-prueba')).filter((p) => p.id === 'kaede');
-    const rasgo = kaede?.rasgos.find((r) => r.nombre === 'arrogancia');
+    const rasgos = await rasgosEnPartida(db, HISTORIA_ID, 'kaede');
+    const rasgo = rasgos.find((r) => r.nombre === 'arrogancia');
     expect(rasgo?.estado).toBe('estable');
     expect(rasgo?.actual).toBe(4); // 7 → 6 (grieta) → 4 (consolida, dos pasos)
 
@@ -258,8 +258,8 @@ describe('evolución de personaje', () => {
     guionar(golpe('compasión'), 'prosa', extraccion());
     await turno('x');
 
-    const [kaede] = (await listarPersonajes(db, 'mundo-prueba')).filter((p) => p.id === 'kaede');
-    const rasgo = kaede?.rasgos.find((r) => r.nombre === 'compasión');
+    const rasgos = await rasgosEnPartida(db, HISTORIA_ID, 'kaede');
+    const rasgo = rasgos.find((r) => r.nombre === 'compasión');
     expect(rasgo?.base).toBe(5);
     expect(rasgo?.actual).toBe(4);
     expect(rasgo?.estado).toBe('grieta');
@@ -290,6 +290,8 @@ describe('rebobinado', () => {
       estados: estados.map((e) => `${e.personajeId}|${e.ubicacion}|${e.ultimaAparicion}`).sort(),
       hilos: hilos.map((h) => `${h.id}|${h.urgencia}|${h.siguientePaso}`).sort(),
       rasgos: personajes.map((p) => `${p.id}|${JSON.stringify(p.rasgos)}`).sort(),
+      // Los de la partida, que son los que mueve la historia.
+      rasgosDePartida: estados.map((e) => `${e.personajeId}|${JSON.stringify(e.rasgos)}`).sort(),
     };
   }
 
