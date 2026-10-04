@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { crearDbDePrueba } from '../src/db/client.js';
 import { migrar } from '../src/db/migrate.js';
 import { guardarMundo, obtenerMundo } from '../src/db/repos/mundo.js';
-import { mundoDePrueba } from './ayuda.js';
+import { HISTORIA_ID, mundoDePrueba, sembrar } from './ayuda.js';
 
 /** Columnas que se añadieron después del esquema inicial. */
 const POSTERIORES: [string, string][] = [
@@ -74,6 +74,67 @@ describe('migración sobre una base existente', () => {
     expect(recuperado?.ejemploJugador.nombre).toBe('Ingrid Sala');
     expect(recuperado?.lugarInicial).toBe('vagón 3');
 
+    await db.cerrar();
+  });
+});
+
+describe('el registro en el esquema', () => {
+  it('crea las tablas del registro', async () => {
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    const { rows } = await db.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
+    );
+    const tablas = rows.map((r) => r.table_name);
+    for (const t of ['ficha', 'atributo', 'talento', 'habilidad', 'objeto', 'migracion']) {
+      expect(tablas).toContain(t);
+    }
+    await db.cerrar();
+  });
+
+  it('la intensidad de una relación ya admite 0-100', async () => {
+    const { db } = await sembrar();
+    await db.query(
+      `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad)
+       VALUES ('r1', $1, 'kaede', '__jugador__', 'cordial', 64)`,
+      [HISTORIA_ID],
+    );
+    const { rows } = await db.query<{ intensidad: number }>(`SELECT intensidad FROM relacion`);
+    expect(rows[0]?.intensidad).toBe(64);
+    await db.cerrar();
+  });
+
+  it('las relaciones viejas se escalan por diez una sola vez', async () => {
+    const { db } = await sembrar();
+    // Simula una base anterior: sin la marca y con una relación en 0-10.
+    await db.query(`DELETE FROM migracion WHERE nombre = 'relacion-intensidad-100'`);
+    await db.query(`ALTER TABLE relacion DROP CONSTRAINT IF EXISTS relacion_intensidad_0_100`);
+    await db.query(
+      `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad)
+       VALUES ('r1', $1, 'kaede', '__jugador__', 'cordial', 6)`,
+      [HISTORIA_ID],
+    );
+    await migrar(db);
+    await migrar(db); // dos arranques seguidos no multiplican dos veces
+    const { rows } = await db.query<{ intensidad: number }>(`SELECT intensidad FROM relacion`);
+    expect(rows[0]?.intensidad).toBe(60);
+    await db.cerrar();
+  });
+
+  it('copia los rasgos del mundo a los estados de partida que no los tienen', async () => {
+    const { db } = await sembrar();
+    await db.query(`DELETE FROM migracion WHERE nombre = 'rasgos-por-partida'`);
+    await db.query(
+      `INSERT INTO personaje_estado (personaje_id, historia_id) VALUES ('kaede', $1)
+       ON CONFLICT DO NOTHING`,
+      [HISTORIA_ID],
+    );
+    await db.query(`UPDATE personaje_estado SET rasgos = NULL`);
+    await migrar(db);
+    const { rows } = await db.query<{ rasgos: { nombre: string }[] }>(
+      `SELECT rasgos FROM personaje_estado WHERE personaje_id = 'kaede'`,
+    );
+    expect(rows[0]?.rasgos?.[0]?.nombre).toBe('arrogancia');
     await db.cerrar();
   });
 });

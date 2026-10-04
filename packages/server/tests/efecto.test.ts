@@ -292,3 +292,20 @@ describe('protección de la lista blanca', () => {
     );
   });
 });
+
+describe('las tablas del registro', () => {
+  it('el rebobinado sabe registrarlas', async () => {
+    const { db } = await sembrar();
+    const casos: [string, string[]][] = [
+      ['ficha', [HISTORIA_ID, '__jugador__']],
+      ['atributo', [HISTORIA_ID, '__jugador__', 'control']],
+      ['talento', [HISTORIA_ID, '__jugador__', 'control']],
+      ['habilidad', ['hab-1']],
+      ['objeto', ['obj-1']],
+    ];
+    for (const [tabla, claves] of casos) {
+      await expect(registrarCambio(db, TURNO_RAIZ, tabla, claves)).resolves.not.toThrow();
+    }
+    await db.cerrar();
+  });
+});

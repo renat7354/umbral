@@ -253,3 +253,89 @@ ALTER TABLE turno ADD COLUMN IF NOT EXISTS sugerencias jsonb;
 ALTER TABLE turno ADD COLUMN IF NOT EXISTS minuto integer;
 
 CREATE INDEX IF NOT EXISTS idx_turno_escena ON turno(escena_id);
+
+-- --- El registro ------------------------------------------------------------
+--
+-- Todo por partida: dos historias en el mismo mundo evolucionan a sus
+-- personajes por separado. `personaje_id` no lleva clave foránea porque el
+-- jugador también tiene ficha y no es una fila de `personaje`: es '__jugador__'.
+
+CREATE TABLE IF NOT EXISTS ficha (
+  historia_id  text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  personaje_id text NOT NULL,
+  titulo       text NOT NULL DEFAULT '',
+  afiliacion   text NOT NULL DEFAULT '',
+  -- Etiqueta corta: entera, herida, agotada.
+  estado       text NOT NULL DEFAULT 'entero',
+  dinero       integer NOT NULL DEFAULT 0 CHECK (dinero >= 0),
+  -- Cuánto sabe el jugador de esta persona. Afina lo que su ficha enseña.
+  conocimiento integer NOT NULL DEFAULT 0 CHECK (conocimiento BETWEEN 0 AND 100),
+  PRIMARY KEY (historia_id, personaje_id)
+);
+
+-- Tabla y no JSON: el ranking compara entre personajes.
+CREATE TABLE IF NOT EXISTS atributo (
+  historia_id   text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  personaje_id  text NOT NULL,
+  clave         text NOT NULL,
+  valor         integer NOT NULL CHECK (valor BETWEEN 0 AND 100),
+  base          integer NOT NULL CHECK (base BETWEEN 0 AND 100),
+  -- Cómo lo sabe el jugador: "lo viste sostener el escudo veinte minutos".
+  evidencia     text NOT NULL DEFAULT '',
+  -- Índice del turno del último cambio. Nulo si nunca se ha movido.
+  ultimo_cambio integer,
+  PRIMARY KEY (historia_id, personaje_id, clave)
+);
+
+CREATE TABLE IF NOT EXISTS talento (
+  historia_id  text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  personaje_id text NOT NULL,
+  clave        text NOT NULL,
+  valor        integer NOT NULL CHECK (valor BETWEEN 1 AND 10),
+  PRIMARY KEY (historia_id, personaje_id, clave)
+);
+
+CREATE TABLE IF NOT EXISTS habilidad (
+  id                 text PRIMARY KEY,
+  historia_id        text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  personaje_id       text NOT NULL,
+  nombre             text NOT NULL,
+  descripcion        text NOT NULL DEFAULT '',
+  valor              integer NOT NULL CHECK (valor BETWEEN 0 AND 100),
+  procedencia        text NOT NULL DEFAULT '',
+  adquirida_en_turno integer NOT NULL DEFAULT 0,
+  ultimo_cambio      integer
+);
+
+CREATE INDEX IF NOT EXISTS idx_habilidad_personaje ON habilidad(historia_id, personaje_id);
+
+-- Los objetos no se borran al perderlos: se marcan. Así el rebobinado los
+-- recupera y la ficha puede contar qué tuviste.
+CREATE TABLE IF NOT EXISTS objeto (
+  id                text PRIMARY KEY,
+  historia_id       text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  poseedor_id       text NOT NULL,
+  nombre            text NOT NULL,
+  descripcion       text NOT NULL DEFAULT '',
+  cantidad          integer NOT NULL DEFAULT 1 CHECK (cantidad >= 1),
+  obtenido_en_turno integer NOT NULL DEFAULT 0,
+  perdido_en_turno  integer
+);
+
+CREATE INDEX IF NOT EXISTS idx_objeto_poseedor ON objeto(historia_id, poseedor_id);
+
+-- Qué define cada mundo: ejes de atributos, bandas, rangos, moneda.
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS sistema jsonb;
+
+-- Los rasgos se mudan a la partida. Nulo = todavía los del mundo.
+ALTER TABLE personaje_estado ADD COLUMN IF NOT EXISTS rasgos jsonb;
+
+-- Para los triángulos de la ficha: cuándo y hacia dónde se movió por última vez.
+ALTER TABLE relacion ADD COLUMN IF NOT EXISTS ultimo_cambio integer;
+ALTER TABLE relacion ADD COLUMN IF NOT EXISTS ultima_direccion text;
+
+-- Migraciones que solo pueden correr una vez: las que transforman datos.
+CREATE TABLE IF NOT EXISTS migracion (
+  nombre      text PRIMARY KEY,
+  aplicada_en timestamptz NOT NULL DEFAULT now()
+);

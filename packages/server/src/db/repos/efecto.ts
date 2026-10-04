@@ -33,6 +33,11 @@ const CLAVES_POR_TABLA: Record<string, string[]> = {
   suceso_formativo: ['id'],
   historia: ['id'],
   escena: ['id'],
+  ficha: ['historia_id', 'personaje_id'],
+  atributo: ['historia_id', 'personaje_id', 'clave'],
+  talento: ['historia_id', 'personaje_id', 'clave'],
+  habilidad: ['id'],
+  objeto: ['id'],
 };
 
 function validarTabla(tabla: string): string[] {

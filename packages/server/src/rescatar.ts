@@ -53,6 +53,12 @@ try {
     'relacion',
     'personaje_estado',
     'suceso_formativo',
+    'escena',
+    'ficha',
+    'atributo',
+    'talento',
+    'habilidad',
+    'objeto',
   ]) {
     const { rows } = await db.query(`SELECT * FROM ${tabla}`);
     volcado[tabla] = rows;
