@@ -265,8 +265,8 @@ CREATE TABLE IF NOT EXISTS ficha (
   personaje_id text NOT NULL,
   titulo       text NOT NULL DEFAULT '',
   afiliacion   text NOT NULL DEFAULT '',
-  -- Etiqueta corta: entera, herida, agotada.
-  estado       text NOT NULL DEFAULT 'entero',
+  -- Etiqueta corta: sin heridas, herida, agotada.
+  estado       text NOT NULL DEFAULT 'sin heridas',
   dinero       integer NOT NULL DEFAULT 0 CHECK (dinero >= 0),
   -- Cuánto sabe el jugador de esta persona. Afina lo que su ficha enseña.
   conocimiento integer NOT NULL DEFAULT 0 CHECK (conocimiento BETWEEN 0 AND 100),

@@ -29,6 +29,7 @@ import {
   obtenerCabecera,
 } from '../db/repos/registro.js';
 import { acotar100 } from './economia.js';
+import { ESTADO_NORMAL, estadoNotable } from './registro-texto.js';
 import { SISTEMA_FICHAS, mensajeFicha } from './prompts/fichas.js';
 
 export const HERRAMIENTA_FICHA = 'generar_ficha';
@@ -66,7 +67,14 @@ export type FichaGenerada = z.infer<typeof FichaGeneradaEsquema>;
 /** Valores neutros para lo que el modelo no devuelva. */
 const TALENTO_NEUTRO = 5;
 const ATRIBUTO_NEUTRO = 10;
-const RELACION_DESCONOCIDO = 10;
+/*
+ * Un desconocido está en el centro de la escala, no abajo. La fórmula de las
+ * relaciones mide la distancia al extremo hacia el que se mueve, así que con
+ * el desconocido en 10 cada gesto amable sumaba +1 y hacían falta veinte
+ * turnos para notar nada. En 50, ganarse a alguien neutral es rápido y
+ * ganarse a quien te detesta, lento: lo que el diseño pedía.
+ */
+const RELACION_DESCONOCIDO = 50;
 
 /** Cuántos hechos sobre la persona viajan al generador. */
 const HECHOS_PARA_GENERAR = 20;
@@ -134,7 +142,7 @@ export async function asegurarFicha(o: OpcionesFicha): Promise<boolean> {
     personajeId,
     titulo: valor.titulo.trim(),
     afiliacion: valor.afiliacion.trim(),
-    estado: valor.estado.trim() || 'entero',
+    estado: estadoNotable(valor.estado) ? valor.estado.trim() : ESTADO_NORMAL,
     dinero: Math.max(0, Math.round(valor.dinero)),
     conocimiento,
   });

@@ -31,7 +31,7 @@ import { elencoTrasDecision } from './escena.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { obtenerFicha } from '../db/repos/registro.js';
-import { escalaFrenteA, llevasEnPalabras } from './registro-texto.js';
+import { escalaFrenteA, estadoNotable, llevasEnPalabras } from './registro-texto.js';
 
 export interface FragmentoNarracion {
   tipo: 'texto' | 'fin';
@@ -138,7 +138,7 @@ export async function montarContextoNarracion(
       const frente = escalaFrenteA(ajena, propia, mundo.sistema);
       if (frente) registro.frente[id] = frente;
       const estado = ajena.cabecera.estado;
-      if (estado && estado !== 'entero' && estado !== 'entera') registro.estados[id] = estado;
+      if (estadoNotable(estado)) registro.estados[id] = estado;
     }
   }
 

@@ -130,7 +130,7 @@ en el dinero.
 - **dinero**: solo si cambia de manos de forma explícita. Cifra con signo.
 - **conocido**: a quién ha visto el protagonista actuar, fallar, entrenar o
   abrirse de un modo que le enseña algo nuevo de esa persona.
-- En **estados**, 'estado' es una palabra (herida, agotada, entera) y solo si
+- En **estados**, 'estado' es una o dos palabras (herida, agotada, sin heridas) y solo si
   cambia. Si no, vacío.
 
 La mayoría de los pasajes mueven poco o nada del registro. Vacío es una

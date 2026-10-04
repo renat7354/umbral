@@ -44,7 +44,7 @@ export interface OpcionesSimulado {
 const FICHA_NEUTRA = {
   titulo: '',
   afiliacion: '',
-  estado: 'entero',
+  estado: 'sin heridas',
   talentos: [],
   atributos: [],
   habilidades: [],

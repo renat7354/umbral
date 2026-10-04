@@ -33,7 +33,7 @@ export function mensajeFicha(c: ContextoFicha): string {
 
   const relacion = c.esJugador
     ? 'null: es el protagonista.'
-    : `cómo ve a ${c.protagonista} ahora mismo. 'intensidad' 0-100: cuánto le importa o le gusta (10 es un desconocido; 50, alguien con quien hay confianza; por debajo de 10, alguien que le cae mal). 'naturaleza' en tres o cuatro palabras: "te vigila", "amable", "hostil".`;
+    : `cómo ve a ${c.protagonista} ahora mismo. 'intensidad' 0-100, con 50 en el centro: 50 es un desconocido o alguien neutral; 60-70, simpatía o confianza; 80 o más, alguien muy cercano; 35-40, recelo; 20 o menos, hostilidad abierta. 'naturaleza' en tres o cuatro palabras: "te vigila", "amable", "hostil".`;
 
   return `# A quién
 
@@ -59,8 +59,9 @@ Escala: ${bandas}.
   'valor' 0-100 con la misma escala; 'procedencia' en pocas palabras.
 - **objetos**: lo que lleva encima o tiene a mano, si la descripción lo dice.
 - **dinero**: en ${c.sistema.moneda.nombre}. Lo razonable para quien es.
-- **titulo** y **afiliacion**: cortos. "Alumna de traslado", "Clase 1-A".
-- **estado**: una palabra. 'entero' si nada dice lo contrario.
+- **titulo** y **afiliacion**: cortos. "Alumna de traslado", "Clase 1-A". Si la
+  descripción no lo dice, vacío: nada de "por confirmar".
+- **estado**: una o dos palabras. 'sin heridas' si nada dice lo contrario.
 - **relacionContigo**: ${relacion}
 
 No infles: un personaje que empieza alto no tiene adónde crecer, y crecer es

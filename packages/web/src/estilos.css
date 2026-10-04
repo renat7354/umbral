@@ -1046,3 +1046,97 @@ input::placeholder {
     justify-content: center;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   El registro: una página de expediente
+   --------------------------------------------------------------------------- */
+
+.registro {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+.registro__seccion {
+  margin-top: var(--paso-6);
+}
+
+.registro__seccion > .etiqueta {
+  margin-bottom: var(--paso-2);
+}
+
+.registro__linea,
+.registro__impresion {
+  margin: 0 0 var(--paso-1);
+}
+
+.registro__impresion {
+  margin-top: var(--paso-4);
+  color: var(--laton);
+}
+
+.registro__fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 1.5rem;
+  align-items: baseline;
+  gap: var(--paso-2);
+}
+
+.registro__nombre {
+  /* Que parta línea antes que cortar: "Contrapeso (uso básico)" con puntos
+     suspensivos ya no dice qué habilidad es. */
+  overflow-wrap: anywhere;
+}
+
+.registro__valor {
+  white-space: pre;
+  color: var(--tinta-media);
+}
+
+.registro__cambio {
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--laton);
+  cursor: pointer;
+}
+
+.registro__cambio[data-cambio='baja'] {
+  color: var(--tinta-tenue);
+}
+
+.registro__motivo,
+.registro__nota {
+  margin: 0 0 var(--paso-2);
+  padding-left: var(--paso-3);
+  color: var(--tinta-tenue);
+}
+
+.registro__motivo {
+  border-left: 2px solid var(--laton-apagado);
+}
+
+/* El único aviso que existe: un punto en la pestaña. Nada sobre el pasaje. */
+.punto-laton {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: var(--paso-1);
+  border-radius: 50%;
+  background: var(--laton);
+  vertical-align: middle;
+}
+
+@media (max-width: 640px) {
+  .registro__fila {
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+  }
+
+  .registro__cambio {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

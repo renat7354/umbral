@@ -10,6 +10,15 @@
 import type { FichaCompleta, Relacion, SistemaMundo } from '@umbral/shared';
 import { letraDe, rangoDe } from './economia.js';
 
+/** El estado de quien no tiene nada que contar. "Entero" no vale: tiene género. */
+export const ESTADO_NORMAL = 'sin heridas';
+
+/** Si el estado merece mencionarse: herida, agotada... y no "sin heridas". */
+export function estadoNotable(estado: string): boolean {
+  const e = estado.trim().toLowerCase();
+  return e !== '' && e !== ESTADO_NORMAL && e !== 'entero' && e !== 'entera';
+}
+
 /** "Provisional · Potencia D+ 47 · Control C 58 · herida · contigo: 31, amable" */
 export function resumirFicha(
   ficha: FichaCompleta,
@@ -30,7 +39,7 @@ export function resumirFicha(
       sistema,
     ),
     ...atributos,
-    estado && estado !== 'entero' && estado !== 'entera' ? estado : null,
+    estadoNotable(estado) ? estado : null,
     relacion ? `contigo: ${relacion.intensidad}, ${relacion.naturaleza}` : null,
   ].filter((x): x is string => Boolean(x));
 

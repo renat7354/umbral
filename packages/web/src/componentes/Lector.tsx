@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DestinoSalto, HistoriaCompleta } from '@umbral/shared';
 import { ErrorApi, api, jugarTurno } from '../lib/api.js';
 import { Pasaje, type AccionesPasaje } from './Pasaje.js';
-import { PanelEscena } from './PanelEscena.js';
+import { PanelEscena, type Pestana } from './PanelEscena.js';
 import { MarcaDeEscena } from './MarcaDeEscena.js';
 import { OfertaDeSalto } from './OfertaDeSalto.js';
 import { Sugerencias } from './Sugerencias.js';
@@ -36,6 +36,12 @@ export function Lector({
   const [textoComponer, setTextoComponer] = useState('');
   const [panelAbierto, setPanelAbierto] = useState(true);
   const [hojaAbierta, setHojaAbierta] = useState(false);
+  // Con qué pestaña se abre la hoja en el móvil: la del botón que se pulsó.
+  const [pestanaHoja, setPestanaHoja] = useState<Pestana>('escena');
+  const abrirHoja = (p: Pestana) => {
+    setPestanaHoja(p);
+    setHojaAbierta(true);
+  };
 
   const finRef = useRef<HTMLDivElement>(null);
 
@@ -370,11 +376,15 @@ export function Lector({
       </div>
 
       <nav className="barra-movil solo-movil">
-        <button onClick={() => setHojaAbierta(true)}>
-          escena ({historia.enEscena.length})
+        <button onClick={() => abrirHoja('escena')}>escena ({historia.enEscena.length})</button>
+        <button onClick={() => abrirHoja('hilos')}>hilos ({historia.hilos.length})</button>
+        <button onClick={() => abrirHoja('memoria')}>memoria</button>
+        <button onClick={() => abrirHoja('registro')}>
+          registro
+          {historia.registroNovedad ? (
+            <span className="punto-laton" role="img" aria-label="hay algo nuevo" />
+          ) : null}
         </button>
-        <button onClick={() => setHojaAbierta(true)}>hilos ({historia.hilos.length})</button>
-        <button onClick={() => setHojaAbierta(true)}>memoria</button>
       </nav>
 
       {hojaAbierta ? (
@@ -398,6 +408,7 @@ export function Lector({
                 historia={historia}
                 historiaId={historiaId}
                 alRecargar={() => void recargar()}
+                pestanaInicial={pestanaHoja}
               />
             </div>
           </div>

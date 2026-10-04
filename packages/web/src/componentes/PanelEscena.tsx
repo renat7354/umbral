@@ -1,19 +1,22 @@
 import { useEffect, useState } from 'react';
-import type { FichaPersonaje, Hecho, HistoriaCompleta } from '@umbral/shared';
+import type { FichaPersonaje, Hecho, HistoriaCompleta, RegistroVisible } from '@umbral/shared';
 import { api } from '../lib/api.js';
+import { VistaRegistro } from './Registro.js';
 
-type Pestana = 'escena' | 'hilos' | 'memoria';
+export type Pestana = 'escena' | 'hilos' | 'memoria' | 'registro';
 
 export function PanelEscena({
   historia,
   historiaId,
   alRecargar,
+  pestanaInicial = 'escena',
 }: {
   historia: HistoriaCompleta;
   historiaId: string;
   alRecargar: () => void;
+  pestanaInicial?: Pestana;
 }) {
-  const [pestana, setPestana] = useState<Pestana>('escena');
+  const [pestana, setPestana] = useState<Pestana>(pestanaInicial);
   const [ficha, setFicha] = useState<FichaPersonaje | null>(null);
 
   if (ficha) {
@@ -23,7 +26,7 @@ export function PanelEscena({
   return (
     <>
       <div className="panel__pestanas" role="tablist">
-        {(['escena', 'hilos', 'memoria'] as const).map((p) => (
+        {(['escena', 'hilos', 'memoria', 'registro'] as const).map((p) => (
           <button
             key={p}
             role="tab"
@@ -32,6 +35,10 @@ export function PanelEscena({
             onClick={() => setPestana(p)}
           >
             {p}
+            {/* El único aviso que existe: nada aparece nunca sobre el pasaje. */}
+            {p === 'registro' && historia.registroNovedad && pestana !== 'registro' ? (
+              <span className="punto-laton" role="img" aria-label="hay algo nuevo" />
+            ) : null}
           </button>
         ))}
       </div>
@@ -44,6 +51,7 @@ export function PanelEscena({
         {pestana === 'memoria' ? (
           <Memoria historiaId={historiaId} alRecargar={alRecargar} />
         ) : null}
+        {pestana === 'registro' ? <Registro historia={historia} historiaId={historiaId} /> : null}
       </div>
     </>
   );
@@ -89,6 +97,29 @@ function Escena({
       ))}
     </>
   );
+}
+
+/** Tu ficha. Se vuelve a pedir cada vez que la novela avanza un pasaje. */
+function Registro({ historia, historiaId }: { historia: HistoriaCompleta; historiaId: string }) {
+  const [registro, setRegistro] = useState<RegistroVisible | null>(null);
+  const [error, setError] = useState(false);
+  const ultimo = historia.rama[historia.rama.length - 1]?.id;
+
+  useEffect(() => {
+    let vigente = true;
+    setError(false);
+    api.registro(historiaId).then(
+      (r) => vigente && setRegistro(r),
+      () => vigente && setError(true),
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [historiaId, ultimo]);
+
+  if (error) return <p className="vacio">No se pudo abrir tu expediente.</p>;
+  if (!registro) return <p className="vacio">Abriendo tu expediente…</p>;
+  return <VistaRegistro registro={registro} />;
 }
 
 function Hilos({ historia }: { historia: HistoriaCompleta }) {
@@ -231,6 +262,15 @@ function Ficha({ ficha, alCerrar }: { ficha: FichaPersonaje; alCerrar: () => voi
               {r.nota ? `. ${r.nota}` : ''}
             </p>
           ))}
+        </>
+      ) : null}
+
+      {ficha.registro ? (
+        <>
+          <p className="etiqueta" style={{ margin: 'var(--paso-6) 0 0' }}>
+            Registro
+          </p>
+          <VistaRegistro registro={ficha.registro} />
         </>
       ) : null}
 

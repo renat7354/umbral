@@ -161,10 +161,13 @@ async function ranking(
   if (!mejor) return null;
 
   const eje = sistema.atributos.find((e) => e.clave === mejor.clave)?.nombre ?? mejor.clave;
-  if (mejor.superan === 0) return `De los ${otros.size} con ficha, nadie te supera en ${eje}.`;
-  return `De los ${otros.size} con ficha, solo ${mejor.superan} te ${
-    mejor.superan === 1 ? 'supera' : 'superan'
-  } en ${eje}.`;
+  const n = otros.size;
+  if (mejor.superan === 0) return `De los ${n} con ficha, nadie te supera en ${eje}.`;
+  const verbo = mejor.superan === 1 ? 'te supera' : 'te superan';
+  // "Solo" únicamente cuando es poca gente: "solo 3 de 4" no consuela a nadie.
+  return mejor.superan <= n / 3
+    ? `De los ${n} con ficha, solo ${mejor.superan} ${verbo} en ${eje}.`
+    : `${mejor.superan} de los ${n} con ficha ${verbo} en ${eje}. Es donde mejor vas.`;
 }
 
 async function indiceDeTurno(db: Db, turnoId: string | null): Promise<number> {

@@ -34,7 +34,14 @@ import { acotar100, cambioRelacion, subidaAtributo, subidaConocimiento } from '.
 import type { Extraccion, OpcionesPostproceso } from './postproceso.js';
 
 const TALENTO_NEUTRO = 5;
-const RELACION_DESCONOCIDO = 10;
+/*
+ * Un desconocido está en el centro de la escala, no abajo. La fórmula de las
+ * relaciones mide la distancia al extremo hacia el que se mueve, así que con
+ * el desconocido en 10 cada gesto amable sumaba +1 y hacían falta veinte
+ * turnos para notar nada. En 50, ganarse a alguien neutral es rápido y
+ * ganarse a quien te detesta, lento: lo que el diseño pedía.
+ */
+const RELACION_DESCONOCIDO = 50;
 
 export interface ResultadoRegistro {
   esfuerzos: number;
