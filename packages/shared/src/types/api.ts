@@ -89,6 +89,59 @@ export interface HistoriaCompleta {
    * verse en alguna parte, y esa parte es el panel.
    */
   momentoActual: string;
+  /** Algo tuyo cambió en el último turno: enciende el punto de la pestaña. */
+  registroNovedad: boolean;
+}
+
+/** Hacia dónde se movió algo hace poco. Pinta el triángulo; null si nada. */
+export type Cambio = 'sube' | 'baja' | null;
+
+/** Una fila del registro tal y como la ve el jugador. */
+export interface LineaRegistro {
+  nombre: string;
+  /** "C-" exacta, "C" aproximada. */
+  letra: string;
+  /** La cifra solo en la ficha propia. */
+  valor: number | null;
+  aproximada: boolean;
+  /** Por qué se movió, o cómo lo sabe el jugador. */
+  motivo: string | null;
+  cambio: Cambio;
+}
+
+export interface RelacionVisible {
+  personajeId: string;
+  nombre: string;
+  intensidad: number;
+  naturaleza: string;
+  motivo: string | null;
+  cambio: Cambio;
+}
+
+/**
+ * El registro que ve el jugador.
+ *
+ * El propio, exacto. El ajeno, filtrado en el servidor según lo que sabe de
+ * esa persona: lo que no se manda no se puede pintar por error.
+ */
+export interface RegistroVisible {
+  propio: boolean;
+  titulo: string;
+  afiliacion: string;
+  rango: string | null;
+  estado: string;
+  /** Para conocimiento bajo: "Claramente por encima de ti". */
+  impresion: string | null;
+  talentos: { nombre: string; valor: number }[] | null;
+  atributos: LineaRegistro[] | null;
+  /** "De los 6 con ficha, solo 2 te superan en Control." Solo en la propia. */
+  ranking: string | null;
+  habilidades: LineaRegistro[];
+  llevas: string[];
+  /** En la propia: cómo te ve cada uno. */
+  relaciones: RelacionVisible[];
+  /** En la ajena: cómo te ve esa persona, sin cifra. */
+  contigo: { naturaleza: string; cambio: Cambio } | null;
 }
 
 /**
@@ -112,6 +165,8 @@ export interface FichaPersonaje {
     consolidado: boolean;
   }[];
   apariciones: number;
+  /** Lo que el jugador puede ver del registro de esta persona. Nulo si aún no tiene ficha. */
+  registro: RegistroVisible | null;
 }
 
 export interface PeticionTurno {

@@ -8,6 +8,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { JUGADOR } from '@umbral/shared';
 import type { Contexto } from './contexto.js';
 import type { EventoMotor } from './engine/turno.js';
 import { avisoDeProveedor } from './config.js';
@@ -30,6 +31,8 @@ import { obtenerTurno } from './db/repos/turno.js';
 import { abrirHistoria, jugarTurno } from './engine/turno.js';
 import { activarTurno, rebobinar } from './engine/rebobinado.js';
 import { montarFichaPersonaje, montarHistoriaCompleta } from './servicios/historia.js';
+import { montarRegistro } from './servicios/registro.js';
+import { asegurarFicha } from './engine/fichas.js';
 import { hilosInicialesDe, sembrarHilosIniciales } from './worlds/loader.js';
 
 const COOKIE = 'umbral_sesion';
@@ -312,6 +315,28 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     const ficha = await montarFichaPersonaje(ctx.db, id, personajeId);
     if (!ficha) return respuesta.code(404).send({ error: 'No existe ese personaje' });
     return ficha;
+  });
+
+  app.get('/api/historias/:id/registro', async (peticion, respuesta) => {
+    const { id } = peticion.params as { id: string };
+    /*
+     * La ficha propia se genera aquí si todavía no existe: una partida recién
+     * creada, o una de antes del registro, no tiene por qué esperar a jugar un
+     * turno para que el jugador vea quién es.
+     */
+    try {
+      await asegurarFicha({
+        db: ctx.db,
+        proveedor: ctx.proveedor,
+        historiaId: id,
+        personajeId: JUGADOR,
+      });
+    } catch (error) {
+      console.warn('  registro sin generar:', error instanceof Error ? error.message : error);
+    }
+    const registro = await montarRegistro(ctx.db, id, JUGADOR);
+    if (!registro) return respuesta.code(404).send({ error: 'Todavía no hay registro' });
+    return registro;
   });
 }
 

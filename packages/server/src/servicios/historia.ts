@@ -19,6 +19,7 @@ import { arcoDe, listarHilos } from '../db/repos/hilo.js';
 import { escenasDe } from '../db/repos/escena.js';
 import { formatearHora, formatearMomento } from '../engine/reloj.js';
 import { elencoTrasDecision, motivosDeEscena } from '../engine/escena.js';
+import { hayNovedadEnRegistro, montarRegistro } from './registro.js';
 
 export async function montarHistoriaCompleta(
   db: Db,
@@ -113,6 +114,7 @@ export async function montarHistoriaCompleta(
     escenas,
     momentos,
     horas,
+    registroNovedad: await hayNovedadEnRegistro(db, historiaId, ultimo?.indice ?? 0),
     momentoActual: formatearMomento(mundo.calendario, historia.relojMinuto, historia.clima),
     mundo: {
       id: mundo.id,
@@ -187,5 +189,6 @@ export async function montarFichaPersonaje(
       consolidado: s.consolidado,
     })),
     apariciones: estado && estado.ultimaAparicion >= 0 ? 1 : 0,
+    registro: await montarRegistro(db, historiaId, personajeId),
   };
 }

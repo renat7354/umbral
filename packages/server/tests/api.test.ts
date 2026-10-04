@@ -429,8 +429,10 @@ describe('ficha de personaje', () => {
     });
     const ficha = r.json() as { personaje: { expediente: string | null } };
     expect(ficha.personaje.expediente).toBeNull();
-    // Y el secreto concreto no aparece por ningun lado del cuerpo.
-    expect(r.payload).not.toContain('registro');
+    // Y el secreto concreto no aparece por ningun lado del cuerpo. Se busca la
+    // frase y no la palabra: "registro" es también el nombre de un campo.
+    expect(r.payload).not.toContain('Orso lleva el registro');
+    expect(r.payload).not.toContain('tapas de piel');
   });
 
   it('en su lugar manda lo que el jugador ha presenciado', async () => {
@@ -513,5 +515,23 @@ describe('la sesión sobrevive a un reinicio del servidor', () => {
 
     await otro.app.close();
     await otro.ctx.db.cerrar();
+  });
+});
+
+describe('el registro por la API', () => {
+  it('el registro del jugador se genera la primera vez que se pide', async () => {
+    const id = await crearHistoriaDePrueba();
+    const r = await app.inject({
+      method: 'GET',
+      url: `/api/historias/${id}/registro`,
+      headers: auth(),
+    });
+    expect(r.statusCode).toBe(200);
+    expect((r.json() as { propio: boolean }).propio).toBe(true);
+
+    const completa = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    expect(completa.registroNovedad).toBe(false);
   });
 });
