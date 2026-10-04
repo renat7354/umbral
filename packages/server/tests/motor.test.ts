@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { DecisionDirector } from '@umbral/shared';
+import { JUGADOR, type DecisionDirector } from '@umbral/shared';
+import { asegurarFichas } from '../src/engine/fichas.js';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, MUNDO_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
@@ -629,5 +630,63 @@ describe('el reparto reacciona a lo que hace el jugador', () => {
     const mensaje = await mensajeCon({ hiloQueAvanza: { hiloId: 'h', paso: 'Alguien pregunta por ti en portería' } });
     expect(mensaje).not.toContain('no remates con un misterio nuevo');
     expect(mensaje).toContain('que sea de este hilo');
+  });
+});
+
+describe('el Narrador y el registro', () => {
+  async function contextoConFichas() {
+    const proveedor = new ProveedorSimulado({
+      alGenerarFicha: (o) =>
+        o.usuario.includes('el protagonista')
+          ? {
+              titulo: '',
+              afiliacion: '',
+              estado: 'entero',
+              talentos: [],
+              atributos: [
+                { clave: 'cuerpo', valor: 18, evidencia: '' },
+                { clave: 'mente', valor: 40, evidencia: '' },
+              ],
+              habilidades: [],
+              objetos: [{ nombre: 'un billete sin destino', descripcion: '', cantidad: 1 }],
+              dinero: 340,
+              relacionContigo: null,
+            }
+          : {
+              titulo: '',
+              afiliacion: '',
+              estado: 'herida',
+              talentos: [],
+              atributos: [
+                { clave: 'cuerpo', valor: 73, evidencia: '' },
+                { clave: 'mente', valor: 41, evidencia: '' },
+              ],
+              habilidades: [],
+              objetos: [],
+              dinero: 0,
+              relacionContigo: { intensidad: 37, naturaleza: 'amable' },
+            },
+    });
+    await asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID }, [JUGADOR, 'kaede']);
+    const { entrada, candidatos } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    return montarContextoNarracion(db, HISTORIA_ID, entrada, decision(), candidatos, SIN_RITMO);
+  }
+
+  it('le dice en palabras dónde está cada uno frente al protagonista', async () => {
+    const mensaje = mensajeVolatilNarrador(await contextoConFichas());
+    expect(mensaje).toContain('En Cuerpo está muy por encima de ti');
+    expect(mensaje).toContain('herida');
+    expect(mensaje).toContain('un billete sin destino');
+  });
+
+  // Si esta prueba cae, una cifra del registro puede acabar escrita en la novela.
+  it('su prompt no contiene ningún número de atributo, talento ni relación', async () => {
+    const mensaje = mensajeVolatilNarrador(await contextoConFichas());
+    for (const cifra of ['73', '18', '40', '41', '37']) {
+      expect(mensaje).not.toMatch(new RegExp(`\b${cifra}\b`));
+    }
   });
 });

@@ -36,3 +36,48 @@ export function resumirFicha(
 
   return partes.join(' · ');
 }
+
+/**
+ * Dónde está alguien frente al protagonista, eje a eje, en palabras.
+ * Solo lo que se nota: a menos de doce puntos, "a tu altura" no se dice.
+ */
+export function escalaFrenteA(
+  ajena: FichaCompleta,
+  propia: FichaCompleta,
+  sistema: SistemaMundo,
+): string {
+  const grupos = new Map<string, string[]>();
+  for (const eje of sistema.atributos) {
+    const suyo = ajena.atributos.find((a) => a.clave === eje.clave)?.valor;
+    const tuyo = propia.atributos.find((a) => a.clave === eje.clave)?.valor;
+    if (suyo === undefined || tuyo === undefined) continue;
+    const d = suyo - tuyo;
+    const frase =
+      d >= 25
+        ? 'está muy por encima de ti'
+        : d >= 12
+          ? 'está por encima de ti'
+          : d <= -25
+            ? 'está muy por debajo de ti'
+            : d <= -12
+              ? 'está por debajo de ti'
+              : null;
+    if (!frase) continue;
+    grupos.set(frase, [...(grupos.get(frase) ?? []), eje.nombre]);
+  }
+  const frases = [...grupos.entries()].map(([frase, ejes]) => `En ${unir(ejes)} ${frase}`);
+  return frases.length ? `${frases.join('; ')}.` : '';
+}
+
+/** Lo que lleva el protagonista. El dinero sí va en cifra: es un hecho, no una stat. */
+export function llevasEnPalabras(propia: FichaCompleta, sistema: SistemaMundo): string {
+  const cosas = propia.objetos.map((o) => (o.cantidad > 1 ? `${o.nombre} (${o.cantidad})` : o.nombre));
+  if (propia.cabecera.dinero > 0) {
+    cosas.push(`${propia.cabecera.dinero} ${sistema.moneda.simbolo || sistema.moneda.nombre}`);
+  }
+  return cosas.join(', ');
+}
+
+function unir(xs: string[]): string {
+  return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`;
+}

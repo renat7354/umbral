@@ -6,12 +6,13 @@
  * a que aparezca un bloque de texto y ver cómo se escribe la página.
  */
 
-import type {
-  DecisionDirector,
-  EntradaDirector,
-  Escena,
-  Hecho,
-  Personaje,
+import {
+  JUGADOR,
+  type DecisionDirector,
+  type EntradaDirector,
+  type Escena,
+  type Hecho,
+  type Personaje,
 } from '@umbral/shared';
 import type { ResolucionRitmo } from './ritmo.js';
 import type { ProveedorModelo, Uso } from '../llm/provider.js';
@@ -27,11 +28,24 @@ import {
   mensajeVolatilNarrador,
 } from './prompts/narrador.js';
 import { elencoTrasDecision } from './escena.js';
+import { obtenerHistoria } from '../db/repos/historia.js';
+import { obtenerMundo } from '../db/repos/mundo.js';
+import { obtenerFicha } from '../db/repos/registro.js';
+import { escalaFrenteA, llevasEnPalabras } from './registro-texto.js';
 
 export interface FragmentoNarracion {
   tipo: 'texto' | 'fin';
   texto?: string;
   uso?: Uso;
+}
+
+export interface RegistroEnPalabras {
+  /** Por personaje: dónde está frente al protagonista. */
+  frente: Record<string, string>;
+  /** Por personaje: su estado, si no está entero. */
+  estados: Record<string, string>;
+  /** Lo que lleva encima el protagonista. */
+  llevas: string;
 }
 
 export interface ContextoNarracion {
@@ -40,6 +54,8 @@ export interface ContextoNarracion {
   expedientes: Personaje[];
   memorias: Hecho[];
   estados: Record<string, { ubicacion: string | null; situacionActual: string }>;
+  /** El registro en palabras. Nunca cifras: ver `registro-texto.ts`. */
+  registro: RegistroEnPalabras;
   /** Para qué sirve esta escena y si el pasaje abre después de un salto. */
   ritmo: {
     proposito: string;
@@ -105,12 +121,34 @@ export async function montarContextoNarracion(
 
   const { resolucion, escenaEnCurso } = ritmo;
 
+  /*
+   * El registro, traducido. El Narrador nunca ve una cifra de atributo,
+   * talento ni relación: ve quién está por encima de quién y lo que lleva
+   * encima el protagonista, para no contradecirlo.
+   */
+  const registro: RegistroEnPalabras = { frente: {}, estados: {}, llevas: '' };
+  const historia = await obtenerHistoria(db, historiaId);
+  const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
+  const propia = await obtenerFicha(db, historiaId, JUGADOR);
+  if (mundo && propia) {
+    registro.llevas = llevasEnPalabras(propia, mundo.sistema);
+    for (const id of idsConSalientes) {
+      const ajena = await obtenerFicha(db, historiaId, id);
+      if (!ajena) continue;
+      const frente = escalaFrenteA(ajena, propia, mundo.sistema);
+      if (frente) registro.frente[id] = frente;
+      const estado = ajena.cabecera.estado;
+      if (estado && estado !== 'entero' && estado !== 'entera') registro.estados[id] = estado;
+    }
+  }
+
   return {
     entrada,
     decision,
     expedientes,
     memorias,
     estados: porId,
+    registro,
     ritmo: {
       proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
       lugar: resolucion.escenaNueva?.lugar ?? escenaEnCurso?.lugar ?? '',

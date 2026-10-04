@@ -184,6 +184,8 @@ export interface ContextoNarrador {
   memorias: Hecho[];
   /** Estado vivo de quien está en escena. */
   estados: Record<string, { ubicacion: string | null; situacionActual: string }>;
+  /** El registro en palabras: nunca cifras. */
+  registro?: { frente: Record<string, string>; estados: Record<string, string>; llevas: string };
 }
 
 export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
@@ -203,6 +205,10 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
             motivos.get(p.id) ? `**Por qué está aquí:** ${motivos.get(p.id)}` : null,
             estado?.situacionActual ? `**Cómo llega:** ${estado.situacionActual}` : null,
             estado?.ubicacion ? `**Dónde estaba:** ${estado.ubicacion}` : null,
+            contexto.registro?.frente[p.id]
+              ? `**Frente al protagonista:** ${contexto.registro.frente[p.id]}`
+              : null,
+            contexto.registro?.estados[p.id] ? `**Estado:** ${contexto.registro.estados[p.id]}` : null,
             '',
             p.expediente ?? p.resena,
             quienEsAhora(p),
@@ -297,6 +303,10 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
    */
   const [objetivo, techo] = LARGO_POR_COMPAS[decision.compas];
 
+  const llevas = contexto.registro?.llevas
+    ? `**Lleva encima:** ${contexto.registro.llevas}. No le inventes nada más en los bolsillos.\n`
+    : '';
+
   const turnos = entrada.ultimosTurnos.length
     ? entrada.ultimosTurnos
         .map((t) => (t.entradaJugador ? `> ${t.entradaJugador}\n\n${t.prosa}` : t.prosa))
@@ -311,7 +321,7 @@ Escribes en segunda persona dirigiéndote a él. Recuerda: describes lo que
 percibe y lo que ocurre, nunca lo que decide.
 
 **Cuándo:** ${contexto.ritmo.momento}
-
+${llevas}
 # Quién está en escena
 
 ${fichas}
