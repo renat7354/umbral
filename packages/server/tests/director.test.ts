@@ -1,7 +1,9 @@
 /** El contrato del Director: las dos acciones de escena y la banda de avance. */
 
 import { describe, expect, it } from 'vitest';
-import { DecisionDirectorEsquema, decisionDeEmergencia } from '@umbral/shared';
+import { DecisionDirectorEsquema, JUGADOR, decisionDeEmergencia } from '@umbral/shared';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { asegurarFichas } from '../src/engine/fichas.js';
 import { HISTORIA_ID, sembrar } from './ayuda.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
 import { mensajeVolatilDirector } from '../src/engine/prompts/director.js';
@@ -203,5 +205,43 @@ describe('la presión de escena sube de tono con los turnos', () => {
     const m = await conTurnos(8);
     expect(m).toContain('Está pasada');
     expect(m).toContain('razón concreta');
+  });
+});
+
+describe('el Director ve la escala de poder', () => {
+  it('recibe la ficha resumida de quien está en escena y la del protagonista, con cifras', async () => {
+    const { db } = await sembrar();
+    const proveedor = new ProveedorSimulado({
+      alGenerarFicha: () => ({
+        titulo: '',
+        afiliacion: '',
+        estado: 'herida',
+        talentos: [],
+        atributos: [{ clave: 'cuerpo', valor: 47, evidencia: '' }],
+        habilidades: [],
+        objetos: [],
+        dinero: 0,
+        relacionContigo: { intensidad: 31, naturaleza: 'amable' },
+      }),
+    });
+    await asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID }, [JUGADOR, 'kaede']);
+
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const mensaje = mensajeVolatilDirector(entrada);
+
+    expect(entrada.fichas.map((f) => f.personajeId).sort()).toEqual([JUGADOR, 'kaede'].sort());
+    expect(mensaje).toContain('Fichas de quien está en escena');
+    expect(mensaje).toContain('Cuerpo D+ 47');
+    expect(mensaje).toContain('herida');
+    expect(mensaje).toContain('contigo: 31, amable');
+    await db.cerrar();
+  });
+
+  it('sin fichas todavía, no inventa la sección', async () => {
+    const entrada = await entradaDePrueba();
+    expect(mensajeVolatilDirector(entrada)).not.toContain('Fichas de quien está en escena');
   });
 });

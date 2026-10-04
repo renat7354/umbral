@@ -257,6 +257,12 @@ export interface EntradaDirector {
    * cortar a la hora de comer.
    */
   saltoPedido: { hasta: DestinoSalto; etiqueta: string } | null;
+  /**
+   * La ficha resumida de quien está en escena y del protagonista, con cifras.
+   * Es lo que impide que un novato le gane a un maestro porque queda
+   * dramático. Vacía hasta que las fichas existen.
+   */
+  fichas: { personajeId: string; nombre: string; resumen: string }[];
 }
 
 /**

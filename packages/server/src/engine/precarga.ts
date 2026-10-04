@@ -9,14 +9,15 @@
  * Nunca un subconjunto.
  */
 
-import type {
-  Calendario,
-  DestinoSalto,
-  EntradaDirector,
-  Escena,
-  Hecho,
-  ResenaEnContexto,
-  Turno,
+import {
+  JUGADOR,
+  type Calendario,
+  type DestinoSalto,
+  type EntradaDirector,
+  type Escena,
+  type Hecho,
+  type ResenaEnContexto,
+  type Turno,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
@@ -29,6 +30,9 @@ import { formatearMomento } from './reloj.js';
 import { obtenerTurno, ramaHasta } from '../db/repos/turno.js';
 import { elencoTrasDecision } from './escena.js';
 import { recuperarCandidatos } from './recuperacion.js';
+import { obtenerFicha } from '../db/repos/registro.js';
+import { obtenerRelacion } from '../db/repos/hilo.js';
+import { resumirFicha } from './registro-texto.js';
 
 export interface OpcionesPrecarga {
   historiaId: string;
@@ -124,6 +128,23 @@ export async function montarEntradaDirector(
     ...(opciones.embeddings ? { embeddings: opciones.embeddings } : {}),
   });
 
+  // Las fichas de quien está delante, y la tuya. Las de quien entra este
+  // turno no: el Director aún no ha decidido quién entra.
+  const fichas: EntradaDirector['fichas'] = [];
+  for (const id of [JUGADOR, ...enEscenaAhora]) {
+    const ficha = await obtenerFicha(db, historia.id, id);
+    if (!ficha) continue;
+    const relacion = id === JUGADOR ? null : await obtenerRelacion(db, historia.id, id, JUGADOR);
+    fichas.push({
+      personajeId: id,
+      nombre:
+        id === JUGADOR
+          ? historia.nombreJugador
+          : (personajes.find((p) => p.id === id)?.nombre ?? id),
+      resumen: resumirFicha(ficha, mundo.sistema, relacion),
+    });
+  }
+
   const entrada: EntradaDirector = {
     mundo: {
       nombre: mundo.nombre,
@@ -160,6 +181,7 @@ export async function montarEntradaDirector(
     entradaJugador: opciones.entradaJugador,
     notaDelJugador: opciones.notaDelJugador ?? null,
     saltoPedido: opciones.saltoPedido ?? null,
+    fichas,
   };
 
   return {

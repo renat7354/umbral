@@ -14,7 +14,7 @@
  * caché al suelo sin avisar y multiplica la factura.
  */
 
-import type { EntradaDirector } from '@umbral/shared';
+import { JUGADOR, type EntradaDirector } from '@umbral/shared';
 
 export const SISTEMA_DIRECTOR = `Eres el Director de una novela interactiva. No escribes prosa: decides.`;
 
@@ -315,6 +315,24 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
 `
     : '';
 
+  /*
+   * La escala de poder, con cifras: el Director es el único que las ve.
+   * Sin ellas, un novato acababa ganándole a un profesional porque quedaba
+   * dramático, y la siguiente escena no tenía forma de saber que no debía.
+   */
+  const fichas = entrada.fichas.length
+    ? `## Fichas de quien está en escena\n\n` +
+      entrada.fichas
+        .map(
+          (f) =>
+            `- ${f.personajeId === JUGADOR ? '**Protagonista**' : `[${f.personajeId}]`} ${f.nombre}: ${f.resumen}`,
+        )
+        .join('\n') +
+      `\n\nÚsalas para que la escala de poder sea coherente entre escenas: quien está muy por ` +
+      `debajo no gana por quedar dramático. Pero el ingenio cuenta, y un buen plan puede con ` +
+      `una letra mejor. No las nombres nunca en tus notas.\n\n`
+    : '';
+
   const nota = entrada.notaDelJugador
     ? `\n# Corrección del jugador\n\nEl jugador ha rebobinado este turno y pide que lo replantees así:\n\n**${entrada.notaDelJugador}**\n\nTómalo como una instrucción, no como una sugerencia.\n`
     : '';
@@ -370,7 +388,7 @@ ${enEscena}
 ${ausencias || '- (sin datos)'}
 
 ${retirados ? `## Fuera de la historia (NUNCA los repartas)\n\n${retirados}\n` : ''}
-## Hilos abiertos
+${fichas}## Hilos abiertos
 
 ${hilos}
 
