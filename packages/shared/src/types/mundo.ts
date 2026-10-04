@@ -8,6 +8,7 @@
  */
 
 import type { Calendario } from './tiempo.js';
+import type { SistemaMundo } from './registro.js';
 
 /** Estilo visual del mundo, usado en la fase 4 al generar ilustraciones. */
 export interface EstiloVisual {
@@ -61,6 +62,8 @@ export interface Mundo {
    * "Año 412 / 1 de marzo" sin que el motor sepa nada de su cosmología.
    */
   calendario: Calendario;
+  /** Ejes, bandas, rangos y moneda de este mundo. Ver `SistemaMundo`. */
+  sistema: SistemaMundo;
 }
 
 /**
@@ -127,4 +130,9 @@ export interface EstadoPersonaje {
   situacionActual: string;
   /** Índice del último turno en que apareció. -1 si nunca. */
   ultimaAparicion: number;
+  /**
+   * Los rasgos tal y como van EN ESTA PARTIDA. Nulo mientras nada los haya
+   * movido: entonces valen los del mundo.
+   */
+  rasgos: Rasgo[] | null;
 }

@@ -71,5 +71,85 @@
       "siguientePaso": "Orso decide si denuncia la irregularidad al señor Pell o la tapa.",
       "urgencia": 5
     }
-  ]
+  ],
+  "sistema": {
+    "atributos": [
+      {
+        "clave": "nervio",
+        "nombre": "Nervio",
+        "descripcion": "Sangre fría cuando el tren cambia bajo tus pies."
+      },
+      {
+        "clave": "mana",
+        "nombre": "Maña",
+        "descripcion": "Arreglar, forzar, improvisar con las manos."
+      },
+      {
+        "clave": "labia",
+        "nombre": "Labia",
+        "descripcion": "Sacar a la gente lo que no quiere dar."
+      },
+      {
+        "clave": "resistencia",
+        "nombre": "Resistencia",
+        "descripcion": "Frío, hambre, vigilia, golpes."
+      }
+    ],
+    "bandas": [
+      {
+        "letra": "F",
+        "hasta": 20
+      },
+      {
+        "letra": "E",
+        "hasta": 35
+      },
+      {
+        "letra": "D",
+        "hasta": 50
+      },
+      {
+        "letra": "C",
+        "hasta": 65
+      },
+      {
+        "letra": "B",
+        "hasta": 78
+      },
+      {
+        "letra": "A",
+        "hasta": 89
+      },
+      {
+        "letra": "S",
+        "hasta": 97
+      },
+      {
+        "letra": "SS",
+        "hasta": 100
+      }
+    ],
+    "rangos": {
+      "base": "maximo",
+      "escalones": [
+        {
+          "nombre": "Pasajero",
+          "umbral": 0
+        },
+        {
+          "nombre": "Habitual",
+          "umbral": 40
+        },
+        {
+          "nombre": "Del tren",
+          "umbral": 70
+        }
+      ]
+    },
+    "moneda": {
+      "nombre": "fichas",
+      "simbolo": "fch"
+    },
+    "guiaDeEscala": "Un pasajero recién despierto está en F-E en casi todo. La tripulación lleva años: C-B en lo suyo. Lo que lleva décadas en el tren roza la A. Nadie conocido llega a S."
+  }
 }

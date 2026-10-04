@@ -23,7 +23,7 @@ import {
 import { listarPersonajes } from '../src/db/repos/personaje.js';
 import { guardarMundo, obtenerMundo } from '../src/db/repos/mundo.js';
 import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
-import { MUNDO_ID, mundoDePrueba } from './ayuda.js';
+import { MUNDO_ID, mundoDePrueba, sembrar } from './ayuda.js';
 
 const EL_TREN = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
 
@@ -223,5 +223,31 @@ describe('el calendario del mundo', () => {
     for (const [nombre, { mundo }] of mundos) {
       expect(mundo.lugarInicial, nombre).not.toContain('/');
     }
+  });
+});
+
+describe('el sistema de cada mundo', () => {
+  it('U.A. declara sus ejes, su moneda y sus rangos', async () => {
+    const { mundo } = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, 'ua-el-asiento-vacio'));
+    expect(mundo.sistema.atributos.map((a) => a.clave)).toEqual([
+      'potencia', 'control', 'aguante', 'instinto',
+    ]);
+    expect(mundo.sistema.moneda.simbolo).toBe('¥');
+    expect(mundo.sistema.rangos.escalones[0]?.nombre).toBe('Sin licencia');
+  });
+
+  it('el tren tiene ejes propios, no los de U.A.', async () => {
+    const { mundo } = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, 'el-ultimo-tren'));
+    expect(mundo.sistema.atributos.map((a) => a.clave)).toEqual([
+      'nervio', 'mana', 'labia', 'resistencia',
+    ]);
+  });
+
+  it('un mundo sin sistema recibe el de por defecto al guardarse y leerse', async () => {
+    const { db } = await sembrar();
+    const leido = await obtenerMundo(db, MUNDO_ID);
+    expect(leido?.sistema.atributos.length).toBeGreaterThan(0);
+    expect(leido?.sistema.bandas.at(-1)).toEqual({ letra: 'SS', hasta: 100 });
+    await db.cerrar();
   });
 });

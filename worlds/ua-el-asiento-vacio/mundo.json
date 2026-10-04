@@ -89,5 +89,85 @@
       "siguientePaso": "Bakugo estalla contra quien menos se lo merece, y deja escapar media frase de más.",
       "urgencia": 6
     }
-  ]
+  ],
+  "sistema": {
+    "atributos": [
+      {
+        "clave": "potencia",
+        "nombre": "Potencia",
+        "descripcion": "La fuerza bruta del quirk y del cuerpo."
+      },
+      {
+        "clave": "control",
+        "nombre": "Control",
+        "descripcion": "Precisión: hacer exactamente lo que quieres con tu quirk."
+      },
+      {
+        "clave": "aguante",
+        "nombre": "Aguante",
+        "descripcion": "Cuánto resistes antes de caer: golpes, desgaste, dolor."
+      },
+      {
+        "clave": "instinto",
+        "nombre": "Instinto",
+        "descripcion": "Leer el combate y la situación antes de que pasen."
+      }
+    ],
+    "bandas": [
+      {
+        "letra": "F",
+        "hasta": 20
+      },
+      {
+        "letra": "E",
+        "hasta": 35
+      },
+      {
+        "letra": "D",
+        "hasta": 50
+      },
+      {
+        "letra": "C",
+        "hasta": 65
+      },
+      {
+        "letra": "B",
+        "hasta": 78
+      },
+      {
+        "letra": "A",
+        "hasta": 89
+      },
+      {
+        "letra": "S",
+        "hasta": 97
+      },
+      {
+        "letra": "SS",
+        "hasta": 100
+      }
+    ],
+    "rangos": {
+      "base": "media",
+      "escalones": [
+        {
+          "nombre": "Sin licencia",
+          "umbral": 0
+        },
+        {
+          "nombre": "Provisional",
+          "umbral": 30
+        },
+        {
+          "nombre": "Profesional",
+          "umbral": 60
+        }
+      ]
+    },
+    "moneda": {
+      "nombre": "yenes",
+      "simbolo": "¥"
+    },
+    "guiaDeEscala": "Un alumno de primero empieza entre F y E; los más fuertes de 1-A rozan la D en lo suyo. Un héroe profesional corriente está en C-B. Los profesores de U.A. y los héroes del top 10, en A-S. SS es All Might en su mejor momento."
+  }
 }

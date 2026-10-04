@@ -15,7 +15,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import type { Mundo, Personaje } from '@umbral/shared';
+import { SISTEMA_POR_DEFECTO, type Mundo, type Personaje } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { guardarMundo } from '../db/repos/mundo.js';
 import { guardarPersonaje } from '../db/repos/personaje.js';
@@ -65,6 +65,23 @@ const CalendarioEsquema = z.object({
   diasSemana: z.array(z.string()).length(7).nullable().default(null),
 });
 
+const SistemaEsquema = z.object({
+  atributos: z
+    .array(z.object({ clave: z.string().min(1), nombre: z.string().min(1), descripcion: z.string() }))
+    .min(1),
+  bandas: z
+    .array(z.object({ letra: z.string().min(1), hasta: z.number().int().min(0).max(100) }))
+    .min(1),
+  rangos: z.object({
+    base: z.enum(['media', 'maximo']),
+    escalones: z
+      .array(z.object({ nombre: z.string().min(1), umbral: z.number().int().min(0).max(100) }))
+      .min(1),
+  }),
+  moneda: z.object({ nombre: z.string(), simbolo: z.string() }),
+  guiaDeEscala: z.string().min(1),
+});
+
 const MundoEsquema = z.object({
   id: z.string().min(1),
   nombre: z.string().min(1),
@@ -87,6 +104,7 @@ const MundoEsquema = z.object({
     diasSemana: null,
   }),
   hilosIniciales: z.array(HiloInicialEsquema).default([]),
+  sistema: SistemaEsquema.default(SISTEMA_POR_DEFECTO),
 });
 
 export interface MundoEnDisco {

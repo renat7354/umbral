@@ -1,4 +1,11 @@
-import type { Calendario, EstiloVisual, Mundo, MundoResumen } from '@umbral/shared';
+import {
+  SISTEMA_POR_DEFECTO,
+  type Calendario,
+  type EstiloVisual,
+  type Mundo,
+  type MundoResumen,
+  type SistemaMundo,
+} from '@umbral/shared';
 import type { Db } from '../client.js';
 import { CALENDARIO_POR_DEFECTO } from '../../engine/reloj.js';
 
@@ -17,6 +24,7 @@ interface FilaMundo {
   condicion_salida_inicial: string;
   reglas_narrativas: string[];
   calendario: Calendario | null;
+  sistema: SistemaMundo | null;
 }
 
 function aMundo(fila: FilaMundo): Mundo {
@@ -37,6 +45,8 @@ function aMundo(fila: FilaMundo): Mundo {
     // Las filas anteriores a esta columna vienen a null: se les da el
     // calendario por defecto en vez de dejar que reviente el formateo.
     calendario: fila.calendario ?? CALENDARIO_POR_DEFECTO,
+    // Igual que el calendario: un mundo sin sistema no se queda sin ficha.
+    sistema: fila.sistema ?? SISTEMA_POR_DEFECTO,
   };
 }
 
@@ -44,8 +54,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
   await db.query(
     `INSERT INTO mundo (id, nombre, premisa, biblia, tono, estilo_visual,
                         escena_inicial, ejemplo_jugador, elenco_inicial, lugar_inicial, reglas_narrativas,
-                        calendario, proposito_inicial, condicion_salida_inicial)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                        calendario, proposito_inicial, condicion_salida_inicial, sistema)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        premisa = EXCLUDED.premisa,
@@ -59,7 +69,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
        reglas_narrativas = EXCLUDED.reglas_narrativas,
        calendario = EXCLUDED.calendario,
        proposito_inicial = EXCLUDED.proposito_inicial,
-       condicion_salida_inicial = EXCLUDED.condicion_salida_inicial`,
+       condicion_salida_inicial = EXCLUDED.condicion_salida_inicial,
+       sistema = EXCLUDED.sistema`,
     [
       mundo.id,
       mundo.nombre,
@@ -75,6 +86,7 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
       JSON.stringify(mundo.calendario),
       mundo.propositoInicial,
       mundo.condicionSalidaInicial,
+      JSON.stringify(mundo.sistema),
     ],
   );
 }

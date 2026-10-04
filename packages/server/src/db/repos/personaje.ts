@@ -100,6 +100,7 @@ interface FilaEstado {
   ubicacion: string | null;
   situacion_actual: string;
   ultima_aparicion: number;
+  rasgos: Rasgo[] | null;
 }
 
 function aEstado(fila: FilaEstado): EstadoPersonaje {
@@ -109,6 +110,7 @@ function aEstado(fila: FilaEstado): EstadoPersonaje {
     ubicacion: fila.ubicacion,
     situacionActual: fila.situacion_actual,
     ultimaAparicion: fila.ultima_aparicion,
+    rasgos: fila.rasgos ?? null,
   };
 }
 
@@ -132,7 +134,14 @@ export async function obtenerEstado(
   return rows[0] ? aEstado(rows[0]) : null;
 }
 
-export async function guardarEstado(db: Db, estado: EstadoPersonaje): Promise<void> {
+/**
+ * Dónde está y cómo queda alguien. No toca los rasgos: esos tienen su propia
+ * escritura, y un estado que se guarda no debe pisar el arco de nadie.
+ */
+export async function guardarEstado(
+  db: Db,
+  estado: Omit<EstadoPersonaje, 'rasgos'>,
+): Promise<void> {
   await db.query(
     `INSERT INTO personaje_estado (personaje_id, historia_id, ubicacion,
                                    situacion_actual, ultima_aparicion)

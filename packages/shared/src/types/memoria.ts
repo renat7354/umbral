@@ -73,10 +73,13 @@ export interface Relacion {
   aId: string;
   /** "rivalidad respetuosa", "deuda no saldada", "afecto que ninguno admite" */
   naturaleza: string;
-  /** 0-10: cuánto pesa este vínculo en las decisiones del personaje. */
+  /** 0-100: cuánto te aprecia o pesa este vínculo. */
   intensidad: number;
   /** Qué ha pasado últimamente entre ellos. */
   notaReciente: string;
+  /** Índice del turno del último movimiento. Pinta el triángulo de la ficha. */
+  ultimoCambio: number | null;
+  ultimaDireccion: 'sube' | 'baja' | null;
 }
 
 /** Marcador del jugador en las relaciones y en las listas de testigos. */

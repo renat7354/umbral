@@ -129,6 +129,8 @@ interface FilaRelacion {
   naturaleza: string;
   intensidad: number;
   nota_reciente: string;
+  ultimo_cambio: number | null;
+  ultima_direccion: 'sube' | 'baja' | null;
 }
 
 function aRelacion(f: FilaRelacion): Relacion {
@@ -140,18 +142,24 @@ function aRelacion(f: FilaRelacion): Relacion {
     naturaleza: f.naturaleza,
     intensidad: f.intensidad,
     notaReciente: f.nota_reciente,
+    ultimoCambio: f.ultimo_cambio ?? null,
+    ultimaDireccion: f.ultima_direccion ?? null,
   };
 }
 
 export async function guardarRelacion(db: Db, r: Relacion): Promise<void> {
   await db.query(
-    `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad, nota_reciente)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad, nota_reciente,
+                           ultimo_cambio, ultima_direccion)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (historia_id, de_id, a_id) DO UPDATE SET
        naturaleza = EXCLUDED.naturaleza,
        intensidad = EXCLUDED.intensidad,
-       nota_reciente = EXCLUDED.nota_reciente`,
-    [r.id, r.historiaId, r.deId, r.aId, r.naturaleza, r.intensidad, r.notaReciente],
+       nota_reciente = EXCLUDED.nota_reciente,
+       ultimo_cambio = EXCLUDED.ultimo_cambio,
+       ultima_direccion = EXCLUDED.ultima_direccion`,
+    [r.id, r.historiaId, r.deId, r.aId, r.naturaleza, r.intensidad, r.notaReciente,
+     r.ultimoCambio, r.ultimaDireccion],
   );
 }
 
