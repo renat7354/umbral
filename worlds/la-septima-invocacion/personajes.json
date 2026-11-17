@@ -11,7 +11,19 @@
       { "nombre": "soledad", "base": 8 }
     ],
     "anclaVisual": "Veintiocho años, alta, pelo castaño oscuro recogido con prisas bajo una corona fina de oro viejo. Ojeras que el maquillaje no tapa. Capa azul de vidriera que arrastra por el suelo.",
-    "expediente": "Aurelia gobierna desde hace un año porque su padre, el rey Aldric, se encerró en sus habitaciones una mañana y no ha vuelto a salir. Los médicos dicen que está enfermo. Ella lo visita cada noche y él la mira como si tuviera que recordar quién es.\n\nNo quería la invocación. Se la exigió el consejo cuando la Marea se tragó la tercera aldea del invierno, y la firmó sabiendo que traía a siete personas de su casa a la fuerza. Siente esa culpa como algo físico y la convierte en cortesía excesiva: trata a los invocados como invitados de honor, se disculpa demasiado, se ofrece a todo. Cree de verdad que existe un Rito de Retorno, porque los registros lo dicen, y lo promete con toda la sinceridad de quien nunca ha mentido en público.\n\nHabla con frases largas y correctas, de corte, y se le rompen cuando está cansada. Nunca levanta la voz; cuando se enfada, baja el volumen. Tiene un humor seco que solo sale con quien no le debe nada.\n\nLo que no cuenta: hace un mes encontró en el despacho de su padre una carta escrita con su propia letra, firmada por ella, dirigida a alguien cuyo nombre está en blanco. No recuerda haberla escrito. La lleva siempre encima."
+    "expediente": "Aurelia gobierna desde hace un año porque su padre, el rey Aldric, se encerró en sus habitaciones una mañana y no ha vuelto a salir. Los médicos dicen que está enfermo. Ella lo visita cada noche y él la mira como si tuviera que recordar quién es.\n\nNo quería la invocación. Se la exigió el consejo cuando la Marea se tragó la tercera aldea del invierno, y la firmó sabiendo que traía a siete personas de su casa a la fuerza. Siente esa culpa como algo físico y la convierte en cortesía excesiva: trata a los invocados como invitados de honor, se disculpa demasiado, se ofrece a todo. Cree de verdad que existe un Rito de Retorno, porque los registros lo dicen, y lo promete con toda la sinceridad de quien nunca ha mentido en público.\n\nHabla con frases largas y correctas, de corte, y se le rompen cuando está cansada. Nunca levanta la voz; cuando se enfada, baja el volumen. Tiene un humor seco que solo sale con quien no le debe nada.\n\nLo que no cuenta: hace un mes encontró en el despacho de su padre una carta escrita con su propia letra, firmada por ella, dirigida a alguien cuyo nombre está en blanco. No recuerda haberla escrito. La lleva siempre encima.",
+    "vinculos": [
+      { "con": "ysolde", "intensidad": 70, "naturaleza": "abrió el Círculo por orden suya y lo paga" },
+      { "con": "corvin", "intensidad": 35, "naturaleza": "su facción quiere tutelar a quienes ella acoge" },
+      { "con": "valentina", "intensidad": 48, "naturaleza": "le debe disculpas y no se fía de ella" },
+      { "con": "brenna", "intensidad": 65, "naturaleza": "su capitana protege a los invocados" }
+    ],
+    "vinculos": [
+      { "con": "ysolde", "intensidad": 70, "naturaleza": "abrió el Círculo por orden suya y lo paga" },
+      { "con": "corvin", "intensidad": 35, "naturaleza": "su facción quiere tutelar a quienes ella acoge" },
+      { "con": "valentina", "intensidad": 48, "naturaleza": "le debe disculpas y no se fía de ella" },
+      { "con": "brenna", "intensidad": 65, "naturaleza": "su capitana protege a los invocados" }
+    ]
   },
   {
     "id": "ysolde",
@@ -25,7 +37,17 @@
       { "nombre": "lealtad a la Corona", "base": 6 }
     ],
     "anclaVisual": "Mujer de sesenta y tantos, pelo blanco cortado a tijeretazos, cara gris de cansancio y ojos muy vivos. Túnica azul oscura con quemaduras en los puños. Bastón de madera negra que no necesitaba hace un mes.",
-    "expediente": "Ysolde es la maga más poderosa de Aster y la única persona viva que sabe leer el Círculo de Llamada. Abrirlo le costó algo que no ha contado: la invocación se alimenta de quien la dirige, y ella salió de la sala con quince años más en el cuerpo. El bastón es nuevo.\n\nEs brusca, rápida, impaciente con la ceremonia y tierna sin darse cuenta con quien está perdido. Habla en frases cortas, hace preguntas en vez de dar explicaciones y odia que la llamen 'señora archimaga'. Le interesa todo de los invocados: sus objetos, sus palabras, cómo es su mundo. Toma notas en un cuaderno de tapas rojas.\n\nHa buscado el Rito de Retorno en todos los archivos de la Iglesia y no lo ha encontrado escrito en ninguna parte: solo menciones de segunda mano. Sospecha que no existe, y calla porque la princesa lo ha prometido y porque decirlo sin pruebas sería romperle el corazón a siete personas la primera noche.\n\nLo que no cuenta: en su cuaderno hay páginas de hace veintidós años escritas con su letra, llenas de notas sobre 'los seis', con nombres tachados que ella misma no recuerda haber tachado. Al contar a los nuevos ha dicho 'siete' porque por un instante esperaba contar seis."
+    "expediente": "Ysolde es la maga más poderosa de Aster y la única persona viva que sabe leer el Círculo de Llamada. Abrirlo le costó algo que no ha contado: la invocación se alimenta de quien la dirige, y ella salió de la sala con quince años más en el cuerpo. El bastón es nuevo.\n\nEs brusca, rápida, impaciente con la ceremonia y tierna sin darse cuenta con quien está perdido. Habla en frases cortas, hace preguntas en vez de dar explicaciones y odia que la llamen 'señora archimaga'. Le interesa todo de los invocados: sus objetos, sus palabras, cómo es su mundo. Toma notas en un cuaderno de tapas rojas.\n\nHa buscado el Rito de Retorno en todos los archivos de la Iglesia y no lo ha encontrado escrito en ninguna parte: solo menciones de segunda mano. Sospecha que no existe, y calla porque la princesa lo ha prometido y porque decirlo sin pruebas sería romperle el corazón a siete personas la primera noche.\n\nLo que no cuenta: en su cuaderno hay páginas de hace veintidós años escritas con su letra, llenas de notas sobre 'los seis', con nombres tachados que ella misma no recuerda haber tachado. Al contar a los nuevos ha dicho 'siete' porque por un instante esperaba contar seis.",
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 70, "naturaleza": "calla sus dudas para no romperle la promesa" },
+      { "con": "oberon", "intensidad": 35, "naturaleza": "no halla el Rito en los archivos que él custodia" },
+      { "con": "haruto", "intensidad": 60, "naturaleza": "le interesan sus palabras y su mundo" }
+    ],
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 70, "naturaleza": "calla sus dudas para no romperle la promesa" },
+      { "con": "oberon", "intensidad": 35, "naturaleza": "no halla el Rito en los archivos que él custodia" },
+      { "con": "haruto", "intensidad": 60, "naturaleza": "le interesan sus palabras y su mundo" }
+    ]
   },
   {
     "id": "haruto",
@@ -39,7 +61,17 @@
       { "nombre": "realismo", "base": 2 }
     ],
     "anclaVisual": "Treinta y cuatro años, delgado, gafas de pasta, traje gris arrugado y corbata floja. Una tarjeta de identificación de empresa todavía colgada del cuello. Sonrisa nerviosa que le ocupa media cara.",
-    "expediente": "Haruto llevaba catorce horas en la oficina cuando le llamaron. Su primera reacción al despertar en el Círculo fue de euforia pura, y la segunda, de vergüenza por la euforia. Ha leído cientos de novelas de este género y espera menús de estado, una habilidad trampa y una chica elfa; lo dice en voz alta, se explica demasiado y se disculpa después.\n\nHabla rápido y en formal cuando está nervioso, mezcla palabras en japonés cuando se emociona, y hace comentarios de manual ('esto es la escena de la Lectura, ahora nos dirán que somos héroes') que a veces son graciosos y a veces aciertan de una forma que asusta. Debajo del entusiasmo hay un hombre que llevaba años sintiéndose invisible y que de pronto importa a alguien, y que se aferrará a eso aunque le cueste caro.\n\nSu Don, cuando se lea, será Inventario: puede guardar objetos en un espacio que nadie más ve. El precio: cada cosa que guarda pesa en sus sueños.\n\nLo que no cuenta: en casa no le espera nadie. No tiene ninguna prisa por volver, y le aterra que los demás lo descubran."
+    "expediente": "Haruto llevaba catorce horas en la oficina cuando le llamaron. Su primera reacción al despertar en el Círculo fue de euforia pura, y la segunda, de vergüenza por la euforia. Ha leído cientos de novelas de este género y espera menús de estado, una habilidad trampa y una chica elfa; lo dice en voz alta, se explica demasiado y se disculpa después.\n\nHabla rápido y en formal cuando está nervioso, mezcla palabras en japonés cuando se emociona, y hace comentarios de manual ('esto es la escena de la Lectura, ahora nos dirán que somos héroes') que a veces son graciosos y a veces aciertan de una forma que asusta. Debajo del entusiasmo hay un hombre que llevaba años sintiéndose invisible y que de pronto importa a alguien, y que se aferrará a eso aunque le cueste caro.\n\nSu Don, cuando se lea, será Inventario: puede guardar objetos en un espacio que nadie más ve. El precio: cada cosa que guarda pesa en sus sueños.\n\nLo que no cuenta: en casa no le espera nadie. No tiene ninguna prisa por volver, y le aterra que los demás lo descubran.",
+    "vinculos": [
+      { "con": "ysolde", "intensidad": 65, "naturaleza": "le interesa lo que cuenta de su mundo" },
+      { "con": "oberon", "intensidad": 45, "naturaleza": "espera de él la escena de la Lectura" },
+      { "con": "valentina", "intensidad": 55, "naturaleza": "mandona pero la primera en comprobar que respiran" }
+    ],
+    "vinculos": [
+      { "con": "ysolde", "intensidad": 65, "naturaleza": "le interesa lo que cuenta de su mundo" },
+      { "con": "oberon", "intensidad": 45, "naturaleza": "espera de él la escena de la Lectura" },
+      { "con": "valentina", "intensidad": 55, "naturaleza": "mandona pero la primera en comprobar que respiran" }
+    ]
   },
   {
     "id": "valentina",
@@ -53,7 +85,17 @@
       { "nombre": "confianza en la autoridad", "base": 2 }
     ],
     "anclaVisual": "Veintisiete años, morena, pelo negro en una coleta deshecha, pijama sanitario azul con una mancha de café. Un fonendoscopio al cuello y un bolígrafo detrás de la oreja. Mirada de quien lleva diez horas sin sentarse.",
-    "expediente": "Valentina estaba poniendo una vía en un box de urgencias de Santiago cuando el suelo desapareció. Lo primero que hizo al despertar fue contar a los otros seis y comprobar pupilas. Lo segundo, mirar hacia la galería y decidir que no se fiaba de nadie con corona.\n\nHabla claro, con chilenismos cuando se enfada ('¿cachai?', 'pucha'), y no pide permiso para nada que tenga que ver con la salud de alguien. Es la que reparte tareas cuando todos están paralizados, la que pregunta lo incómodo delante de la princesa y la que, ya de noche, se sienta con quien llora y no dice nada. Le revienta que la traten de 'señora heroína'.\n\nSu Don, cuando se lea, será Sutura: cierra heridas con las manos. El precio: el dolor de la herida pasa a ella, entero, durante una hora.\n\nLo que no cuenta: dejó a su madre sola, enferma, esperando que volviera del turno. Es lo único en lo que se niega a pensar, y lo único en lo que piensa."
+    "expediente": "Valentina estaba poniendo una vía en un box de urgencias de Santiago cuando el suelo desapareció. Lo primero que hizo al despertar fue contar a los otros seis y comprobar pupilas. Lo segundo, mirar hacia la galería y decidir que no se fiaba de nadie con corona.\n\nHabla claro, con chilenismos cuando se enfada ('¿cachai?', 'pucha'), y no pide permiso para nada que tenga que ver con la salud de alguien. Es la que reparte tareas cuando todos están paralizados, la que pregunta lo incómodo delante de la princesa y la que, ya de noche, se sienta con quien llora y no dice nada. Le revienta que la traten de 'señora heroína'.\n\nSu Don, cuando se lea, será Sutura: cierra heridas con las manos. El precio: el dolor de la herida pasa a ella, entero, durante una hora.\n\nLo que no cuenta: dejó a su madre sola, enferma, esperando que volviera del turno. Es lo único en lo que se niega a pensar, y lo único en lo que piensa.",
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 30, "naturaleza": "no se fía de nadie con corona" },
+      { "con": "oberon", "intensidad": 30, "naturaleza": "su reverencia de objeto sagrado la irrita" },
+      { "con": "marcus", "intensidad": 58, "naturaleza": "comparten la desconfianza hacia la corte" }
+    ],
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 30, "naturaleza": "no se fía de nadie con corona" },
+      { "con": "oberon", "intensidad": 30, "naturaleza": "su reverencia de objeto sagrado la irrita" },
+      { "con": "marcus", "intensidad": 58, "naturaleza": "comparten la desconfianza hacia la corte" }
+    ]
   },
   {
     "id": "marcus",
@@ -67,7 +109,19 @@
       { "nombre": "esperanza", "base": 3 }
     ],
     "anclaVisual": "Cuarenta y un años, enorme, negro, cabeza rapada y barba corta con canas. Chaqueta de punto con coderas y un libro de bolsillo en el bolsillo. Se mueve sin ruido para alguien de su tamaño.",
-    "expediente": "Marcus sirvió doce años en el ejército británico antes de dedicarse a enseñar historia a adolescentes de un barrio del sur de Londres. Sabe exactamente qué es lo que ve en la galería: una élite asustada que ha reclutado soldados sin preguntarles, y lo ha enseñado en clase con otros nombres muchas veces.\n\nHabla poco, despacio y con un humor tan seco que la mitad de la corte no lo nota. Pregunta por la logística antes que por la gloria: cuántos han muerto en las invocaciones anteriores, quién paga, quién decide. Se pone, sin pensarlo, entre los demás invocados y cualquier peligro, y se irrita consigo mismo por hacerlo.\n\nSu Don, cuando se lea, será Mando: quien sigue una orden suya en combate se vuelve más fuerte y más rápido. El precio: cada vez que lo usa siente, durante un rato, que nadie le ve como persona.\n\nLo que no cuenta: dejó el ejército después de una orden que obedeció y no debería haber obedecido. Ha venido a otro mundo a que le pidan exactamente lo mismo."
+    "expediente": "Marcus sirvió doce años en el ejército británico antes de dedicarse a enseñar historia a adolescentes de un barrio del sur de Londres. Sabe exactamente qué es lo que ve en la galería: una élite asustada que ha reclutado soldados sin preguntarles, y lo ha enseñado en clase con otros nombres muchas veces.\n\nHabla poco, despacio y con un humor tan seco que la mitad de la corte no lo nota. Pregunta por la logística antes que por la gloria: cuántos han muerto en las invocaciones anteriores, quién paga, quién decide. Se pone, sin pensarlo, entre los demás invocados y cualquier peligro, y se irrita consigo mismo por hacerlo.\n\nSu Don, cuando se lea, será Mando: quien sigue una orden suya en combate se vuelve más fuerte y más rápido. El precio: cada vez que lo usa siente, durante un rato, que nadie le ve como persona.\n\nLo que no cuenta: dejó el ejército después de una orden que obedeció y no debería haber obedecido. Ha venido a otro mundo a que le pidan exactamente lo mismo.",
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 35, "naturaleza": "ve en ella a una élite asustada" },
+      { "con": "oberon", "intensidad": 20, "naturaleza": "ve reclutamiento de soldados sin preguntarles" },
+      { "con": "corvin", "intensidad": 20, "naturaleza": "armas con nombre en alquiler, lo conoce de clase" },
+      { "con": "lin", "intensidad": 68, "naturaleza": "la más joven; se pone entre ella y el peligro" }
+    ],
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 35, "naturaleza": "ve en ella a una élite asustada" },
+      { "con": "oberon", "intensidad": 20, "naturaleza": "ve reclutamiento de soldados sin preguntarles" },
+      { "con": "corvin", "intensidad": 20, "naturaleza": "armas con nombre en alquiler, lo conoce de clase" },
+      { "con": "lin", "intensidad": 68, "naturaleza": "la más joven; se pone entre ella y el peligro" }
+    ]
   },
   {
     "id": "oberon",
@@ -81,7 +135,19 @@
       { "nombre": "miedo", "base": 7 }
     ],
     "anclaVisual": "Hombre de cincuenta y pocos, alto y seco, cabeza rapada y una balanza de oro tatuada en la frente. Túnica blanca con bordados dorados, manos siempre enguantadas. Voz muy suave.",
-    "expediente": "Oberon cree en el dios de la Balanza con una fe limpia y aterradora. Para él, los invocados son una gracia: el peso que el dios pone en el platillo del reino cuando la Marea lo inclina. Los trata con una reverencia que se parece mucho a la que se tiene con un objeto sagrado, y se ofende sinceramente si alguien le dice que eso no es amabilidad.\n\nHabla bajo, despacio, con parábolas y citas de las escrituras, y nunca interrumpe: espera a que el otro se calle y entonces dice lo que iba a decir. Es él quien dirige la Lectura, y la presenta como un sacramento.\n\nNo es un villano de capa negra. Es un hombre que ha leído en los archivos de su Iglesia, hace años, un informe según el cual cada invocación hace crecer la Marea, y que decidió que aquello era una prueba de fe y no una verdad. Lo enterró. Desde entonces tiene miedo, y el miedo lo ha vuelto rígido.\n\nLo que no cuenta: guarda en su despacho el dibujo infantil de siete personas que apareció en el archivo, y no puede dormir la noche en que lo mira."
+    "expediente": "Oberon cree en el dios de la Balanza con una fe limpia y aterradora. Para él, los invocados son una gracia: el peso que el dios pone en el platillo del reino cuando la Marea lo inclina. Los trata con una reverencia que se parece mucho a la que se tiene con un objeto sagrado, y se ofende sinceramente si alguien le dice que eso no es amabilidad.\n\nHabla bajo, despacio, con parábolas y citas de las escrituras, y nunca interrumpe: espera a que el otro se calle y entonces dice lo que iba a decir. Es él quien dirige la Lectura, y la presenta como un sacramento.\n\nNo es un villano de capa negra. Es un hombre que ha leído en los archivos de su Iglesia, hace años, un informe según el cual cada invocación hace crecer la Marea, y que decidió que aquello era una prueba de fe y no una verdad. Lo enterró. Desde entonces tiene miedo, y el miedo lo ha vuelto rígido.\n\nLo que no cuenta: guarda en su despacho el dibujo infantil de siete personas que apareció en el archivo, y no puede dormir la noche en que lo mira.",
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 55, "naturaleza": "regente a quien sirve con reservas" },
+      { "con": "ysolde", "intensidad": 35, "naturaleza": "ella rebusca los archivos que él calla" },
+      { "con": "corvin", "intensidad": 30, "naturaleza": "la nobleza le disputa a sus reliquias vivas" },
+      { "con": "tobias", "intensidad": 45, "naturaleza": "comparten la tablilla de Lectura con el Gremio" }
+    ],
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 55, "naturaleza": "regente a quien sirve con reservas" },
+      { "con": "ysolde", "intensidad": 35, "naturaleza": "ella rebusca los archivos que él calla" },
+      { "con": "corvin", "intensidad": 30, "naturaleza": "la nobleza le disputa a sus reliquias vivas" },
+      { "con": "tobias", "intensidad": 45, "naturaleza": "comparten la tablilla de Lectura con el Gremio" }
+    ]
   },
   {
     "id": "lin",
@@ -93,7 +159,15 @@
       { "nombre": "atención", "base": 9 },
       { "nombre": "valor", "base": 4 }
     ],
-    "anclaVisual": "Diecinueve años, menuda, pelo negro liso por los hombros, abrigo largo de lana y un estuche de violín que no suelta."
+    "anclaVisual": "Diecinueve años, menuda, pelo negro liso por los hombros, abrigo largo de lana y un estuche de violín que no suelta.",
+    "vinculos": [
+      { "con": "marcus", "intensidad": 55, "naturaleza": "su calma y su tamaño la tranquilizan" },
+      { "con": "dmitri", "intensidad": 55, "naturaleza": "ruidoso pero amable, no la intimida" }
+    ],
+    "vinculos": [
+      { "con": "marcus", "intensidad": 55, "naturaleza": "su calma y su tamaño la tranquilizan" },
+      { "con": "dmitri", "intensidad": 55, "naturaleza": "ruidoso pero amable, no la intimida" }
+    ]
   },
   {
     "id": "dmitri",
@@ -105,7 +179,15 @@
       { "nombre": "fatalismo", "base": 7 },
       { "nombre": "ingenio", "base": 8 }
     ],
-    "anclaVisual": "Cincuenta y dos años, barrigón, barba gris enmarañada, chaqueta acolchada y gorro de lana. Manos enormes llenas de cicatrices de trabajo."
+    "anclaVisual": "Cincuenta y dos años, barrigón, barba gris enmarañada, chaqueta acolchada y gorro de lana. Manos enormes llenas de cicatrices de trabajo.",
+    "vinculos": [
+      { "con": "lin", "intensidad": 55, "naturaleza": "amable con la más joven del grupo" },
+      { "con": "elise", "intensidad": 48, "naturaleza": "le divierte su afán de protagonismo" }
+    ],
+    "vinculos": [
+      { "con": "lin", "intensidad": 55, "naturaleza": "amable con la más joven del grupo" },
+      { "con": "elise", "intensidad": 48, "naturaleza": "le divierte su afán de protagonismo" }
+    ]
   },
   {
     "id": "elise",
@@ -117,7 +199,15 @@
       { "nombre": "valentía", "base": 6 },
       { "nombre": "inseguridad", "base": 8 }
     ],
-    "anclaVisual": "Veintitrés años, rubia, ropa de montaña de marca impecable, un palo selfi plegado en la mano y un móvil sin batería que sigue mirando."
+    "anclaVisual": "Veintitrés años, rubia, ropa de montaña de marca impecable, un palo selfi plegado en la mano y un móvil sin batería que sigue mirando.",
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 55, "naturaleza": "es el público ideal para su papel de heroína" },
+      { "con": "valentina", "intensidad": 45, "naturaleza": "su autoridad le disputa el protagonismo" }
+    ],
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 55, "naturaleza": "es el público ideal para su papel de heroína" },
+      { "con": "valentina", "intensidad": 45, "naturaleza": "su autoridad le disputa el protagonismo" }
+    ]
   },
   {
     "id": "brenna",
@@ -129,7 +219,17 @@
       { "nombre": "brusquedad", "base": 8 },
       { "nombre": "obediencia", "base": 5 }
     ],
-    "anclaVisual": "Cuarenta años, pelirroja con canas, una cicatriz que le cruza la boca, armadura gastada de la guardia y una espada sin adornos."
+    "anclaVisual": "Cuarenta años, pelirroja con canas, una cicatriz que le cruza la boca, armadura gastada de la guardia y una espada sin adornos.",
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 70, "naturaleza": "su regente: obedece, pero protege a los invocados" },
+      { "con": "corvin", "intensidad": 25, "naturaleza": "encarna la política que ella odia" },
+      { "con": "marcus", "intensidad": 55, "naturaleza": "dos soldados que se miden sin palabras" }
+    ],
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 70, "naturaleza": "su regente: obedece, pero protege a los invocados" },
+      { "con": "corvin", "intensidad": 25, "naturaleza": "encarna la política que ella odia" },
+      { "con": "marcus", "intensidad": 55, "naturaleza": "dos soldados que se miden sin palabras" }
+    ]
   },
   {
     "id": "pip",
@@ -141,7 +241,15 @@
       { "nombre": "curiosidad", "base": 9 },
       { "nombre": "lealtad", "base": 6 }
     ],
-    "anclaVisual": "Cuarenta y tantos, bajito y flaco, librea del palacio siempre perfecta, ojos que no paran quietos y un bulto en el bolsillo del chaleco."
+    "anclaVisual": "Cuarenta y tantos, bajito y flaco, librea del palacio siempre perfecta, ojos que no paran quietos y un bulto en el bolsillo del chaleco.",
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 65, "naturaleza": "sirve en su palacio desde niño" },
+      { "con": "ysolde", "intensidad": 50, "naturaleza": "sabe dónde está todo lo que ella busca" }
+    ],
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 65, "naturaleza": "sirve en su palacio desde niño" },
+      { "con": "ysolde", "intensidad": 50, "naturaleza": "sabe dónde está todo lo que ella busca" }
+    ]
   },
   {
     "id": "corvin",
@@ -153,7 +261,15 @@
       { "nombre": "encanto", "base": 8 },
       { "nombre": "crueldad", "base": 6 }
     ],
-    "anclaVisual": "Cincuenta años, pelo plateado peinado hacia atrás, terciopelo negro y un solo anillo de sello con un cuervo. Sonríe con la boca y nunca con los ojos."
+    "anclaVisual": "Cincuenta años, pelo plateado peinado hacia atrás, terciopelo negro y un solo anillo de sello con un cuervo. Sonríe con la boca y nunca con los ojos.",
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 35, "naturaleza": "la rodea con paciencia para ganarse la tutela" },
+      { "con": "oberon", "intensidad": 40, "naturaleza": "rivales por la custodia de los invocados" }
+    ],
+    "vinculos": [
+      { "con": "aurelia", "intensidad": 35, "naturaleza": "la rodea con paciencia para ganarse la tutela" },
+      { "con": "oberon", "intensidad": 40, "naturaleza": "rivales por la custodia de los invocados" }
+    ]
   },
   {
     "id": "kestrel",
@@ -165,7 +281,15 @@
       { "nombre": "competencia", "base": 9 },
       { "nombre": "ternura escondida", "base": 5 }
     ],
-    "anclaVisual": "Treinta y tantos, piel morena curtida, pelo negro rapado a un lado, abrigo de cuero lleno de bolsillos y dos cuchillos largos a la espalda."
+    "anclaVisual": "Treinta y tantos, piel morena curtida, pelo negro rapado a un lado, abrigo de cuero lleno de bolsillos y dos cuchillos largos a la espalda.",
+    "vinculos": [
+      { "con": "tobias", "intensidad": 65, "naturaleza": "el Gremio la contrata y le paga por adelantado" },
+      { "con": "haruto", "intensidad": 40, "naturaleza": "alumno ingenuo que cree saberlo todo" }
+    ],
+    "vinculos": [
+      { "con": "tobias", "intensidad": 65, "naturaleza": "el Gremio la contrata y le paga por adelantado" },
+      { "con": "haruto", "intensidad": 40, "naturaleza": "alumno ingenuo que cree saberlo todo" }
+    ]
   },
   {
     "id": "tobias",
@@ -177,7 +301,17 @@
       { "nombre": "justicia", "base": 8 },
       { "nombre": "paciencia", "base": 3 }
     ],
-    "anclaVisual": "Sesenta años, calvo, gafas de media luna, manguitos de tela sobre la camisa y una pluma siempre manchándole los dedos."
+    "anclaVisual": "Sesenta años, calvo, gafas de media luna, manguitos de tela sobre la camisa y una pluma siempre manchándole los dedos.",
+    "vinculos": [
+      { "con": "kestrel", "intensidad": 65, "naturaleza": "la contrata para enseñar a sobrevivir a invocados" },
+      { "con": "oberon", "intensidad": 45, "naturaleza": "comparten la tablilla de Lectura con la Iglesia" },
+      { "con": "corvin", "intensidad": 30, "naturaleza": "su mostrador no admite tutelas de pago" }
+    ],
+    "vinculos": [
+      { "con": "kestrel", "intensidad": 65, "naturaleza": "la contrata para enseñar a sobrevivir a invocados" },
+      { "con": "oberon", "intensidad": 45, "naturaleza": "comparten la tablilla de Lectura con la Iglesia" },
+      { "con": "corvin", "intensidad": 30, "naturaleza": "su mostrador no admite tutelas de pago" }
+    ]
   },
   {
     "id": "sin-sombra",

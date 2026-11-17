@@ -264,6 +264,16 @@ async function carpetaDeMundoDePrueba(opciones: { personajes: unknown[] }): Prom
   return carpeta;
 }
 
+/** Subcarpetas de /worlds que contienen un mundo (tienen mundo.json). */
+async function carpetasDeMundosReales(): Promise<string[]> {
+  const hallados: string[] = [];
+  for (const c of carpetas) {
+    const ruta = join(DIRECTORIO_MUNDOS, c);
+    if ((await readdir(ruta)).includes('mundo.json')) hallados.push(ruta);
+  }
+  return hallados;
+}
+
 describe('vínculos entre personajes', () => {
   it('lee los vínculos de personajes.json y descarta los que apuntan a nadie', async () => {
     const carpeta = await carpetaDeMundoDePrueba({
@@ -291,5 +301,19 @@ describe('vínculos entre personajes', () => {
     expect(await sembrarVinculosIniciales(db, historiaId, vinculos)).toBe(0);
     expect((await obtenerRelacion(db, historiaId, 'kaede', 'orso'))!.intensidad).toBe(55);
     await db.cerrar();
+  });
+
+  it('los mundos de verdad traen vínculos coherentes', async () => {
+    for (const carpeta of await carpetasDeMundosReales()) {
+      const enDisco = await leerMundoDeDisco(carpeta);
+      expect(enDisco.vinculos.length, carpeta).toBeGreaterThanOrEqual(enDisco.personajes.length);
+      const crudos = JSON.parse(await readFile(join(carpeta, 'personajes.json'), 'utf8'));
+      // Nada se descartó por apuntar a un id inexistente.
+      const declarados = crudos.reduce(
+        (n: number, p: { vinculos?: unknown[] }) => n + (p.vinculos?.length ?? 0),
+        0,
+      );
+      expect(enDisco.vinculos.length, carpeta).toBe(declarados);
+    }
   });
 });

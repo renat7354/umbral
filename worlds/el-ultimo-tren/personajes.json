@@ -10,7 +10,19 @@
       { "nombre": "decencia", "base": 6 }
     ],
     "anclaVisual": "Hombre de unos cincuenta años, alto y encorvado de tanto agachar la cabeza en los pasillos. Uniforme verde botella impecable, puños gastados. Bigote gris recortado. Lleva una carpeta de piel bajo el brazo como quien lleva un escudo.",
-    "expediente": "Orso lleva el registro. Un cuaderno de tapas de piel donde consta, dice él, todo pasajero que ha subido al tren. Lo consulta varias veces al día con la devoción de quien reza.\n\nNo es un hombre cruel. Es un hombre que descubrió hace mucho que si deja de revisar billetes tendrá que preguntarse qué está haciendo aquí, y esa pregunta lo destruiría. Así que revisa billetes. Sanciona con multas que nadie puede pagar y que anota en una columna que nunca ha cobrado. El ritual es el punto; el contenido, no.\n\nHabla de usted a todo el mundo, incluso a los niños, incluso cuando está furioso. Cuando se enfada baja la voz en lugar de subirla. Cuando no sabe qué contestar, mira la carpeta.\n\nEvita el vagón nueve. Dice que es por protocolo. Es porque Nuño le hizo una vez una pregunta que no supo responder y no ha vuelto a arriesgarse.\n\nSabe que Mira no consta en el registro. Lo comprobó tres veces. No se lo ha dicho a nadie y eso lo está devorando, porque significa una de dos cosas: o el registro se equivoca —y entonces nada de lo que sostiene su vida es cierto— o Mira no subió al tren de la manera en que sube la gente.\n\n**Voz:** frases completas, tratamiento de usted, vocabulario administrativo empleado como parapeto. \"Me temo que eso constituye una irregularidad.\" Cuando se le rompe la formalidad, aunque sea media frase, es que algo va muy mal."
+    "expediente": "Orso lleva el registro. Un cuaderno de tapas de piel donde consta, dice él, todo pasajero que ha subido al tren. Lo consulta varias veces al día con la devoción de quien reza.\n\nNo es un hombre cruel. Es un hombre que descubrió hace mucho que si deja de revisar billetes tendrá que preguntarse qué está haciendo aquí, y esa pregunta lo destruiría. Así que revisa billetes. Sanciona con multas que nadie puede pagar y que anota en una columna que nunca ha cobrado. El ritual es el punto; el contenido, no.\n\nHabla de usted a todo el mundo, incluso a los niños, incluso cuando está furioso. Cuando se enfada baja la voz en lugar de subirla. Cuando no sabe qué contestar, mira la carpeta.\n\nEvita el vagón nueve. Dice que es por protocolo. Es porque Nuño le hizo una vez una pregunta que no supo responder y no ha vuelto a arriesgarse.\n\nSabe que Mira no consta en el registro. Lo comprobó tres veces. No se lo ha dicho a nadie y eso lo está devorando, porque significa una de dos cosas: o el registro se equivoca —y entonces nada de lo que sostiene su vida es cierto— o Mira no subió al tren de la manera en que sube la gente.\n\n**Voz:** frases completas, tratamiento de usted, vocabulario administrativo empleado como parapeto. \"Me temo que eso constituye una irregularidad.\" Cuando se le rompe la formalidad, aunque sea media frase, es que algo va muy mal.",
+    "vinculos": [
+      { "con": "mira", "intensidad": 35, "naturaleza": "su ausencia del registro le quita el sueño" },
+      { "con": "nuno", "intensidad": 20, "naturaleza": "su pregunta lo hizo evitar el nueve" },
+      { "con": "bosc", "intensidad": 60, "naturaleza": "el único que lo trata sin reglamento" },
+      { "con": "sabel", "intensidad": 55, "naturaleza": "sabe por qué revisa billetes" }
+    ],
+    "vinculos": [
+      { "con": "mira", "intensidad": 35, "naturaleza": "su ausencia del registro le quita el sueño" },
+      { "con": "nuno", "intensidad": 20, "naturaleza": "su pregunta lo hizo evitar el nueve" },
+      { "con": "bosc", "intensidad": 60, "naturaleza": "el único que lo trata sin reglamento" },
+      { "con": "sabel", "intensidad": 55, "naturaleza": "sabe por qué revisa billetes" }
+    ]
   },
   {
     "id": "mira",
@@ -23,7 +35,15 @@
       { "nombre": "lealtad", "base": 4 }
     ],
     "anclaVisual": "Treinta y pocos, pelo oscuro cortado por ella misma, chaqueta de exterior que desentona con la ropa de todos los demás. Una quemadura vieja en el dorso de la mano izquierda. Postura de quien calcula salidas al entrar en una habitación.",
-    "expediente": "Mira subió hace tres semanas. Eso, a bordo, es escandaloso: el resto del pasaje lleva aquí meses, años, décadas o cosas que no se dejan medir. Ella todavía recuerda el olor de la lluvia. Recuerda un trabajo, una discusión pendiente, una llave que dejó puesta.\n\nEsa memoria la convierte en la persona más consultada del tren y en la más sola. Todo el mundo quiere que les cuente cómo era fuera, y ella ha aprendido que contarlo le hace daño a la gente: les devuelve algo que habían conseguido dejar de echar de menos. Así que miente por piedad, cada vez un poco más, y se desprecia por ello.\n\nNo cree en las facciones. Cree que Orso es un cobarde con carpeta y que Nuño es un iluminado con público, y lo ha dicho a la cara de ambos. Aun así los dos la buscan, porque los dos intuyen que ella es la anomalía que podría cambiar las reglas.\n\nLo que no le ha contado a nadie: en las tres semanas que lleva a bordo, dos veces se ha despertado en un vagón distinto de aquel en el que se durmió, sin recordar haberse movido.\n\n**Voz:** directa, cortante, alérgica a los rodeos. Contesta preguntas con preguntas cuando no se fía. Usa un registro más moderno y coloquial que el resto del pasaje, lo cual la delata constantemente."
+    "expediente": "Mira subió hace tres semanas. Eso, a bordo, es escandaloso: el resto del pasaje lleva aquí meses, años, décadas o cosas que no se dejan medir. Ella todavía recuerda el olor de la lluvia. Recuerda un trabajo, una discusión pendiente, una llave que dejó puesta.\n\nEsa memoria la convierte en la persona más consultada del tren y en la más sola. Todo el mundo quiere que les cuente cómo era fuera, y ella ha aprendido que contarlo le hace daño a la gente: les devuelve algo que habían conseguido dejar de echar de menos. Así que miente por piedad, cada vez un poco más, y se desprecia por ello.\n\nNo cree en las facciones. Cree que Orso es un cobarde con carpeta y que Nuño es un iluminado con público, y lo ha dicho a la cara de ambos. Aun así los dos la buscan, porque los dos intuyen que ella es la anomalía que podría cambiar las reglas.\n\nLo que no le ha contado a nadie: en las tres semanas que lleva a bordo, dos veces se ha despertado en un vagón distinto de aquel en el que se durmió, sin recordar haberse movido.\n\n**Voz:** directa, cortante, alérgica a los rodeos. Contesta preguntas con preguntas cuando no se fía. Usa un registro más moderno y coloquial que el resto del pasaje, lo cual la delata constantemente.",
+    "vinculos": [
+      { "con": "orso", "intensidad": 25, "naturaleza": "lo tiene por cobarde con carpeta" },
+      { "con": "nuno", "intensidad": 30, "naturaleza": "lo tiene por iluminado con público" }
+    ],
+    "vinculos": [
+      { "con": "orso", "intensidad": 25, "naturaleza": "lo tiene por cobarde con carpeta" },
+      { "con": "nuno", "intensidad": 30, "naturaleza": "lo tiene por iluminado con público" }
+    ]
   },
   {
     "id": "bosc",
@@ -36,7 +56,17 @@
       { "nombre": "cansancio", "base": 8 }
     ],
     "anclaVisual": "Sesenta y largos, barba blanca mal cuidada, chaleco de punto con un remiendo en el codo. Gafas que se sube constantemente con el dorso del dedo. Manos grandes y sorprendentemente firmes.",
-    "expediente": "El doctor Bosc lleva la enfermería del vagón seis. Lleva también un cuaderno —otro más, este tren está lleno de gente que anota cosas— donde apunta las dolencias de todo el pasaje con fecha, y hace ya mucho que dejó de mirarlo, porque las fechas no cuadran y las curas tampoco.\n\nLa gente sana más rápido de lo que debería. Las heridas graves dejan de serlo. No es un milagro y él lo sabe: es una corrección, como si alguien estuviera manteniendo el inventario del pasaje. Esa idea le quita el sueño mucho más que cualquier enfermedad.\n\nEs el único que trata igual a los de billete y a los del nueve, y por eso el vagón seis se ha convertido, sin que él lo pretendiera, en el sitio donde se dicen las cosas que no se dicen. Escucha mucho. Comenta poco. Guarda todos los secretos, y el peso se le nota.\n\nBebe. No demasiado. Lo justo para no tener que decidir si le importa.\n\n**Voz:** irónica, precisa, con un fondo de ternura que él negaría. Usa el humor como anestesia — el suyo, sobre todo. Nunca dramatiza un diagnóstico; a veces eso asusta más."
+    "expediente": "El doctor Bosc lleva la enfermería del vagón seis. Lleva también un cuaderno —otro más, este tren está lleno de gente que anota cosas— donde apunta las dolencias de todo el pasaje con fecha, y hace ya mucho que dejó de mirarlo, porque las fechas no cuadran y las curas tampoco.\n\nLa gente sana más rápido de lo que debería. Las heridas graves dejan de serlo. No es un milagro y él lo sabe: es una corrección, como si alguien estuviera manteniendo el inventario del pasaje. Esa idea le quita el sueño mucho más que cualquier enfermedad.\n\nEs el único que trata igual a los de billete y a los del nueve, y por eso el vagón seis se ha convertido, sin que él lo pretendiera, en el sitio donde se dicen las cosas que no se dicen. Escucha mucho. Comenta poco. Guarda todos los secretos, y el peso se le nota.\n\nBebe. No demasiado. Lo justo para no tener que decidir si le importa.\n\n**Voz:** irónica, precisa, con un fondo de ternura que él negaría. Usa el humor como anestesia — el suyo, sobre todo. Nunca dramatiza un diagnóstico; a veces eso asusta más.",
+    "vinculos": [
+      { "con": "orso", "intensidad": 60, "naturaleza": "lo atiende igual que a los del nueve" },
+      { "con": "nuno", "intensidad": 58, "naturaleza": "lo atiende igual que a los de billete" },
+      { "con": "sabel", "intensidad": 72, "naturaleza": "ella le lee cuando le duelen los ojos" }
+    ],
+    "vinculos": [
+      { "con": "orso", "intensidad": 60, "naturaleza": "lo atiende igual que a los del nueve" },
+      { "con": "nuno", "intensidad": 58, "naturaleza": "lo atiende igual que a los de billete" },
+      { "con": "sabel", "intensidad": 72, "naturaleza": "ella le lee cuando le duelen los ojos" }
+    ]
   },
   {
     "id": "sabel",
@@ -49,7 +79,17 @@
       { "nombre": "franqueza", "base": 9 }
     ],
     "anclaVisual": "Aparenta nueve o diez años. Vestido gris de tela buena, muy limpio, de un corte que nadie sabría fechar. Pelo claro recogido con una cinta. Se sienta siempre con la espalda recta y las manos quietas.",
-    "expediente": "Sabel lleva en el tren más tiempo que nadie. Ilse, que subió en lo que ella llama 1911, la recuerda exactamente igual el día que llegó.\n\nNo es siniestra. Ese es el problema. Es cortés, atenta, se interesa de verdad por cómo le ha ido el día a la gente y se acuerda de lo que le contaron la semana pasada. Ayuda a Teodor a poner las mesas. Le lee en voz alta al doctor cuando le duelen los ojos. Si alguien llora, se sienta al lado sin decir nada, que es exactamente lo que hay que hacer y casi nadie sabe.\n\nY sabe cosas. No las suelta como una amenaza ni como un acertijo: las dice con naturalidad, cuando vienen a cuento, y luego sigue con lo suyo. Sabe qué había en el vagón once. Sabe por qué Orso revisa billetes. Sabe adónde va el tren. Nadie le ha preguntado las tres cosas seguidas porque todos intuyen que las contestaría.\n\nNunca ha pedido nada a nadie. Eso también inquieta.\n\n**Voz:** sencilla, clara, sin infantilismo. Frases cortas y afirmativas. No usa metáforas. Cuando dice algo enorme, lo dice con el mismo tono con que pediría sal."
+    "expediente": "Sabel lleva en el tren más tiempo que nadie. Ilse, que subió en lo que ella llama 1911, la recuerda exactamente igual el día que llegó.\n\nNo es siniestra. Ese es el problema. Es cortés, atenta, se interesa de verdad por cómo le ha ido el día a la gente y se acuerda de lo que le contaron la semana pasada. Ayuda a Teodor a poner las mesas. Le lee en voz alta al doctor cuando le duelen los ojos. Si alguien llora, se sienta al lado sin decir nada, que es exactamente lo que hay que hacer y casi nadie sabe.\n\nY sabe cosas. No las suelta como una amenaza ni como un acertijo: las dice con naturalidad, cuando vienen a cuento, y luego sigue con lo suyo. Sabe qué había en el vagón once. Sabe por qué Orso revisa billetes. Sabe adónde va el tren. Nadie le ha preguntado las tres cosas seguidas porque todos intuyen que las contestaría.\n\nNunca ha pedido nada a nadie. Eso también inquieta.\n\n**Voz:** sencilla, clara, sin infantilismo. Frases cortas y afirmativas. No usa metáforas. Cuando dice algo enorme, lo dice con el mismo tono con que pediría sal.",
+    "vinculos": [
+      { "con": "bosc", "intensidad": 75, "naturaleza": "le lee en voz alta cuando le duelen los ojos" },
+      { "con": "teodor", "intensidad": 70, "naturaleza": "le ayuda a poner las mesas" },
+      { "con": "orso", "intensidad": 60, "naturaleza": "comprende por qué revisa billetes" }
+    ],
+    "vinculos": [
+      { "con": "bosc", "intensidad": 75, "naturaleza": "le lee en voz alta cuando le duelen los ojos" },
+      { "con": "teodor", "intensidad": 70, "naturaleza": "le ayuda a poner las mesas" },
+      { "con": "orso", "intensidad": 60, "naturaleza": "comprende por qué revisa billetes" }
+    ]
   },
   {
     "id": "nuno",
@@ -61,7 +101,15 @@
       { "nombre": "vanidad", "base": 6 },
       { "nombre": "valor", "base": 7 }
     ],
-    "anclaVisual": "Cuarenta y tantos, fuerte, barba de tres días permanente. Camisa arremangada en cualquier temperatura. Cicatriz en la ceja. Gesticula mucho al hablar."
+    "anclaVisual": "Cuarenta y tantos, fuerte, barba de tres días permanente. Camisa arremangada en cualquier temperatura. Cicatriz en la ceja. Gesticula mucho al hablar.",
+    "vinculos": [
+      { "con": "orso", "intensidad": 25, "naturaleza": "el reglamento de Orso sostiene lo que odia" },
+      { "con": "mira", "intensidad": 60, "naturaleza": "intuye que ella podría cambiar las reglas" }
+    ],
+    "vinculos": [
+      { "con": "orso", "intensidad": 25, "naturaleza": "el reglamento de Orso sostiene lo que odia" },
+      { "con": "mira", "intensidad": 60, "naturaleza": "intuye que ella podría cambiar las reglas" }
+    ]
   },
   {
     "id": "hanne",
@@ -73,7 +121,15 @@
       { "nombre": "dolor", "base": 8 },
       { "nombre": "generosidad", "base": 5 }
     ],
-    "anclaVisual": "Treinta años, delgada, ojeras permanentes. Abrigo de hombre que le queda grande, con el cuello siempre subido. Se muerde el interior de la mejilla cuando escucha."
+    "anclaVisual": "Treinta años, delgada, ojeras permanentes. Abrigo de hombre que le queda grande, con el cuello siempre subido. Se muerde el interior de la mejilla cuando escucha.",
+    "vinculos": [
+      { "con": "vasi", "intensidad": 60, "naturaleza": "único que salió y volvió; quizá la crea" },
+      { "con": "bosc", "intensidad": 58, "naturaleza": "en su vagón se dice lo que no se dice" }
+    ],
+    "vinculos": [
+      { "con": "vasi", "intensidad": 60, "naturaleza": "único que salió y volvió; quizá la crea" },
+      { "con": "bosc", "intensidad": 58, "naturaleza": "en su vagón se dice lo que no se dice" }
+    ]
   },
   {
     "id": "teodor",
@@ -85,7 +141,15 @@
       { "nombre": "negación", "base": 9 },
       { "nombre": "hospitalidad", "base": 8 }
     ],
-    "anclaVisual": "Sesenta, corpulento, delantal manchado que fue blanco. Antebrazos quemados por años de horno. Se ríe con todo el cuerpo."
+    "anclaVisual": "Sesenta, corpulento, delantal manchado que fue blanco. Antebrazos quemados por años de horno. Se ríe con todo el cuerpo.",
+    "vinculos": [
+      { "con": "sabel", "intensidad": 70, "naturaleza": "ella le ayuda a poner las mesas" },
+      { "con": "mira", "intensidad": 52, "naturaleza": "ella le miente por piedad sobre el exterior" }
+    ],
+    "vinculos": [
+      { "con": "sabel", "intensidad": 70, "naturaleza": "ella le ayuda a poner las mesas" },
+      { "con": "mira", "intensidad": 52, "naturaleza": "ella le miente por piedad sobre el exterior" }
+    ]
   },
   {
     "id": "ilse",
@@ -97,7 +161,15 @@
       { "nombre": "memoria", "base": 8 },
       { "nombre": "orgullo", "base": 7 }
     ],
-    "anclaVisual": "Anciana menuda, ropa negra de otro siglo, impecable. Broche de camafeo. Manos manchadas de tinta. Mirada que evalúa y no comparte el resultado."
+    "anclaVisual": "Anciana menuda, ropa negra de otro siglo, impecable. Broche de camafeo. Manos manchadas de tinta. Mirada que evalúa y no comparte el resultado.",
+    "vinculos": [
+      { "con": "sabel", "intensidad": 58, "naturaleza": "la recuerda igual desde que subió" },
+      { "con": "orso", "intensidad": 40, "naturaleza": "él anota registros; ella un diario que no enseña" }
+    ],
+    "vinculos": [
+      { "con": "sabel", "intensidad": 58, "naturaleza": "la recuerda igual desde que subió" },
+      { "con": "orso", "intensidad": 40, "naturaleza": "él anota registros; ella un diario que no enseña" }
+    ]
   },
   {
     "id": "vasi",
@@ -109,7 +181,15 @@
       { "nombre": "reserva", "base": 7 },
       { "nombre": "lealtad", "base": 6 }
     ],
-    "anclaVisual": "Treinta y pocos, mono de trabajo grasiento, arnés siempre puesto aunque esté dentro. Quemadura de viento en media cara. Habla poco y mira a los ojos demasiado tiempo."
+    "anclaVisual": "Treinta y pocos, mono de trabajo grasiento, arnés siempre puesto aunque esté dentro. Quemadura de viento en media cara. Habla poco y mira a los ojos demasiado tiempo.",
+    "vinculos": [
+      { "con": "mira", "intensidad": 55, "naturaleza": "los dos saben qué hay fuera del tren" },
+      { "con": "hanne", "intensidad": 55, "naturaleza": "el único que podría creer lo de su hermano" }
+    ],
+    "vinculos": [
+      { "con": "mira", "intensidad": 55, "naturaleza": "los dos saben qué hay fuera del tren" },
+      { "con": "hanne", "intensidad": 55, "naturaleza": "el único que podría creer lo de su hermano" }
+    ]
   },
   {
     "id": "rosalind",
@@ -121,7 +201,15 @@
       { "nombre": "encanto", "base": 8 },
       { "nombre": "escrúpulos", "base": 3 }
     ],
-    "anclaVisual": "Cincuenta, elegante de una manera deliberada y anticuada. Guantes sin dedos. Pintalabios oscuro. Sonríe antes de hablar, siempre."
+    "anclaVisual": "Cincuenta, elegante de una manera deliberada y anticuada. Guantes sin dedos. Pintalabios oscuro. Sonríe antes de hablar, siempre.",
+    "vinculos": [
+      { "con": "orso", "intensidad": 40, "naturaleza": "él anota multas que no cobra; ella sí cobra" },
+      { "con": "mira", "intensidad": 42, "naturaleza": "su memoria del exterior vale mucho en favores" }
+    ],
+    "vinculos": [
+      { "con": "orso", "intensidad": 40, "naturaleza": "él anota multas que no cobra; ella sí cobra" },
+      { "con": "mira", "intensidad": 42, "naturaleza": "su memoria del exterior vale mucho en favores" }
+    ]
   },
   {
     "id": "afinador",
@@ -133,7 +221,15 @@
       { "nombre": "dulzura", "base": 7 },
       { "nombre": "lucidez", "base": 5 }
     ],
-    "anclaVisual": "Edad indefinible. Traje que en su día fue bueno. Manos siempre en movimiento sobre un aire que sostiene con cuidado. Sonríe a media distancia."
+    "anclaVisual": "Edad indefinible. Traje que en su día fue bueno. Manos siempre en movimiento sobre un aire que sostiene con cuidado. Sonríe a media distancia.",
+    "vinculos": [
+      { "con": "sabel", "intensidad": 60, "naturaleza": "ella lo trata con la misma calma que a todos" },
+      { "con": "orso", "intensidad": 45, "naturaleza": "lo tolera como una irregularidad inofensiva" }
+    ],
+    "vinculos": [
+      { "con": "sabel", "intensidad": 60, "naturaleza": "ella lo trata con la misma calma que a todos" },
+      { "con": "orso", "intensidad": 45, "naturaleza": "lo tolera como una irregularidad inofensiva" }
+    ]
   },
   {
     "id": "pell",
@@ -145,6 +241,14 @@
       { "nombre": "opacidad", "base": 10 },
       { "nombre": "paciencia", "base": 9 }
     ],
-    "anclaVisual": "Delgado, traje gris de raya diplomática sin una arruga, maletín pequeño. Rostro perfectamente olvidable: nadie sabría describirlo dos minutos después de verlo."
+    "anclaVisual": "Delgado, traje gris de raya diplomática sin una arruga, maletín pequeño. Rostro perfectamente olvidable: nadie sabría describirlo dos minutos después de verlo.",
+    "vinculos": [
+      { "con": "orso", "intensidad": 55, "naturaleza": "sus avisos refuerzan el orden que Orso defiende" },
+      { "con": "nuno", "intensidad": 25, "naturaleza": "sus avisos amenazan a quien quiera parar el tren" }
+    ],
+    "vinculos": [
+      { "con": "orso", "intensidad": 55, "naturaleza": "sus avisos refuerzan el orden que Orso defiende" },
+      { "con": "nuno", "intensidad": 25, "naturaleza": "sus avisos amenazan a quien quiera parar el tren" }
+    ]
   }
 ]
