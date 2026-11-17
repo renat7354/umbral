@@ -108,7 +108,8 @@ export function validarEcos(propuestas: PropuestaEco[], ctx: ContextoValidacion)
     // Regla 8
     const mismoLugar = ctx.ubicaciones.get(prop.hacia) === hecho.lugar;
     const minimo = prop.salto === 2 ? VIAJE_MINIMO.segundoSalto : mismoLugar ? VIAJE_MINIMO.mismoLugar : VIAJE_MINIMO.otroLugar;
-    const llegaEn = ctx.minutoActual + Math.max(minimo, Math.round(prop.minutosDeViaje));
+    const viaje = Number.isFinite(prop.minutosDeViaje) ? Math.round(prop.minutosDeViaje) : 0;
+    const llegaEn = ctx.minutoActual + Math.max(minimo, viaje);
 
     aceptados.push({ propuesta: prop, llegaEn, importancia: hecho.importancia });
     yaDestino.add(`${prop.hechoId}→${prop.hacia}`);

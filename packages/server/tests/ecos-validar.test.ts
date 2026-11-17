@@ -20,6 +20,8 @@ function ctx(over: Partial<ContextoValidacion> = {}): ContextoValidacion {
     vinculos: new Map([
       ['kaede→mira', 70],
       ['kaede→teodor', 20],
+      ['orso→mira', 70],
+      [`${MULTITUD}→mira`, 70],
     ]),
     afiliaciones: new Map(),
     ubicaciones: new Map([
@@ -80,31 +82,60 @@ describe('validarEcos', () => {
   });
 
   it('rechaza un eco cuyo origen no es testigo', () => {
+    // orso es cercano a mira y hay motivo: solo la regla del testigo puede rechazarlo
     const r = validarEcos([p({ desde: 'orso' })], ctx());
     expect(r.aceptados).toHaveLength(0);
     expect(r.descartes).toHaveLength(1);
+    expect(r.descartes[0]).toContain('el origen no es testigo');
   });
 
   it('la multitud solo cuenta lo público', () => {
-    expect(validarEcos([p({ desde: MULTITUD })], ctx()).aceptados).toHaveLength(0);
+    const r = validarEcos([p({ desde: MULTITUD })], ctx());
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes[0]).toContain('el origen no es testigo');
     expect(validarEcos([p({ hechoId: 'hp', desde: MULTITUD, hacia: 'teodor', tipoMotivo: 'chisme', motivo: '' })], ctx()).aceptados).toHaveLength(1);
   });
 
   it('nadie se entera de lo que ya presenció ni dos veces de lo mismo', () => {
-    expect(validarEcos([p({ hacia: 'kaede' })], ctx()).aceptados).toHaveLength(0);
+    // orso presenció hr y es cercano a kaede: solo "ya lo presenció" puede rechazarlo
+    const base = ctx();
+    const hechos = new Map(base.hechos);
+    hechos.set('hr', { ...base.hechos.get('hr')!, testigos: ['kaede', 'orso', '__jugador__'] });
+    const vinculos = new Map(base.vinculos).set('orso→kaede', 70);
+    const r = validarEcos([p({ desde: 'orso', hacia: 'kaede' })], ctx({ hechos, vinculos }));
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes[0]).toContain('ya lo presenció');
     const yaSabe = ctx({ existentes: [ecoGuardado({ hechoId: 'hr', hacia: 'mira' })] });
     expect(validarEcos([p()], yaSabe).aceptados).toHaveLength(0);
   });
 
   it('lo reservado no da un segundo salto', () => {
     const previo = ecoGuardado({ hechoId: 'hr', desde: 'kaede', hacia: 'mira', salto: 1, aplicado: true });
-    expect(validarEcos([p({ desde: 'mira', hacia: 'teodor', salto: 2 })], ctx({ existentes: [previo] })).aceptados).toHaveLength(0);
+    // mira→teodor es cercano: solo el tope de saltos puede rechazarlo
+    const vinculos = new Map(ctx().vinculos).set('mira→teodor', 70);
+    const r = validarEcos([p({ desde: 'mira', hacia: 'teodor', salto: 2 })], ctx({ existentes: [previo], vinculos }));
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes[0]).toContain('no da salto 2');
+  });
+
+  it('lo íntimo no da un segundo salto', () => {
+    const previo = ecoGuardado({ hechoId: 'hi', desde: 'kaede', hacia: 'mira', salto: 1, aplicado: true });
+    const vinculos = new Map(ctx().vinculos).set('mira→teodor', 70);
+    const r = validarEcos(
+      [p({ hechoId: 'hi', desde: 'mira', hacia: 'teodor', salto: 2, tipoMotivo: 'miedo', motivo: 'teme que la culpen a ella' })],
+      ctx({ existentes: [previo], vinculos }),
+    );
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes[0]).toContain('no da salto 2');
   });
 
   it('el segundo salto sale de quien recibió el primero, solo en lo público', () => {
     const previo = ecoGuardado({ hechoId: 'hp', desde: 'orso', hacia: 'mira', salto: 1, aplicado: true });
     const ok = validarEcos([p({ hechoId: 'hp', desde: 'mira', hacia: 'teodor', salto: 2, fiel: false, version: 'dicen que le escupió' })], ctx({ existentes: [previo] }));
     expect(ok.aceptados).toHaveLength(1);
+    // el segundo salto sí admite deformación: se conserva
+    expect(ok.aceptados[0]!.propuesta).toMatchObject({ fiel: false, version: 'dicen que le escupió' });
+    expect(ok.aceptados[0]!.llegaEn).toBe(1720);
     expect(validarEcos([p({ hechoId: 'hp', desde: 'kaede', hacia: 'teodor', salto: 2 })], ctx({ existentes: [previo] })).aceptados).toHaveLength(0);
   });
 
@@ -115,6 +146,21 @@ describe('validarEcos', () => {
   it('a un enemigo solo por interés o traición, nunca a un desconocido', () => {
     expect(validarEcos([p({ hacia: 'teodor', tipoMotivo: 'interes', motivo: 'quiere perjudicar a Orso' })], ctx()).aceptados).toHaveLength(1);
     expect(validarEcos([p({ hacia: 'orso', tipoMotivo: 'interes', motivo: 'quiere perjudicar a alguien' })], ctx()).aceptados).toHaveLength(0);
+  });
+
+  it('lo reservado también va a quien comparte afiliación, sin vínculo', () => {
+    const vinculos = new Map<string, number>();
+    const mismos = ctx({ vinculos, afiliaciones: new Map([['kaede', 'consejo'], ['teodor', 'consejo']]) });
+    expect(validarEcos([p({ hacia: 'teodor' })], mismos).aceptados).toHaveLength(1);
+    const distintos = ctx({ vinculos, afiliaciones: new Map([['kaede', 'consejo'], ['teodor', 'gremio']]) });
+    expect(validarEcos([p({ hacia: 'teodor' })], distintos).aceptados).toHaveLength(0);
+    // sin afiliación en ninguno de los dos lados no cuenta como misma
+    expect(validarEcos([p({ hacia: 'teodor' })], ctx({ vinculos })).aceptados).toHaveLength(0);
+  });
+
+  it('a un enemigo también por traición', () => {
+    expect(validarEcos([p({ hacia: 'teodor', tipoMotivo: 'traicion', motivo: 'quiere hundir a Orso' })], ctx()).aceptados).toHaveLength(1);
+    expect(validarEcos([p({ hacia: 'teodor', tipoMotivo: 'chisme', motivo: 'quiere hundir a Orso' })], ctx()).aceptados).toHaveLength(0);
   });
 
   it('sin motivo, lo no público no viaja', () => {
@@ -136,6 +182,15 @@ describe('validarEcos', () => {
   it('un rumor no llega antes de tiempo', () => {
     expect(validarEcos([p({ minutosDeViaje: 5 })], ctx()).aceptados[0]!.llegaEn).toBe(1030);
     expect(validarEcos([p({ hechoId: 'hp', desde: 'orso', hacia: 'teodor', tipoMotivo: 'chisme', minutosDeViaje: 5 })], ctx()).aceptados[0]!.llegaEn).toBe(1180);
+  });
+
+  it('si el viaje propuesto supera el mínimo, manda el propuesto', () => {
+    expect(validarEcos([p({ minutosDeViaje: 500 })], ctx()).aceptados[0]!.llegaEn).toBe(1500);
+  });
+
+  it('un tiempo de viaje no finito usa el mínimo', () => {
+    expect(validarEcos([p({ minutosDeViaje: NaN })], ctx()).aceptados[0]!.llegaEn).toBe(1030);
+    expect(validarEcos([p({ minutosDeViaje: Infinity })], ctx()).aceptados[0]!.llegaEn).toBe(1030);
   });
 
   it('como mucho cuatro, los de hechos más importantes', () => {
