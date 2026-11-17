@@ -80,6 +80,11 @@ export interface Relacion {
   /** Índice del turno del último movimiento. Pinta el triángulo de la ficha. */
   ultimoCambio: number | null;
   ultimaDireccion: 'sube' | 'baja' | null;
+  /**
+   * Si el jugador ha podido verlo: se movió en una escena con él delante.
+   * Solo cuenta para vínculos entre personajes; en la relación contigo da igual.
+   */
+  observada: boolean;
 }
 
 /** Marcador del jugador en las relaciones y en las listas de testigos. */

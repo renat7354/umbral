@@ -208,6 +208,7 @@ export async function asegurarFicha(o: OpcionesFicha): Promise<boolean> {
       notaReciente: '',
       ultimoCambio: null,
       ultimaDireccion: null,
+      observada: false,
     });
   }
 

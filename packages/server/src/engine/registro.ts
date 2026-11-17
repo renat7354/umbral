@@ -161,6 +161,7 @@ async function aplicarRelaciones(
       notaReciente: r.motivo,
       ultimoCambio: indice,
       ultimaDireccion: r.direccion,
+      observada: actual?.observada ?? false,
     });
     aplicadas++;
   }

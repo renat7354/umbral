@@ -339,3 +339,7 @@ CREATE TABLE IF NOT EXISTS migracion (
   nombre      text PRIMARY KEY,
   aplicada_en timestamptz NOT NULL DEFAULT now()
 );
+
+-- Vínculos entre personajes: si el jugador los ha podido ver.
+ALTER TABLE relacion ADD COLUMN IF NOT EXISTS observada boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS idx_relacion_de ON relacion(historia_id, de_id);

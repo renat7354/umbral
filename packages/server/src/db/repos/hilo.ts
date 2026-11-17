@@ -1,3 +1,4 @@
+import { JUGADOR } from '@umbral/shared';
 import type { Hilo, Relacion, SucesoFormativo } from '@umbral/shared';
 import type { Db } from '../client.js';
 
@@ -131,6 +132,7 @@ interface FilaRelacion {
   nota_reciente: string;
   ultimo_cambio: number | null;
   ultima_direccion: 'sube' | 'baja' | null;
+  observada: boolean;
 }
 
 function aRelacion(f: FilaRelacion): Relacion {
@@ -144,22 +146,24 @@ function aRelacion(f: FilaRelacion): Relacion {
     notaReciente: f.nota_reciente,
     ultimoCambio: f.ultimo_cambio ?? null,
     ultimaDireccion: f.ultima_direccion ?? null,
+    observada: f.observada ?? false,
   };
 }
 
 export async function guardarRelacion(db: Db, r: Relacion): Promise<void> {
   await db.query(
     `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad, nota_reciente,
-                           ultimo_cambio, ultima_direccion)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                           ultimo_cambio, ultima_direccion, observada)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      ON CONFLICT (historia_id, de_id, a_id) DO UPDATE SET
        naturaleza = EXCLUDED.naturaleza,
        intensidad = EXCLUDED.intensidad,
        nota_reciente = EXCLUDED.nota_reciente,
        ultimo_cambio = EXCLUDED.ultimo_cambio,
-       ultima_direccion = EXCLUDED.ultima_direccion`,
+       ultima_direccion = EXCLUDED.ultima_direccion,
+       observada = EXCLUDED.observada`,
     [r.id, r.historiaId, r.deId, r.aId, r.naturaleza, r.intensidad, r.notaReciente,
-     r.ultimoCambio, r.ultimaDireccion],
+     r.ultimoCambio, r.ultimaDireccion, r.observada],
   );
 }
 
@@ -181,6 +185,22 @@ export async function listarRelaciones(db: Db, historiaId: string): Promise<Rela
   const { rows } = await db.query<FilaRelacion>(
     `SELECT * FROM relacion WHERE historia_id = $1`,
     [historiaId],
+  );
+  return rows.map(aRelacion);
+}
+
+/** Lo que sienten unos personajes por otros. Nunca la relación con el jugador. */
+export async function listarVinculosEntre(
+  db: Db,
+  historiaId: string,
+  deIds: string[],
+): Promise<Relacion[]> {
+  if (deIds.length === 0) return [];
+  const { rows } = await db.query<FilaRelacion>(
+    `SELECT * FROM relacion
+      WHERE historia_id = $1 AND de_id = ANY($2::text[]) AND a_id <> $3
+      ORDER BY de_id, a_id`,
+    [historiaId, deIds, JUGADOR],
   );
   return rows.map(aRelacion);
 }

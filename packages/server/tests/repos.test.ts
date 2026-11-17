@@ -18,7 +18,14 @@ import {
   hechosDeEntidades,
   listarHechos,
 } from '../src/db/repos/memoria.js';
-import { guardarHilo, listarHilos, subirUrgenciaDeIgnorados } from '../src/db/repos/hilo.js';
+import {
+  guardarHilo,
+  guardarRelacion,
+  listarHilos,
+  listarVinculosEntre,
+  subirUrgenciaDeIgnorados,
+} from '../src/db/repos/hilo.js';
+import { JUGADOR } from '@umbral/shared';
 
 let db: Db;
 
@@ -228,6 +235,24 @@ describe('repositorio de hilos', () => {
     await subirUrgenciaDeIgnorados(db, HISTORIA_ID, 50);
     const [h] = await listarHilos(db, HISTORIA_ID);
     expect(h?.urgencia).toBe(10);
+  });
+});
+
+describe('vínculos entre personajes', () => {
+  it('guarda la marca de observada y lista solo vínculos entre personajes', async () => {
+    await guardarRelacion(db, {
+      id: 'rel_a', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso',
+      naturaleza: 'le debe una', intensidad: 62, notaReciente: '',
+      ultimoCambio: null, ultimaDireccion: null, observada: true,
+    });
+    await guardarRelacion(db, {
+      id: 'rel_b', historiaId: HISTORIA_ID, deId: 'kaede', aId: JUGADOR,
+      naturaleza: 'cordial', intensidad: 50, notaReciente: '',
+      ultimoCambio: null, ultimaDireccion: null, observada: false,
+    });
+    const vinculos = await listarVinculosEntre(db, HISTORIA_ID, ['kaede']);
+    expect(vinculos).toHaveLength(1);
+    expect(vinculos[0]).toMatchObject({ aId: 'orso', observada: true, intensidad: 62 });
   });
 });
 
