@@ -36,12 +36,25 @@ const CAMBIO_RELACION_MAXIMO = 4;
  * nueve días.
  *
  * El mínimo de 1 existe porque una relación siempre debe poder moverse.
+ *
+ * Un momento 'grave' cuenta el doble. Sin eso, saludar a alguien y humillarlo
+ * delante de toda la corte movían lo mismo, y en la partida de prueba el sumo
+ * sacerdote seguía "Cordial" después de dos acusaciones públicas mientras la
+ * prosa lo enseñaba esquivándote.
  */
-export function cambioRelacion(valor: number, direccion: 'sube' | 'baja'): number {
+export function cambioRelacion(
+  valor: number,
+  direccion: 'sube' | 'baja',
+  peso: PesoMomento = 'normal',
+): number {
   const p = Math.max(0, Math.min(1, valor / 100));
-  const magnitud = Math.max(1, Math.round(CAMBIO_RELACION_MAXIMO * 4 * p * (1 - p)));
+  const base = Math.max(1, Math.round(CAMBIO_RELACION_MAXIMO * 4 * p * (1 - p)));
+  const magnitud = peso === 'grave' ? base * 2 : base;
   return direccion === 'sube' ? magnitud : -magnitud;
 }
+
+/** Cuánto pesa un momento en una relación. 'grave' es lo que se recuerda años. */
+export type PesoMomento = 'normal' | 'grave';
 
 /** El nivel de relación en que cae un valor, con los niveles del mundo. */
 export function nivelDeRelacion(valor: number, sistema: SistemaMundo): NivelRelacion {

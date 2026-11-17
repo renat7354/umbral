@@ -93,6 +93,22 @@ describe('cambioRelacion', () => {
     expect(momentos).toBeLessThanOrEqual(16);
   });
 
+  it('un momento grave cuenta el doble, en las dos direcciones', () => {
+    expect(cambioRelacion(50, 'baja', 'grave')).toBe(-8);
+    expect(cambioRelacion(50, 'sube', 'grave')).toBe(2 * cambioRelacion(50, 'sube'));
+    expect(cambioRelacion(90, 'sube', 'grave')).toBe(2);
+  });
+
+  it('una humillación pública lleva a un neutral al recelo; un desaire, no', () => {
+    // 50 → 42 → 34: dos momentos graves y ya cae por debajo de Cordial.
+    let grave = 50;
+    for (let i = 0; i < 2; i++) grave += cambioRelacion(grave, 'baja', 'grave');
+    expect(grave).toBeLessThanOrEqual(34);
+    let leve = 50;
+    for (let i = 0; i < 2; i++) leve += cambioRelacion(leve, 'baja');
+    expect(leve).toBeGreaterThan(34);
+  });
+
   it('siempre se mueve al menos uno, y con signo', () => {
     expect(cambioRelacion(2, 'sube')).toBeGreaterThanOrEqual(1);
     expect(cambioRelacion(98, 'baja')).toBeLessThanOrEqual(-1);

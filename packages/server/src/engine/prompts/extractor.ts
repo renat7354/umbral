@@ -126,6 +126,13 @@ en el dinero.
   o cuatro palabras ("te respeta", "molesta contigo") y el motivo en una
   frase. Te digo qué reacciones planeó el Director: confirma solo las que la
   prosa enseña de verdad, y añade alguna si la prosa la muestra y no estaba.
+  'peso' es 'normal' casi siempre. 'grave' solo cuando el protagonista se lo
+  hizo **a esa persona en concreto** y ella lo recordará años: la humilló o
+  la acusó delante de otros, le salvó la vida a ella o a alguien suyo, la
+  traicionó. Quien solo lo presencia, aunque le impresione, es 'normal': si el
+  protagonista acusa al sacerdote delante de la princesa, grave es para el
+  sacerdote, no para la princesa. Un gesto amable, una discusión o un desaire
+  son 'normal' aunque la escena sea intensa.
 - **objetos**: algo que alguien gana o pierde y que importa. No los bolígrafos.
 - **dinero**: solo si cambia de manos de forma explícita. Cifra con signo.
 - **conocido**: a quién ha visto el protagonista actuar, fallar, entrenar o

@@ -157,7 +157,7 @@ async function aplicarRelaciones(
       deId: r.personajeId,
       aId: JUGADOR,
       naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
-      intensidad: acotar100(desde + cambioRelacion(desde, r.direccion)),
+      intensidad: acotar100(desde + cambioRelacion(desde, r.direccion, r.peso)),
       notaReciente: r.motivo,
       ultimoCambio: indice,
       ultimaDireccion: r.direccion,

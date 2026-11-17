@@ -89,6 +89,8 @@ export const ExtraccionEsquema = z.object({
       z.object({
         personajeId: z.string().min(1),
         direccion: z.enum(['sube', 'baja']),
+        /** 'grave' cuenta doble: humillar en público, salvar una vida, traicionar. */
+        peso: z.enum(['normal', 'grave']),
         naturaleza: z.string(),
         motivo: z.string().min(1),
       }),

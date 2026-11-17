@@ -99,7 +99,7 @@ describe('el registro durante un turno', () => {
   it('la relación se mueve con la fórmula y guarda dirección y motivo', async () => {
     await turno({
       relaciones: [
-        { personajeId: 'kaede', direccion: 'sube', naturaleza: 'te respeta', motivo: 'no la dejaste sola' },
+        { personajeId: 'kaede', direccion: 'sube', peso: 'normal', naturaleza: 'te respeta', motivo: 'no la dejaste sola' },
       ],
     });
     const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
@@ -111,6 +111,17 @@ describe('el registro durante un turno', () => {
       ultimoCambio: 1,
       notaReciente: 'no la dejaste sola',
     });
+  });
+
+  it('un momento grave mueve la relación el doble', async () => {
+    await turno({
+      relaciones: [
+        { personajeId: 'kaede', direccion: 'baja', peso: 'grave', naturaleza: 'humillada', motivo: 'la acusaste delante de todos' },
+      ],
+    });
+    const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
+    // Desde 20 bajando: 3 por la curva, doble por grave → 14.
+    expect(rel?.intensidad).toBe(14);
   });
 
   it('un objeto ganado entra en la ficha y deja un hecho anclado', async () => {
@@ -155,7 +166,7 @@ describe('el registro durante un turno', () => {
 
     const t = await turno({
       esfuerzos: [{ personajeId: JUGADOR, clave: 'cuerpo', motivo: 'empujaste' }],
-      relaciones: [{ personajeId: 'kaede', direccion: 'baja', naturaleza: 'molesta', motivo: 'la empujaste' }],
+      relaciones: [{ personajeId: 'kaede', direccion: 'baja', peso: 'normal', naturaleza: 'molesta', motivo: 'la empujaste' }],
       objetos: [{ poseedorId: JUGADOR, nombre: 'Llave', descripcion: '', cantidad: 1, accion: 'gana' }],
       dinero: [{ personajeId: JUGADOR, cambio: -30, motivo: 'pagaste' }],
       conocido: [{ personajeId: 'kaede', motivo: 'la viste' }],
