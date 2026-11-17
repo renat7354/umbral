@@ -41,7 +41,7 @@ const TALENTO_NEUTRO = 5;
  * turnos para notar nada. En 50, ganarse a alguien neutral es rápido y
  * ganarse a quien te detesta, lento: lo que el diseño pedía.
  */
-const RELACION_DESCONOCIDO = 50;
+export const RELACION_DESCONOCIDO = 50;
 
 export interface ResultadoRegistro {
   esfuerzos: number;

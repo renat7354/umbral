@@ -209,6 +209,29 @@ describe('la presión de escena sube de tono con los turnos', () => {
   });
 });
 
+describe('el Director ve los participantes de cada hilo', () => {
+  it('lista los participantes de un hilo y marca el vacío', async () => {
+    const entrada = await entradaDePrueba();
+    const base = {
+      historiaId: HISTORIA_ID,
+      descripcion: 'Discuten',
+      estado: 'abierto' as const,
+      siguientePaso: 'Votan',
+      urgencia: 5,
+      ultimoAvance: 0,
+    };
+    const m = mensajeVolatilDirector({
+      ...entrada,
+      hilos: [
+        { ...base, id: 'consejo', titulo: 'El consejo', participantes: ['kaede', 'orso'] },
+        { ...base, id: 'solo', titulo: 'Solitario', participantes: [] },
+      ],
+    });
+    expect(m).toContain('Participantes: [kaede], [orso]');
+    expect(m).toContain('Participantes: (ninguno)');
+  });
+});
+
 describe('el Director ve la escala de poder', () => {
   it('recibe la ficha resumida de quien está en escena y la del protagonista, con cifras', async () => {
     const { db } = await sembrar();

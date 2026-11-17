@@ -166,4 +166,17 @@ describe('sus vínculos en la ficha', () => {
     const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');
     expect(ficha!.vinculos.map((v) => v.nombre)).toContain('Mira');
   });
+
+  it('con conocimiento alto no enseña un vínculo no observado que se movió fuera de cámara', async () => {
+    await guardarRelacion(db, {
+      ...vinculo('kaede', 'mira', 80, 'traición secreta'),
+      ultimoCambio: 2,
+      ultimaDireccion: 'baja',
+      observada: false,
+    });
+    await conConocimiento('kaede', 70);
+    const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');
+    expect(ficha!.vinculos.map((v) => v.nombre)).not.toContain('Mira');
+    expect(JSON.stringify(ficha)).not.toContain('traición secreta');
+  });
 });

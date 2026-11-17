@@ -58,7 +58,12 @@ async function arrancar() {
   // Los mundos de /worlds se cargan en cada arranque: así editar un mundo a
   // mano y reiniciar es todo el ciclo de trabajo de contenido que hace falta.
   const cargados = await cargarMundosDeDisco(ctx.db);
-  await sembrarVinculosEnPartidasExistentes(ctx.db);
+  try {
+    await sembrarVinculosEnPartidasExistentes(ctx.db);
+  } catch (err) {
+    // Sembrar vínculos es un extra: si falla, el servidor debe arrancar igual.
+    console.error('No se pudieron sembrar los vínculos en partidas existentes:', err);
+  }
 
   await app.listen({ port: ctx.config.puerto, host: '0.0.0.0' });
 

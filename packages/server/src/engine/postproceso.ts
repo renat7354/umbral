@@ -48,7 +48,7 @@ import { guardarSugerencias } from '../db/repos/turno.js';
 import { asegurarFichas } from './fichas.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
-import { aplicarRegistro } from './registro.js';
+import { aplicarRegistro, RELACION_DESCONOCIDO } from './registro.js';
 import { acotar100, cambioRelacion } from './economia.js';
 
 /** Cuántos turnos aguanta una grieta sin refuerzo antes de cerrarse. */
@@ -277,21 +277,28 @@ export async function postprocesar(
       for (const r of decision.relacionesDelHilo) {
         const actual = await obtenerRelacion(db, historiaId, r.deId, r.aId);
         const id = actual?.id ?? nuevoId('rel');
-        const desde = actual?.intensidad ?? 50;
+        const desde = actual?.intensidad ?? RELACION_DESCONOCIDO;
         await registrarCambio(db, turnoId, 'relacion', [id]);
-        await guardarRelacion(db, {
-          id,
-          historiaId,
-          deId: r.deId,
-          aId: r.aId,
-          naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
-          intensidad: acotar100(desde + cambioRelacion(desde, r.direccion)),
-          notaReciente: r.motivo,
-          ultimoCambio: indice,
-          ultimaDireccion: r.direccion,
-          // Fuera de cámara: el jugador no lo ha visto.
-          observada: actual?.observada ?? false,
-        });
+        const intensidad = acotar100(desde + cambioRelacion(desde, r.direccion));
+        if (actual?.observada) {
+          // Ya lo había visto el jugador: fuera de cámara solo se mueve la
+          // intensidad, sin enseñarle naturaleza nueva ni triángulo.
+          await guardarRelacion(db, { ...actual, intensidad, notaReciente: r.motivo });
+        } else {
+          await guardarRelacion(db, {
+            id,
+            historiaId,
+            deId: r.deId,
+            aId: r.aId,
+            naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
+            intensidad,
+            notaReciente: r.motivo,
+            ultimoCambio: indice,
+            ultimaDireccion: r.direccion,
+            // Fuera de cámara: el jugador no lo ha visto.
+            observada: false,
+          });
+        }
       }
     }
   }

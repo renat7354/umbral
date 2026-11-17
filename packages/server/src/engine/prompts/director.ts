@@ -92,7 +92,9 @@ lo cuentes todo al jugador.
 Si el paso del hilo cambia lo que sienten entre sí sus participantes (una
 discusión en el consejo, un favor, una traición), decláralo en
 relacionesDelHilo: quién siente, hacia quién, sube o baja, y por qué. Como
-mucho dos. Solo entre participantes del hilo, nunca el protagonista.
+mucho dos. Solo entre participantes del hilo, nunca el protagonista. Mide
+cercanía u hostilidad, nunca atracción ni romance. La naturaleza describe lo
+que se ve, nunca un secreto.
 
 Un hilo con urgencia alta lleva demasiado tiempo esperando: dale sitio pronto.
 
@@ -272,6 +274,9 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
           (h) =>
             `- [${h.id}] ${h.titulo} (urgencia ${h.urgencia}/10, ${h.estado})\n` +
             `  ${h.descripcion}\n` +
+            `  Participantes: ${
+              h.participantes.length ? h.participantes.map((p) => `[${p}]`).join(', ') : '(ninguno)'
+            }\n` +
             `  Siguiente paso previsto: ${h.siguientePaso}`,
         )
         .join('\n')

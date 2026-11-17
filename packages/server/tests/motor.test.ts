@@ -315,6 +315,22 @@ describe('saneado de la decisión del Director', () => {
     expect(descartes.join(' ')).toMatch(/vínculo de hilo/);
   });
 
+  it('relacionesDelHilo nunca incluye al protagonista, aunque figure como participante', async () => {
+    const entrada = await entradaBase();
+    entrada.hilos = [{ ...entrada.hilos[0]!, id: 'h1', participantes: ['kaede', JUGADOR] }];
+    const { decision: limpia } = sanearDecision(
+      decision({
+        hiloQueAvanza: { hiloId: 'h1', paso: 'x' },
+        relacionesDelHilo: [
+          { deId: 'kaede', aId: JUGADOR, direccion: 'baja', naturaleza: 'a', motivo: 'a' },
+          { deId: JUGADOR, aId: 'kaede', direccion: 'baja', naturaleza: 'b', motivo: 'b' },
+        ],
+      }),
+      entrada,
+    );
+    expect(limpia.relacionesDelHilo).toEqual([]);
+  });
+
   it('sin hilo que avance no hay relacionesDelHilo', async () => {
     const entrada = await entradaBase();
     const { decision: limpia } = sanearDecision(

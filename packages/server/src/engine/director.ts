@@ -10,6 +10,7 @@
 
 import {
   DecisionDirectorEsquema,
+  JUGADOR,
   MAX_REACCIONES,
   MAX_RELACIONES_DEL_HILO,
   decisionDeEmergencia,
@@ -132,6 +133,8 @@ export function sanearDecision(
       const par = `${r.deId}→${r.aId}`;
       const vale =
         r.deId !== r.aId &&
+        r.deId !== JUGADOR &&
+        r.aId !== JUGADOR &&
         participantes.has(r.deId) &&
         participantes.has(r.aId) &&
         !paresDeHilo.has(par);

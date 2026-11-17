@@ -14,7 +14,8 @@ import { abrirHistoria, jugarTurno, jugarTurnoCompleto } from '../src/engine/tur
 import { activarTurno, rebobinar, variantesDe } from '../src/engine/rebobinado.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
 import { listarEstados, listarPersonajes, rasgosEnPartida } from '../src/db/repos/personaje.js';
-import { listarHilos, arcoDe, guardarHilo, obtenerRelacion } from '../src/db/repos/hilo.js';
+import { listarHilos, arcoDe, guardarHilo, guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
+import { montarFichaPersonaje } from '../src/servicios/historia.js';
 import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
 import { escenasDe } from '../src/db/repos/escena.js';
 import { registrarCambio, sellarEfectos } from '../src/db/repos/efecto.js';
@@ -249,6 +250,60 @@ describe('un turno completo', () => {
     expect(rel?.intensidad).toBe(46);
     expect(rel?.observada).toBe(false);
     expect(rel?.naturaleza).toBe('recelo');
+  });
+
+  it('un vínculo ya observado que se mueve fuera de cámara no enseña naturaleza ni triángulo nuevos', async () => {
+    await guardarHilo(db, {
+      id: 'consejo',
+      historiaId: HISTORIA_ID,
+      titulo: 'El consejo',
+      descripcion: 'Discuten',
+      participantes: ['kaede', 'orso'],
+      estado: 'abierto',
+      siguientePaso: 'Votan',
+      urgencia: 7,
+      ultimoAvance: 0,
+    });
+    await guardarRelacion(db, {
+      id: 'rel-kaede-orso',
+      historiaId: HISTORIA_ID,
+      deId: 'kaede',
+      aId: 'orso',
+      naturaleza: 'aliados',
+      intensidad: 50,
+      notaReciente: 'vieja',
+      ultimoCambio: null,
+      ultimaDireccion: null,
+      observada: true,
+    });
+    guionar(
+      decision({
+        enEscena: [{ personajeId: 'mira', motivo: 'sigue' }],
+        hiloQueAvanza: { hiloId: 'consejo', paso: 'el consejo discute' },
+        relacionesDelHilo: [
+          {
+            deId: 'kaede',
+            aId: 'orso',
+            direccion: 'baja',
+            naturaleza: 'traidores',
+            motivo: 'votó en su contra',
+          },
+        ],
+      }),
+      'prosa',
+      extraccion(),
+    );
+    await turno('x');
+
+    const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso');
+    expect(rel?.intensidad).toBe(46);
+    expect(rel?.naturaleza).toBe('aliados');
+    expect(rel?.ultimoCambio).toBeNull();
+    expect(rel?.ultimaDireccion).toBeNull();
+    expect(rel?.observada).toBe(true);
+    const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');
+    expect(ficha!.vinculos.find((v) => v.nombre === 'Orso')?.cambio).toBeNull();
+    expect(JSON.stringify(ficha)).not.toContain('traidores');
   });
 });
 

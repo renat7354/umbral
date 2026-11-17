@@ -190,7 +190,9 @@ export async function montarFichaPersonaje(
   const vinculos = mundo
     ? await Promise.all(
         (await listarVinculosEntre(db, historiaId, [personajeId]))
-          .filter((r) => r.observada || conocimiento > 60)
+          // Quien conoce muy bien a esta persona sabe de sus vínculos sembrados,
+          // no de los que nacieron o se movieron fuera de cámara.
+          .filter((r) => r.observada || (conocimiento > 60 && r.ultimoCambio === null))
           .map(async (r) => ({
             nombre: (await obtenerPersonaje(db, r.aId))?.nombre ?? r.aId,
             nivel: nivelDeRelacion(r.intensidad, mundo.sistema).nombre,

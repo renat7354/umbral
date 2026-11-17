@@ -137,7 +137,8 @@ en el dinero.
   cambiado por algo que pasó entre ellos en la escena: uno defendió al otro,
   lo dejó en evidencia, lo ignoró cuando importaba. Nunca el protagonista (eso
   va en relaciones). Dirigido: 'deId' es quien siente, 'aId' hacia quién. Como
-  mucho tres, y casi siempre ninguno: solo si la prosa lo enseña. La
+  mucho tres, y casi siempre ninguno: solo si la prosa lo enseña. Mide
+  cercanía u hostilidad, nunca atracción ni romance. La
   naturaleza describe lo que se ve, nunca un secreto que la escena no haya
   enseñado.
 - **objetos**: algo que alguien gana o pierde y que importa. No los bolígrafos.
