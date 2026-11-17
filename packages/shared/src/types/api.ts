@@ -169,6 +169,11 @@ export interface FichaPersonaje {
   apariciones: number;
   /** Lo que el jugador puede ver del registro de esta persona. Nulo si aún no tiene ficha. */
   registro: RegistroVisible | null;
+  /**
+   * Lo que sabes de sus vínculos con otros: solo lo que has visto, o lo que
+   * sabría quien lo conoce bien. Sin cifras.
+   */
+  vinculos: { nombre: string; nivel: string; naturaleza: string; cambio: Cambio }[];
 }
 
 export interface PeticionTurno {

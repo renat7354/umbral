@@ -11,6 +11,8 @@ import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { asegurarFichas } from '../src/engine/fichas.js';
 import { guardarCabecera, obtenerCabecera } from '../src/db/repos/registro.js';
 import { hayNovedadEnRegistro, montarRegistro } from '../src/servicios/registro.js';
+import { montarFichaPersonaje } from '../src/servicios/historia.js';
+import { guardarRelacion } from '../src/db/repos/hilo.js';
 
 let db: Db;
 
@@ -129,5 +131,39 @@ describe('el punto de latón', () => {
     );
     expect(await hayNovedadEnRegistro(db, HISTORIA_ID, 3)).toBe(true);
     expect(await hayNovedadEnRegistro(db, HISTORIA_ID, 4)).toBe(false);
+  });
+});
+
+function vinculo(deId: string, aId: string, intensidad: number, naturaleza: string) {
+  return {
+    id: `rel-${deId}-${aId}`,
+    historiaId: HISTORIA_ID,
+    deId,
+    aId,
+    naturaleza,
+    intensidad,
+    notaReciente: '',
+    ultimoCambio: null,
+    ultimaDireccion: null,
+    observada: false,
+  };
+}
+
+describe('sus vínculos en la ficha', () => {
+  it('enseña solo los vínculos observados, en palabras', async () => {
+    await guardarRelacion(db, { ...vinculo('kaede', 'orso', 30, 'le debe una'), observada: true });
+    await guardarRelacion(db, { ...vinculo('kaede', 'mira', 80, 'su secreto'), observada: false });
+    const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');
+    expect(ficha!.vinculos).toEqual([
+      { nombre: 'Orso', nivel: 'Recelo', naturaleza: 'le debe una', cambio: null },
+    ]);
+    expect(JSON.stringify(ficha)).not.toContain('su secreto');
+  });
+
+  it('con conocimiento alto enseña también los sembrados', async () => {
+    await guardarRelacion(db, { ...vinculo('kaede', 'mira', 80, 'su protegida'), observada: false });
+    await conConocimiento('kaede', 70);
+    const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');
+    expect(ficha!.vinculos.map((v) => v.nombre)).toContain('Mira');
   });
 });

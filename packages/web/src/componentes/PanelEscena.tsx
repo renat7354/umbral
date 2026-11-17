@@ -313,6 +313,20 @@ function Ficha({ ficha, alCerrar }: { ficha: FichaPersonaje; alCerrar: () => voi
           </p>
         ))
       )}
+      {ficha.vinculos.length > 0 && (
+        <>
+          <p className="etiqueta" style={{ margin: 'var(--paso-6) 0 var(--paso-2)' }}>
+            Sus vínculos
+          </p>
+          {ficha.vinculos.map((v, i) => (
+            <p key={i} className="ficha__linea">
+              Con {v.nombre}: {v.nivel.toLowerCase()}
+              {v.naturaleza && v.naturaleza !== 'desconocido' ? `, ${v.naturaleza}` : ''}
+              {v.cambio === 'sube' ? ' ▲' : v.cambio === 'baja' ? ' ▼' : ''}
+            </p>
+          ))}
+        </>
+      )}
     </div>
   );
 }

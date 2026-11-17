@@ -23,7 +23,7 @@ import { listarAtributos, obtenerFicha } from '../db/repos/registro.js';
 import { letraAproximada, letraDe, nivelDeRelacion, rangoDe } from '../engine/economia.js';
 
 /** Cuántos turnos dura el triángulo de un cambio. */
-const TURNOS_DE_NOVEDAD = 3;
+export const TURNOS_DE_NOVEDAD = 3;
 
 /** Los tres umbrales de lo que se ve de alguien. */
 const SOLO_IMPRESION = 25;
@@ -176,7 +176,7 @@ async function ranking(
     : `${mejor.superan} de los ${n} con ficha ${verbo} en ${eje}. Es donde mejor vas.`;
 }
 
-async function indiceDeTurno(db: Db, turnoId: string | null): Promise<number> {
+export async function indiceDeTurno(db: Db, turnoId: string | null): Promise<number> {
   if (!turnoId) return 0;
   const { rows } = await db.query<{ indice: number }>(`SELECT indice FROM turno WHERE id = $1`, [
     turnoId,

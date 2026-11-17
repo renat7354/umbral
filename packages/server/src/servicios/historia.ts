@@ -15,11 +15,18 @@ import {
   obtenerPersonaje,
   rasgosEnPartida,
 } from '../db/repos/personaje.js';
-import { arcoDe, listarHilos } from '../db/repos/hilo.js';
+import { arcoDe, listarHilos, listarVinculosEntre } from '../db/repos/hilo.js';
 import { escenasDe } from '../db/repos/escena.js';
 import { formatearHora, formatearMomento } from '../engine/reloj.js';
 import { elencoTrasDecision, motivosDeEscena } from '../engine/escena.js';
-import { hayNovedadEnRegistro, montarRegistro } from './registro.js';
+import { nivelDeRelacion } from '../engine/economia.js';
+import { obtenerFicha } from '../db/repos/registro.js';
+import {
+  TURNOS_DE_NOVEDAD,
+  hayNovedadEnRegistro,
+  indiceDeTurno,
+  montarRegistro,
+} from './registro.js';
 
 export async function montarHistoriaCompleta(
   db: Db,
@@ -173,6 +180,29 @@ export async function montarFichaPersonaje(
     [historiaId, personajeId, JUGADOR],
   );
 
+  // Los vínculos con otros: solo los que el jugador ha visto, o los que sabría
+  // quien conoce muy bien a esta persona. Los demás no salen del servidor.
+  const historia = await obtenerHistoria(db, historiaId);
+  const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
+  const fichaRegistro = await obtenerFicha(db, historiaId, personajeId);
+  const conocimiento = fichaRegistro?.cabecera.conocimiento ?? 0;
+  const indiceActual = await indiceDeTurno(db, historia?.turnoActualId ?? null);
+  const vinculos = mundo
+    ? await Promise.all(
+        (await listarVinculosEntre(db, historiaId, [personajeId]))
+          .filter((r) => r.observada || conocimiento > 60)
+          .map(async (r) => ({
+            nombre: (await obtenerPersonaje(db, r.aId))?.nombre ?? r.aId,
+            nivel: nivelDeRelacion(r.intensidad, mundo.sistema).nombre,
+            naturaleza: r.naturaleza,
+            cambio:
+              r.ultimoCambio !== null && r.observada && r.ultimoCambio > indiceActual - TURNOS_DE_NOVEDAD
+                ? r.ultimaDireccion
+                : null,
+          })),
+      )
+    : [];
+
   return {
     // El expediente se recorta AQUÍ, no en la interfaz. Quitarlo solo de la
     // pantalla lo dejaba viajando por la red, a la vista de cualquiera que
@@ -190,5 +220,6 @@ export async function montarFichaPersonaje(
     })),
     apariciones: estado && estado.ultimaAparicion >= 0 ? 1 : 0,
     registro: await montarRegistro(db, historiaId, personajeId),
+    vinculos,
   };
 }
