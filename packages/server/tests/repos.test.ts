@@ -25,7 +25,14 @@ import {
   listarVinculosEntre,
   subirUrgenciaDeIgnorados,
 } from '../src/db/repos/hilo.js';
-import { JUGADOR } from '@umbral/shared';
+import { JUGADOR, type Eco } from '@umbral/shared';
+import {
+  ecosAlJugador,
+  ecosLlegadosA,
+  ecosPendientesDeLlegar,
+  guardarEco,
+  listarEcos,
+} from '../src/db/repos/eco.js';
 
 let db: Db;
 
@@ -305,5 +312,84 @@ describe('el recuento de pasajes de la biblioteca', () => {
 
     const [resumen] = await listarHistorias(db);
     expect(resumen?.totalTurnos).toBe(3);
+  });
+});
+
+describe('repositorio de ecos', () => {
+  async function hechoDeEco(): Promise<void> {
+    await guardarHecho(db, {
+      id: 'h-eco',
+      historiaId: HISTORIA_ID,
+      turnoOrigenId: TURNO_RAIZ,
+      texto: 'Rompiste la ventana',
+      importancia: 3,
+      anclado: false,
+      superadoPor: null,
+      entidades: [],
+      testigos: ['kaede'],
+      alcance: 'publico',
+      ecosRevisado: false,
+      creadoEn: new Date().toISOString(),
+    });
+  }
+
+  function eco(id: string, hacia: string, extra: Partial<Eco> = {}): Eco {
+    return {
+      id,
+      historiaId: HISTORIA_ID,
+      hechoId: 'h-eco',
+      turnoOrigenId: TURNO_RAIZ,
+      desde: 'kaede',
+      hacia,
+      salto: 1,
+      version: 'Dicen que rompiste una ventana.',
+      fiel: true,
+      motivo: 'Le pareció digno de comentar.',
+      tipoMotivo: 'chisme',
+      medio: 'habladurías',
+      reaccion: 'baja',
+      naturaleza: 'recelo',
+      llegaEn: 100,
+      aplicado: false,
+      alJugadorEn: null,
+      ...extra,
+    };
+  }
+
+  it('devuelve los pendientes solo cuando les toca llegar', async () => {
+    await hechoDeEco();
+    await guardarEco(db, eco('e1', 'orso', { aplicado: false, llegaEn: 100 }));
+    await guardarEco(db, eco('e2', 'mira', { aplicado: true, alJugadorEn: 3 }));
+
+    expect(await ecosPendientesDeLlegar(db, HISTORIA_ID, 99)).toEqual([]);
+    const llegan = await ecosPendientesDeLlegar(db, HISTORIA_ID, 100);
+    expect(llegan.map((e) => e.id)).toEqual(['e1']);
+  });
+
+  it('solo enseña al jugador los ecos que le han llegado', async () => {
+    await hechoDeEco();
+    await guardarEco(db, eco('e1', 'orso'));
+    await guardarEco(db, eco('e2', 'mira', { aplicado: true, alJugadorEn: 3 }));
+
+    const alJugador = await ecosAlJugador(db, HISTORIA_ID);
+    expect(alJugador.map((e) => e.id)).toEqual(['e2']);
+    expect(alJugador[0]?.alJugadorEn).toBe(3);
+    expect((await ecosLlegadosA(db, HISTORIA_ID, ['mira', 'orso'])).map((e) => e.id)).toEqual(['e2']);
+    expect(await listarEcos(db, HISTORIA_ID)).toHaveLength(2);
+  });
+
+  it('guardar el mismo id lo actualiza, para que el rebobinado pueda restaurar', async () => {
+    await hechoDeEco();
+    await guardarEco(db, eco('e1', 'orso'));
+    await guardarEco(db, eco('e1', 'orso', { aplicado: true, alJugadorEn: 5 }));
+    const todos = await listarEcos(db, HISTORIA_ID);
+    expect(todos).toHaveLength(1);
+    expect(todos[0]?.aplicado).toBe(true);
+  });
+
+  it('rechaza un segundo eco del mismo hecho hacia la misma persona', async () => {
+    await hechoDeEco();
+    await guardarEco(db, eco('e1', 'orso'));
+    await expect(guardarEco(db, eco('e2', 'orso'))).rejects.toThrow();
   });
 });

@@ -27,6 +27,7 @@ import { listarPersonajes } from '../src/db/repos/personaje.js';
 import { guardarMundo, obtenerMundo } from '../src/db/repos/mundo.js';
 import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
 import { MUNDO_ID, mundoDePrueba, sembrar } from './ayuda.js';
+import { FORMATO_ECOS_POR_DEFECTO } from '@umbral/shared';
 
 const EL_TREN = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
 
@@ -319,5 +320,28 @@ describe('vínculos entre personajes', () => {
       const conArray = crudos.filter((p: { vinculos?: unknown[] }) => p.vinculos !== undefined).length;
       expect(crudo.match(/"vinculos"\s*:/g)?.length ?? 0, `${carpeta}: clave vinculos repetida`).toBe(conArray);
     }
+  });
+});
+
+describe('el formato de ecos de cada mundo', () => {
+  it('un mundo sin bloque ecos carga con el formato por defecto', async () => {
+    const carpeta = await carpetaDeMundoDePrueba({ personajes: [] });
+    const crudo = JSON.parse(await readFile(join(carpeta, 'mundo.json'), 'utf8'));
+    delete crudo.ecos;
+    await writeFile(join(carpeta, 'mundo.json'), JSON.stringify(crudo));
+    const { mundo } = await leerMundoDeDisco(carpeta);
+    expect(mundo.ecos).toEqual(FORMATO_ECOS_POR_DEFECTO);
+  });
+
+  it('se guarda y se vuelve a leer de la base de datos', async () => {
+    const { db } = await sembrar();
+    const leido = await obtenerMundo(db, MUNDO_ID);
+    expect(leido?.ecos).toEqual(FORMATO_ECOS_POR_DEFECTO);
+    await db.cerrar();
+  });
+
+  it.each(mundos)('%s declara cómo llama a sus ecos y por dónde llegan', (_c, { mundo }) => {
+    expect(mundo.ecos.titulo.length).toBeGreaterThan(0);
+    expect(mundo.ecos.medios.length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -94,5 +94,9 @@
       "siguientePaso": "Haruto pregunta en voz alta, delante de todos, cuándo podrán volver a casa.",
       "urgencia": 2
     }
-  ]
+  ],
+  "ecos": {
+    "titulo": "Lo que se dice en palacio",
+    "medios": ["habladurías de las cocinas", "una nota bajo la puerta", "cuchicheos en la galería", "lo que cuentan los guardias"]
+  }
 }

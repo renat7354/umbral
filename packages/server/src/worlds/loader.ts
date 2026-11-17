@@ -15,7 +15,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { SISTEMA_POR_DEFECTO, type Mundo, type Personaje } from '@umbral/shared';
+import { FORMATO_ECOS_POR_DEFECTO, SISTEMA_POR_DEFECTO, type Mundo, type Personaje } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { guardarMundo } from '../db/repos/mundo.js';
 import { guardarPersonaje } from '../db/repos/personaje.js';
@@ -122,6 +122,9 @@ const MundoEsquema = z.object({
   }),
   hilosIniciales: z.array(HiloInicialEsquema).default([]),
   sistema: SistemaEsquema.default(SISTEMA_POR_DEFECTO),
+  ecos: z
+    .object({ titulo: z.string().min(1), medios: z.array(z.string().min(1)).min(1) })
+    .default(FORMATO_ECOS_POR_DEFECTO),
 });
 
 export interface VinculoInicial {

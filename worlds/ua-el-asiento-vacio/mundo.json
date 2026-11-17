@@ -169,5 +169,9 @@
       "simbolo": "¥"
     },
     "guiaDeEscala": "Un alumno de primero empieza entre F y E; los más fuertes de 1-A rozan la D en lo suyo. Un héroe profesional corriente está en C-B. Los profesores de U.A. y los héroes del top 10, en A-S. SS es All Might en su mejor momento."
+  },
+  "ecos": {
+    "titulo": "Lo que se comenta en U.A.",
+    "medios": ["el chat de clase", "los pasillos", "la cafetería", "un mensaje directo"]
   }
 }

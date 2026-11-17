@@ -9,6 +9,7 @@
 
 import type { Calendario } from './tiempo.js';
 import type { SistemaMundo } from './registro.js';
+import type { FormatoEcos } from './ecos.js';
 
 /** Estilo visual del mundo, usado en la fase 4 al generar ilustraciones. */
 export interface EstiloVisual {
@@ -64,6 +65,8 @@ export interface Mundo {
   calendario: Calendario;
   /** Ejes, bandas, rangos y moneda de este mundo. Ver `SistemaMundo`. */
   sistema: SistemaMundo;
+  /** Cómo se llaman y por dónde llegan los rumores sobre el jugador. */
+  ecos: FormatoEcos;
 }
 
 /**

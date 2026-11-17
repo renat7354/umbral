@@ -76,5 +76,6 @@ export const TABLAS_ESPERADAS = [
   'talento',
   'habilidad',
   'objeto',
+  'eco',
   'migracion',
 ] as const;

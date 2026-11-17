@@ -348,3 +348,29 @@ CREATE INDEX IF NOT EXISTS idx_relacion_de ON relacion(historia_id, de_id);
 ALTER TABLE hecho ADD COLUMN IF NOT EXISTS alcance text
   CHECK (alcance IN ('publico', 'reservado', 'intimo'));
 ALTER TABLE hecho ADD COLUMN IF NOT EXISTS ecos_revisado boolean NOT NULL DEFAULT false;
+
+-- Ecos: lo que se dice del jugador cuando no está delante.
+CREATE TABLE IF NOT EXISTS eco (
+  id              text PRIMARY KEY,
+  historia_id     text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  hecho_id        text NOT NULL REFERENCES hecho(id) ON DELETE CASCADE,
+  turno_origen_id text REFERENCES turno(id) ON DELETE CASCADE,
+  desde           text NOT NULL,
+  hacia           text NOT NULL,
+  salto           int  NOT NULL CHECK (salto IN (1, 2)),
+  version         text NOT NULL,
+  fiel            boolean NOT NULL,
+  motivo          text NOT NULL,
+  tipo_motivo     text NOT NULL,
+  medio           text NOT NULL,
+  reaccion        text NOT NULL CHECK (reaccion IN ('sube', 'baja')),
+  naturaleza      text NOT NULL,
+  llega_en        int  NOT NULL,
+  aplicado        boolean NOT NULL DEFAULT false,
+  al_jugador_en   int,
+  UNIQUE (historia_id, hecho_id, hacia)
+);
+CREATE INDEX IF NOT EXISTS idx_eco_historia ON eco(historia_id, aplicado, llega_en);
+
+-- Cómo llama cada mundo a los rumores y por dónde llegan. Nulo = el formato por defecto.
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS ecos jsonb;

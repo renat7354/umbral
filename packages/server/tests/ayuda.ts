@@ -1,6 +1,12 @@
 /** Utilidades compartidas por las pruebas: una partida mínima ya sembrada. */
 
-import { SISTEMA_POR_DEFECTO, type Historia, type Mundo, type Personaje } from '@umbral/shared';
+import {
+  FORMATO_ECOS_POR_DEFECTO,
+  SISTEMA_POR_DEFECTO,
+  type Historia,
+  type Mundo,
+  type Personaje,
+} from '@umbral/shared';
 import { crearDbDePrueba, type Db } from '../src/db/client.js';
 import { migrar } from '../src/db/migrate.js';
 import { guardarMundo } from '../src/db/repos/mundo.js';
@@ -34,6 +40,7 @@ export function mundoDePrueba(): Mundo {
       diasSemana: null,
     },
     sistema: SISTEMA_POR_DEFECTO,
+    ecos: FORMATO_ECOS_POR_DEFECTO,
   };
 }
 

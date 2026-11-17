@@ -1,5 +1,7 @@
 import {
+  FORMATO_ECOS_POR_DEFECTO,
   SISTEMA_POR_DEFECTO,
+  type FormatoEcos,
   type Calendario,
   type EstiloVisual,
   type Mundo,
@@ -25,6 +27,7 @@ interface FilaMundo {
   reglas_narrativas: string[];
   calendario: Calendario | null;
   sistema: SistemaMundo | null;
+  ecos: FormatoEcos | null;
 }
 
 function aMundo(fila: FilaMundo): Mundo {
@@ -47,6 +50,7 @@ function aMundo(fila: FilaMundo): Mundo {
     calendario: fila.calendario ?? CALENDARIO_POR_DEFECTO,
     // Igual que el calendario: un mundo sin sistema no se queda sin ficha.
     sistema: fila.sistema ?? SISTEMA_POR_DEFECTO,
+    ecos: fila.ecos ?? FORMATO_ECOS_POR_DEFECTO,
   };
 }
 
@@ -54,8 +58,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
   await db.query(
     `INSERT INTO mundo (id, nombre, premisa, biblia, tono, estilo_visual,
                         escena_inicial, ejemplo_jugador, elenco_inicial, lugar_inicial, reglas_narrativas,
-                        calendario, proposito_inicial, condicion_salida_inicial, sistema)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                        calendario, proposito_inicial, condicion_salida_inicial, sistema, ecos)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        premisa = EXCLUDED.premisa,
@@ -70,7 +74,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
        calendario = EXCLUDED.calendario,
        proposito_inicial = EXCLUDED.proposito_inicial,
        condicion_salida_inicial = EXCLUDED.condicion_salida_inicial,
-       sistema = EXCLUDED.sistema`,
+       sistema = EXCLUDED.sistema,
+       ecos = EXCLUDED.ecos`,
     [
       mundo.id,
       mundo.nombre,
@@ -87,6 +92,7 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
       mundo.propositoInicial,
       mundo.condicionSalidaInicial,
       JSON.stringify(mundo.sistema),
+      JSON.stringify(mundo.ecos),
     ],
   );
 }
