@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import type { FichaPersonaje, Hecho, HistoriaCompleta, RegistroVisible } from '@umbral/shared';
 import { api } from '../lib/api.js';
 import { VistaRegistro } from './Registro.js';
+import { Ecos } from './Ecos.js';
 
-export type Pestana = 'escena' | 'hilos' | 'memoria' | 'registro';
+export type Pestana = 'escena' | 'hilos' | 'memoria' | 'registro' | 'ecos';
 
 export function PanelEscena({
   historia,
@@ -26,7 +27,7 @@ export function PanelEscena({
   return (
     <>
       <div className="panel__pestanas" role="tablist">
-        {(['escena', 'hilos', 'memoria', 'registro'] as const).map((p) => (
+        {(['escena', 'hilos', 'memoria', 'registro', 'ecos'] as const).map((p) => (
           <button
             key={p}
             role="tab"
@@ -34,9 +35,12 @@ export function PanelEscena({
             className="panel__pestana etiqueta"
             onClick={() => setPestana(p)}
           >
-            {p}
+            {p === 'ecos' ? historia.tituloEcos : p}
             {/* El único aviso que existe: nada aparece nunca sobre el pasaje. */}
             {p === 'registro' && historia.registroNovedad && pestana !== 'registro' ? (
+              <span className="punto-laton" role="img" aria-label="hay algo nuevo" />
+            ) : null}
+            {p === 'ecos' && historia.ecosNovedad && pestana !== 'ecos' ? (
               <span className="punto-laton" role="img" aria-label="hay algo nuevo" />
             ) : null}
           </button>
@@ -52,6 +56,7 @@ export function PanelEscena({
           <Memoria historiaId={historiaId} alRecargar={alRecargar} />
         ) : null}
         {pestana === 'registro' ? <Registro historia={historia} historiaId={historiaId} /> : null}
+        {pestana === 'ecos' ? <Ecos historia={historia} historiaId={historiaId} /> : null}
       </div>
     </>
   );

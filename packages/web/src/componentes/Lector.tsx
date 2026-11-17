@@ -385,6 +385,12 @@ export function Lector({
             <span className="punto-laton" role="img" aria-label="hay algo nuevo" />
           ) : null}
         </button>
+        <button onClick={() => abrirHoja('ecos')}>
+          {historia.tituloEcos.toLowerCase()}
+          {historia.ecosNovedad ? (
+            <span className="punto-laton" role="img" aria-label="hay algo nuevo" />
+          ) : null}
+        </button>
       </nav>
 
       {hojaAbierta ? (

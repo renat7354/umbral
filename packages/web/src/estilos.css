@@ -789,6 +789,10 @@ input::placeholder {
   margin: 0;
 }
 
+.eco__falsa {
+  color: var(--tinta-tenue);
+}
+
 /* --- Hoja inferior para el móvil ------------------------------------- */
 
 .hoja {

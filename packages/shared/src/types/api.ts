@@ -91,6 +91,23 @@ export interface HistoriaCompleta {
   momentoActual: string;
   /** Algo tuyo cambió en el último turno: enciende el punto de la pestaña. */
   registroNovedad: boolean;
+  /** Te llegó un eco en el último turno: enciende el punto de la pestaña. */
+  ecosNovedad: boolean;
+  /** Cómo llama este mundo a los rumores: título de la pestaña. */
+  tituloEcos: string;
+}
+
+/** Un eco que ya te ha llegado, tal y como lo ve el jugador. */
+export interface EcoVisible {
+  id: string;
+  medio: string;
+  /** Nombre de quien lo cuenta, o null si es "se comenta". */
+  quien: string | null;
+  version: string;
+  /** El jugador sabe lo que hizo: si la versión no es fiel, se marca. */
+  falsa: boolean;
+  /** "D3 · 15:20" del turno en que te llegó. */
+  cuando: string;
 }
 
 /** Hacia dónde se movió algo hace poco. Pinta el triángulo; null si nada. */

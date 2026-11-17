@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import type { HistoriaCompleta, MundoResumen } from '@umbral/shared';
+import type { EcoVisible, HistoriaCompleta, MundoResumen } from '@umbral/shared';
+import { guardarEco } from '../src/db/repos/eco.js';
+import { guardarHecho } from '../src/db/repos/memoria.js';
 import { crearServidor } from '../src/index.js';
 import { cargarMundosDeDisco } from '../src/worlds/loader.js';
 import type { Contexto } from '../src/contexto.js';
@@ -533,5 +535,88 @@ describe('el registro por la API', () => {
       await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
     ).json() as HistoriaCompleta;
     expect(completa.registroNovedad).toBe(false);
+  });
+});
+
+describe('lo que se dice por la API', () => {
+  it('solo enseña los ecos que te han llegado y marca los falsos', async () => {
+    const id = await crearHistoriaDePrueba();
+    await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Miro por la ventanilla' },
+    });
+    const antes = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    expect(antes.ecosNovedad).toBe(false);
+
+    await guardarHecho(ctx.db, {
+      id: `${id}-h`,
+      historiaId: id,
+      turnoOrigenId: antes.rama[0]!.id,
+      texto: 'Algo ocurrio en el vagon',
+      importancia: 3,
+      anclado: false,
+      superadoPor: null,
+      entidades: [],
+      testigos: ['orso'],
+      alcance: 'publico',
+      ecosRevisado: false,
+      creadoEn: new Date().toISOString(),
+    });
+    const base = {
+      historiaId: id,
+      hechoId: `${id}-h`,
+      turnoOrigenId: antes.rama[0]!.id,
+      desde: 'orso',
+      hacia: 'mira',
+      salto: 1 as const,
+      fiel: true,
+      motivo: 'm',
+      tipoMotivo: 'chisme' as const,
+      medio: 'habladurias',
+      reaccion: 'baja' as const,
+      naturaleza: 'recelo',
+      llegaEn: 100,
+      aplicado: true,
+    };
+    await guardarEco(ctx.db, {
+      ...base,
+      id: `${id}-e1`,
+      version: 'Dicen que robaste el billete.',
+      fiel: false,
+      alJugadorEn: 1,
+    });
+    await guardarEco(ctx.db, {
+      ...base,
+      id: `${id}-e2`,
+      hacia: 'orso',
+      version: 'VERSION-SECRETA-AUN-NO-LLEGADA',
+      alJugadorEn: null,
+    });
+
+    const r = await app.inject({
+      method: 'GET',
+      url: `/api/historias/${id}/ecos`,
+      headers: auth(),
+    });
+    expect(r.statusCode).toBe(200);
+    const ecos = r.json() as EcoVisible[];
+    expect(ecos).toHaveLength(1);
+    expect(ecos[0]).toMatchObject({
+      version: 'Dicen que robaste el billete.',
+      falsa: true,
+      medio: 'habladurias',
+    });
+    expect(ecos[0]!.cuando).toMatch(/^D\d+ · \d{2}:\d{2}$/);
+    expect(r.payload).not.toContain('VERSION-SECRETA-AUN-NO-LLEGADA');
+
+    const completa = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    expect(completa.ecosNovedad).toBe(true);
+    expect(completa.tituloEcos).toBe('Lo que se dice en el tren');
   });
 });

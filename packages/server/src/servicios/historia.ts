@@ -20,6 +20,7 @@ import { escenasDe } from '../db/repos/escena.js';
 import { formatearHora, formatearMomento } from '../engine/reloj.js';
 import { elencoTrasDecision, motivosDeEscena } from '../engine/escena.js';
 import { nivelDeRelacion } from '../engine/economia.js';
+import { ecosAlJugador } from '../db/repos/eco.js';
 import { obtenerFicha } from '../db/repos/registro.js';
 import {
   TURNOS_DE_NOVEDAD,
@@ -122,6 +123,10 @@ export async function montarHistoriaCompleta(
     momentos,
     horas,
     registroNovedad: await hayNovedadEnRegistro(db, historiaId, ultimo?.indice ?? 0),
+    ecosNovedad: ultimo
+      ? (await ecosAlJugador(db, historiaId)).some((e) => e.alJugadorEn === ultimo.indice)
+      : false,
+    tituloEcos: mundo.ecos.titulo,
     momentoActual: formatearMomento(mundo.calendario, historia.relojMinuto, historia.clima),
     mundo: {
       id: mundo.id,

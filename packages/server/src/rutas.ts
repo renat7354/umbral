@@ -32,6 +32,7 @@ import { abrirHistoria, jugarTurno } from './engine/turno.js';
 import { activarTurno, rebobinar } from './engine/rebobinado.js';
 import { montarFichaPersonaje, montarHistoriaCompleta } from './servicios/historia.js';
 import { montarRegistro } from './servicios/registro.js';
+import { listarEcosVisibles } from './servicios/ecos.js';
 import { asegurarFicha } from './engine/fichas.js';
 import {
   hilosInicialesDe,
@@ -321,6 +322,11 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     const ficha = await montarFichaPersonaje(ctx.db, id, personajeId);
     if (!ficha) return respuesta.code(404).send({ error: 'No existe ese personaje' });
     return ficha;
+  });
+
+  app.get('/api/historias/:id/ecos', async (peticion) => {
+    const { id } = peticion.params as { id: string };
+    return listarEcosVisibles(ctx.db, id);
   });
 
   app.get('/api/historias/:id/registro', async (peticion, respuesta) => {

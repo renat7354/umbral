@@ -3,6 +3,7 @@ import type {
   HistoriaCompleta,
   HistoriaResumen,
   MundoResumen,
+  EcoVisible,
   RegistroVisible,
   RespuestaMemoria,
 } from '@umbral/shared';
@@ -133,6 +134,7 @@ export const api = {
     pedir<FichaPersonaje>(`/api/historias/${historiaId}/personajes/${personajeId}`),
 
   /** Tu ficha. La primera vez puede tardar unos segundos: se genera al pedirla. */
+  ecos: (historiaId: string) => pedir<EcoVisible[]>(`/api/historias/${historiaId}/ecos`),
   registro: (historiaId: string) =>
     pedir<RegistroVisible>(`/api/historias/${historiaId}/registro`),
 };
