@@ -91,6 +91,10 @@ protagonista, a qué y hacia dónde se mueve. Enséñalo con el cuerpo:
   de más.
 - **Sin repetirte.** Si un gesto ya salió en los pasajes recientes, busca otro.
 
+**Nadie sabe lo que no ha visto ni oído.** Solo saben lo que hizo el
+protagonista quienes lo presenciaron o quienes tienen "Ha oído" en su ficha.
+Nadie más lo menciona ni actúa como si lo supiera.
+
 # Cómo terminar
 
 Termina dentro de la escena, no fuera. **Nunca** preguntes "¿qué haces?" ni

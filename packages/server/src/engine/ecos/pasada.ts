@@ -10,7 +10,7 @@ import { JUGADOR } from '@umbral/shared';
 import type { OpcionesPostproceso } from '../postproceso.js';
 import { hechosParaEcos, marcarEcosRevisados, obtenerHecho } from '../../db/repos/memoria.js';
 import { guardarEco, listarEcos } from '../../db/repos/eco.js';
-import { listarVinculosEntre } from '../../db/repos/hilo.js';
+import { listarVinculosEntre, obtenerRelacion } from '../../db/repos/hilo.js';
 import { listarCabeceras } from '../../db/repos/registro.js';
 import { listarEstados, listarPersonajes } from '../../db/repos/personaje.js';
 import { obtenerHistoria } from '../../db/repos/historia.js';
@@ -80,6 +80,12 @@ export async function pasadaDeEcos(
     const relaciones = await listarVinculosEntre(db, historiaId, conFicha);
     const vinculos = new Map(relaciones.map((r) => [`${r.deId}→${r.aId}`, r.intensidad]));
 
+    const relacionConJugador = new Map<string, number>();
+    for (const id of conFicha) {
+      const r = await obtenerRelacion(db, historiaId, id, JUGADOR);
+      if (r) relacionConJugador.set(id, r.intensidad);
+    }
+
     const hechosCtx: ContextoValidacion['hechos'] = new Map(
       hechos.map((h) => [
         h.id,
@@ -112,6 +118,7 @@ export async function pasadaDeEcos(
       hechos: hechosCtx,
       existentes,
       vinculos,
+      relacionConJugador,
       afiliaciones,
       ubicaciones,
       validos,

@@ -78,6 +78,12 @@ gente ajena (una sala llena, la corte, un aula, un vagón con pasaje),
 si era a solas con una persona. Ante la duda, 'reservado'. Si el hecho no
 es algo que hizo el protagonista, 'ninguno'.
 
+El alcance es solo para lo que HIZO el protagonista. Lo que otro personaje le
+dice o le hace al protagonista (una oferta, una orden, una confidencia que
+recibe) lleva 'ninguno', sea quien sea y esté donde esté. Y un sitio con más
+gente (un mostrador, una taberna, un pasillo) no es íntimo: 'intimo' exige
+estar a solas con una persona.
+
 # Anclado
 
 Marca 'anclado' solo lo que **nunca** puede perderse, pase el tiempo que pase:

@@ -23,6 +23,8 @@ function ctx(over: Partial<ContextoValidacion> = {}): ContextoValidacion {
       ['orso→mira', 70],
       [`${MULTITUD}→mira`, 70],
     ]),
+    // kaede está a Recelo hacia el protagonista; orso aprecia
+    relacionConJugador: new Map([['kaede', 30], ['orso', 62]]),
     afiliaciones: new Map(),
     ubicaciones: new Map([
       ['mira', 'vagón 3'],
@@ -172,6 +174,31 @@ describe('validarEcos', () => {
     expect(validarEcos([p({ hechoId: 'hi', tipoMotivo: 'miedo', motivo: 'teme que la culpen a ella' })], ctx()).aceptados).toHaveLength(1);
     const ya = ecoGuardado({ hechoId: 'hi', hacia: 'teodor' });
     expect(validarEcos([p({ hechoId: 'hi', tipoMotivo: 'miedo', motivo: 'teme que la culpen a ella' })], ctx({ existentes: [ya] })).aceptados).toHaveLength(0);
+  });
+
+  it('quien aprecia al protagonista guarda su secreto íntimo, aunque alegue deber', () => {
+    const hechos = new Map(ctx().hechos);
+    hechos.set('hi', { ...ctx().hechos.get('hi')!, testigos: ['orso', '__jugador__'] });
+    const vinculos = new Map(ctx().vinculos);
+    // orso→mira 70 ya es cercano: solo la relación con el jugador puede rechazarlo
+    const deber = p({ hechoId: 'hi', desde: 'orso', tipoMotivo: 'deber', motivo: 'no soporta cargar sola con ese peso' });
+    const r = validarEcos([deber], ctx({ hechos, vinculos }));
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes[0]).toContain('aprecia al protagonista');
+  });
+
+  it('lo íntimo sale de quien está a Recelo o peor, con traición', () => {
+    const r = validarEcos([p({ hechoId: 'hi', desde: 'kaede', tipoMotivo: 'traicion', motivo: 'quiere hundirlo ante el consejo' })], ctx());
+    expect(r.aceptados).toHaveLength(1);
+  });
+
+  it('sin relación conocida con el protagonista, lo íntimo no sale', () => {
+    const r = validarEcos(
+      [p({ hechoId: 'hi', desde: 'kaede', tipoMotivo: 'traicion', motivo: 'quiere hundirlo ante el consejo' })],
+      ctx({ relacionConJugador: new Map() }),
+    );
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes[0]).toContain('aprecia al protagonista');
   });
 
   it('el primer salto cuenta lo que pasó: una versión deformada se corrige', () => {

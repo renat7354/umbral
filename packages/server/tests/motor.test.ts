@@ -548,6 +548,18 @@ describe('el Narrador', () => {
     expect(instrucciones).toContain('segunda persona');
   });
 
+  it('sus instrucciones limitan quién sabe lo que hizo el protagonista', async () => {
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const instrucciones = bloqueEstableNarrador(entrada).replace(/\s+/g, ' ');
+    expect(instrucciones).toContain(
+      'Solo saben lo que hizo el protagonista quienes lo presenciaron o quienes tienen "Ha oído" en su ficha.',
+    );
+    expect(instrucciones).toContain('Nadie más lo menciona ni actúa como si lo supiera.');
+  });
+
   it('el stream entrega fragmentos y acaba con el uso', async () => {
     const { entrada, candidatos } = await montarEntradaDirector(db, {
       historiaId: HISTORIA_ID,

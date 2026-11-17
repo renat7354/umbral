@@ -35,6 +35,8 @@ export interface ContextoValidacion {
   vinculos: Map<string, number>;
   /** Afiliación de cada personaje con ficha. */
   afiliaciones: Map<string, string>;
+  /** Intensidad de cada personaje hacia el protagonista. Clave: id del personaje. */
+  relacionConJugador: Map<string, number>;
   /** Dónde está ahora cada personaje (personaje_estado.ubicacion). */
   ubicaciones: Map<string, string | null>;
   /** Ids de personajes que pueden recibir ecos (no retirados). */
@@ -101,6 +103,8 @@ export function validarEcos(propuestas: PropuestaEco[], ctx: ContextoValidacion)
     // Regla 6
     if (hecho.alcance === 'intimo') {
       if (!RUPTURA.includes(prop.tipoMotivo)) { regla('lo íntimo solo sale por traición, miedo o deber'); continue; }
+      const haciaJugador = ctx.relacionConJugador.get(prop.desde);
+      if (haciaJugador === undefined || haciaJugador > RECELO_MAXIMO) { regla('quien aprecia al protagonista guarda su secreto'); continue; }
       if (intimosUsados.has(prop.hechoId)) { regla('ese secreto ya salió una vez'); continue; }
     }
     // Regla 7

@@ -4,7 +4,9 @@ export const SISTEMA_ECOS = `Decides cómo viaja por el mundo lo que ha hecho el
 solo sale de alguien que estuvo ahí y que tiene ocasión y motivo para
 contarlo. Lo público corre; lo reservado se cuenta, como mucho, a alguien de
 confianza y por una razón; lo íntimo solo sale si alguien rompe la confianza
-por traición, miedo o deber. Un testigo cuenta lo que vio; solo quien lo oyó
+por traición, miedo o deber. Desahogarse, preocuparse o no poder con el peso
+de un secreto NO son motivos para romperlo: quien aprecia al protagonista lo
+guarda. Solo la traición, el miedo propio o un deber real, y casi nunca. Un testigo cuenta lo que vio; solo quien lo oyó
 de segunda mano puede exagerarlo o torcerlo. Como mucho cuatro, y casi
 siempre menos: un mundo donde cada gesto se comenta cansa. Mide cercanía u
 hostilidad, nunca atracción ni romance. La naturaleza y la versión describen
