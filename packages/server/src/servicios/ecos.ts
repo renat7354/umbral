@@ -30,6 +30,7 @@ export async function listarEcosVisibles(db: Db, historiaId: string): Promise<Ec
     // Un eco de otra rama (rebobinado) no tiene turno aquí: no se enseña.
     const turno = turnoPorIndice.get(e.alJugadorEn);
     if (!turno) continue;
+    if (e.turnoOrigenId !== null && !rama.some((t) => t.id === e.turnoOrigenId)) continue;
     const m = turno.minuto !== null && turno.minuto !== undefined
       ? momentoDe(mundo.calendario, turno.minuto)
       : null;

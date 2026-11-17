@@ -619,4 +619,60 @@ describe('lo que se dice por la API', () => {
     expect(completa.ecosNovedad).toBe(true);
     expect(completa.tituloEcos).toBe('Lo que se dice en el tren');
   });
+
+  it('un eco cuyo origen no esta en la rama activa no se enseña ni enciende el punto', async () => {
+    const id = await crearHistoriaDePrueba();
+    const otra = await crearHistoriaDePrueba();
+    await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Miro por la ventanilla' },
+    });
+    const propia = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    const ajena = (
+      await app.inject({ method: 'GET', url: `/api/historias/${otra}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    await guardarHecho(ctx.db, {
+      id: `${id}-hx`,
+      historiaId: id,
+      turnoOrigenId: propia.rama[0]!.id,
+      texto: 'Algo en otra rama',
+      importancia: 3,
+      anclado: false,
+      superadoPor: null,
+      entidades: [],
+      testigos: ['orso'],
+      alcance: 'publico',
+      ecosRevisado: false,
+      creadoEn: new Date().toISOString(),
+    });
+    await guardarEco(ctx.db, {
+      id: `${id}-ex`,
+      historiaId: id,
+      hechoId: `${id}-hx`,
+      turnoOrigenId: ajena.rama[0]!.id,
+      desde: 'orso',
+      hacia: 'mira',
+      salto: 1,
+      version: 'De una rama descartada',
+      fiel: true,
+      motivo: 'm',
+      tipoMotivo: 'chisme',
+      medio: 'habladurias',
+      reaccion: 'baja',
+      naturaleza: 'recelo',
+      llegaEn: 100,
+      aplicado: true,
+      alJugadorEn: 1,
+    });
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}/ecos`, headers: auth() });
+    expect(r.json()).toEqual([]);
+    const completa = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    expect(completa.ecosNovedad).toBe(false);
+  });
 });

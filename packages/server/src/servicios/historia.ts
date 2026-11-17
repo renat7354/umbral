@@ -124,7 +124,11 @@ export async function montarHistoriaCompleta(
     horas,
     registroNovedad: await hayNovedadEnRegistro(db, historiaId, ultimo?.indice ?? 0),
     ecosNovedad: ultimo
-      ? (await ecosAlJugador(db, historiaId)).some((e) => e.alJugadorEn === ultimo.indice)
+      ? (await ecosAlJugador(db, historiaId)).some(
+          (e) =>
+            e.alJugadorEn === ultimo.indice &&
+            (e.turnoOrigenId === null || rama.some((t) => t.id === e.turnoOrigenId)),
+        )
       : false,
     tituloEcos: mundo.ecos.titulo,
     momentoActual: formatearMomento(mundo.calendario, historia.relojMinuto, historia.clima),

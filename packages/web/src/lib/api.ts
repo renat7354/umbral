@@ -133,8 +133,9 @@ export const api = {
   personaje: (historiaId: string, personajeId: string) =>
     pedir<FichaPersonaje>(`/api/historias/${historiaId}/personajes/${personajeId}`),
 
-  /** Tu ficha. La primera vez puede tardar unos segundos: se genera al pedirla. */
   ecos: (historiaId: string) => pedir<EcoVisible[]>(`/api/historias/${historiaId}/ecos`),
+
+  /** Tu ficha. La primera vez puede tardar unos segundos: se genera al pedirla. */
   registro: (historiaId: string) =>
     pedir<RegistroVisible>(`/api/historias/${historiaId}/registro`),
 };

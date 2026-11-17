@@ -386,7 +386,7 @@ export function Lector({
           ) : null}
         </button>
         <button onClick={() => abrirHoja('ecos')}>
-          {historia.tituloEcos.toLowerCase()}
+          rumores
           {historia.ecosNovedad ? (
             <span className="punto-laton" role="img" aria-label="hay algo nuevo" />
           ) : null}
