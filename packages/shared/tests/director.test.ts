@@ -15,6 +15,7 @@ function decisionValida(): DecisionDirector {
     hiloQueAvanza: { hiloId: 'hilo-1', paso: 'el revisor descubre el compartimento sellado' },
     compas: 'tension',
     reacciones: [],
+    relacionesDelHilo: [],
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Cierra la escena con la puerta abriéndose.',

@@ -11,6 +11,7 @@
 import {
   DecisionDirectorEsquema,
   MAX_REACCIONES,
+  MAX_RELACIONES_DEL_HILO,
   decisionDeEmergencia,
   type DecisionDirector,
   type EntradaDirector,
@@ -120,6 +121,26 @@ export function sanearDecision(
     hiloQueAvanza = null;
   }
 
+  const participantes = new Set(
+    hiloQueAvanza
+      ? (entrada.hilos.find((h) => h.id === hiloQueAvanza!.hiloId)?.participantes ?? [])
+      : [],
+  );
+  const paresDeHilo = new Set<string>();
+  const relacionesDelHilo = (cruda.relacionesDelHilo ?? [])
+    .filter((r) => {
+      const par = `${r.deId}→${r.aId}`;
+      const vale =
+        r.deId !== r.aId &&
+        participantes.has(r.deId) &&
+        participantes.has(r.aId) &&
+        !paresDeHilo.has(par);
+      if (!vale) descartes.push(`vínculo de hilo: ${par} no es entre participantes del hilo`);
+      else paresDeHilo.add(par);
+      return vale;
+    })
+    .slice(0, MAX_RELACIONES_DEL_HILO);
+
   const formativo = cruda.formativo.filter((f) =>
     personajeValido(f.personajeId, 'suceso formativo'),
   );
@@ -154,6 +175,7 @@ export function sanearDecision(
       memoriasUsadas,
       hiloQueAvanza,
       reacciones,
+      relacionesDelHilo,
       formativo,
     },
     descartes,

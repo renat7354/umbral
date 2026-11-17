@@ -45,6 +45,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     hiloQueAvanza: null,
     compas: 'tension',
     reacciones: [],
+    relacionesDelHilo: [],
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Breve y tensa.',

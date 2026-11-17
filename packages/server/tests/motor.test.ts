@@ -54,6 +54,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     hiloQueAvanza: null,
     compas: 'tension',
     reacciones: [],
+    relacionesDelHilo: [],
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Escena breve.',
@@ -285,6 +286,47 @@ describe('saneado de la decisión del Director', () => {
     expect(limpia.reacciones.map((x) => x.personajeId)).toEqual(['kaede', 'mira', 'orso']);
     expect(descartes.join(' ')).toMatch(/ya reaccionaba/);
     expect(descartes.join(' ')).toMatch(/coro/);
+  });
+
+  it('relacionesDelHilo solo entre participantes del hilo que avanza, y como mucho dos', async () => {
+    const entrada = await entradaBase();
+    entrada.hilos = [{ ...entrada.hilos[0]!, id: 'h1', participantes: ['kaede', 'orso'] }];
+    const rel = (deId: string, aId: string, n: string) => ({
+      deId,
+      aId,
+      direccion: 'baja' as const,
+      naturaleza: n,
+      motivo: n,
+    });
+    const { decision: limpia, descartes } = sanearDecision(
+      decision({
+        hiloQueAvanza: { hiloId: 'h1', paso: 'el consejo discute' },
+        relacionesDelHilo: [
+          rel('kaede', 'orso', 'a'),
+          rel('kaede', 'mira', 'b'), // mira no participa
+          rel('orso', 'kaede', 'c'),
+          rel('orso', 'kaede', 'd'), // par repetido
+          rel('kaede', 'kaede', 'e'),
+        ],
+      }),
+      entrada,
+    );
+    expect(limpia.relacionesDelHilo.map((r) => r.naturaleza)).toEqual(['a', 'c']);
+    expect(descartes.join(' ')).toMatch(/vínculo de hilo/);
+  });
+
+  it('sin hilo que avance no hay relacionesDelHilo', async () => {
+    const entrada = await entradaBase();
+    const { decision: limpia } = sanearDecision(
+      decision({
+        hiloQueAvanza: null,
+        relacionesDelHilo: [
+          { deId: 'kaede', aId: 'orso', direccion: 'baja', naturaleza: 'a', motivo: 'a' },
+        ],
+      }),
+      entrada,
+    );
+    expect(limpia.relacionesDelHilo).toEqual([]);
   });
 
   it('descarta la reacción de quien no está en escena', async () => {

@@ -14,7 +14,7 @@ import { abrirHistoria, jugarTurno, jugarTurnoCompleto } from '../src/engine/tur
 import { activarTurno, rebobinar, variantesDe } from '../src/engine/rebobinado.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
 import { listarEstados, listarPersonajes, rasgosEnPartida } from '../src/db/repos/personaje.js';
-import { listarHilos, arcoDe, guardarHilo } from '../src/db/repos/hilo.js';
+import { listarHilos, arcoDe, guardarHilo, obtenerRelacion } from '../src/db/repos/hilo.js';
 import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
 import { escenasDe } from '../src/db/repos/escena.js';
 import { registrarCambio, sellarEfectos } from '../src/db/repos/efecto.js';
@@ -45,6 +45,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     hiloQueAvanza: null,
     compas: 'tension',
     reacciones: [],
+    relacionesDelHilo: [],
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Breve y tensa.',
@@ -210,6 +211,44 @@ describe('un turno completo', () => {
     expect(hilo?.siguientePaso).toBe('Kaede empieza a sospechar de Orso');
     expect(hilo?.urgencia).toBe(5);
     expect(hilo?.ultimoAvance).toBe(t.indice);
+  });
+
+  it('fuera de cámara, el hilo que avanza mueve el vínculo entre sus participantes', async () => {
+    await guardarHilo(db, {
+      id: 'consejo',
+      historiaId: HISTORIA_ID,
+      titulo: 'El consejo',
+      descripcion: 'Discuten',
+      participantes: ['kaede', 'orso'],
+      estado: 'abierto',
+      siguientePaso: 'Votan',
+      urgencia: 7,
+      ultimoAvance: 0,
+    });
+    guionar(
+      decision({
+        // Orso sale de escena; Kaede no está implicada en la escena de este turno.
+        enEscena: [{ personajeId: 'mira', motivo: 'sigue' }],
+        hiloQueAvanza: { hiloId: 'consejo', paso: 'el consejo discute' },
+        relacionesDelHilo: [
+          {
+            deId: 'kaede',
+            aId: 'orso',
+            direccion: 'baja',
+            naturaleza: 'recelo',
+            motivo: 'votó en su contra',
+          },
+        ],
+      }),
+      'prosa',
+      extraccion(),
+    );
+    await turno('x');
+
+    const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso');
+    expect(rel?.intensidad).toBe(46);
+    expect(rel?.observada).toBe(false);
+    expect(rel?.naturaleza).toBe('recelo');
   });
 });
 

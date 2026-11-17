@@ -64,6 +64,9 @@ export type Reaccion = z.infer<typeof ReaccionEsquema>;
 /** Más de tres reacciones por turno ya no es un reparto: es un coro. */
 export const MAX_REACCIONES = 3;
 
+/** Más de dos vínculos movidos por un solo paso de hilo es ruido. */
+export const MAX_RELACIONES_DEL_HILO = 2;
+
 export const DecisionDirectorEsquema = z.object({
   /** Quién sigue en escena y por qué. */
   enEscena: z.array(
@@ -102,6 +105,22 @@ export const DecisionDirectorEsquema = z.object({
       paso: z.string().min(1),
     })
     .nullable(),
+
+  /**
+   * Cómo cambia lo que sienten entre sí los participantes del hilo que avanza.
+   * Es lo que hace que el mundo cambie sin el jugador delante.
+   */
+  relacionesDelHilo: z
+    .array(
+      z.object({
+        deId: z.string().min(1),
+        aId: z.string().min(1),
+        direccion: z.enum(['sube', 'baja']),
+        naturaleza: z.string().min(1),
+        motivo: z.string().min(1),
+      }),
+    )
+    .default([]),
 
   compas: CompasEsquema,
 
@@ -281,6 +300,7 @@ export function decisionDeEmergencia(enEscenaAhora: string[]): DecisionDirector 
     hiloQueAvanza: null,
     compas: 'transicion',
     reacciones: [],
+    relacionesDelHilo: [],
     formativo: [],
     personajeNuevoNecesario: null,
     notaParaNarrador: 'Continúa la escena con naturalidad, sin introducir elementos nuevos.',

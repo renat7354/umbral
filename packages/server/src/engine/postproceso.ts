@@ -36,6 +36,8 @@ import {
   guardarFormativo,
   obtenerHilo,
   guardarHilo,
+  guardarRelacion,
+  obtenerRelacion,
   subirUrgenciaDeIgnorados,
   subirUrgenciaPorTiempo,
 } from '../db/repos/hilo.js';
@@ -47,6 +49,7 @@ import { asegurarFichas } from './fichas.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { aplicarRegistro } from './registro.js';
+import { acotar100, cambioRelacion } from './economia.js';
 
 /** Cuántos turnos aguanta una grieta sin refuerzo antes de cerrarse. */
 const TURNOS_PARA_QUE_CIERRE_UNA_GRIETA = 12;
@@ -271,6 +274,25 @@ export async function postprocesar(
         urgencia: Math.max(0, hilo.urgencia - 2),
         ultimoAvance: indice,
       });
+      for (const r of decision.relacionesDelHilo) {
+        const actual = await obtenerRelacion(db, historiaId, r.deId, r.aId);
+        const id = actual?.id ?? nuevoId('rel');
+        const desde = actual?.intensidad ?? 50;
+        await registrarCambio(db, turnoId, 'relacion', [id]);
+        await guardarRelacion(db, {
+          id,
+          historiaId,
+          deId: r.deId,
+          aId: r.aId,
+          naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
+          intensidad: acotar100(desde + cambioRelacion(desde, r.direccion)),
+          notaReciente: r.motivo,
+          ultimoCambio: indice,
+          ultimaDireccion: r.direccion,
+          // Fuera de cámara: el jugador no lo ha visto.
+          observada: actual?.observada ?? false,
+        });
+      }
     }
   }
 
