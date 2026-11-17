@@ -45,7 +45,22 @@ export async function pasadaDeEcos(
   try {
     const hechos = await hechosParaEcos(db, historiaId, turnoId);
     const existentes = await listarEcos(db, historiaId);
-    const segundosPosibles = existentes.filter((e) => e.salto === 1 && e.aplicado);
+    // Solo un eco de salto 1 ya llegado, de un hecho público y sin segundo salto aún,
+    // puede seguir corriendo. Si no, el modelo se llamaría en cada cierre para siempre.
+    const segundosPosibles: typeof existentes = [];
+    const hechosDeSegundos = new Map<string, Awaited<ReturnType<typeof obtenerHecho>>>();
+    for (const e of existentes) {
+      if (e.salto !== 1 || !e.aplicado) continue;
+      const yaTiene = existentes.some(
+        (x) => x.salto === 2 && x.hechoId === e.hechoId && x.desde === e.hacia,
+      );
+      if (yaTiene) continue;
+      if (!hechosDeSegundos.has(e.hechoId)) {
+        hechosDeSegundos.set(e.hechoId, await obtenerHecho(db, e.hechoId));
+      }
+      const h = hechosDeSegundos.get(e.hechoId);
+      if (h?.alcance === 'publico' && h.superadoPor === null) segundosPosibles.push(e);
+    }
     if (hechos.length === 0 && segundosPosibles.length === 0) {
       return { guardados: 0, descartes: [] };
     }
@@ -80,7 +95,7 @@ export async function pasadaDeEcos(
     // Un segundo salto parte de un hecho que ya se revisó: el validador lo necesita.
     for (const e of segundosPosibles) {
       if (hechosCtx.has(e.hechoId)) continue;
-      const h = await obtenerHecho(db, e.hechoId);
+      const h = hechosDeSegundos.get(e.hechoId);
       if (h?.alcance) {
         hechosCtx.set(h.id, {
           texto: h.texto,

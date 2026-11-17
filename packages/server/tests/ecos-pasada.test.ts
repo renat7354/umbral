@@ -1,14 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { JUGADOR, decisionDeEmergencia } from '@umbral/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JUGADOR, MULTITUD, decisionDeEmergencia } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { rebobinar } from '../src/engine/rebobinado.js';
 import { pasadaDeEcos } from '../src/engine/ecos/pasada.js';
+import { SISTEMA_ECOS } from '../src/engine/prompts/ecos.js';
+import { postprocesar } from '../src/engine/postproceso.js';
 import type { OpcionesPostproceso } from '../src/engine/postproceso.js';
 import { guardarHecho, listarHechos } from '../src/db/repos/memoria.js';
-import { listarEcos } from '../src/db/repos/eco.js';
+import { guardarEco, listarEcos } from '../src/db/repos/eco.js';
 import { guardarTurno } from '../src/db/repos/turno.js';
 import { guardarRelacion } from '../src/db/repos/hilo.js';
 import { guardarCabecera } from '../src/db/repos/registro.js';
@@ -102,9 +104,85 @@ describe('pasadaDeEcos', () => {
     await sembrarHecho();
     await turnoActual();
     const p = new ProveedorSimulado({ alProponerEcos: () => { throw new Error('caído'); } });
+    const espia = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await pasadaDeEcos(opciones(p))).toEqual({ guardados: 0, descartes: [] });
     const h = (await listarHechos(db, HISTORIA_ID)).find((x) => x.id === 'h1')!;
     expect(h.ecosRevisado).toBe(false);
+    espia.mockRestore();
+  });
+
+  it('no ofrece hechos superados', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    await db.query(`UPDATE hecho SET superado_por = 'otro' WHERE id = 'h1'`);
+    let llamadas = 0;
+    const p = new ProveedorSimulado({ alProponerEcos: () => { llamadas++; return { ecos: [] }; } });
+    await pasadaDeEcos(opciones(p));
+    expect(llamadas).toBe(0);
+  });
+
+  describe('segundos saltos', () => {
+    async function conEcoAplicado(alcance: 'publico' | 'reservado', conSegundo: boolean) {
+      await sembrarHecho();
+      await turnoActual();
+      await db.query(`UPDATE hecho SET alcance = $1, ecos_revisado = true WHERE id = 'h1'`, [alcance]);
+      const base = {
+        historiaId: HISTORIA_ID, hechoId: 'h1', turnoOrigenId: 't-origen', version: 'v', fiel: true,
+        motivo: '', tipoMotivo: 'chisme' as const, medio: 'habladurías', reaccion: 'baja' as const,
+        naturaleza: 'n', llegaEn: 10, aplicado: true, alJugadorEn: null,
+      };
+      await guardarEco(db, { ...base, id: 'e1', desde: MULTITUD, hacia: 'orso', salto: 1 });
+      if (conSegundo) await guardarEco(db, { ...base, id: 'e2', desde: 'orso', hacia: 'mira', salto: 2, aplicado: false });
+    }
+    const contar = () => {
+      const c = { n: 0 };
+      return { c, p: new ProveedorSimulado({ alProponerEcos: () => { c.n++; return { ecos: [] }; } }) };
+    };
+
+    it('hecho reservado con eco aplicado: sin llamadas', async () => {
+      await conEcoAplicado('reservado', false);
+      const { c, p } = contar();
+      await pasadaDeEcos(opciones(p));
+      expect(c.n).toBe(0);
+    });
+    it('hecho público que ya tiene segundo salto: sin llamadas', async () => {
+      await conEcoAplicado('publico', true);
+      const { c, p } = contar();
+      await pasadaDeEcos(opciones(p));
+      expect(c.n).toBe(0);
+    });
+    it('hecho público sin segundo salto: una llamada', async () => {
+      await conEcoAplicado('publico', false);
+      const { c, p } = contar();
+      await pasadaDeEcos(opciones(p));
+      expect(c.n).toBe(1);
+    });
+  });
+});
+
+describe('el prompt', () => {
+  it('lleva las guardas de contenido', () => {
+    expect(SISTEMA_ECOS).toContain('nunca atracción ni romance');
+    expect(SISTEMA_ECOS).toContain('nunca un secreto');
+  });
+});
+
+describe('el disparo desde postprocesar', () => {
+  it.each([[7, 0], [8, 1]])('con %i turnos en la escena hace %i llamadas', async (turnos, esperadas) => {
+    await sembrarHecho();
+    await turnoActual();
+    let llamadas = 0;
+    const p = new ProveedorSimulado({
+      alGenerarFicha: () => ({ titulo: '', afiliacion: '', estado: 'entero', talentos: [], atributos: [], habilidades: [], objetos: [], dinero: 0, relacionContigo: { intensidad: 20, naturaleza: 'cordial' } }),
+      alProponerEcos: () => { llamadas++; return { ecos: [] }; },
+    });
+    await postprocesar(opciones(p, {
+      escenaCerrada: null,
+      turnosEnEscena: turnos,
+      entrada: { elenco: [], entradaJugador: '' } as never,
+      decision: decisionDeEmergencia([]),
+    }));
+    expect(llamadas).toBe(esperadas);
   });
 });
 

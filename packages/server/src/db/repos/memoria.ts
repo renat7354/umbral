@@ -241,6 +241,7 @@ export async function hechosParaEcos(
       WHERE h.historia_id = $1
         AND h.alcance IS NOT NULL
         AND h.ecos_revisado = false
+        AND h.superado_por IS NULL
         AND (h.turno_origen_id IS NULL OR h.turno_origen_id <> $2)
       ORDER BY h.creado_en`,
     [historiaId, excluirTurnoId],
