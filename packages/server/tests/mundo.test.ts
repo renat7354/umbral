@@ -314,6 +314,10 @@ describe('vínculos entre personajes', () => {
         0,
       );
       expect(enDisco.vinculos.length, carpeta).toBe(declarados);
+      // JSON.parse se queda con la última clave repetida: se cuenta en el texto crudo.
+      const crudo = await readFile(join(carpeta, 'personajes.json'), 'utf8');
+      const conArray = crudos.filter((p: { vinculos?: unknown[] }) => p.vinculos !== undefined).length;
+      expect(crudo.match(/"vinculos"\s*:/g)?.length ?? 0, `${carpeta}: clave vinculos repetida`).toBe(conArray);
     }
   });
 });
