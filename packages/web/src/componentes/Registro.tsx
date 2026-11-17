@@ -58,7 +58,7 @@ export function VistaRegistro({ registro }: { registro: RegistroVisible }) {
             <Fila
               key={r.personajeId}
               izquierda={r.nombre}
-              derecha={`${String(r.intensidad).padStart(3)} · ${r.naturaleza}`}
+              derecha={`${r.nivel} · ${String(r.intensidad).padStart(3)} · ${r.naturaleza}`}
               cambio={r.cambio}
               motivo={r.motivo}
             />
@@ -68,7 +68,12 @@ export function VistaRegistro({ registro }: { registro: RegistroVisible }) {
 
       {registro.contigo ? (
         <Seccion titulo="Contigo">
-          <Fila izquierda={registro.contigo.naturaleza} derecha="" cambio={registro.contigo.cambio} motivo={null} />
+          <Fila
+            izquierda={registro.contigo.nivel}
+            derecha={registro.contigo.naturaleza}
+            cambio={registro.contigo.cambio}
+            motivo={null}
+          />
         </Seccion>
       ) : null}
     </div>

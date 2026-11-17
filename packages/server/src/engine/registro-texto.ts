@@ -8,7 +8,7 @@
  */
 
 import type { FichaCompleta, Relacion, SistemaMundo } from '@umbral/shared';
-import { letraDe, rangoDe } from './economia.js';
+import { letraDe, nivelDeRelacion, rangoDe } from './economia.js';
 
 /** El estado de quien no tiene nada que contar. "Entero" no vale: tiene género. */
 export const ESTADO_NORMAL = 'sin heridas';
@@ -17,6 +17,21 @@ export const ESTADO_NORMAL = 'sin heridas';
 export function estadoNotable(estado: string): boolean {
   const e = estado.trim().toLowerCase();
   return e !== '' && e !== ESTADO_NORMAL && e !== 'entero' && e !== 'entera';
+}
+
+/**
+ * Cómo te trata alguien, en palabras: el nivel, la naturaleza y el trato.
+ * "Confianza (te respeta). Te cuenta cosas que no cuenta a todos..."
+ * Sin cifra: es para el Narrador.
+ */
+export function relacionEnPalabras(relacion: Relacion, sistema: SistemaMundo): string {
+  const nivel = nivelDeRelacion(relacion.intensidad, sistema);
+  const naturaleza = relacion.naturaleza.trim();
+  const etiqueta =
+    naturaleza && naturaleza.toLowerCase() !== 'desconocido'
+      ? `${nivel.nombre} (${naturaleza})`
+      : nivel.nombre;
+  return `${etiqueta}. ${nivel.trato}`;
 }
 
 /** "Provisional · Potencia D+ 47 · Control C 58 · herida · contigo: 31, amable" */
@@ -40,7 +55,9 @@ export function resumirFicha(
     ),
     ...atributos,
     estadoNotable(estado) ? estado : null,
-    relacion ? `contigo: ${relacion.intensidad}, ${relacion.naturaleza}` : null,
+    relacion
+      ? `contigo: ${relacion.intensidad} (${nivelDeRelacion(relacion.intensidad, sistema).nombre.toLowerCase()}), ${relacion.naturaleza}`
+      : null,
   ].filter((x): x is string => Boolean(x));
 
   return partes.join(' · ');

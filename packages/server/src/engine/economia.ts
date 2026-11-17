@@ -7,7 +7,12 @@
  * rápido, los fuertes se estancan, y el talento explica a los prodigios.
  */
 
-import type { BandaLetra, SistemaMundo } from '@umbral/shared';
+import {
+  NIVELES_RELACION_POR_DEFECTO,
+  type BandaLetra,
+  type NivelRelacion,
+  type SistemaMundo,
+} from '@umbral/shared';
 
 export const acotar100 = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
@@ -17,16 +22,33 @@ export function subidaAtributo(talento: number, valor: number): number {
   return Math.max(0, Math.round(6 * (talento / 5) * restante ** 1.5));
 }
 
+/** Lo más que se mueve una relación en un turno, en la zona media. */
+const CAMBIO_RELACION_MAXIMO = 4;
+
 /**
- * `max(1, redondear( 8 × (1 − distanciaAlExtremo/100)^1.5 ))`, con signo.
+ * `max(1, redondear( 4 × 4 × p × (1 − p) ))`, con signo, donde p = valor/100.
  *
- * El mínimo de 1 existe porque una relación siempre debe poder moverse: un
- * techo en las relaciones frustraría mucho más que en los atributos.
+ * Rápida en la zona media y lenta en los extremos, en las dos direcciones:
+ * ganarse a alguien neutral cuesta poco, y tanto un lazo profundo como un odio
+ * profundo cuestan de construir y aguantan un desaire. La fórmula anterior
+ * aceleraba hacia arriba —a 50 sumaba 3 por gesto y a 90 sumaba 7— y era la
+ * misma bola de nieve que hacía que en OOC dos personajes fueran pareja en
+ * nueve días.
+ *
+ * El mínimo de 1 existe porque una relación siempre debe poder moverse.
  */
 export function cambioRelacion(valor: number, direccion: 'sube' | 'baja'): number {
-  const distancia = direccion === 'sube' ? 100 - valor : valor;
-  const magnitud = Math.max(1, Math.round(8 * (1 - distancia / 100) ** 1.5));
+  const p = Math.max(0, Math.min(1, valor / 100));
+  const magnitud = Math.max(1, Math.round(CAMBIO_RELACION_MAXIMO * 4 * p * (1 - p)));
   return direccion === 'sube' ? magnitud : -magnitud;
+}
+
+/** El nivel de relación en que cae un valor, con los niveles del mundo. */
+export function nivelDeRelacion(valor: number, sistema: SistemaMundo): NivelRelacion {
+  const niveles = [...(sistema.nivelesRelacion ?? NIVELES_RELACION_POR_DEFECTO)].sort(
+    (a, b) => a.hasta - b.hasta,
+  );
+  return niveles.find((n) => valor <= n.hasta) ?? niveles[niveles.length - 1]!;
 }
 
 /** Conocer a alguien siempre avanza algo, pero cada vez menos. */

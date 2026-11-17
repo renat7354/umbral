@@ -19,6 +19,30 @@ export interface BandaLetra {
   hasta: number;
 }
 
+/**
+ * Un nivel de relación: cómo te trata alguien según cuánto le importas.
+ *
+ * Miden cercanía, NUNCA romance. El romance vive en la `naturaleza` libre de
+ * la relación y solo donde el mundo lo permite: si un nivel lo implicara,
+ * entraría por la puerta de atrás en mundos donde está prohibido.
+ */
+export interface NivelRelacion {
+  /** Valor máximo que cubre, 0-100. */
+  hasta: number;
+  nombre: string;
+  /** Cómo se comporta contigo en este nivel. Lo lee el Narrador. */
+  trato: string;
+}
+
+export const NIVELES_RELACION_POR_DEFECTO: NivelRelacion[] = [
+  { hasta: 14, nombre: 'Enemistad', trato: 'Te desea mal. Si puede perjudicarte, lo hará; si no, te evita o te provoca.' },
+  { hasta: 34, nombre: 'Recelo', trato: 'Desconfía de ti: respuestas cortas, guarda las distancias, se fija en lo que haces mal.' },
+  { hasta: 54, nombre: 'Cordial', trato: 'Te trata con normalidad y educación, sin interés especial. No se abre.' },
+  { hasta: 69, nombre: 'Simpatía', trato: 'Le caes bien: te busca la conversación, se ríe contigo, te da el beneficio de la duda.' },
+  { hasta: 84, nombre: 'Confianza', trato: 'Te cuenta cosas que no cuenta a todos, te pide opinión y te defiende cuando no estás.' },
+  { hasta: 100, nombre: 'Vínculo', trato: 'Eres de las personas que más le importan: arriesgaría algo por ti y tu opinión le pesa como pocas.' },
+];
+
 export interface SistemaMundo {
   /** Los ejes. Cada personaje tiene un talento y un atributo por eje. */
   atributos: EjeAtributo[];
@@ -31,6 +55,8 @@ export interface SistemaMundo {
    * que un alumno de primero no salga con potencia de héroe profesional.
    */
   guiaDeEscala: string;
+  /** Los niveles de relación, si el mundo los renombra. Si no, los de por defecto. */
+  nivelesRelacion?: NivelRelacion[];
 }
 
 export const SISTEMA_POR_DEFECTO: SistemaMundo = {

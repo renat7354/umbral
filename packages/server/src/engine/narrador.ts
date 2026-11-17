@@ -31,7 +31,13 @@ import { elencoTrasDecision } from './escena.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { obtenerFicha } from '../db/repos/registro.js';
-import { escalaFrenteA, estadoNotable, llevasEnPalabras } from './registro-texto.js';
+import {
+  escalaFrenteA,
+  estadoNotable,
+  llevasEnPalabras,
+  relacionEnPalabras,
+} from './registro-texto.js';
+import { obtenerRelacion } from '../db/repos/hilo.js';
 
 export interface FragmentoNarracion {
   tipo: 'texto' | 'fin';
@@ -46,6 +52,8 @@ export interface RegistroEnPalabras {
   estados: Record<string, string>;
   /** Lo que lleva encima el protagonista. */
   llevas: string;
+  /** Por personaje: cómo trata al protagonista, según su nivel de relación. */
+  contigo: Record<string, string>;
 }
 
 export interface ContextoNarracion {
@@ -126,7 +134,7 @@ export async function montarContextoNarracion(
    * talento ni relación: ve quién está por encima de quién y lo que lleva
    * encima el protagonista, para no contradecirlo.
    */
-  const registro: RegistroEnPalabras = { frente: {}, estados: {}, llevas: '' };
+  const registro: RegistroEnPalabras = { frente: {}, estados: {}, llevas: '', contigo: {} };
   const historia = await obtenerHistoria(db, historiaId);
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
   const propia = await obtenerFicha(db, historiaId, JUGADOR);
@@ -139,6 +147,18 @@ export async function montarContextoNarracion(
       if (frente) registro.frente[id] = frente;
       const estado = ajena.cabecera.estado;
       if (estadoNotable(estado)) registro.estados[id] = estado;
+    }
+  }
+
+  /*
+   * El nivel de relación, aunque la ficha aún no exista: la relación puede
+   * haberse movido antes. Es lo que hace que alguien que te tiene confianza
+   * te trate así en todas las escenas, no solo en la que lo ganaste.
+   */
+  if (mundo) {
+    for (const id of idsConSalientes) {
+      const relacion = await obtenerRelacion(db, historiaId, id, JUGADOR);
+      if (relacion) registro.contigo[id] = relacionEnPalabras(relacion, mundo.sistema);
     }
   }
 

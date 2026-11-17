@@ -112,6 +112,8 @@ export interface LineaRegistro {
 export interface RelacionVisible {
   personajeId: string;
   nombre: string;
+  /** "Confianza". El nivel en que cae la intensidad. */
+  nivel: string;
   intensidad: number;
   naturaleza: string;
   motivo: string | null;
@@ -141,7 +143,7 @@ export interface RegistroVisible {
   /** En la propia: cómo te ve cada uno. */
   relaciones: RelacionVisible[];
   /** En la ajena: cómo te ve esa persona, sin cifra. */
-  contigo: { naturaleza: string; cambio: Cambio } | null;
+  contigo: { nivel: string; naturaleza: string; cambio: Cambio } | null;
 }
 
 /**

@@ -103,9 +103,9 @@ describe('el registro durante un turno', () => {
       ],
     });
     const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
-    // Desde 20 subiendo: 8 × 0,2^1,5 = 0,72 → el mínimo, 1.
+    // Desde 20 subiendo: 4 × 4 × 0,2 × 0,8 = 2,56 → 3.
     expect(rel).toMatchObject({
-      intensidad: 21,
+      intensidad: 23,
       naturaleza: 'te respeta',
       ultimaDireccion: 'sube',
       ultimoCambio: 1,

@@ -4,11 +4,12 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { SISTEMA_POR_DEFECTO } from '@umbral/shared';
+import { NIVELES_RELACION_POR_DEFECTO, SISTEMA_POR_DEFECTO } from '@umbral/shared';
 import {
   cambioRelacion,
   letraAproximada,
   letraDe,
+  nivelDeRelacion,
   rangoDe,
   subidaAtributo,
   subidaConocimiento,
@@ -75,9 +76,60 @@ describe('cambioRelacion', () => {
     );
   });
 
+  it('es rápida en la zona media y lenta cerca del extremo: nada de bola de nieve', () => {
+    expect(cambioRelacion(50, 'sube')).toBe(4);
+    expect(cambioRelacion(90, 'sube')).toBe(1);
+    expect(cambioRelacion(90, 'sube')).toBeLessThan(cambioRelacion(70, 'sube'));
+  });
+
+  it('de desconocido a vínculo hacen falta una decena larga de momentos', () => {
+    let v = 50;
+    let momentos = 0;
+    while (v < 85) {
+      v += cambioRelacion(v, 'sube');
+      momentos++;
+    }
+    expect(momentos).toBeGreaterThanOrEqual(9);
+    expect(momentos).toBeLessThanOrEqual(16);
+  });
+
   it('siempre se mueve al menos uno, y con signo', () => {
     expect(cambioRelacion(2, 'sube')).toBeGreaterThanOrEqual(1);
     expect(cambioRelacion(98, 'baja')).toBeLessThanOrEqual(-1);
+  });
+});
+
+describe('nivelDeRelacion', () => {
+  it.each([
+    [0, 'Enemistad'],
+    [14, 'Enemistad'],
+    [15, 'Recelo'],
+    [50, 'Cordial'],
+    [55, 'Simpatía'],
+    [70, 'Confianza'],
+    [85, 'Vínculo'],
+    [100, 'Vínculo'],
+  ])('%i es %s', (valor, nombre) => {
+    expect(nivelDeRelacion(valor, SISTEMA_POR_DEFECTO).nombre).toBe(nombre);
+  });
+
+  it('un mundo puede renombrarlos', () => {
+    const sistema = {
+      ...SISTEMA_POR_DEFECTO,
+      nivelesRelacion: [
+        { hasta: 50, nombre: 'Extraño', trato: 'x' },
+        { hasta: 100, nombre: 'Compañero', trato: 'y' },
+      ],
+    };
+    expect(nivelDeRelacion(60, sistema).nombre).toBe('Compañero');
+  });
+
+  // La regla dura de U.A.: los niveles miden cercanía. Si alguno hablara de
+  // romance, entraría en mundos donde está prohibido.
+  it('ningún nivel por defecto habla de romance', () => {
+    for (const n of NIVELES_RELACION_POR_DEFECTO) {
+      expect(`${n.nombre} ${n.trato}`).not.toMatch(/amor|amante|pareja|romance|enamor|novi[oa]|beso/i);
+    }
   });
 });
 

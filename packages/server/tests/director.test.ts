@@ -236,7 +236,7 @@ describe('el Director ve la escala de poder', () => {
     expect(mensaje).toContain('Fichas de quien está en escena');
     expect(mensaje).toContain('Cuerpo D+ 47');
     expect(mensaje).toContain('herida');
-    expect(mensaje).toContain('contigo: 31, amable');
+    expect(mensaje).toContain('contigo: 31 (recelo), amable');
     await db.cerrar();
   });
 

@@ -20,7 +20,7 @@ import { obtenerMundo } from '../db/repos/mundo.js';
 import { listarPersonajes } from '../db/repos/personaje.js';
 import { listarRelaciones, obtenerRelacion } from '../db/repos/hilo.js';
 import { listarAtributos, obtenerFicha } from '../db/repos/registro.js';
-import { letraAproximada, letraDe, rangoDe } from '../engine/economia.js';
+import { letraAproximada, letraDe, nivelDeRelacion, rangoDe } from '../engine/economia.js';
 
 /** Cuántos turnos dura el triángulo de un cambio. */
 const TURNOS_DE_NOVEDAD = 3;
@@ -80,6 +80,7 @@ export async function montarRegistro(
         .map((r) => ({
           personajeId: r.deId,
           nombre: nombreDe(r.deId),
+          nivel: nivelDeRelacion(r.intensidad, sistema).nombre,
           intensidad: r.intensidad,
           naturaleza: r.naturaleza,
           motivo: r.notaReciente || null,
@@ -123,7 +124,12 @@ export async function montarRegistro(
     llevas: propio || !aproximada ? llevas : [],
     relaciones,
     contigo: suya
-      ? { naturaleza: suya.naturaleza, cambio: cambio(suya.ultimoCambio, suya.ultimaDireccion) }
+      ? {
+          // El nivel sí se ve: es cómo te trata, y eso se nota desde fuera.
+          nivel: nivelDeRelacion(suya.intensidad, sistema).nombre,
+          naturaleza: suya.naturaleza,
+          cambio: cambio(suya.ultimoCambio, suya.ultimaDireccion),
+        }
       : null,
   };
 }

@@ -682,6 +682,13 @@ describe('el Narrador y el registro', () => {
     expect(mensaje).toContain('un billete sin destino');
   });
 
+  it('le dice cómo le trata cada uno según su nivel de relación, sin cifra', async () => {
+    const mensaje = mensajeVolatilNarrador(await contextoConFichas());
+    // Kaede está en 37: Cordial.
+    expect(mensaje).toContain('**Cómo te trata:** Cordial (amable)');
+    expect(mensaje).toContain('Te trata con normalidad');
+  });
+
   // Si esta prueba cae, una cifra del registro puede acabar escrita en la novela.
   it('su prompt no contiene ningún número de atributo, talento ni relación', async () => {
     const mensaje = mensajeVolatilNarrador(await contextoConFichas());

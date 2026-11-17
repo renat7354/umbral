@@ -67,7 +67,7 @@ describe('la ficha propia', () => {
   it('lista cómo te ven los demás', async () => {
     const r = (await montarRegistro(db, HISTORIA_ID, JUGADOR))!;
     expect(r.relaciones.map((x) => x.personajeId).sort()).toEqual(['kaede', 'orso']);
-    expect(r.relaciones[0]).toMatchObject({ intensidad: 31, naturaleza: 'amable' });
+    expect(r.relaciones[0]).toMatchObject({ intensidad: 31, nivel: 'Recelo', naturaleza: 'amable' });
   });
 
   it('dice cuántos te superan en lo tuyo mejor colocado', async () => {
@@ -111,7 +111,7 @@ describe('la ficha ajena', () => {
 
   it('dice cómo te ve, sin la cifra', async () => {
     const r = (await montarRegistro(db, HISTORIA_ID, 'kaede'))!;
-    expect(r.contigo).toEqual({ naturaleza: 'amable', cambio: null });
+    expect(r.contigo).toEqual({ nivel: 'Recelo', naturaleza: 'amable', cambio: null });
     expect(r.relaciones).toEqual([]);
   });
 

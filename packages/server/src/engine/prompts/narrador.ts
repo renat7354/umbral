@@ -185,7 +185,12 @@ export interface ContextoNarrador {
   /** Estado vivo de quien está en escena. */
   estados: Record<string, { ubicacion: string | null; situacionActual: string }>;
   /** El registro en palabras: nunca cifras. */
-  registro?: { frente: Record<string, string>; estados: Record<string, string>; llevas: string };
+  registro?: {
+    frente: Record<string, string>;
+    estados: Record<string, string>;
+    llevas: string;
+    contigo?: Record<string, string>;
+  };
 }
 
 export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
@@ -209,6 +214,9 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
               ? `**Frente al protagonista:** ${contexto.registro.frente[p.id]}`
               : null,
             contexto.registro?.estados[p.id] ? `**Estado:** ${contexto.registro.estados[p.id]}` : null,
+            contexto.registro?.contigo?.[p.id]
+              ? `**Cómo te trata:** ${contexto.registro.contigo[p.id]} Que se note en cómo te habla y se mueve, sin decirlo.`
+              : null,
             '',
             p.expediente ?? p.resena,
             quienEsAhora(p),

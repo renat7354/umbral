@@ -80,6 +80,16 @@ const SistemaEsquema = z.object({
   }),
   moneda: z.object({ nombre: z.string(), simbolo: z.string() }),
   guiaDeEscala: z.string().min(1),
+  nivelesRelacion: z
+    .array(
+      z.object({
+        hasta: z.number().int().min(0).max(100),
+        nombre: z.string().min(1),
+        trato: z.string().min(1),
+      }),
+    )
+    .min(2)
+    .optional(),
 });
 
 const MundoEsquema = z.object({
