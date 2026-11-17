@@ -286,7 +286,7 @@ describe('el Director ve los vínculos', () => {
       notaReciente: '',
       ultimoCambio: null,
       ultimaDireccion: null,
-      observada: false,
+      observada: false, porRumor: false,
     });
     const { entrada } = await montarEntradaDirector(db, {
       historiaId: HISTORIA_ID,
@@ -312,13 +312,13 @@ describe('el Director ve los ecos', () => {
       id: 'eco_x', historiaId: HISTORIA_ID, hechoId: 'h-eco', turnoOrigenId: null, desde: 'orso',
       hacia: 'kaede', salto: 1, version: 'Dijo que mientes', fiel: true, motivo: '',
       tipoMotivo: 'chisme', medio: 'habladurías', reaccion: 'baja', naturaleza: 'recelo',
-      llegaEn: 10, aplicado: true, alJugadorEn: null,
+      llegaEn: 10, aplicado: true, alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
     });
     await guardarEco(db, {
       id: 'eco_ya', historiaId: HISTORIA_ID, hechoId: 'h-eco', turnoOrigenId: null, desde: 'orso',
       hacia: 'orso', salto: 1, version: 'Ya llegado', fiel: true, motivo: '',
       tipoMotivo: 'chisme', medio: 'habladurías', reaccion: 'baja', naturaleza: 'recelo',
-      llegaEn: 11, aplicado: true, alJugadorEn: 2,
+      llegaEn: 11, aplicado: true, alJugadorEn: 2, alJugadorMedio: null, alJugadorQuien: null,
     });
     const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
     return entrada;

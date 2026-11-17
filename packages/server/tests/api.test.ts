@@ -587,14 +587,14 @@ describe('lo que se dice por la API', () => {
       id: `${id}-e1`,
       version: 'Dicen que robaste el billete.',
       fiel: false,
-      alJugadorEn: 1,
+      alJugadorEn: 1, alJugadorMedio: null, alJugadorQuien: null,
     });
     await guardarEco(ctx.db, {
       ...base,
       id: `${id}-e2`,
       hacia: 'orso',
       version: 'VERSION-SECRETA-AUN-NO-LLEGADA',
-      alJugadorEn: null,
+      alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
     });
 
     const r = await app.inject({
@@ -618,6 +618,48 @@ describe('lo que se dice por la API', () => {
     ).json() as HistoriaCompleta;
     expect(completa.ecosNovedad).toBe(true);
     expect(completa.tituloEcos).toBe('Lo que se dice en el tren');
+  });
+
+  it('enseña cómo te llegó cada eco, nunca de quién salió', async () => {
+    const id = await crearHistoriaDePrueba();
+    await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Miro por la ventanilla' },
+    });
+    const antes = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
+    ).json() as HistoriaCompleta;
+    await guardarHecho(ctx.db, {
+      id: `${id}-hc`, historiaId: id, turnoOrigenId: antes.rama[0]!.id, texto: 'Algo ocurrio',
+      importancia: 3, anclado: false, superadoPor: null, entidades: [], testigos: ['orso'],
+      alcance: 'publico', ecosRevisado: true, creadoEn: new Date().toISOString(),
+    });
+    const base = {
+      historiaId: id, hechoId: `${id}-hc`, turnoOrigenId: antes.rama[0]!.id, desde: 'orso',
+      salto: 1 as const, fiel: true, motivo: 'm', tipoMotivo: 'chisme' as const, medio: 'habladurias',
+      reaccion: 'baja' as const, naturaleza: 'recelo', llegaEn: 100, aplicado: true, alJugadorEn: 1,
+    };
+    // Por una nota: ni cara ni origen.
+    await guardarEco(ctx.db, {
+      ...base, id: `${id}-nota`, hacia: 'mira', version: 'POR-NOTA',
+      alJugadorMedio: 'una nota', alJugadorQuien: null,
+    });
+    // Te lo dijo Bosc en escena: se ve a Bosc, no a Orso.
+    await guardarEco(ctx.db, {
+      ...base, id: `${id}-voz`, hacia: 'bosc', version: 'EN-PERSONA',
+      alJugadorMedio: 'en persona', alJugadorQuien: 'bosc',
+    });
+    const ecos = (
+      await app.inject({ method: 'GET', url: `/api/historias/${id}/ecos`, headers: auth() })
+    ).json() as EcoVisible[];
+    const nota = ecos.find((e) => e.version === 'POR-NOTA')!;
+    const voz = ecos.find((e) => e.version === 'EN-PERSONA')!;
+    expect(nota).toMatchObject({ medio: 'una nota', quien: null });
+    expect(voz.medio).toBe('en persona');
+    expect(voz.quien).toBe('Doctor Bosc');
+    expect(JSON.stringify(ecos)).not.toMatch(/orso/i);
   });
 
   it('un eco cuyo origen no esta en la rama activa no se enseña ni enciende el punto', async () => {
@@ -666,7 +708,7 @@ describe('lo que se dice por la API', () => {
       naturaleza: 'recelo',
       llegaEn: 100,
       aplicado: true,
-      alJugadorEn: 1,
+      alJugadorEn: 1, alJugadorMedio: null, alJugadorQuien: null,
     });
     const r = await app.inject({ method: 'GET', url: `/api/historias/${id}/ecos`, headers: auth() });
     expect(r.json()).toEqual([]);

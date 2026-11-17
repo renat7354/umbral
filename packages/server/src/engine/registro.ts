@@ -170,6 +170,7 @@ async function aplicarEntreEllos(
       ultimoCambio: indice,
       ultimaDireccion: r.direccion,
       observada: true,
+      porRumor: false,
     });
     aplicados++;
   }
@@ -207,6 +208,8 @@ async function aplicarRelaciones(
       ultimoCambio: indice,
       ultimaDireccion: r.direccion,
       observada: actual?.observada ?? false,
+      // Se ha movido en escena: ya no es solo un rumor, la ficha propia lo enseña.
+      porRumor: false,
     });
     aplicadas++;
   }

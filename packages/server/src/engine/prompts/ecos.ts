@@ -10,7 +10,8 @@ guarda. Solo la traición, el miedo propio o un deber real, y casi nunca. Un tes
 de segunda mano puede exagerarlo o torcerlo. Como mucho cuatro, y casi
 siempre menos: un mundo donde cada gesto se comenta cansa. Mide cercanía u
 hostilidad, nunca atracción ni romance. La naturaleza y la versión describen
-lo que se cuenta, nunca un secreto que nadie presenció.`;
+lo que se cuenta, nunca un secreto que nadie presenció. Nunca describas a un
+menor en registro romántico o sexual. Respeta las reglas del mundo.`;
 
 export interface DatosEcos {
   hechos: { id: string; texto: string; alcance: string; testigos: string[]; lugar: string }[];
@@ -19,6 +20,8 @@ export interface DatosEcos {
   personajes: { id: string; nombre: string; afiliacion: string; ubicacion: string }[];
   vinculos: { de: string; a: string; intensidad: number }[];
   medios: string[];
+  /** Reglas narrativas del mundo (p. ej. quién es menor de edad). */
+  reglasNarrativas: string[];
   minutoActual: number;
 }
 
@@ -43,7 +46,11 @@ export function mensajeEcos(d: DatosEcos): string {
   const vinculos = d.vinculos.length
     ? d.vinculos.map((v) => `- ${v.de}→${v.a}: ${v.intensidad}`).join('\n')
     : '(ninguno)';
-  return `# Hechos del protagonista que aún no han salido a la calle
+  const reglas = d.reglasNarrativas.map((r) => `- ${r}`).join('\n') || '- (ninguna)';
+  return `# Reglas del mundo
+${reglas}
+
+# Hechos del protagonista que aún no han salido a la calle
 ${hechos}
 
 # Ecos de primer salto ya llegados (pueden dar un segundo salto)

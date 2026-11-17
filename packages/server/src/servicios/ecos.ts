@@ -2,10 +2,12 @@
  * Lo que se dice de ti, tal y como puede verlo el jugador.
  *
  * El filtro vive aquí: solo salen los ecos que ya te han llegado
- * (`al_jugador_en` no nulo). Un rumor pendiente no viaja por la red.
+ * (`al_jugador_en` no nulo). Un rumor pendiente no viaja por la red. Y de
+ * cada uno solo se enseña cómo te llegó (`al_jugador_medio`, `al_jugador_quien`),
+ * no de quién salió.
  */
 
-import { MULTITUD, type EcoVisible } from '@umbral/shared';
+import type { EcoVisible } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { ecosAlJugador } from '../db/repos/eco.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
@@ -36,8 +38,9 @@ export async function listarEcosVisibles(db: Db, historiaId: string): Promise<Ec
       : null;
     visibles.push({
       id: e.id,
-      medio: e.medio,
-      quien: e.desde === MULTITUD ? null : ((await obtenerPersonaje(db, e.desde))?.nombre ?? null),
+      // Cómo te llegó a ti, nunca la cadena: quién lo soltó no es algo que tu personaje sepa.
+      medio: e.alJugadorMedio ?? e.medio,
+      quien: e.alJugadorQuien ? ((await obtenerPersonaje(db, e.alJugadorQuien))?.nombre ?? null) : null,
       version: e.version,
       falsa: !e.fiel,
       cuando: m

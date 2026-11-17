@@ -6,7 +6,7 @@
  * lleva tiempo. Nada de esto se delega al modelo.
  */
 import type { AlcanceHecho, Eco, TipoMotivoEco } from '@umbral/shared';
-import { MULTITUD } from '@umbral/shared';
+import { JUGADOR, MULTITUD } from '@umbral/shared';
 
 export interface PropuestaEco {
   hechoId: string;
@@ -75,6 +75,8 @@ export function validarEcos(propuestas: PropuestaEco[], ctx: ContextoValidacion)
     const regla = (texto: string) => descartes.push(`${prop.hechoId} ${prop.desde}→${prop.hacia}: ${texto}`);
     if (!hecho) { regla('hecho desconocido'); continue; }
     if (!ctx.validos.has(prop.hacia)) { regla('destinatario no válido'); continue; }
+    // El protagonista no es fuente de rumores sobre sí mismo; solo personajes con ficha o la multitud
+    if (prop.desde === JUGADOR || (prop.desde !== MULTITUD && !ctx.validos.has(prop.desde))) { regla('origen no válido'); continue; }
     // Regla 2
     if (hecho.testigos.includes(prop.hacia)) { regla('ya lo presenció'); continue; }
     if (yaDestino.has(`${prop.hechoId}→${prop.hacia}`)) { regla('ya lo sabe'); continue; }
@@ -110,7 +112,9 @@ export function validarEcos(propuestas: PropuestaEco[], ctx: ContextoValidacion)
     // Regla 7
     if (prop.salto === 1 && !prop.fiel) { prop.fiel = true; prop.version = hecho.texto; }
     // Regla 8
-    const mismoLugar = ctx.ubicaciones.get(prop.hacia) === hecho.lugar;
+    // Una ubicación vacía o desconocida cuenta como otro lugar: sin saber dónde está, el rumor tarda más
+    const donde = ctx.ubicaciones.get(prop.hacia)?.trim();
+    const mismoLugar = !!donde && !!hecho.lugar.trim() && donde === hecho.lugar.trim();
     const minimo = prop.salto === 2 ? VIAJE_MINIMO.segundoSalto : mismoLugar ? VIAJE_MINIMO.mismoLugar : VIAJE_MINIMO.otroLugar;
     const viaje = Number.isFinite(prop.minutosDeViaje) ? Math.round(prop.minutosDeViaje) : 0;
     const llegaEn = ctx.minutoActual + Math.max(minimo, viaje);

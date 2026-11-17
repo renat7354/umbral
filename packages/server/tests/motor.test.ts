@@ -770,7 +770,7 @@ describe('el Narrador y el registro', () => {
       notaReciente: '',
       ultimoCambio: null,
       ultimaDireccion: null,
-      observada: false,
+      observada: false, porRumor: false,
     });
     const { entrada, candidatos } = await montarEntradaDirector(db, {
       historiaId: HISTORIA_ID,
@@ -824,7 +824,7 @@ describe('los ecos en el Narrador', () => {
       id: 'eco_x', historiaId: HISTORIA_ID, hechoId: 'h-eco', turnoOrigenId: null, desde: 'orso',
       hacia: 'kaede', salto: 2, version: 'le escupiste a Orso', fiel: false, motivo: '',
       tipoMotivo: 'chisme', medio: 'habladurías', reaccion: 'baja', naturaleza: 'imprudente',
-      llegaEn: 10, aplicado: true, alJugadorEn: null,
+      llegaEn: 10, aplicado: true, alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
     });
   }
 
@@ -845,6 +845,26 @@ describe('los ecos en el Narrador', () => {
     expect(linea).not.toMatch(/[0-9]/);
   });
 
+  it('con cinco ecos llegados a un presente, el Narrador recibe los tres más recientes', async () => {
+    for (let i = 1; i <= 5; i++) {
+      await guardarHecho(db, {
+        id: `h-c${i}`, historiaId: HISTORIA_ID, turnoOrigenId: null, texto: `Hecho ${i}`,
+        importancia: 3, anclado: false, superadoPor: null, entidades: [],
+        testigos: ['orso', JUGADOR], alcance: 'publico', ecosRevisado: true,
+        creadoEn: new Date().toISOString(),
+      });
+      await guardarEco(db, {
+        id: `eco_c${i}`, historiaId: HISTORIA_ID, hechoId: `h-c${i}`, turnoOrigenId: null, desde: 'orso',
+        hacia: 'kaede', salto: 1, version: `RUMOR-${i}`, fiel: true, motivo: '',
+        tipoMotivo: 'chisme', medio: 'habladurías', reaccion: 'baja', naturaleza: 'imprudente',
+        llegaEn: i * 10, aplicado: true, alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
+      });
+    }
+    const mensaje = await mensajeConEco();
+    const vistos = [1, 2, 3, 4, 5].filter((i) => mensaje.includes(`RUMOR-${i}`));
+    expect(vistos).toEqual([3, 4, 5]);
+  });
+
   it('quien no esta en escena no lo trae', async () => {
     await sembrarEco();
     const mensaje = await mensajeConEco({ enEscena: [{ personajeId: 'orso', motivo: 'x' }] });
@@ -863,7 +883,7 @@ describe('los ecos en el Narrador', () => {
       id: 'e', historiaId: 'h', hechoId: 'x', turnoOrigenId: null, desde: 'pip', hacia: 'kaede',
       salto: 1 as const, version: 'le escupiste al sumo sacerdote', fiel: false, motivo: '',
       tipoMotivo: 'chisme' as const, medio: 'x', reaccion: 'baja' as const, naturaleza: 'imprudente',
-      llegaEn: 0, aplicado: true, alJugadorEn: null,
+      llegaEn: 0, aplicado: true, alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
     };
     expect(ecoEnPalabras(base, 'Pip', 'Acusaste al sumo sacerdote de mentir')).toBe(
       'Ha oído, por Pip, que le escupiste al sumo sacerdote (versión exagerada; en realidad: Acusaste al sumo sacerdote de mentir). Te cree imprudente.',

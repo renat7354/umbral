@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JUGADOR, MULTITUD, decisionDeEmergencia } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
-import { HISTORIA_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
+import { HISTORIA_ID, TURNO_RAIZ, personajeDePrueba, sembrar } from './ayuda.js';
+import { guardarPersonaje } from '../src/db/repos/personaje.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { rebobinar } from '../src/engine/rebobinado.js';
@@ -67,7 +68,7 @@ async function vinculoCercano() {
   }
   await guardarRelacion(db, {
     id: 'rel-ko', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso', naturaleza: 'amistad',
-    intensidad: 70, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: false,
+    intensidad: 70, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false,
   });
 }
 
@@ -133,7 +134,7 @@ describe('pasadaDeEcos', () => {
       const base = {
         historiaId: HISTORIA_ID, hechoId: 'h1', turnoOrigenId: 't-origen', version: 'v', fiel: true,
         motivo: '', tipoMotivo: 'chisme' as const, medio: 'habladurías', reaccion: 'baja' as const,
-        naturaleza: 'n', llegaEn: 10, aplicado: true, alJugadorEn: null,
+        naturaleza: 'n', llegaEn: 10, aplicado: true, alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
       };
       await guardarEco(db, { ...base, id: 'e1', desde: MULTITUD, hacia: 'orso', salto: 1 });
       if (conSegundo) await guardarEco(db, { ...base, id: 'e2', desde: 'orso', hacia: 'mira', salto: 2, aplicado: false });
@@ -155,6 +156,30 @@ describe('pasadaDeEcos', () => {
       await pasadaDeEcos(opciones(p));
       expect(c.n).toBe(0);
     });
+    it('un eco llegado hace más de 48 h ya no da segundo salto: sin llamadas', async () => {
+      await conEcoAplicado('publico', false);
+      const { c, p } = contar();
+      // llegó en el minuto 10; 49 h después
+      await pasadaDeEcos(opciones(p, { minutoActual: 10 + 49 * 60 }));
+      expect(c.n).toBe(0);
+    });
+    it('con diez candidatos al segundo salto, el mensaje lista los ocho más recientes', async () => {
+      await conEcoAplicado('publico', false);
+      await db.query(`DELETE FROM eco`);
+      for (let i = 1; i <= 10; i++) {
+        await guardarEco(db, {
+          id: `c${i}`, historiaId: HISTORIA_ID, hechoId: 'h1', turnoOrigenId: 't-origen', desde: MULTITUD,
+          hacia: `oyente${i}`, salto: 1, version: `V${i}`, fiel: true, motivo: '', tipoMotivo: 'chisme',
+          medio: 'habladurías', reaccion: 'baja', naturaleza: 'n', llegaEn: i, aplicado: true,
+          alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
+        });
+      }
+      let usuario = '';
+      const p = new ProveedorSimulado({ alProponerEcos: (o) => { usuario = o.usuario; return { ecos: [] }; } });
+      await pasadaDeEcos(opciones(p));
+      const listados = [...usuario.matchAll(/→oyente(\d+):/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
+      expect(listados).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
+    });
     it('hecho público sin segundo salto: una llamada', async () => {
       await conEcoAplicado('publico', false);
       const { c, p } = contar();
@@ -164,10 +189,66 @@ describe('pasadaDeEcos', () => {
   });
 });
 
+describe('lo íntimo con relaciones reales', () => {
+  it('desde quien aprecia al protagonista se descarta; desde quien le recela, se acepta', async () => {
+    await guardarTurno(db, {
+      id: 't-origen', historiaId: HISTORIA_ID, padreId: TURNO_RAIZ, indice: 1, entradaJugador: '',
+      prosa: '', decisionDirector: null, notaDelJugador: null, coste: null, escenaId: null,
+      sugerencias: [], creadoEn: new Date().toISOString(),
+    });
+    await turnoActual();
+    await guardarPersonaje(db, personajeDePrueba('valentina', 'Valentina'));
+    await guardarPersonaje(db, personajeDePrueba('brenna', 'Brenna'));
+    for (const id of ['valentina', 'brenna', 'orso']) {
+      await guardarCabecera(db, {
+        historiaId: HISTORIA_ID, personajeId: id, titulo: '', afiliacion: '', estado: 'entero',
+        dinero: 0, conocimiento: 0,
+      });
+    }
+    const rel = (id: string, deId: string, aId: string, intensidad: number) => guardarRelacion(db, {
+      id, historiaId: HISTORIA_ID, deId, aId, naturaleza: 'x', intensidad, notaReciente: '',
+      ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false,
+    });
+    await rel('r-vj', 'valentina', JUGADOR, 62);
+    await rel('r-bj', 'brenna', JUGADOR, 30);
+    await rel('r-vo', 'valentina', 'orso', 70);
+    await rel('r-bo', 'brenna', 'orso', 70);
+    await guardarHecho(db, {
+      id: 'h-int', historiaId: HISTORIA_ID, turnoOrigenId: 't-origen', texto: 'Confesó su miedo',
+      importancia: 4, anclado: false, superadoPor: null, entidades: [],
+      testigos: ['valentina', 'brenna', JUGADOR], alcance: 'intimo', ecosRevisado: false,
+      creadoEn: new Date().toISOString(),
+    });
+    const intima = {
+      hechoId: 'h-int', hacia: 'orso', salto: 1, version: 'Confesó su miedo', fiel: true,
+      motivo: 'quiere hundirlo ante todos', tipoMotivo: 'traicion', medio: 'una nota',
+      reaccion: 'baja', naturaleza: 'lo cree débil', minutosDeViaje: 0,
+    };
+    const p = new ProveedorSimulado({
+      alProponerEcos: () => ({ ecos: [{ ...intima, desde: 'valentina' }, { ...intima, desde: 'brenna' }] }),
+    });
+    const r = await pasadaDeEcos(opciones(p));
+    expect(r.guardados).toBe(1);
+    expect(r.descartes.some((d) => d.includes('valentina') && d.includes('aprecia al protagonista'))).toBe(true);
+    expect((await listarEcos(db, HISTORIA_ID)).map((e) => e.desde)).toEqual(['brenna']);
+  });
+});
+
 describe('el prompt', () => {
   it('lleva las guardas de contenido', () => {
     expect(SISTEMA_ECOS).toContain('nunca atracción ni romance');
     expect(SISTEMA_ECOS).toContain('nunca un secreto');
+    expect(SISTEMA_ECOS.replace(/\s+/g, ' ')).toContain('Nunca describas a un menor en registro romántico o sexual.');
+  });
+
+  it('lleva las reglas del mundo al mensaje', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    let usuario = '';
+    const p = new ProveedorSimulado({ alProponerEcos: (o) => { usuario = o.usuario; return { ecos: [] }; } });
+    await pasadaDeEcos(opciones(p));
+    expect(usuario).toContain('# Reglas del mundo');
+    expect(usuario).toContain('- El tren nunca se detiene.');
   });
 });
 
@@ -245,7 +326,7 @@ describe('la llegada de los ecos', () => {
     id: 'e-llega', historiaId: HISTORIA_ID, hechoId: 'h1', turnoOrigenId: 't-origen', desde: 'kaede',
     hacia: 'mira', salto: 1 as const, version: 'Acusaste al revisor', fiel: true, motivo: '',
     tipoMotivo: 'chisme' as const, medio: 'habladurías', reaccion: 'baja' as const,
-    naturaleza: 'te cree imprudente', llegaEn: 500, aplicado: false, alJugadorEn: null,
+    naturaleza: 'te cree imprudente', llegaEn: 500, aplicado: false, alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
   };
 
   it('no llega antes de su minuto', async () => {
@@ -283,7 +364,7 @@ describe('la llegada de los ecos', () => {
     await turnoActual();
     await guardarRelacion(db, {
       id: 'rel-mj', historiaId: HISTORIA_ID, deId: 'mira', aId: JUGADOR, naturaleza: 'aliada',
-      intensidad: 60, notaReciente: 'Te cubrió', ultimoCambio: 1, ultimaDireccion: 'sube', observada: true,
+      intensidad: 60, notaReciente: 'Te cubrió', ultimoCambio: 1, ultimaDireccion: 'sube', observada: true, porRumor: false,
     });
     await guardarEco(db, ecoBase);
     await aplicarEcosLlegados(db, HISTORIA_ID, 't-actual', 2, 600);
@@ -298,7 +379,7 @@ describe('los ecos que llegan a la prosa', () => {
     id: 'e-prosa', historiaId: HISTORIA_ID, hechoId: 'h1', turnoOrigenId: 't-origen', desde: 'kaede',
     hacia: 'orso', salto: 1 as const, version: 'Dejaste marcado a Orso', fiel: true, motivo: '',
     tipoMotivo: 'chisme' as const, medio: 'habladurías', reaccion: 'baja' as const,
-    naturaleza: 'imprudente', llegaEn: 50, aplicado: true, alJugadorEn: null,
+    naturaleza: 'imprudente', llegaEn: 50, aplicado: true, alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
   };
   const extraccionVacia = { hechos: [], estados: [], siguientePasoDelHilo: null };
   const fichaNeutra = {
@@ -323,15 +404,32 @@ describe('los ecos que llegan a la prosa', () => {
     await turnoActual();
     await guardarEco(db, eco);
     await correr({ decision: { ...decisionDeEmergencia([]), ecoAlJugador: { ecoId: 'e-prosa', medio: 'una nota' } } });
-    expect((await listarEcos(db, HISTORIA_ID))[0]!.alJugadorEn).toBe(7);
+    const e = (await listarEcos(db, HISTORIA_ID))[0]!;
+    expect(e.alJugadorEn).toBe(7);
+    // Por una nota: se guarda el medio, y nadie como mensajero (ni su origen).
+    expect(e.alJugadorMedio).toBe('una nota');
+    expect(e.alJugadorQuien).toBeNull();
   });
 
   it('una extraccion con ecosMencionados tambien lo marca', async () => {
     await sembrarHecho();
     await turnoActual();
     await guardarEco(db, eco);
-    await correr({}, { ...extraccionVacia, ecosMencionados: ['e-prosa'] });
-    expect((await listarEcos(db, HISTORIA_ID))[0]!.alJugadorEn).toBe(7);
+    // Orso, que lo oyó, está en escena: te lo dice en persona.
+    await correr({ decision: decisionDeEmergencia(['orso']) }, { ...extraccionVacia, ecosMencionados: ['e-prosa'] });
+    const e = (await listarEcos(db, HISTORIA_ID))[0]!;
+    expect(e.alJugadorEn).toBe(7);
+    expect(e.alJugadorMedio).toBe('en persona');
+    expect(e.alJugadorQuien).toBe('orso');
+  });
+
+  it('un id mencionado que no estaba en lo que saben los presentes no se marca', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    // Orso lo sabe, pero no está en escena: la prosa no pudo enseñarlo.
+    await guardarEco(db, eco);
+    await correr({ decision: decisionDeEmergencia(['kaede']) }, { ...extraccionVacia, ecosMencionados: ['e-prosa'] });
+    expect((await listarEcos(db, HISTORIA_ID))[0]!.alJugadorEn).toBeNull();
   });
 
   it('un id que no existe no hace nada', async () => {
@@ -350,7 +448,7 @@ describe('los ecos que llegan a la prosa', () => {
     await turnoActual();
     await guardarEco(db, { ...eco, id: 'e-pend', hacia: 'mira', aplicado: false, llegaEn: 9999 });
     await guardarEco(db, { ...eco, id: 'e-ya', alJugadorEn: 3 });
-    await correr({}, { ...extraccionVacia, ecosMencionados: ['e-pend', 'e-ya'] });
+    await correr({ decision: decisionDeEmergencia(['orso', 'mira']) }, { ...extraccionVacia, ecosMencionados: ['e-pend', 'e-ya'] });
     const por = new Map((await listarEcos(db, HISTORIA_ID)).map((e) => [e.id, e]));
     expect(por.get('e-pend')!.alJugadorEn).toBeNull();
     expect(por.get('e-ya')!.alJugadorEn).toBe(3);
@@ -361,13 +459,13 @@ describe('el extractor y los ecos', () => {
   it('lista lo que saben los presentes y pide ecosMencionados', () => {
     const entrada = {
       elenco: [{ personajeId: 'kaede', nombre: 'Kaede' }, { personajeId: 'orso', nombre: 'Orso' }],
-      entradaJugador: '', historia: { nombreJugador: 'Tú', momento: 'D1' }, memoriasCandidatas: [],
-      ecos: [
-        { id: 'e1', hacia: 'kaede', desde: 'orso', version: 'Mientes', fiel: true, medio: 'x' },
-        { id: 'e2', hacia: 'orso', desde: 'kaede', version: 'Otra cosa', fiel: true, medio: 'x' },
-      ],
+      entradaJugador: '', historia: { nombreJugador: 'Tú', momento: 'D1' }, memoriasCandidatas: [], ecos: [],
     } as never;
-    const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [] });
+    const saben = [
+      { id: 'e1', hacia: 'kaede', version: 'Mientes' },
+      { id: 'e2', hacia: 'orso', version: 'Otra cosa' },
+    ];
+    const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [], saben });
     expect(m).toContain('[e1] Kaede oyó: Mientes');
     expect(m).not.toContain('[e2]');
     expect(m).toContain('ecosMencionados');
@@ -378,7 +476,7 @@ describe('el extractor y los ecos', () => {
       elenco: [{ personajeId: 'kaede', nombre: 'Kaede' }],
       entradaJugador: '', historia: { nombreJugador: 'Tú', momento: 'D1' }, memoriasCandidatas: [], ecos: [],
     } as never;
-    const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [] }).replace(/\s+/g, ' ');
+    const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [], saben: [] }).replace(/\s+/g, ' ');
     expect(m).toContain('El alcance es solo para lo que HIZO el protagonista');
     expect(m).toContain("lleva 'ninguno'");
     expect(m).toContain('un mostrador, una taberna, un pasillo) no es íntimo');

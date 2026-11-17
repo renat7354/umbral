@@ -5,13 +5,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JUGADOR, decisionDeEmergencia } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
-import { HISTORIA_ID, sembrar } from './ayuda.js';
+import { HISTORIA_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { rebobinar } from '../src/engine/rebobinado.js';
 import { obtenerFicha } from '../src/db/repos/registro.js';
 import { obtenerRelacion } from '../src/db/repos/hilo.js';
-import { listarHechos } from '../src/db/repos/memoria.js';
+import { guardarHecho, listarHechos } from '../src/db/repos/memoria.js';
+import { guardarEco, listarEcos } from '../src/db/repos/eco.js';
+import { montarRegistro } from '../src/servicios/registro.js';
 
 let db: Db;
 let proveedor: ProveedorSimulado;
@@ -208,5 +210,39 @@ describe('vínculos entre personajes en escena', () => {
     }, ['kaede', 'orso']);
     await rebobinar(db, HISTORIA_ID, t.id);
     expect(await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede')).toBeNull();
+  });
+});
+
+describe('relaciones nacidas de un rumor', () => {
+  it('la ficha propia no enseña a quien solo te conoce de oídas, hasta que algo en escena lo toca', async () => {
+    await turno({});
+    await guardarHecho(db, {
+      id: 'h-rumor', historiaId: HISTORIA_ID, turnoOrigenId: TURNO_RAIZ, texto: 'Empujaste la puerta',
+      importancia: 3, anclado: false, superadoPor: null, entidades: [], testigos: ['kaede', JUGADOR],
+      alcance: 'publico', ecosRevisado: true, creadoEn: new Date().toISOString(),
+    });
+    await guardarEco(db, {
+      id: 'e-rumor', historiaId: HISTORIA_ID, hechoId: 'h-rumor', turnoOrigenId: null, desde: 'kaede',
+      hacia: 'orso', salto: 1, version: 'Empujaste la puerta', fiel: true, motivo: '', tipoMotivo: 'chisme',
+      medio: 'habladurías', reaccion: 'baja', naturaleza: 'te cree brusco', llegaEn: 0, aplicado: false,
+      alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
+    });
+
+    // Orso no está en escena: el rumor le llega y le crea una relación contigo.
+    await turno({});
+    expect((await listarEcos(db, HISTORIA_ID))[0]!.aplicado).toBe(true);
+    const deOidas = (await obtenerRelacion(db, HISTORIA_ID, 'orso', JUGADOR))!;
+    expect(deOidas.porRumor).toBe(true);
+    const antes = (await montarRegistro(db, HISTORIA_ID, JUGADOR))!;
+    expect(antes.relaciones.map((r) => r.personajeId)).toContain('kaede');
+    expect(antes.relaciones.map((r) => r.personajeId)).not.toContain('orso');
+
+    // En escena, Orso se mueve contigo: ya es trato, y la ficha lo enseña.
+    await turno({
+      relaciones: [{ personajeId: 'orso', direccion: 'sube', peso: 'normal', naturaleza: 'curioso', motivo: 'le aguantaste la puerta' }],
+    }, ['kaede', 'orso']);
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'orso', JUGADOR))!.porRumor).toBe(false);
+    const despues = (await montarRegistro(db, HISTORIA_ID, JUGADOR))!;
+    expect(despues.relaciones.map((r) => r.personajeId)).toContain('orso');
   });
 });

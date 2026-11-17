@@ -37,6 +37,10 @@ const PropuestaEsquema = z.object({
 const SalidaEcosEsquema = z.object({ ecos: z.array(PropuestaEsquema).default([]) });
 
 export const TURNOS_ENTRE_PASADAS = 8;
+/** Un rumor se enfría: pasadas 48 h de juego desde que llegó, ya no da un segundo salto. */
+export const VIDA_SEGUNDO_SALTO = 2880;
+/** Como mucho estos ecos de salto 1 se ofrecen a la vez para un segundo salto. */
+export const MAX_SEGUNDOS_POSIBLES = 8;
 
 export async function pasadaDeEcos(
   o: OpcionesPostproceso,
@@ -47,10 +51,11 @@ export async function pasadaDeEcos(
     const existentes = await listarEcos(db, historiaId);
     // Solo un eco de salto 1 ya llegado, de un hecho público y sin segundo salto aún,
     // puede seguir corriendo. Si no, el modelo se llamaría en cada cierre para siempre.
-    const segundosPosibles: typeof existentes = [];
+    let segundosPosibles: typeof existentes = [];
     const hechosDeSegundos = new Map<string, Awaited<ReturnType<typeof obtenerHecho>>>();
     for (const e of existentes) {
       if (e.salto !== 1 || !e.aplicado) continue;
+      if (o.minutoActual - e.llegaEn > VIDA_SEGUNDO_SALTO) continue;
       const yaTiene = existentes.some(
         (x) => x.salto === 2 && x.hechoId === e.hechoId && x.desde === e.hacia,
       );
@@ -61,6 +66,10 @@ export async function pasadaDeEcos(
       const h = hechosDeSegundos.get(e.hechoId);
       if (h?.alcance === 'publico' && h.superadoPor === null) segundosPosibles.push(e);
     }
+    // Los más recientes primero, y no más del tope: acota el prompt y el coste
+    segundosPosibles = segundosPosibles
+      .sort((a, b) => b.llegaEn - a.llegaEn || a.id.localeCompare(b.id))
+      .slice(0, MAX_SEGUNDOS_POSIBLES);
     if (hechos.length === 0 && segundosPosibles.length === 0) {
       return { guardados: 0, descartes: [] };
     }
@@ -147,6 +156,7 @@ export async function pasadaDeEcos(
           .slice(0, 30)
           .map((r) => ({ de: r.deId, a: r.aId, intensidad: r.intensidad })),
         medios: mundo.ecos.medios,
+        reglasNarrativas: mundo.reglasNarrativas,
         minutoActual: o.minutoActual,
       }),
       esquema: SalidaEcosEsquema,
@@ -177,6 +187,8 @@ export async function pasadaDeEcos(
         llegaEn,
         aplicado: false,
         alJugadorEn: null,
+        alJugadorMedio: null,
+        alJugadorQuien: null,
       });
     }
 

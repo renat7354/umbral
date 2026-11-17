@@ -95,6 +95,12 @@ export interface Relacion {
    * Solo cuenta para vínculos entre personajes; en la relación contigo da igual.
    */
   observada: boolean;
+  /**
+   * La fila la creó solo un rumor: quien la tiene nunca ha tratado con el
+   * protagonista en escena. La ficha propia no la enseña hasta que algo en
+   * escena la toca.
+   */
+  porRumor: boolean;
 }
 
 /** Marcador del jugador en las relaciones y en las listas de testigos. */

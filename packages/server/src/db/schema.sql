@@ -374,3 +374,10 @@ CREATE INDEX IF NOT EXISTS idx_eco_historia ON eco(historia_id, aplicado, llega_
 
 -- Cómo llama cada mundo a los rumores y por dónde llegan. Nulo = el formato por defecto.
 ALTER TABLE mundo ADD COLUMN IF NOT EXISTS ecos jsonb;
+
+-- Relaciones nacidas solo de un rumor: la ficha propia no las enseña hasta que algo en escena las toca.
+ALTER TABLE relacion ADD COLUMN IF NOT EXISTS por_rumor boolean NOT NULL DEFAULT false;
+
+-- Cómo le llegó el eco al protagonista (no la cadena desde→hacia).
+ALTER TABLE eco ADD COLUMN IF NOT EXISTS al_jugador_medio text;
+ALTER TABLE eco ADD COLUMN IF NOT EXISTS al_jugador_quien text;

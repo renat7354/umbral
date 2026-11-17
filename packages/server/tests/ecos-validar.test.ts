@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Eco } from '@umbral/shared';
-import { MULTITUD } from '@umbral/shared';
+import { JUGADOR, MULTITUD } from '@umbral/shared';
 import {
   MAX_ECOS_POR_PASADA,
   validarEcos,
@@ -71,7 +71,7 @@ function ecoGuardado(over: Partial<Eco> = {}): Eco {
     naturaleza: 'lo cuenta',
     llegaEn: 900,
     aplicado: false,
-    alJugadorEn: null,
+    alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
     ...over,
   };
 }
@@ -129,6 +129,35 @@ describe('validarEcos', () => {
     );
     expect(r.aceptados).toHaveLength(0);
     expect(r.descartes[0]).toContain('no da salto 2');
+  });
+
+  it('el protagonista nunca es origen de un rumor', () => {
+    // el protagonista es testigo de hr y se le da un vínculo cercano con mira: solo la regla del origen puede rechazarlo
+    const vinculos = new Map(ctx().vinculos).set(`${JUGADOR}→mira`, 70);
+    const r = validarEcos([p({ desde: JUGADOR })], ctx({ vinculos }));
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes[0]).toContain('origen no válido');
+  });
+
+  it('el origen debe ser un personaje con ficha o la multitud', () => {
+    // 'fantasma' es testigo y cercano a mira, pero no está entre los válidos
+    const base = ctx();
+    const hechos = new Map(base.hechos);
+    hechos.set('hr', { ...base.hechos.get('hr')!, testigos: ['kaede', 'fantasma', '__jugador__'] });
+    const vinculos = new Map(base.vinculos).set('fantasma→mira', 70);
+    const r = validarEcos([p({ desde: 'fantasma' })], ctx({ hechos, vinculos }));
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes[0]).toContain('origen no válido');
+  });
+
+  it('el segundo salto exige que el primero ya haya llegado', () => {
+    const pendiente = ecoGuardado({ hechoId: 'hp', desde: 'orso', hacia: 'mira', salto: 1, aplicado: false });
+    const r = validarEcos(
+      [p({ hechoId: 'hp', desde: 'mira', hacia: 'teodor', salto: 2, tipoMotivo: 'chisme' })],
+      ctx({ existentes: [pendiente] }),
+    );
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes[0]).toContain('el segundo salto no sale de quien recibió el primero');
   });
 
   it('el segundo salto sale de quien recibió el primero, solo en lo público', () => {
@@ -209,6 +238,16 @@ describe('validarEcos', () => {
   it('un rumor no llega antes de tiempo', () => {
     expect(validarEcos([p({ minutosDeViaje: 5 })], ctx()).aceptados[0]!.llegaEn).toBe(1030);
     expect(validarEcos([p({ hechoId: 'hp', desde: 'orso', hacia: 'teodor', tipoMotivo: 'chisme', minutosDeViaje: 5 })], ctx()).aceptados[0]!.llegaEn).toBe(1180);
+  });
+
+  it('una ubicación vacía o desconocida cuenta como otro lugar', () => {
+    const base = ctx();
+    const hechos = new Map(base.hechos);
+    hechos.set('hr', { ...base.hechos.get('hr')!, lugar: '' });
+    const vacias = ctx({ hechos, ubicaciones: new Map([['mira', '']]) });
+    expect(validarEcos([p({ minutosDeViaje: 5 })], vacias).aceptados[0]!.llegaEn).toBe(1180);
+    const nulas = ctx({ hechos, ubicaciones: new Map([['mira', null]]) });
+    expect(validarEcos([p({ minutosDeViaje: 5 })], nulas).aceptados[0]!.llegaEn).toBe(1180);
   });
 
   it('si el viaje propuesto supera el mínimo, manda el propuesto', () => {

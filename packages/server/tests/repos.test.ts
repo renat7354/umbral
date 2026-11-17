@@ -252,12 +252,12 @@ describe('vínculos entre personajes', () => {
     await guardarRelacion(db, {
       id: 'rel_a', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso',
       naturaleza: 'le debe una', intensidad: 62, notaReciente: '',
-      ultimoCambio: null, ultimaDireccion: null, observada: true,
+      ultimoCambio: null, ultimaDireccion: null, observada: true, porRumor: false,
     });
     await guardarRelacion(db, {
       id: 'rel_b', historiaId: HISTORIA_ID, deId: 'kaede', aId: JUGADOR,
       naturaleza: 'cordial', intensidad: 50, notaReciente: '',
-      ultimoCambio: null, ultimaDireccion: null, observada: false,
+      ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false,
     });
     const vinculos = await listarVinculosEntre(db, HISTORIA_ID, ['kaede']);
     expect(vinculos).toHaveLength(1);
@@ -351,7 +351,7 @@ describe('repositorio de ecos', () => {
       naturaleza: 'recelo',
       llegaEn: 100,
       aplicado: false,
-      alJugadorEn: null,
+      alJugadorEn: null, alJugadorMedio: null, alJugadorQuien: null,
       ...extra,
     };
   }

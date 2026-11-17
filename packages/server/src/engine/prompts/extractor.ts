@@ -179,6 +179,11 @@ export interface ContextoExtractor {
   enEscena: string[];
   /** Los ejes del registro en este mundo, para que el extractor no invente otros. */
   ejes: { clave: string; nombre: string }[];
+  /**
+   * Lo que saben los presentes (`ecosQueSabenLosPresentes`): la misma lista
+   * que el Narrador recibió como «Ha oído». Solo estos ids pueden mencionarse.
+   */
+  saben: { id: string; hacia: string; version: string }[];
 }
 
 export function mensajeExtractor(contexto: ContextoExtractor): string {
@@ -207,7 +212,7 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
         .join('\n')
     : '- (ninguna)';
 
-  const saben = (entrada.ecos ?? [])
+  const saben = contexto.saben
     .filter((e) => enEscena.includes(e.hacia))
     .map(
       (e) =>

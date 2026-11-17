@@ -209,6 +209,7 @@ export async function asegurarFicha(o: OpcionesFicha): Promise<boolean> {
       ultimoCambio: null,
       ultimaDireccion: null,
       observada: false,
+      porRumor: false,
     });
   }
 

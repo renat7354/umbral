@@ -311,7 +311,7 @@ describe('un turno completo', () => {
       notaReciente: 'vieja',
       ultimoCambio: null,
       ultimaDireccion: null,
-      observada: true,
+      observada: true, porRumor: false,
     });
     guionar(
       decision({

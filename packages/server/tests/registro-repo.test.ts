@@ -117,7 +117,7 @@ describe('la relación de alguien contigo', () => {
       notaReciente: '',
       ultimoCambio: 3,
       ultimaDireccion: 'sube',
-      observada: false,
+      observada: false, porRumor: false,
     });
     const r = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
     expect(r).toMatchObject({ intensidad: 12, ultimaDireccion: 'sube', ultimoCambio: 3 });

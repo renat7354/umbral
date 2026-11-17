@@ -145,7 +145,7 @@ function vinculo(deId: string, aId: string, intensidad: number, naturaleza: stri
     notaReciente: '',
     ultimoCambio: null,
     ultimaDireccion: null,
-    observada: false,
+    observada: false, porRumor: false,
   };
 }
 
@@ -172,7 +172,7 @@ describe('sus vínculos en la ficha', () => {
       ...vinculo('kaede', 'mira', 80, 'traición secreta'),
       ultimoCambio: 2,
       ultimaDireccion: 'baja',
-      observada: false,
+      observada: false, porRumor: false,
     });
     await conConocimiento('kaede', 70);
     const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');

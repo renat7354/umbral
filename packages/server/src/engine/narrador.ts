@@ -31,7 +31,7 @@ import { elencoTrasDecision } from './escena.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { obtenerFicha } from '../db/repos/registro.js';
-import { ecosLlegadosA } from '../db/repos/eco.js';
+import { ecosQueSabenLosPresentes } from '../db/repos/eco.js';
 import { obtenerHecho } from '../db/repos/memoria.js';
 import {
   ecoEnPalabras,
@@ -180,9 +180,10 @@ export async function montarContextoNarracion(
   }
 
   // Lo que ya han oído de ti, para que lleguen sabiéndolo. El texto del hecho
-  // es la verdad frente a la que se compara la versión que corre.
+  // es la verdad frente a la que se compara la versión que corre. La misma
+  // lista acotada que ve el extractor: solo esos ids pueden darse por mencionados.
   const nombreDe = (id: string) => entrada.elenco.find((e) => e.personajeId === id)?.nombre ?? id;
-  for (const eco of await ecosLlegadosA(db, historiaId, idsConSalientes)) {
+  for (const eco of await ecosQueSabenLosPresentes(db, historiaId, idsConSalientes)) {
     const verdad = (await obtenerHecho(db, eco.hechoId))?.texto ?? '';
     (registro.oido[eco.hacia] ??= []).push(ecoEnPalabras(eco, nombreDe(eco.desde), verdad));
   }

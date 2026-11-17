@@ -15,6 +15,7 @@ import {
   JUGADOR,
   MULTITUD,
   type DecisionDirector,
+  type Eco,
   type EntradaDirector,
   type Personaje,
   type Rasgo,
@@ -52,6 +53,7 @@ import { obtenerMundo } from '../db/repos/mundo.js';
 import { aplicarRegistro, RELACION_DESCONOCIDO } from './registro.js';
 import { acotar100, cambioRelacion } from './economia.js';
 import { aplicarEcosLlegados, marcarEcosAlJugador } from './ecos/llegada.js';
+import { ecosQueSabenLosPresentes } from '../db/repos/eco.js';
 import { TURNOS_ENTRE_PASADAS, pasadaDeEcos } from './ecos/pasada.js';
 
 /** Cuántos turnos aguanta una grieta sin refuerzo antes de cerrarse. */
@@ -184,6 +186,8 @@ export async function postprocesar(
 ): Promise<ResultadoPostproceso> {
   const { db, historiaId, turnoId, indice, decision, prosa } = opciones;
   const enEscena = elencoTrasDecision(decision);
+  // Lo que saben de ti los presentes: lo mismo que el Narrador tuvo como «Ha oído».
+  const saben = await ecosQueSabenLosPresentes(db, historiaId, enEscena);
 
   /*
    * En paralelo: extraer la memoria y pedir las sugerencias.
@@ -192,7 +196,7 @@ export async function postprocesar(
    * cuando el jugador ya está leyendo, así que lo que tarden no se nota.
    */
   const [extraccion, sugerencias] = await Promise.all([
-    extraer(opciones, enEscena),
+    extraer(opciones, enEscena, saben),
     generarSugerencias(opciones.proveedor, {
       prosa: opciones.prosa,
       proposito: opciones.proposito,
@@ -317,6 +321,7 @@ export async function postprocesar(
             ultimaDireccion: r.direccion,
             // Fuera de cámara: el jugador no lo ha visto.
             observada: false,
+            porRumor: actual?.porRumor ?? false,
           });
         }
       }
@@ -352,9 +357,18 @@ export async function postprocesar(
   // Los rumores guardados llegan con el reloj, cada turno.
   await aplicarEcosLlegados(db, historiaId, turnoId, indice, opciones.minutoActual);
   // Los que la decisión o la prosa dicen que han alcanzado al protagonista.
+  // Por la decisión llega por un medio (una nota, un cuchicheo) y sin cara;
+  // en la prosa te lo dijo en persona quien lo sabía, y solo si estaba en la
+  // lista que tuvieron delante el Narrador y el extractor.
+  const sabenPorId = new Map(saben.map((e) => [e.id, e]));
   await marcarEcosAlJugador(db, historiaId, turnoId, indice, [
-    ...(decision.ecoAlJugador ? [decision.ecoAlJugador.ecoId] : []),
-    ...extraccion.ecosMencionados,
+    ...(decision.ecoAlJugador
+      ? [{ id: decision.ecoAlJugador.ecoId, medio: decision.ecoAlJugador.medio, quien: null }]
+      : []),
+    ...extraccion.ecosMencionados.flatMap((id) => {
+      const eco = sabenPorId.get(id);
+      return eco ? [{ id, medio: 'en persona', quien: eco.hacia }] : [];
+    }),
   ]);
   // Al cerrar una escena, o cada 8 turnos si la escena se alarga.
   if (
@@ -375,6 +389,7 @@ export async function postprocesar(
 async function extraer(
   opciones: OpcionesPostproceso,
   enEscena: string[],
+  saben: Eco[],
 ): Promise<Extraccion> {
   try {
     const historia = await obtenerHistoria(opciones.db, opciones.historiaId);
@@ -387,6 +402,7 @@ async function extraer(
         prosa: opciones.prosa,
         enEscena,
         ejes: (mundo?.sistema.atributos ?? []).map(({ clave, nombre }) => ({ clave, nombre })),
+        saben: saben.map((e) => ({ id: e.id, hacia: e.hacia, version: e.version })),
       }),
       esquema: ExtraccionEsquema,
       maxTokens: 4000,

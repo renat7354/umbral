@@ -75,7 +75,8 @@ export async function montarRegistro(
 
   const relaciones = propio
     ? (await listarRelaciones(db, historiaId))
-        .filter((r) => r.aId === JUGADOR)
+        // Una relación nacida solo de un rumor delataría que el rumor existe.
+        .filter((r) => r.aId === JUGADOR && !r.porRumor)
         .sort((a, b) => b.intensidad - a.intensidad)
         .map((r) => ({
           personajeId: r.deId,
@@ -88,7 +89,9 @@ export async function montarRegistro(
         }))
     : [];
 
-  const suya = propio ? null : await obtenerRelacion(db, historiaId, personajeId, JUGADOR);
+  const relSuya = propio ? null : await obtenerRelacion(db, historiaId, personajeId, JUGADOR);
+  // Lo mismo en la ficha ajena: si solo la ha tocado un rumor, no se ve cómo te trata.
+  const suya = relSuya && !relSuya.porRumor ? relSuya : null;
 
   const llevas = ficha.objetos.map((o) => (o.cantidad > 1 ? `${o.nombre} (${o.cantidad})` : o.nombre));
   if (ficha.cabecera.dinero > 0) {

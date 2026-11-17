@@ -133,6 +133,7 @@ interface FilaRelacion {
   ultimo_cambio: number | null;
   ultima_direccion: 'sube' | 'baja' | null;
   observada: boolean;
+  por_rumor: boolean;
 }
 
 function aRelacion(f: FilaRelacion): Relacion {
@@ -147,23 +148,25 @@ function aRelacion(f: FilaRelacion): Relacion {
     ultimoCambio: f.ultimo_cambio ?? null,
     ultimaDireccion: f.ultima_direccion ?? null,
     observada: f.observada ?? false,
+    porRumor: f.por_rumor ?? false,
   };
 }
 
 export async function guardarRelacion(db: Db, r: Relacion): Promise<void> {
   await db.query(
     `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad, nota_reciente,
-                           ultimo_cambio, ultima_direccion, observada)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                           ultimo_cambio, ultima_direccion, observada, por_rumor)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT (historia_id, de_id, a_id) DO UPDATE SET
        naturaleza = EXCLUDED.naturaleza,
        intensidad = EXCLUDED.intensidad,
        nota_reciente = EXCLUDED.nota_reciente,
        ultimo_cambio = EXCLUDED.ultimo_cambio,
        ultima_direccion = EXCLUDED.ultima_direccion,
-       observada = EXCLUDED.observada`,
+       observada = EXCLUDED.observada,
+       por_rumor = EXCLUDED.por_rumor`,
     [r.id, r.historiaId, r.deId, r.aId, r.naturaleza, r.intensidad, r.notaReciente,
-     r.ultimoCambio, r.ultimaDireccion, r.observada],
+     r.ultimoCambio, r.ultimaDireccion, r.observada, r.porRumor],
   );
 }
 

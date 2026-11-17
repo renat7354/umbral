@@ -28,6 +28,10 @@ export interface Eco {
   aplicado: boolean;
   /** Índice del turno en que te alcanzó; null si no te ha llegado. */
   alJugadorEn: number | null;
+  /** Cómo te llegó a ti (no cómo viajó entre otros); null si no te ha llegado. */
+  alJugadorMedio: string | null;
+  /** Personaje que te lo contó en escena; null si fue una nota, un cuchicheo o nadie. */
+  alJugadorQuien: string | null;
 }
 
 /** Cómo llama cada mundo a los rumores y por qué vías le llegan al jugador. */
