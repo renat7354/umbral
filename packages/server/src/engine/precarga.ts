@@ -24,7 +24,7 @@ import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { listarEstados, listarPersonajes } from '../db/repos/personaje.js';
-import { listarHilos } from '../db/repos/hilo.js';
+import { listarHilos, listarVinculosEntre } from '../db/repos/hilo.js';
 import { escenaAbierta, turnosEnEscena } from '../db/repos/escena.js';
 import { formatearMomento } from './reloj.js';
 import { obtenerTurno, ramaHasta } from '../db/repos/turno.js';
@@ -32,6 +32,7 @@ import { elencoTrasDecision } from './escena.js';
 import { recuperarCandidatos } from './recuperacion.js';
 import { obtenerFicha } from '../db/repos/registro.js';
 import { obtenerRelacion } from '../db/repos/hilo.js';
+import { nivelDeRelacion } from './economia.js';
 import { resumirFicha } from './registro-texto.js';
 
 export interface OpcionesPrecarga {
@@ -145,6 +146,17 @@ export async function montarEntradaDirector(
     });
   }
 
+  const vinculos = (await listarVinculosEntre(db, historia.id, enEscenaAhora))
+    .sort((a, b) => Math.abs(b.intensidad - 50) - Math.abs(a.intensidad - 50))
+    .slice(0, 20)
+    .map((r) => ({
+      deId: r.deId,
+      aId: r.aId,
+      intensidad: r.intensidad,
+      nivel: nivelDeRelacion(r.intensidad, mundo.sistema).nombre.toLowerCase(),
+      naturaleza: r.naturaleza,
+    }));
+
   const entrada: EntradaDirector = {
     mundo: {
       nombre: mundo.nombre,
@@ -182,6 +194,7 @@ export async function montarEntradaDirector(
     notaDelJugador: opciones.notaDelJugador ?? null,
     saltoPedido: opciones.saltoPedido ?? null,
     fichas,
+    vinculos,
   };
 
   return {

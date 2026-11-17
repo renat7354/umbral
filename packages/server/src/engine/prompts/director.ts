@@ -338,6 +338,15 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
       `una letra mejor. No las nombres nunca en tus notas.\n\n`
     : '';
 
+  const vinculos = entrada.vinculos.length
+    ? `## Vínculos de quien está en escena\n\n` +
+      entrada.vinculos
+        .map((v) => `- [${v.deId}] → [${v.aId}]: ${v.intensidad} (${v.nivel}), ${v.naturaleza}`)
+        .join('\n') +
+      `\n\nÚsalos para el reparto y el conflicto: juntar a quien se detesta, traer a alguien ` +
+      `porque le preocupa otro. Se miden 0-100 con 50 neutral.\n\n`
+    : '';
+
   const nota = entrada.notaDelJugador
     ? `\n# Corrección del jugador\n\nEl jugador ha rebobinado este turno y pide que lo replantees así:\n\n**${entrada.notaDelJugador}**\n\nTómalo como una instrucción, no como una sugerencia.\n`
     : '';
@@ -393,7 +402,7 @@ ${enEscena}
 ${ausencias || '- (sin datos)'}
 
 ${retirados ? `## Fuera de la historia (NUNCA los repartas)\n\n${retirados}\n` : ''}
-${fichas}## Hilos abiertos
+${fichas}${vinculos}## Hilos abiertos
 
 ${hilos}
 

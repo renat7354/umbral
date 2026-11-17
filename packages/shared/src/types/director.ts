@@ -282,6 +282,8 @@ export interface EntradaDirector {
    * dramático. Vacía hasta que las fichas existen.
    */
   fichas: { personajeId: string; nombre: string; resumen: string }[];
+  /** Lo que sienten entre sí los que están en escena, con cifras (0-100, 50 neutral). */
+  vinculos: { deId: string; aId: string; intensidad: number; nivel: string; naturaleza: string }[];
 }
 
 /**

@@ -36,8 +36,9 @@ import {
   estadoNotable,
   llevasEnPalabras,
   relacionEnPalabras,
+  vinculoEnPalabras,
 } from './registro-texto.js';
-import { obtenerRelacion } from '../db/repos/hilo.js';
+import { listarVinculosEntre, obtenerRelacion } from '../db/repos/hilo.js';
 
 export interface FragmentoNarracion {
   tipo: 'texto' | 'fin';
@@ -54,6 +55,8 @@ export interface RegistroEnPalabras {
   llevas: string;
   /** Por personaje: cómo trata al protagonista, según su nivel de relación. */
   contigo: Record<string, string>;
+  /** Lo que hay entre los presentes, en palabras: "Ysolde con Oberon: recelo, le debe el puesto." */
+  entreEllos: string[];
 }
 
 export interface ContextoNarracion {
@@ -134,7 +137,7 @@ export async function montarContextoNarracion(
    * talento ni relación: ve quién está por encima de quién y lo que lleva
    * encima el protagonista, para no contradecirlo.
    */
-  const registro: RegistroEnPalabras = { frente: {}, estados: {}, llevas: '', contigo: {} };
+  const registro: RegistroEnPalabras = { frente: {}, estados: {}, llevas: '', contigo: {}, entreEllos: [] };
   const historia = await obtenerHistoria(db, historiaId);
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
   const propia = await obtenerFicha(db, historiaId, JUGADOR);
@@ -159,6 +162,15 @@ export async function montarContextoNarracion(
     for (const id of idsConSalientes) {
       const relacion = await obtenerRelacion(db, historiaId, id, JUGADOR);
       if (relacion) registro.contigo[id] = relacionEnPalabras(relacion, mundo.sistema);
+    }
+
+    // Lo que hay entre los presentes: que se vea en cómo se colocan, no que se diga.
+    const presentes = new Set(idsConSalientes);
+    const nombre = (id: string) => entrada.elenco.find((e) => e.personajeId === id)?.nombre ?? id;
+    for (const r of await listarVinculosEntre(db, historiaId, [...presentes])) {
+      if (presentes.has(r.aId)) {
+        registro.entreEllos.push(vinculoEnPalabras(nombre(r.deId), nombre(r.aId), r, mundo.sistema));
+      }
     }
   }
 

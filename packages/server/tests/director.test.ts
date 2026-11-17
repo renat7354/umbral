@@ -6,6 +6,7 @@ import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { asegurarFichas } from '../src/engine/fichas.js';
 import { HISTORIA_ID, sembrar } from './ayuda.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
+import { guardarRelacion } from '../src/db/repos/hilo.js';
 import { mensajeVolatilDirector } from '../src/engine/prompts/director.js';
 
 async function entradaDePrueba() {
@@ -243,5 +244,31 @@ describe('el Director ve la escala de poder', () => {
   it('sin fichas todavía, no inventa la sección', async () => {
     const entrada = await entradaDePrueba();
     expect(mensajeVolatilDirector(entrada)).not.toContain('Fichas de quien está en escena');
+  });
+});
+
+describe('el Director ve los vínculos', () => {
+  it('recibe lo que siente quien está en escena hacia los demás, con cifras', async () => {
+    const { db } = await sembrar();
+    await guardarRelacion(db, {
+      id: 'rel-ko',
+      historiaId: HISTORIA_ID,
+      deId: 'kaede',
+      aId: 'orso',
+      naturaleza: 'le debe una',
+      intensidad: 30,
+      notaReciente: '',
+      ultimoCambio: null,
+      ultimaDireccion: null,
+      observada: false,
+    });
+    const { entrada } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    expect(entrada.vinculos).toEqual([
+      { deId: 'kaede', aId: 'orso', intensidad: 30, nivel: 'recelo', naturaleza: 'le debe una' },
+    ]);
+    expect(mensajeVolatilDirector(entrada)).toContain('[kaede] → [orso]: 30 (recelo), le debe una');
   });
 });

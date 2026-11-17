@@ -190,6 +190,7 @@ export interface ContextoNarrador {
     estados: Record<string, string>;
     llevas: string;
     contigo?: Record<string, string>;
+    entreEllos?: string[];
   };
 }
 
@@ -199,6 +200,12 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
   const motivos = new Map<string, string>();
   for (const e of decision.enEscena) motivos.set(e.personajeId, e.motivo);
   for (const e of decision.entran) motivos.set(e.personajeId, e.motivoDiegetico);
+
+  const entreEllos = contexto.registro?.entreEllos?.length
+    ? `\n# Entre ellos\n\n${contexto.registro.entreEllos.map((l) => `- ${l}`).join('\n')}\n\n` +
+      `Que se vea en quién se pone al lado de quién, quién interrumpe a quién, quién evita mirar ` +
+      `a quién. Nunca lo digas en voz alta.\n`
+    : '';
 
   const fichas = expedientes.length
     ? expedientes
@@ -333,7 +340,7 @@ ${llevas}
 # Quién está en escena
 
 ${fichas}
-
+${entreEllos}
 ${salen ? `# Quién sale de escena\n\n${salen}\n\nQue su salida se note dentro de la ficción.\n` : ''}
 # Historia establecida
 

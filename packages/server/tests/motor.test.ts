@@ -14,7 +14,7 @@ import { ConReintentos } from '../src/llm/index.js';
 import { guardarTurno } from '../src/db/repos/turno.js';
 import { guardarEstado } from '../src/db/repos/personaje.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
-import { guardarHilo } from '../src/db/repos/hilo.js';
+import { guardarHilo, guardarRelacion } from '../src/db/repos/hilo.js';
 import { elencoTrasDecision } from '../src/engine/escena.js';
 
 /** Ritmo neutro: estas pruebas miran el reparto y la memoria, no el reloj. */
@@ -722,6 +722,43 @@ describe('el Narrador y el registro', () => {
     expect(mensaje).toContain('En Cuerpo está muy por encima de ti');
     expect(mensaje).toContain('herida');
     expect(mensaje).toContain('un billete sin destino');
+  });
+
+  it('le dice lo que hay entre dos personajes en escena, en palabras y sin cifra', async () => {
+    await guardarRelacion(db, {
+      id: 'rel-ko',
+      historiaId: HISTORIA_ID,
+      deId: 'kaede',
+      aId: 'orso',
+      naturaleza: 'le debe una',
+      intensidad: 30,
+      notaReciente: '',
+      ultimoCambio: null,
+      ultimaDireccion: null,
+      observada: false,
+    });
+    const { entrada, candidatos } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const contexto = await montarContextoNarracion(
+      db,
+      HISTORIA_ID,
+      entrada,
+      decision({
+        enEscena: [
+          { personajeId: 'kaede', motivo: 'sigue aquí' },
+          { personajeId: 'orso', motivo: 'sigue aquí' },
+        ],
+      }),
+      candidatos,
+      SIN_RITMO,
+    );
+    const mensaje = mensajeVolatilNarrador(contexto);
+    expect(mensaje).toContain('Kaede con Orso: recelo, le debe una.');
+    expect(mensaje).toContain('# Entre ellos');
+    const linea = mensaje.split(String.fromCharCode(10)).find((l) => l.includes('Kaede con Orso')) ?? '';
+    expect(linea).not.toContain('30');
   });
 
   it('le dice cómo le trata cada uno según su nivel de relación, sin cifra', async () => {

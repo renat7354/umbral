@@ -34,6 +34,19 @@ export function relacionEnPalabras(relacion: Relacion, sistema: SistemaMundo): s
   return `${etiqueta}. ${nivel.trato}`;
 }
 
+/** Un vínculo entre dos personajes, para el Narrador: nivel y porqué, nunca la cifra. */
+export function vinculoEnPalabras(
+  nombreDe: string,
+  nombreA: string,
+  r: Relacion,
+  sistema: SistemaMundo,
+): string {
+  const nivel = nivelDeRelacion(r.intensidad, sistema).nombre.toLowerCase();
+  const porque = r.naturaleza.trim();
+  const motivo = porque && porque.toLowerCase() !== 'desconocido' ? `, ${porque}` : '';
+  return `${nombreDe} con ${nombreA}: ${nivel}${motivo}.`;
+}
+
 /** "Provisional · Potencia D+ 47 · Control C 58 · herida · contigo: 31, amable" */
 export function resumirFicha(
   ficha: FichaCompleta,
