@@ -11,8 +11,11 @@ import { postprocesar } from '../src/engine/postproceso.js';
 import type { OpcionesPostproceso } from '../src/engine/postproceso.js';
 import { guardarHecho, listarHechos } from '../src/db/repos/memoria.js';
 import { guardarEco, listarEcos } from '../src/db/repos/eco.js';
+import { sellarEfectos } from '../src/db/repos/efecto.js';
+import { fijarTurnoActual } from '../src/db/repos/historia.js';
 import { guardarTurno } from '../src/db/repos/turno.js';
-import { guardarRelacion } from '../src/db/repos/hilo.js';
+import { aplicarEcosLlegados } from '../src/engine/ecos/llegada.js';
+import { guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
 import { guardarCabecera } from '../src/db/repos/registro.js';
 
 let db: Db;
@@ -234,4 +237,57 @@ describe('la pasada desde el turno', () => {
       creadoEn: new Date().toISOString(),
     });
   }
+});
+
+describe('la llegada de los ecos', () => {
+  const ecoBase = {
+    id: 'e-llega', historiaId: HISTORIA_ID, hechoId: 'h1', turnoOrigenId: 't-origen', desde: 'kaede',
+    hacia: 'mira', salto: 1 as const, version: 'Acusaste al revisor', fiel: true, motivo: '',
+    tipoMotivo: 'chisme' as const, medio: 'habladurías', reaccion: 'baja' as const,
+    naturaleza: 'te cree imprudente', llegaEn: 500, aplicado: false, alJugadorEn: null,
+  };
+
+  it('no llega antes de su minuto', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    await guardarEco(db, ecoBase);
+    expect(await aplicarEcosLlegados(db, HISTORIA_ID, 't-actual', 2, 499)).toBe(0);
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'mira', JUGADOR)).toBeNull();
+    expect((await listarEcos(db, HISTORIA_ID))[0]!.aplicado).toBe(false);
+  });
+
+  it('al llegar mueve solo la intensidad, sin enseñar el rumor, y rebobinar lo deshace', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    await guardarEco(db, ecoBase);
+    expect(await aplicarEcosLlegados(db, HISTORIA_ID, 't-actual', 2, 500)).toBe(1);
+    const rel = (await obtenerRelacion(db, HISTORIA_ID, 'mira', JUGADOR))!;
+    expect(rel.intensidad).toBe(48);
+    expect(rel.naturaleza).toBe('desconocido');
+    expect(rel.notaReciente).toBe('');
+    expect(rel.ultimoCambio).toBeNull();
+    expect(rel.ultimaDireccion).toBeNull();
+    expect(rel.observada).toBe(false);
+    expect((await listarEcos(db, HISTORIA_ID))[0]!.aplicado).toBe(true);
+
+    await sellarEfectos(db, 't-actual');
+    await fijarTurnoActual(db, HISTORIA_ID, 't-actual');
+    await rebobinar(db, HISTORIA_ID, 't-actual');
+    expect((await listarEcos(db, HISTORIA_ID))[0]!.aplicado).toBe(false);
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'mira', JUGADOR)).toBeNull();
+  });
+
+  it('respeta naturaleza, nota y flecha de una relación existente', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    await guardarRelacion(db, {
+      id: 'rel-mj', historiaId: HISTORIA_ID, deId: 'mira', aId: JUGADOR, naturaleza: 'aliada',
+      intensidad: 60, notaReciente: 'Te cubrió', ultimoCambio: 1, ultimaDireccion: 'sube', observada: true,
+    });
+    await guardarEco(db, ecoBase);
+    await aplicarEcosLlegados(db, HISTORIA_ID, 't-actual', 2, 600);
+    const rel = (await obtenerRelacion(db, HISTORIA_ID, 'mira', JUGADOR))!;
+    expect(rel).toMatchObject({ naturaleza: 'aliada', notaReciente: 'Te cubrió', ultimoCambio: 1, ultimaDireccion: 'sube', observada: true });
+    expect(rel.intensidad).toBeLessThan(60);
+  });
 });

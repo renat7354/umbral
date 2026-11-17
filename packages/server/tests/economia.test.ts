@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { NIVELES_RELACION_POR_DEFECTO, SISTEMA_POR_DEFECTO } from '@umbral/shared';
 import {
   cambioRelacion,
+  medioPasoRelacion,
   letraAproximada,
   letraDe,
   nivelDeRelacion,
@@ -209,5 +210,21 @@ describe('el rango se deriva', () => {
 
   it('sin atributos, el primer escalón', () => {
     expect(rangoDe([], SISTEMA_POR_DEFECTO)).toBe('Novato');
+  });
+});
+
+describe('medioPasoRelacion', () => {
+  it('es la mitad de presenciarlo, y al menos uno', () => {
+    expect(medioPasoRelacion(50, 'baja')).toBe(-2);
+    expect(medioPasoRelacion(95, 'sube')).toBe(1);
+  });
+  it('nunca pasa de lo que mueve presenciarlo', () => {
+    for (let v = 0; v <= 100; v++) {
+      for (const r of ['sube', 'baja'] as const) {
+        const medio = medioPasoRelacion(v, r);
+        expect(Math.abs(medio)).toBeLessThanOrEqual(Math.abs(cambioRelacion(v, r)));
+        expect(Math.sign(medio)).toBe(Math.sign(cambioRelacion(v, r)));
+      }
+    }
   });
 });

@@ -51,6 +51,7 @@ import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { aplicarRegistro, RELACION_DESCONOCIDO } from './registro.js';
 import { acotar100, cambioRelacion } from './economia.js';
+import { aplicarEcosLlegados } from './ecos/llegada.js';
 import { TURNOS_ENTRE_PASADAS, pasadaDeEcos } from './ecos/pasada.js';
 
 /** Cuántos turnos aguanta una grieta sin refuerzo antes de cerrarse. */
@@ -346,6 +347,8 @@ export async function postprocesar(
   await aplicarRegistro(opciones, extraccion, enEscena);
 
   // --- Ecos ---------------------------------------------------------------
+  // Los rumores guardados llegan con el reloj, cada turno.
+  await aplicarEcosLlegados(db, historiaId, turnoId, indice, opciones.minutoActual);
   // Al cerrar una escena, o cada 8 turnos si la escena se alarga.
   if (
     opciones.escenaCerrada !== null ||

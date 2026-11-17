@@ -53,6 +53,16 @@ export function cambioRelacion(
   return direccion === 'sube' ? magnitud : -magnitud;
 }
 
+/**
+ * Lo que mueve un rumor: la mitad de presenciarlo, y al menos uno.
+ * Un rumor tiñe la primera impresión; lo vivido cara a cara pesa más.
+ */
+export function medioPasoRelacion(valor: number, reaccion: 'sube' | 'baja'): number {
+  const entero = cambioRelacion(valor, reaccion);
+  const medio = Math.max(1, Math.round(Math.abs(entero) / 2));
+  return entero > 0 ? medio : -medio;
+}
+
 /** Cuánto pesa un momento en una relación. 'grave' es lo que se recuerda años. */
 export type PesoMomento = 'normal' | 'grave';
 
