@@ -169,9 +169,16 @@ export function sanearDecision(
     }
   }
 
+  let ecoAlJugador = cruda.ecoAlJugador ?? null;
+  if (ecoAlJugador && !entrada.ecos.some((e) => e.id === ecoAlJugador!.ecoId)) {
+    descartes.push(`eco: "${ecoAlJugador.ecoId}" no estaba entre los rumores ofrecidos`);
+    ecoAlJugador = null;
+  }
+
   return {
     decision: {
       ...cruda,
+      ecoAlJugador,
       enEscena,
       entran: entranLimpio,
       salen,

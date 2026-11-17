@@ -191,6 +191,7 @@ export interface ContextoNarrador {
     llevas: string;
     contigo?: Record<string, string>;
     entreEllos?: string[];
+    oido?: Record<string, string[]>;
   };
 }
 
@@ -223,6 +224,9 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
             contexto.registro?.estados[p.id] ? `**Estado:** ${contexto.registro.estados[p.id]}` : null,
             contexto.registro?.contigo?.[p.id]
               ? `**Cómo te trata:** ${contexto.registro.contigo[p.id]} Que se note en cómo te habla y se mueve, sin decirlo.`
+              : null,
+            contexto.registro?.oido?.[p.id]?.length
+              ? `**Ha oído:** ${contexto.registro.oido[p.id]!.join(' ')} Puede decirlo, insinuarlo o callárselo según su carácter; si cree una versión falsa, actúa sobre ella.`
               : null,
             '',
             p.expediente ?? p.resena,
@@ -322,6 +326,16 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
     ? `**Lleva encima:** ${contexto.registro.llevas}. No le inventes nada más en los bolsillos.\n`
     : '';
 
+  // Un rumor que el Director quiere que alcance al protagonista en esta escena.
+  const alJugador = decision.ecoAlJugador;
+  const versionDelRumor = alJugador
+    ? entrada.ecos.find((e) => e.id === alJugador.ecoId)?.version
+    : undefined;
+  const rumor =
+    alJugador && versionDelRumor
+      ? `\n# Te llega un rumor\n\nEn esta escena, al protagonista le llega por ${alJugador.medio}: «${versionDelRumor}». Escríbelo dentro de la escena, sin anunciarlo.\n`
+      : '';
+
   const turnos = entrada.ultimosTurnos.length
     ? entrada.ultimosTurnos
         .map((t) => (t.entradaJugador ? `> ${t.entradaJugador}\n\n${t.prosa}` : t.prosa))
@@ -362,7 +376,7 @@ ${reacciones}
 **Compás:** ${decision.compas} — apunta a unas ${objetivo} palabras, y no pases de ${techo}.
 ${decision.notaParaNarrador}
 ${proposito}${remate}
-
+${rumor}
 ---
 
 Escribe el pasaje. Solo el pasaje: sin título, sin encabezados, sin notas.`;

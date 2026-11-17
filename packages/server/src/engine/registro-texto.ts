@@ -7,7 +7,7 @@
  * tarde o temprano escrita en la novela.
  */
 
-import type { FichaCompleta, Relacion, SistemaMundo } from '@umbral/shared';
+import { MULTITUD, type Eco, type FichaCompleta, type Relacion, type SistemaMundo } from '@umbral/shared';
 import { letraDe, nivelDeRelacion, rangoDe } from './economia.js';
 
 /** El estado de quien no tiene nada que contar. "Entero" no vale: tiene género. */
@@ -45,6 +45,24 @@ export function vinculoEnPalabras(
   const porque = r.naturaleza.trim();
   const motivo = porque && porque.toLowerCase() !== 'desconocido' ? `, ${porque}` : '';
   return `${nombreDe} con ${nombreA}: ${nivel}${motivo}.`;
+}
+
+/**
+ * Un rumor que alguien ha oído, para el Narrador: de quién, qué versión, y si
+ * se deformó, la verdad al lado. Sin cifras; la naturaleza dice lo que cree.
+ */
+export function ecoEnPalabras(eco: Eco, nombreDesde: string, verdad: string): string {
+  const version = eco.version.trim().replace(/[.\s]+$/, '');
+  const origen = eco.desde === MULTITUD ? 'Ha oído comentar que' : `Ha oído, por ${nombreDesde}, que`;
+  const deformada = eco.fiel ? '' : ` (versión exagerada; en realidad: ${verdad.trim().replace(/[.\s]+$/, '')})`;
+  const naturaleza = eco.naturaleza.trim();
+  const cree =
+    naturaleza && naturaleza.toLowerCase() !== 'desconocido'
+      ? /^te\s/i.test(naturaleza)
+        ? ` ${naturaleza.charAt(0).toUpperCase()}${naturaleza.slice(1)}.`
+        : ` Te cree ${naturaleza}.`
+      : '';
+  return `${origen} ${version}${deformada}.${cree}`;
 }
 
 /** "Provisional · Potencia D+ 47 · Control C 58 · herida · contigo: 31, amable" */

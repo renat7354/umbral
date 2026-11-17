@@ -31,7 +31,10 @@ import { elencoTrasDecision } from './escena.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { obtenerFicha } from '../db/repos/registro.js';
+import { ecosLlegadosA } from '../db/repos/eco.js';
+import { obtenerHecho } from '../db/repos/memoria.js';
 import {
+  ecoEnPalabras,
   escalaFrenteA,
   estadoNotable,
   llevasEnPalabras,
@@ -57,6 +60,8 @@ export interface RegistroEnPalabras {
   contigo: Record<string, string>;
   /** Lo que hay entre los presentes, en palabras: "Ysolde con Oberon: recelo, le debe el puesto." */
   entreEllos: string[];
+  /** Por personaje presente: los rumores que ya ha oído, en palabras. */
+  oido: Record<string, string[]>;
 }
 
 export interface ContextoNarracion {
@@ -137,7 +142,7 @@ export async function montarContextoNarracion(
    * talento ni relación: ve quién está por encima de quién y lo que lleva
    * encima el protagonista, para no contradecirlo.
    */
-  const registro: RegistroEnPalabras = { frente: {}, estados: {}, llevas: '', contigo: {}, entreEllos: [] };
+  const registro: RegistroEnPalabras = { frente: {}, estados: {}, llevas: '', contigo: {}, entreEllos: [], oido: {} };
   const historia = await obtenerHistoria(db, historiaId);
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
   const propia = await obtenerFicha(db, historiaId, JUGADOR);
@@ -172,6 +177,14 @@ export async function montarContextoNarracion(
         registro.entreEllos.push(vinculoEnPalabras(nombre(r.deId), nombre(r.aId), r, mundo.sistema));
       }
     }
+  }
+
+  // Lo que ya han oído de ti, para que lleguen sabiéndolo. El texto del hecho
+  // es la verdad frente a la que se compara la versión que corre.
+  const nombreDe = (id: string) => entrada.elenco.find((e) => e.personajeId === id)?.nombre ?? id;
+  for (const eco of await ecosLlegadosA(db, historiaId, idsConSalientes)) {
+    const verdad = (await obtenerHecho(db, eco.hechoId))?.texto ?? '';
+    (registro.oido[eco.hacia] ??= []).push(ecoEnPalabras(eco, nombreDe(eco.desde), verdad));
   }
 
   return {

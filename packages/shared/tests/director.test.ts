@@ -23,6 +23,7 @@ function decisionValida(): DecisionDirector {
     avance: 'breve' as const,
     clima: null,
     ofertaDeSalto: null,
+    ecoAlJugador: null,
   };
 }
 

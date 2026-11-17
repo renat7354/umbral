@@ -8,12 +8,36 @@
  */
 import { JUGADOR } from '@umbral/shared';
 import type { Db } from '../../db/client.js';
-import { ecosPendientesDeLlegar, guardarEco } from '../../db/repos/eco.js';
+import { ecosPendientesDeLlegar, guardarEco, listarEcos } from '../../db/repos/eco.js';
 import { registrarCambio } from '../../db/repos/efecto.js';
 import { guardarRelacion, obtenerRelacion } from '../../db/repos/hilo.js';
 import { nuevoId } from '../../util/id.js';
 import { acotar100, medioPasoRelacion } from '../economia.js';
 import { RELACION_DESCONOCIDO } from '../registro.js';
+
+/**
+ * Marca como llegados al protagonista los ecos que la decisión o la prosa
+ * dicen que le han alcanzado. Solo cuenta lo que ya se aplicó, es de esta
+ * historia y no se había entregado: un id inventado o repetido no hace nada.
+ */
+export async function marcarEcosAlJugador(
+  db: Db,
+  historiaId: string,
+  turnoId: string,
+  indice: number,
+  ids: string[],
+): Promise<number> {
+  const pedidos = new Set(ids);
+  if (pedidos.size === 0) return 0;
+  let marcados = 0;
+  for (const eco of await listarEcos(db, historiaId)) {
+    if (!pedidos.has(eco.id) || !eco.aplicado || eco.alJugadorEn !== null) continue;
+    await registrarCambio(db, turnoId, 'eco', [eco.id]);
+    await guardarEco(db, { ...eco, alJugadorEn: indice });
+    marcados++;
+  }
+  return marcados;
+}
 
 export async function aplicarEcosLlegados(
   db: Db,

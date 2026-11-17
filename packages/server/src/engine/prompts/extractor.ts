@@ -157,7 +157,14 @@ en el dinero.
   cambia. Si no, vacío.
 
 La mayoría de los pasajes mueven poco o nada del registro. Vacío es una
-respuesta correcta.`;
+respuesta correcta.
+
+# Lo que se comenta
+
+- **ecosMencionados**: ids de los rumores (los de «Lo que saben los presentes»)
+  que la prosa enseña que alguien mencionó o dejó ver al protagonista: lo dijo,
+  lo insinuó, actuó delante de él por haberlo oído. Casi siempre vacío. Solo
+  ids que te haya dado.`;
 
 export interface ContextoExtractor {
   entrada: EntradaDirector;
@@ -194,6 +201,14 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
         .join('\n')
     : '- (ninguna)';
 
+  const saben = (entrada.ecos ?? [])
+    .filter((e) => enEscena.includes(e.hacia))
+    .map(
+      (e) =>
+        `- [${e.id}] ${entrada.elenco.find((p) => p.personajeId === e.hacia)?.nombre ?? e.hacia} oyó: ${e.version}`,
+    )
+    .join('\n');
+
   const hilo = decision.hiloQueAvanza
     ? `\n# El hilo que avanzó\n\n${decision.hiloQueAvanza.paso}\n`
     : '\n# Hilos\n\nNinguno avanzó: devuelve null en siguientePasoDelHilo.\n';
@@ -216,6 +231,10 @@ ${ejes}
 ## Las reacciones que planeó el Director
 
 ${reacciones}
+
+## Lo que saben los presentes
+
+${saben || '- (ningún rumor)'}
 
 ## Historia ya establecida (no la repitas)
 

@@ -14,7 +14,7 @@
  * caché al suelo sin avisar y multiplica la factura.
  */
 
-import { JUGADOR, type EntradaDirector } from '@umbral/shared';
+import { JUGADOR, MULTITUD, type EntradaDirector } from '@umbral/shared';
 
 export const SISTEMA_DIRECTOR = `Eres el Director de una novela interactiva. No escribes prosa: decides.`;
 
@@ -352,6 +352,28 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
       `porque le preocupa otro. Se miden 0-100 con 50 neutral.\n\n`
     : '';
 
+  /*
+   * Lo que se comenta: rumores que alguien del elenco ya sabe. Son motivos
+   * para traer a alguien y, con mucha mesura, una vía para que algo llegue al
+   * protagonista.
+   */
+  const nombreDe = (id: string) =>
+    id === MULTITUD
+      ? 'la gente'
+      : (entrada.elenco.find((p) => p.personajeId === id)?.nombre ?? id);
+  const ecos = entrada.ecos.length
+    ? `## Lo que se comenta\n\n` +
+      entrada.ecos
+        .map(
+          (e) =>
+            `- [${e.id}] ${nombreDe(e.hacia)} oyó de ${nombreDe(e.desde)}: ${e.version} (vía ${e.medio})`,
+        )
+        .join('\n') +
+      `\n\nPuedes usar un rumor como motivo para traer a alguien. Si quieres que uno alcance al ` +
+      `protagonista en esta escena (una nota, un cuchicheo, un mensaje), ponlo en ecoAlJugador ` +
+      `con un medio del mundo. Casi nunca más de uno cada varias escenas.\n\n`
+    : '';
+
   const nota = entrada.notaDelJugador
     ? `\n# Corrección del jugador\n\nEl jugador ha rebobinado este turno y pide que lo replantees así:\n\n**${entrada.notaDelJugador}**\n\nTómalo como una instrucción, no como una sugerencia.\n`
     : '';
@@ -407,7 +429,7 @@ ${enEscena}
 ${ausencias || '- (sin datos)'}
 
 ${retirados ? `## Fuera de la historia (NUNCA los repartas)\n\n${retirados}\n` : ''}
-${fichas}${vinculos}## Hilos abiertos
+${fichas}${vinculos}${ecos}## Hilos abiertos
 
 ${hilos}
 

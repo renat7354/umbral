@@ -207,6 +207,19 @@ export const DecisionDirectorEsquema = z.object({
     .object({ hasta: DestinoSaltoEsquema, etiqueta: z.string().min(1) })
     .nullable()
     .default(null),
+
+  /**
+   * Un rumor que alcanza al protagonista en esta escena (una nota, un
+   * cuchicheo). El id sale de `entrada.ecos`; el saneado lo anula si no existe.
+   * Con default para que las decisiones guardadas antes sigan validando.
+   */
+  ecoAlJugador: z
+    .object({
+      ecoId: z.string().min(1),
+      medio: z.string().min(1),
+    })
+    .nullable()
+    .default(null),
 });
 
 export type DecisionDirector = z.infer<typeof DecisionDirectorEsquema>;
@@ -284,6 +297,11 @@ export interface EntradaDirector {
   fichas: { personajeId: string; nombre: string; resumen: string }[];
   /** Lo que sienten entre sí los que están en escena, con cifras (0-100, 50 neutral). */
   vinculos: { deId: string; aId: string; intensidad: number; nivel: string; naturaleza: string }[];
+  /**
+   * Rumores ya llegados a su destinatario y aún no al protagonista, los más
+   * recientes primero (máximo 10). `desde` puede ser MULTITUD.
+   */
+  ecos: { id: string; hacia: string; desde: string; version: string; fiel: boolean; medio: string }[];
 }
 
 /**
@@ -310,5 +328,6 @@ export function decisionDeEmergencia(enEscenaAhora: string[]): DecisionDirector 
     avance: 'breve',
     clima: null,
     ofertaDeSalto: null,
+    ecoAlJugador: null,
   };
 }

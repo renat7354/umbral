@@ -8,6 +8,9 @@ import { HISTORIA_ID, sembrar } from './ayuda.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
 import { guardarRelacion } from '../src/db/repos/hilo.js';
 import { mensajeVolatilDirector } from '../src/engine/prompts/director.js';
+import { sanearDecision } from '../src/engine/director.js';
+import { guardarEco } from '../src/db/repos/eco.js';
+import { guardarHecho } from '../src/db/repos/memoria.js';
 
 async function entradaDePrueba() {
   const { db } = await sembrar();
@@ -293,5 +296,63 @@ describe('el Director ve los vínculos', () => {
       { deId: 'kaede', aId: 'orso', intensidad: 30, nivel: 'recelo', naturaleza: 'le debe una' },
     ]);
     expect(mensajeVolatilDirector(entrada)).toContain('[kaede] → [orso]: 30 (recelo), le debe una');
+  });
+});
+
+describe('el Director ve los ecos', () => {
+  async function conEco() {
+    const { db } = await sembrar();
+    await guardarHecho(db, {
+      id: 'h-eco', historiaId: HISTORIA_ID, turnoOrigenId: null, texto: 'Acusaste a Orso',
+      importancia: 3, anclado: false, superadoPor: null, entidades: [],
+      testigos: ['orso', JUGADOR], alcance: 'reservado', ecosRevisado: true,
+      creadoEn: new Date().toISOString(),
+    });
+    await guardarEco(db, {
+      id: 'eco_x', historiaId: HISTORIA_ID, hechoId: 'h-eco', turnoOrigenId: null, desde: 'orso',
+      hacia: 'kaede', salto: 1, version: 'Dijo que mientes', fiel: true, motivo: '',
+      tipoMotivo: 'chisme', medio: 'habladurías', reaccion: 'baja', naturaleza: 'recelo',
+      llegaEn: 10, aplicado: true, alJugadorEn: null,
+    });
+    await guardarEco(db, {
+      id: 'eco_ya', historiaId: HISTORIA_ID, hechoId: 'h-eco', turnoOrigenId: null, desde: 'orso',
+      hacia: 'orso', salto: 1, version: 'Ya llegado', fiel: true, motivo: '',
+      tipoMotivo: 'chisme', medio: 'habladurías', reaccion: 'baja', naturaleza: 'recelo',
+      llegaEn: 11, aplicado: true, alJugadorEn: 2,
+    });
+    const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    return entrada;
+  }
+
+  it('lista los ecos aplicados que aun no han llegado al jugador y explica ecoAlJugador', async () => {
+    const entrada = await conEco();
+    expect(entrada.ecos).toEqual([
+      { id: 'eco_x', hacia: 'kaede', desde: 'orso', version: 'Dijo que mientes', fiel: true, medio: 'habladurías' },
+    ]);
+    const m = mensajeVolatilDirector(entrada);
+    expect(m).toContain('[eco_x] Kaede oyó de Orso: Dijo que mientes (vía habladurías)');
+    expect(m).toContain('ecoAlJugador');
+  });
+
+  it('sin ecos no abre la seccion', async () => {
+    const entrada = await entradaDePrueba();
+    expect(entrada.ecos).toEqual([]);
+    expect(mensajeVolatilDirector(entrada)).not.toContain('Lo que se comenta');
+  });
+
+  it('el saneado anula un ecoAlJugador con id inventado y conserva el valido', async () => {
+    const entrada = await conEco();
+    const mala = sanearDecision({ ...decisionDeEmergencia([]), ecoAlJugador: { ecoId: 'inventado', medio: 'x' } }, entrada);
+    expect(mala.decision.ecoAlJugador).toBeNull();
+    expect(mala.descartes.join(' ')).toContain('inventado');
+    const buena = sanearDecision({ ...decisionDeEmergencia([]), ecoAlJugador: { ecoId: 'eco_x', medio: 'una nota' } }, entrada);
+    expect(buena.decision.ecoAlJugador).toEqual({ ecoId: 'eco_x', medio: 'una nota' });
+  });
+
+  it('una decision guardada sin ecoAlJugador sigue validando', () => {
+    const { ecoAlJugador: _ignorado, ...vieja } = decisionDeEmergencia([]);
+    const r = DecisionDirectorEsquema.safeParse(vieja);
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.ecoAlJugador).toBeNull();
   });
 });

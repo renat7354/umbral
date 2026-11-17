@@ -51,7 +51,7 @@ import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { aplicarRegistro, RELACION_DESCONOCIDO } from './registro.js';
 import { acotar100, cambioRelacion } from './economia.js';
-import { aplicarEcosLlegados } from './ecos/llegada.js';
+import { aplicarEcosLlegados, marcarEcosAlJugador } from './ecos/llegada.js';
 import { TURNOS_ENTRE_PASADAS, pasadaDeEcos } from './ecos/pasada.js';
 
 /** Cuántos turnos aguanta una grieta sin refuerzo antes de cerrarse. */
@@ -140,6 +140,8 @@ export const ExtraccionEsquema = z.object({
   conocido: z
     .array(z.object({ personajeId: z.string().min(1), motivo: z.string().min(1) }))
     .default([]),
+  /** Ids de los rumores que la prosa enseña que alguien mencionó o dejó ver al protagonista. */
+  ecosMencionados: z.array(z.string()).default([]),
 });
 
 export type Extraccion = z.infer<typeof ExtraccionEsquema>;
@@ -349,6 +351,11 @@ export async function postprocesar(
   // --- Ecos ---------------------------------------------------------------
   // Los rumores guardados llegan con el reloj, cada turno.
   await aplicarEcosLlegados(db, historiaId, turnoId, indice, opciones.minutoActual);
+  // Los que la decisión o la prosa dicen que han alcanzado al protagonista.
+  await marcarEcosAlJugador(db, historiaId, turnoId, indice, [
+    ...(decision.ecoAlJugador ? [decision.ecoAlJugador.ecoId] : []),
+    ...extraccion.ecosMencionados,
+  ]);
   // Al cerrar una escena, o cada 8 turnos si la escena se alarga.
   if (
     opciones.escenaCerrada !== null ||
@@ -399,6 +406,7 @@ async function extraer(
       objetos: [],
       dinero: [],
       conocido: [],
+      ecosMencionados: [],
     };
   }
 }

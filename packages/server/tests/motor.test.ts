@@ -14,6 +14,8 @@ import { ConReintentos } from '../src/llm/index.js';
 import { guardarTurno } from '../src/db/repos/turno.js';
 import { guardarEstado } from '../src/db/repos/personaje.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
+import { guardarEco } from '../src/db/repos/eco.js';
+import { ecoEnPalabras } from '../src/engine/registro-texto.js';
 import { guardarHilo, guardarRelacion } from '../src/db/repos/hilo.js';
 import { elencoTrasDecision } from '../src/engine/escena.js';
 
@@ -62,6 +64,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     avance: 'breve' as const,
     clima: null,
     ofertaDeSalto: null,
+    ecoAlJugador: null,
     ...parcial,
   };
 }
@@ -794,5 +797,70 @@ describe('el Narrador y el registro', () => {
     for (const cifra of ['73', '18', '40', '41', '37']) {
       expect(mensaje).not.toMatch(new RegExp(`\b${cifra}\b`));
     }
+  });
+});
+
+describe('los ecos en el Narrador', () => {
+  async function sembrarEco() {
+    await guardarHecho(db, {
+      id: 'h-eco', historiaId: HISTORIA_ID, turnoOrigenId: null, texto: 'Acusaste a Orso de mentir',
+      importancia: 3, anclado: false, superadoPor: null, entidades: [],
+      testigos: ['orso', JUGADOR], alcance: 'reservado', ecosRevisado: true,
+      creadoEn: new Date().toISOString(),
+    });
+    await guardarEco(db, {
+      id: 'eco_x', historiaId: HISTORIA_ID, hechoId: 'h-eco', turnoOrigenId: null, desde: 'orso',
+      hacia: 'kaede', salto: 2, version: 'le escupiste a Orso', fiel: false, motivo: '',
+      tipoMotivo: 'chisme', medio: 'habladurías', reaccion: 'baja', naturaleza: 'imprudente',
+      llegaEn: 10, aplicado: true, alJugadorEn: null,
+    });
+  }
+
+  async function mensajeConEco(parcial: Partial<DecisionDirector> = {}) {
+    const { entrada, candidatos } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    return mensajeVolatilNarrador(
+      await montarContextoNarracion(db, HISTORIA_ID, entrada, decision(parcial), candidatos, SIN_RITMO),
+    );
+  }
+
+  it('quien oyo un rumor llega sabiendolo, en palabras y sin cifra', async () => {
+    await sembrarEco();
+    const mensaje = await mensajeConEco();
+    expect(mensaje).toContain('**Ha oído:** Ha oído, por Orso, que le escupiste a Orso');
+    expect(mensaje).toContain('en realidad: Acusaste a Orso de mentir');
+    expect(mensaje).toContain('Puede decirlo, insinuarlo o callárselo');
+    const linea = mensaje.split(String.fromCharCode(10)).find((l) => l.includes('**Ha oído:**')) ?? '';
+    expect(linea).not.toMatch(/[0-9]/);
+  });
+
+  it('quien no esta en escena no lo trae', async () => {
+    await sembrarEco();
+    const mensaje = await mensajeConEco({ enEscena: [{ personajeId: 'orso', motivo: 'x' }] });
+    expect(mensaje).not.toContain('**Ha oído:**');
+  });
+
+  it('si la decision trae ecoAlJugador, le llega un rumor dentro de la escena', async () => {
+    await sembrarEco();
+    const mensaje = await mensajeConEco({ ecoAlJugador: { ecoId: 'eco_x', medio: 'una nota' } });
+    expect(mensaje).toContain('# Te llega un rumor');
+    expect(mensaje).toContain('por una nota: «le escupiste a Orso»');
+  });
+
+  it('ecoEnPalabras: version fiel, deformada y de la multitud', () => {
+    const base = {
+      id: 'e', historiaId: 'h', hechoId: 'x', turnoOrigenId: null, desde: 'pip', hacia: 'kaede',
+      salto: 1 as const, version: 'le escupiste al sumo sacerdote', fiel: false, motivo: '',
+      tipoMotivo: 'chisme' as const, medio: 'x', reaccion: 'baja' as const, naturaleza: 'imprudente',
+      llegaEn: 0, aplicado: true, alJugadorEn: null,
+    };
+    expect(ecoEnPalabras(base, 'Pip', 'Acusaste al sumo sacerdote de mentir')).toBe(
+      'Ha oído, por Pip, que le escupiste al sumo sacerdote (versión exagerada; en realidad: Acusaste al sumo sacerdote de mentir). Te cree imprudente.',
+    );
+    expect(ecoEnPalabras({ ...base, fiel: true }, 'Pip', 'x')).toBe(
+      'Ha oído, por Pip, que le escupiste al sumo sacerdote. Te cree imprudente.',
+    );
+    expect(ecoEnPalabras({ ...base, fiel: true, desde: '__multitud__' }, 'la gente', 'x')).toBe(
+      'Ha oído comentar que le escupiste al sumo sacerdote. Te cree imprudente.',
+    );
   });
 });

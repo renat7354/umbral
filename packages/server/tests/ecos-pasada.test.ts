@@ -7,6 +7,7 @@ import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { rebobinar } from '../src/engine/rebobinado.js';
 import { pasadaDeEcos } from '../src/engine/ecos/pasada.js';
 import { SISTEMA_ECOS } from '../src/engine/prompts/ecos.js';
+import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { postprocesar } from '../src/engine/postproceso.js';
 import type { OpcionesPostproceso } from '../src/engine/postproceso.js';
 import { guardarHecho, listarHechos } from '../src/db/repos/memoria.js';
@@ -289,5 +290,86 @@ describe('la llegada de los ecos', () => {
     const rel = (await obtenerRelacion(db, HISTORIA_ID, 'mira', JUGADOR))!;
     expect(rel).toMatchObject({ naturaleza: 'aliada', notaReciente: 'Te cubrió', ultimoCambio: 1, ultimaDireccion: 'sube', observada: true });
     expect(rel.intensidad).toBeLessThan(60);
+  });
+});
+
+describe('los ecos que llegan a la prosa', () => {
+  const eco = {
+    id: 'e-prosa', historiaId: HISTORIA_ID, hechoId: 'h1', turnoOrigenId: 't-origen', desde: 'kaede',
+    hacia: 'orso', salto: 1 as const, version: 'Dejaste marcado a Orso', fiel: true, motivo: '',
+    tipoMotivo: 'chisme' as const, medio: 'habladurías', reaccion: 'baja' as const,
+    naturaleza: 'imprudente', llegaEn: 50, aplicado: true, alJugadorEn: null,
+  };
+  const extraccionVacia = { hechos: [], estados: [], siguientePasoDelHilo: null };
+  const fichaNeutra = {
+    titulo: '', afiliacion: '', estado: 'entero', talentos: [], atributos: [],
+    habilidades: [], objetos: [], dinero: 0, relacionContigo: { intensidad: 20, naturaleza: 'cordial' },
+  };
+
+  // Lo justo para que el prompt del extractor se monte: si lanza, cae al respaldo y la prueba no ve nada.
+  const entradaMinima = {
+    elenco: [], entradaJugador: '', historia: { nombreJugador: 'Tú', momento: 'D1' },
+    memoriasCandidatas: [], ecos: [],
+  } as never;
+
+  async function correr(extra: Partial<OpcionesPostproceso>, extraccion: object = extraccionVacia) {
+    const p = new ProveedorSimulado({ alGenerarFicha: () => fichaNeutra, alProponerEcos: () => ({ ecos: [] }) });
+    p.encolarJson(extraccion);
+    await postprocesar(opciones(p, { escenaCerrada: null, turnosEnEscena: 1, indice: 7, entrada: entradaMinima, decision: decisionDeEmergencia([]), ...extra }));
+  }
+
+  it('una decision con ecoAlJugador valido marca el eco con el indice del turno', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    await guardarEco(db, eco);
+    await correr({ decision: { ...decisionDeEmergencia([]), ecoAlJugador: { ecoId: 'e-prosa', medio: 'una nota' } } });
+    expect((await listarEcos(db, HISTORIA_ID))[0]!.alJugadorEn).toBe(7);
+  });
+
+  it('una extraccion con ecosMencionados tambien lo marca', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    await guardarEco(db, eco);
+    await correr({}, { ...extraccionVacia, ecosMencionados: ['e-prosa'] });
+    expect((await listarEcos(db, HISTORIA_ID))[0]!.alJugadorEn).toBe(7);
+  });
+
+  it('un id que no existe no hace nada', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    await guardarEco(db, eco);
+    await correr(
+      { decision: { ...decisionDeEmergencia([]), ecoAlJugador: { ecoId: 'inventado', medio: 'x' } } },
+      { ...extraccionVacia, ecosMencionados: ['tampoco'] },
+    );
+    expect((await listarEcos(db, HISTORIA_ID))[0]!.alJugadorEn).toBeNull();
+  });
+
+  it('un eco aun no aplicado o ya entregado no se toca', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    await guardarEco(db, { ...eco, id: 'e-pend', hacia: 'mira', aplicado: false, llegaEn: 9999 });
+    await guardarEco(db, { ...eco, id: 'e-ya', alJugadorEn: 3 });
+    await correr({}, { ...extraccionVacia, ecosMencionados: ['e-pend', 'e-ya'] });
+    const por = new Map((await listarEcos(db, HISTORIA_ID)).map((e) => [e.id, e]));
+    expect(por.get('e-pend')!.alJugadorEn).toBeNull();
+    expect(por.get('e-ya')!.alJugadorEn).toBe(3);
+  });
+});
+
+describe('el extractor y los ecos', () => {
+  it('lista lo que saben los presentes y pide ecosMencionados', () => {
+    const entrada = {
+      elenco: [{ personajeId: 'kaede', nombre: 'Kaede' }, { personajeId: 'orso', nombre: 'Orso' }],
+      entradaJugador: '', historia: { nombreJugador: 'Tú', momento: 'D1' }, memoriasCandidatas: [],
+      ecos: [
+        { id: 'e1', hacia: 'kaede', desde: 'orso', version: 'Mientes', fiel: true, medio: 'x' },
+        { id: 'e2', hacia: 'orso', desde: 'kaede', version: 'Otra cosa', fiel: true, medio: 'x' },
+      ],
+    } as never;
+    const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [] });
+    expect(m).toContain('[e1] Kaede oyó: Mientes');
+    expect(m).not.toContain('[e2]');
+    expect(m).toContain('ecosMencionados');
   });
 });

@@ -33,7 +33,11 @@ import { recuperarCandidatos } from './recuperacion.js';
 import { obtenerFicha } from '../db/repos/registro.js';
 import { obtenerRelacion } from '../db/repos/hilo.js';
 import { nivelDeRelacion } from './economia.js';
+import { listarEcos } from '../db/repos/eco.js';
 import { resumirFicha } from './registro-texto.js';
+
+/** Más rumores que esto en el prompt del Director es ruido. */
+const MAX_ECOS_AL_DIRECTOR = 10;
 
 export interface OpcionesPrecarga {
   historiaId: string;
@@ -157,6 +161,21 @@ export async function montarEntradaDirector(
       naturaleza: r.naturaleza,
     }));
 
+  // Los rumores que ya sabe alguien del elenco y que aún no han llegado al jugador.
+  const idsElenco = new Set(personajes.map((p) => p.id));
+  const ecos = (await listarEcos(db, historia.id))
+    .filter((e) => e.aplicado && e.alJugadorEn === null && idsElenco.has(e.hacia))
+    .sort((a, b) => b.llegaEn - a.llegaEn || a.id.localeCompare(b.id))
+    .slice(0, MAX_ECOS_AL_DIRECTOR)
+    .map((e) => ({
+      id: e.id,
+      hacia: e.hacia,
+      desde: e.desde,
+      version: e.version,
+      fiel: e.fiel,
+      medio: e.medio,
+    }));
+
   const entrada: EntradaDirector = {
     mundo: {
       nombre: mundo.nombre,
@@ -195,6 +214,7 @@ export async function montarEntradaDirector(
     saltoPedido: opciones.saltoPedido ?? null,
     fichas,
     vinculos,
+    ecos,
   };
 
   return {
