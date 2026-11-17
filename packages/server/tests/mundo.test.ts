@@ -9,7 +9,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { readdir } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crearDbDePrueba } from '../src/db/client.js';
 import { migrar } from '../src/db/migrate.js';
@@ -18,8 +19,10 @@ import {
   cargarMundosDeDisco,
   guardarMundoEnDb,
   leerMundoDeDisco,
+  sembrarVinculosIniciales,
   type MundoEnDisco,
 } from '../src/worlds/loader.js';
+import { guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
 import { listarPersonajes } from '../src/db/repos/personaje.js';
 import { guardarMundo, obtenerMundo } from '../src/db/repos/mundo.js';
 import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
@@ -248,6 +251,45 @@ describe('el sistema de cada mundo', () => {
     const leido = await obtenerMundo(db, MUNDO_ID);
     expect(leido?.sistema.atributos.length).toBeGreaterThan(0);
     expect(leido?.sistema.bandas.at(-1)).toEqual({ letra: 'SS', hasta: 100 });
+    await db.cerrar();
+  });
+});
+
+/** Un mundo temporal en disco: el mundo del tren con el elenco que se le pase. */
+async function carpetaDeMundoDePrueba(opciones: { personajes: unknown[] }): Promise<string> {
+  const carpeta = await mkdtemp(join(tmpdir(), 'umbral-mundo-'));
+  await writeFile(join(carpeta, 'mundo.json'), await readFile(join(EL_TREN, 'mundo.json'), 'utf8'));
+  await writeFile(join(carpeta, 'biblia.md'), '');
+  await writeFile(join(carpeta, 'personajes.json'), JSON.stringify(opciones.personajes));
+  return carpeta;
+}
+
+describe('vínculos entre personajes', () => {
+  it('lee los vínculos de personajes.json y descarta los que apuntan a nadie', async () => {
+    const carpeta = await carpetaDeMundoDePrueba({
+      personajes: [
+        { id: 'a', nombre: 'A', resena: 'x', vinculos: [
+          { con: 'b', intensidad: 30, naturaleza: 'le debe el puesto' },
+          { con: 'nadie', intensidad: 80, naturaleza: 'x' },
+          { con: 'a', intensidad: 80, naturaleza: 'a sí mismo' },
+        ] },
+        { id: 'b', nombre: 'B', resena: 'y' },
+      ],
+    });
+    const enDisco = await leerMundoDeDisco(carpeta);
+    expect(enDisco.vinculos).toEqual([
+      { deId: 'a', aId: 'b', intensidad: 30, naturaleza: 'le debe el puesto' },
+    ]);
+  });
+
+  it('sembrar no pisa un vínculo que ya se movió en la partida', async () => {
+    const { db, historiaId } = await sembrar();
+    const vinculos = [{ deId: 'kaede', aId: 'orso', intensidad: 30, naturaleza: 'recelo' }];
+    expect(await sembrarVinculosIniciales(db, historiaId, vinculos)).toBe(1);
+    const rel = (await obtenerRelacion(db, historiaId, 'kaede', 'orso'))!;
+    await guardarRelacion(db, { ...rel, intensidad: 55 });
+    expect(await sembrarVinculosIniciales(db, historiaId, vinculos)).toBe(0);
+    expect((await obtenerRelacion(db, historiaId, 'kaede', 'orso'))!.intensidad).toBe(55);
     await db.cerrar();
   });
 });

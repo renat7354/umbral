@@ -29,6 +29,12 @@ const RasgoEsquema = z.object({
   base: z.number().int().min(0).max(10),
 });
 
+const VinculoEsquema = z.object({
+  con: z.string().min(1),
+  intensidad: z.number().int().min(0).max(100),
+  naturaleza: z.string().min(1),
+});
+
 const PersonajeEsquema = z.object({
   id: z.string().min(1),
   nombre: z.string().min(1),
@@ -37,6 +43,7 @@ const PersonajeEsquema = z.object({
   situacion: z.enum(['dormido', 'despierto', 'retirado']).default('dormido'),
   rasgos: z.array(RasgoEsquema).default([]),
   anclaVisual: z.string().nullable().optional(),
+  vinculos: z.array(VinculoEsquema).default([]),
 });
 
 const HiloInicialEsquema = z.object({
@@ -117,10 +124,18 @@ const MundoEsquema = z.object({
   sistema: SistemaEsquema.default(SISTEMA_POR_DEFECTO),
 });
 
+export interface VinculoInicial {
+  deId: string;
+  aId: string;
+  intensidad: number;
+  naturaleza: string;
+}
+
 export interface MundoEnDisco {
   mundo: Mundo;
   personajes: Personaje[];
   hilos: z.infer<typeof HiloInicialEsquema>[];
+  vinculos: VinculoInicial[];
 }
 
 export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
@@ -151,7 +166,13 @@ export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
   }));
 
   const { hilosIniciales, ...resto } = meta;
-  return { mundo: { ...resto, biblia }, personajes, hilos: hilosIniciales };
+  const ids = new Set(crudos.map((p) => p.id));
+  const vinculos: VinculoInicial[] = crudos.flatMap((p) =>
+    p.vinculos
+      .filter((v) => v.con !== p.id && ids.has(v.con))
+      .map((v) => ({ deId: p.id, aId: v.con, intensidad: v.intensidad, naturaleza: v.naturaleza })),
+  );
+  return { mundo: { ...resto, biblia }, personajes, hilos: hilosIniciales, vinculos };
 }
 
 export async function guardarMundoEnDb(db: Db, enDisco: MundoEnDisco): Promise<void> {
@@ -226,4 +247,57 @@ export async function hilosInicialesDe(mundoId: string): Promise<MundoEnDisco['h
     }
   }
   return [];
+}
+
+/** Los vínculos de partida. Nunca pisan uno que ya se movió: la partida manda. */
+export async function sembrarVinculosIniciales(
+  db: Db,
+  historiaId: string,
+  vinculos: VinculoInicial[],
+): Promise<number> {
+  let insertados = 0;
+  for (const v of vinculos) {
+    // El envoltorio de Db no expone las filas afectadas: RETURNING las cuenta.
+    const { rows } = await db.query(
+      `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad, nota_reciente,
+                             ultimo_cambio, ultima_direccion, observada)
+       VALUES ($1, $2, $3, $4, $5, $6, '', NULL, NULL, false)
+       ON CONFLICT (historia_id, de_id, a_id) DO NOTHING
+       RETURNING id`,
+      [`${historiaId}__${v.deId}__${v.aId}`, historiaId, v.deId, v.aId, v.naturaleza, v.intensidad],
+    );
+    insertados += rows.length;
+  }
+  return insertados;
+}
+
+/** Los vínculos iniciales de un mundo, leídos de disco. */
+export async function vinculosInicialesDe(mundoId: string): Promise<VinculoInicial[]> {
+  let entradas: string[];
+  try {
+    entradas = await readdir(DIRECTORIO_MUNDOS);
+  } catch {
+    return [];
+  }
+  for (const entrada of entradas) {
+    try {
+      const enDisco = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, entrada));
+      if (enDisco.mundo.id === mundoId) return enDisco.vinculos;
+    } catch {
+      /* se ignoran las carpetas que no son mundos */
+    }
+  }
+  return [];
+}
+
+/** Las partidas creadas antes de que existieran los vínculos también los reciben. */
+export async function sembrarVinculosEnPartidasExistentes(db: Db): Promise<number> {
+  const { rows } = await db.query<{ id: string; mundo_id: string }>(
+    `SELECT id, mundo_id FROM historia`,
+  );
+  let total = 0;
+  for (const h of rows) {
+    total += await sembrarVinculosIniciales(db, h.id, await vinculosInicialesDe(h.mundo_id));
+  }
+  return total;
 }

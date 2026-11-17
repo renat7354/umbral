@@ -33,7 +33,12 @@ import { activarTurno, rebobinar } from './engine/rebobinado.js';
 import { montarFichaPersonaje, montarHistoriaCompleta } from './servicios/historia.js';
 import { montarRegistro } from './servicios/registro.js';
 import { asegurarFicha } from './engine/fichas.js';
-import { hilosInicialesDe, sembrarHilosIniciales } from './worlds/loader.js';
+import {
+  hilosInicialesDe,
+  sembrarHilosIniciales,
+  sembrarVinculosIniciales,
+  vinculosInicialesDe,
+} from './worlds/loader.js';
 
 const COOKIE = 'umbral_sesion';
 
@@ -161,6 +166,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     // Los hilos son por partida: cada historia arranca con los suyos, y a
     // partir de ahí evolucionan por su cuenta.
     await sembrarHilosIniciales(ctx.db, id, await hilosInicialesDe(mundo.id));
+    await sembrarVinculosIniciales(ctx.db, id, await vinculosInicialesDe(mundo.id));
 
     return respuesta.code(201).send({ id });
   });

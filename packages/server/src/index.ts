@@ -3,7 +3,7 @@ import cors from '@fastify/cors';
 import { crearContexto } from './contexto.js';
 import { registrarRutas } from './rutas.js';
 import { avisoDeProveedor, type Config } from './config.js';
-import { cargarMundosDeDisco } from './worlds/loader.js';
+import { cargarMundosDeDisco, sembrarVinculosEnPartidasExistentes } from './worlds/loader.js';
 import { BaseDeDatosOcupada } from './db/cerrojo.js';
 
 export async function crearServidor(configParcial?: Partial<Config>) {
@@ -58,6 +58,7 @@ async function arrancar() {
   // Los mundos de /worlds se cargan en cada arranque: así editar un mundo a
   // mano y reiniciar es todo el ciclo de trabajo de contenido que hace falta.
   const cargados = await cargarMundosDeDisco(ctx.db);
+  await sembrarVinculosEnPartidasExistentes(ctx.db);
 
   await app.listen({ port: ctx.config.puerto, host: '0.0.0.0' });
 
