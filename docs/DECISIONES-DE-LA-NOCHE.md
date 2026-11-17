@@ -363,3 +363,40 @@ arranque en la sala del Círculo. Lo que le añadí:
 Quince personajes, seis invocados adultos de seis países (una enfermera
 chilena entre ellos), cuatro hilos de arranque. No lo he podido jugar con
 Claude real por el saldo; pasa todas las validaciones de mundo y de coste.
+
+## Niveles de relación, momentos graves y vínculos entre personajes (noviembre)
+
+### Lo que hay
+
+- **Niveles de relación** (Enemistad → Vínculo) para cómo te trata cada uno, y
+  **momentos graves** que pesan el doble. El campo `peso` es obligatorio: como
+  opcional, Haiku lo omitía siempre.
+- **Vínculos entre personajes.** Se siembran de `personajes.json` (108 en los
+  tres mundos), se mueven con lo que pasa entre dos presentes (`entreEllos` del
+  extractor) y fuera de cámara cuando avanza un hilo (`relacionesDelHilo` del
+  Director). El Narrador los recibe en palabras; el Director, con cifra. La
+  ficha enseña «Sus vínculos» solo si los viste o si conoces mucho al personaje.
+- Las partidas existentes reciben los vínculos sembrados al arrancar el
+  servidor, sin pisar nada que ya se haya movido.
+
+### Desviaciones del diseño
+
+- La spec marcaba un vínculo como visto también si salía en un hecho que
+  presenciaste. Solo se marca al moverse en escena contigo delante, que en la
+  práctica es lo mismo porque siempre estás en escena.
+- Algunos personajes no tienen vínculos sembrados (12 de U.A., el Hombre Sin
+  Sombra): su texto no respalda ninguno y preferí no inventar.
+- La revisión cazó secretos de expediente metidos en la naturaleza de los
+  vínculos («ella le miente por piedad»). Se reescribieron 16, y el extractor
+  tiene ahora la instrucción de que la naturaleza describa lo que se ve.
+
+### Probado en partida real
+
+Seis turnos en La Séptima Invocación. Ysolde y Oberon se tratan según su
+vínculo sembrado; enfrentar a Marcus por burlarse de Haruto movió Marcus →
+Haruto y apareció en su ficha; ningún vínculo no visto llegó a la API. El
+extractor no apuntó Haruto → Marcus aunque la prosa lo enseña («Me da miedo,
+pero si pasa algo me pongo detrás de él»): es prudente de más, no inventa.
+
+Lo que no comprobé con los ojos: la sección «Sus vínculos» en pantalla. La API
+la devuelve bien y el tipo compila; el aspecto queda por mirar.
