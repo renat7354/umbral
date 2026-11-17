@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import type { Eco } from '@umbral/shared';
+import { MULTITUD } from '@umbral/shared';
+import {
+  MAX_ECOS_POR_PASADA,
+  validarEcos,
+  type ContextoValidacion,
+  type PropuestaEco,
+} from '../src/engine/ecos/validar.js';
+
+function ctx(over: Partial<ContextoValidacion> = {}): ContextoValidacion {
+  return {
+    minutoActual: 1000,
+    hechos: new Map([
+      ['hp', { texto: 'Rompió el cristal ante todos', alcance: 'publico', testigos: ['orso', '__jugador__', MULTITUD], importancia: 4, lugar: 'vagón 3' }],
+      ['hr', { texto: 'Dejó marcado a Orso en privado', alcance: 'reservado', testigos: ['kaede', '__jugador__'], importancia: 3, lugar: 'vagón 3' }],
+      ['hi', { texto: 'Confesó su secreto a Kaede', alcance: 'intimo', testigos: ['kaede', '__jugador__'], importancia: 5, lugar: 'vagón 3' }],
+    ]),
+    existentes: [],
+    vinculos: new Map([
+      ['kaede→mira', 70],
+      ['kaede→teodor', 20],
+    ]),
+    afiliaciones: new Map(),
+    ubicaciones: new Map([
+      ['mira', 'vagón 3'],
+      ['teodor', 'vagón 9'],
+    ]),
+    validos: new Set(['kaede', 'orso', 'mira', 'teodor']),
+    ...over,
+  };
+}
+
+function p(over: Partial<PropuestaEco> = {}): PropuestaEco {
+  return {
+    hechoId: 'hr',
+    desde: 'kaede',
+    hacia: 'mira',
+    salto: 1,
+    version: 'Dejó marcado a Orso en privado',
+    fiel: true,
+    motivo: 'le preocupa que lo castiguen',
+    tipoMotivo: 'preocupacion',
+    medio: 'una nota',
+    reaccion: 'baja',
+    naturaleza: 'lo cuenta en voz baja',
+    minutosDeViaje: 60,
+    ...over,
+  };
+}
+
+function ecoGuardado(over: Partial<Eco> = {}): Eco {
+  return {
+    id: 'e-1',
+    historiaId: 'h',
+    hechoId: 'hr',
+    turnoOrigenId: null,
+    desde: 'kaede',
+    hacia: 'mira',
+    salto: 1,
+    version: 'x',
+    fiel: true,
+    motivo: 'le preocupa que lo castiguen',
+    tipoMotivo: 'preocupacion',
+    medio: 'una nota',
+    reaccion: 'baja',
+    naturaleza: 'lo cuenta',
+    llegaEn: 900,
+    aplicado: false,
+    alJugadorEn: null,
+    ...over,
+  };
+}
+
+describe('validarEcos', () => {
+  it('acepta una propuesta válida', () => {
+    const r = validarEcos([p()], ctx());
+    expect(r.aceptados).toHaveLength(1);
+    expect(r.descartes).toHaveLength(0);
+  });
+
+  it('rechaza un eco cuyo origen no es testigo', () => {
+    const r = validarEcos([p({ desde: 'orso' })], ctx());
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes).toHaveLength(1);
+  });
+
+  it('la multitud solo cuenta lo público', () => {
+    expect(validarEcos([p({ desde: MULTITUD })], ctx()).aceptados).toHaveLength(0);
+    expect(validarEcos([p({ hechoId: 'hp', desde: MULTITUD, hacia: 'teodor', tipoMotivo: 'chisme', motivo: '' })], ctx()).aceptados).toHaveLength(1);
+  });
+
+  it('nadie se entera de lo que ya presenció ni dos veces de lo mismo', () => {
+    expect(validarEcos([p({ hacia: 'kaede' })], ctx()).aceptados).toHaveLength(0);
+    const yaSabe = ctx({ existentes: [ecoGuardado({ hechoId: 'hr', hacia: 'mira' })] });
+    expect(validarEcos([p()], yaSabe).aceptados).toHaveLength(0);
+  });
+
+  it('lo reservado no da un segundo salto', () => {
+    const previo = ecoGuardado({ hechoId: 'hr', desde: 'kaede', hacia: 'mira', salto: 1, aplicado: true });
+    expect(validarEcos([p({ desde: 'mira', hacia: 'teodor', salto: 2 })], ctx({ existentes: [previo] })).aceptados).toHaveLength(0);
+  });
+
+  it('el segundo salto sale de quien recibió el primero, solo en lo público', () => {
+    const previo = ecoGuardado({ hechoId: 'hp', desde: 'orso', hacia: 'mira', salto: 1, aplicado: true });
+    const ok = validarEcos([p({ hechoId: 'hp', desde: 'mira', hacia: 'teodor', salto: 2, fiel: false, version: 'dicen que le escupió' })], ctx({ existentes: [previo] }));
+    expect(ok.aceptados).toHaveLength(1);
+    expect(validarEcos([p({ hechoId: 'hp', desde: 'kaede', hacia: 'teodor', salto: 2 })], ctx({ existentes: [previo] })).aceptados).toHaveLength(0);
+  });
+
+  it('lo reservado solo va a alguien cercano', () => {
+    expect(validarEcos([p({ hacia: 'teodor' })], ctx()).aceptados).toHaveLength(0);
+  });
+
+  it('a un enemigo solo por interés o traición, nunca a un desconocido', () => {
+    expect(validarEcos([p({ hacia: 'teodor', tipoMotivo: 'interes', motivo: 'quiere perjudicar a Orso' })], ctx()).aceptados).toHaveLength(1);
+    expect(validarEcos([p({ hacia: 'orso', tipoMotivo: 'interes', motivo: 'quiere perjudicar a alguien' })], ctx()).aceptados).toHaveLength(0);
+  });
+
+  it('sin motivo, lo no público no viaja', () => {
+    expect(validarEcos([p({ motivo: 'porque sí' })], ctx()).aceptados).toHaveLength(0);
+  });
+
+  it('lo íntimo solo sale por ruptura de confianza, y una sola vez', () => {
+    expect(validarEcos([p({ hechoId: 'hi', tipoMotivo: 'preocupacion' })], ctx()).aceptados).toHaveLength(0);
+    expect(validarEcos([p({ hechoId: 'hi', tipoMotivo: 'miedo', motivo: 'teme que la culpen a ella' })], ctx()).aceptados).toHaveLength(1);
+    const ya = ecoGuardado({ hechoId: 'hi', hacia: 'teodor' });
+    expect(validarEcos([p({ hechoId: 'hi', tipoMotivo: 'miedo', motivo: 'teme que la culpen a ella' })], ctx({ existentes: [ya] })).aceptados).toHaveLength(0);
+  });
+
+  it('el primer salto cuenta lo que pasó: una versión deformada se corrige', () => {
+    const r = validarEcos([p({ fiel: false, version: 'dicen que le pegó' })], ctx());
+    expect(r.aceptados[0]!.propuesta).toMatchObject({ fiel: true, version: ctx().hechos.get('hr')!.texto });
+  });
+
+  it('un rumor no llega antes de tiempo', () => {
+    expect(validarEcos([p({ minutosDeViaje: 5 })], ctx()).aceptados[0]!.llegaEn).toBe(1030);
+    expect(validarEcos([p({ hechoId: 'hp', desde: 'orso', hacia: 'teodor', tipoMotivo: 'chisme', minutosDeViaje: 5 })], ctx()).aceptados[0]!.llegaEn).toBe(1180);
+  });
+
+  it('como mucho cuatro, los de hechos más importantes', () => {
+    const base = ctx();
+    const hechos = new Map(base.hechos);
+    const validos = new Set(base.validos);
+    const propuestas: PropuestaEco[] = [];
+    for (let i = 1; i <= 6; i++) {
+      hechos.set(`q${i}`, { texto: `hecho ${i}`, alcance: 'publico', testigos: [MULTITUD], importancia: i, lugar: 'vagón 3' });
+      validos.add(`a${i}`);
+      propuestas.push(p({ hechoId: `q${i}`, desde: MULTITUD, hacia: `a${i}`, tipoMotivo: 'chisme', motivo: '' }));
+    }
+    const r = validarEcos(propuestas, ctx({ hechos, validos }));
+    expect(r.aceptados).toHaveLength(MAX_ECOS_POR_PASADA);
+    expect(r.aceptados.map((a) => a.propuesta.hechoId).sort()).toEqual(['q3', 'q4', 'q5', 'q6']);
+    expect(r.descartes).toHaveLength(2);
+    expect(r.descartes.some((d) => d.startsWith('q1 '))).toBe(true);
+    expect(r.descartes.some((d) => d.startsWith('q2 '))).toBe(true);
+  });
+});
