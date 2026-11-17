@@ -96,6 +96,18 @@ export const ExtraccionEsquema = z.object({
       }),
     )
     .default([]),
+  /** Cómo cambió lo que un personaje presente siente por otro presente. */
+  entreEllos: z
+    .array(
+      z.object({
+        deId: z.string().min(1),
+        aId: z.string().min(1),
+        direccion: z.enum(['sube', 'baja']),
+        naturaleza: z.string().min(1),
+        motivo: z.string().min(1),
+      }),
+    )
+    .default([]),
   objetos: z
     .array(
       z.object({
@@ -325,6 +337,7 @@ async function extraer(
       siguientePasoDelHilo: null,
       esfuerzos: [],
       relaciones: [],
+      entreEllos: [],
       objetos: [],
       dinero: [],
       conocido: [],

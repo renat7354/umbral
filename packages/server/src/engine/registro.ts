@@ -46,6 +46,7 @@ const RELACION_DESCONOCIDO = 50;
 export interface ResultadoRegistro {
   esfuerzos: number;
   relaciones: number;
+  entreEllos: number;
   objetos: number;
 }
 
@@ -55,7 +56,7 @@ export async function aplicarRegistro(
   enEscena: string[],
 ): Promise<ResultadoRegistro> {
   const { db, historiaId } = o;
-  const resultado: ResultadoRegistro = { esfuerzos: 0, relaciones: 0, objetos: 0 };
+  const resultado: ResultadoRegistro = { esfuerzos: 0, relaciones: 0, entreEllos: 0, objetos: 0 };
 
   const historia = await obtenerHistoria(db, historiaId);
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
@@ -66,6 +67,7 @@ export async function aplicarRegistro(
 
   resultado.esfuerzos = await aplicarEsfuerzos(o, extraccion, presentes, ejes);
   resultado.relaciones = await aplicarRelaciones(o, extraccion, enEscena);
+  resultado.entreEllos = await aplicarEntreEllos(o, extraccion, enEscena);
   resultado.objetos = await aplicarObjetos(o, extraccion, presentes, enEscena);
   await aplicarCabeceras(o, extraccion, presentes);
 
@@ -128,6 +130,49 @@ async function aplicarEsfuerzos(
     aplicados++;
   }
 
+  return aplicados;
+}
+
+/** Más de tres vínculos movidos por turno ya no es una escena, es un culebrón. */
+export const MAX_ENTRE_ELLOS = 3;
+
+/** Entre dos presentes, nunca con el jugador. El jugador lo ha visto: queda observado. */
+async function aplicarEntreEllos(
+  o: OpcionesPostproceso,
+  extraccion: Extraccion,
+  enEscena: string[],
+): Promise<number> {
+  const { db, historiaId, turnoId, indice } = o;
+  const presentes = new Set(enEscena);
+  const yaMovido = new Set<string>();
+  let aplicados = 0;
+
+  for (const r of extraccion.entreEllos) {
+    if (aplicados >= MAX_ENTRE_ELLOS) break;
+    if (r.deId === r.aId || r.deId === JUGADOR || r.aId === JUGADOR) continue;
+    if (!presentes.has(r.deId) || !presentes.has(r.aId)) continue;
+    const par = `${r.deId}→${r.aId}`;
+    if (yaMovido.has(par)) continue;
+    yaMovido.add(par);
+
+    const actual = await obtenerRelacion(db, historiaId, r.deId, r.aId);
+    const id = actual?.id ?? nuevoId('rel');
+    const desde = actual?.intensidad ?? RELACION_DESCONOCIDO;
+    await registrarCambio(db, turnoId, 'relacion', [id]);
+    await guardarRelacion(db, {
+      id,
+      historiaId,
+      deId: r.deId,
+      aId: r.aId,
+      naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
+      intensidad: acotar100(desde + cambioRelacion(desde, r.direccion)),
+      notaReciente: r.motivo,
+      ultimoCambio: indice,
+      ultimaDireccion: r.direccion,
+      observada: true,
+    });
+    aplicados++;
+  }
   return aplicados;
 }
 

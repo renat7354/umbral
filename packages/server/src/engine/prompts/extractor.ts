@@ -133,6 +133,13 @@ en el dinero.
   protagonista acusa al sacerdote delante de la princesa, grave es para el
   sacerdote, no para la princesa. Un gesto amable, una discusión o un desaire
   son 'normal' aunque la escena sea intensa.
+- **entreEllos**: lo que un personaje presente siente por OTRO presente ha
+  cambiado por algo que pasó entre ellos en la escena: uno defendió al otro,
+  lo dejó en evidencia, lo ignoró cuando importaba. Nunca el protagonista (eso
+  va en relaciones). Dirigido: 'deId' es quien siente, 'aId' hacia quién. Como
+  mucho tres, y casi siempre ninguno: solo si la prosa lo enseña. La
+  naturaleza describe lo que se ve, nunca un secreto que la escena no haya
+  enseñado.
 - **objetos**: algo que alguien gana o pierde y que importa. No los bolígrafos.
 - **dinero**: solo si cambia de manos de forma explícita. Cifra con signo.
 - **conocido**: a quién ha visto el protagonista actuar, fallar, entrenar o

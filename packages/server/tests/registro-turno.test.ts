@@ -40,8 +40,8 @@ afterEach(async () => {
 
 const extraccionBase = { hechos: [], estados: [], siguientePasoDelHilo: null };
 
-async function turno(extra: Record<string, unknown>) {
-  proveedor.encolarJson(decisionDeEmergencia(['kaede']));
+async function turno(extra: Record<string, unknown>, reparto: string[] = ['kaede']) {
+  proveedor.encolarJson(decisionDeEmergencia(reparto));
   proveedor.encolarTexto('Kaede sostiene la puerta mientras tú empujas.');
   proveedor.encolarJson({ ...extraccionBase, ...extra });
   return jugarTurnoCompleto({
@@ -176,5 +176,37 @@ describe('el registro durante un turno', () => {
     expect(await obtenerFicha(db, HISTORIA_ID, JUGADOR)).toEqual(antes);
     expect(await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR)).toEqual(relAntes);
     expect(await obtenerFicha(db, HISTORIA_ID, 'kaede')).toEqual(kaedeAntes);
+  });
+});
+
+describe('vínculos entre personajes en escena', () => {
+  it('lo que pasa entre dos presentes mueve su vínculo y queda observado', async () => {
+    await turno({
+      entreEllos: [{ deId: 'orso', aId: 'kaede', direccion: 'sube', naturaleza: 'la respeta', motivo: 'le cubrió la espalda' }],
+    }, ['kaede', 'orso']);
+    const rel = await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede');
+    expect(rel).toMatchObject({ intensidad: 54, observada: true, ultimaDireccion: 'sube', notaReciente: 'le cubrió la espalda' });
+  });
+
+  it('ignora ausentes, al jugador, a uno mismo y lo que pasa de tres', async () => {
+    await turno({
+      entreEllos: [
+        { deId: 'orso', aId: 'mira', direccion: 'baja', naturaleza: 'x', motivo: 'x' },
+        { deId: 'orso', aId: JUGADOR, direccion: 'baja', naturaleza: 'x', motivo: 'x' },
+        { deId: 'orso', aId: 'orso', direccion: 'baja', naturaleza: 'x', motivo: 'x' },
+        { deId: 'kaede', aId: 'orso', direccion: 'sube', naturaleza: 'a', motivo: 'a' },
+        { deId: 'kaede', aId: 'orso', direccion: 'baja', naturaleza: 'b', motivo: 'b' },
+      ],
+    }, ['kaede', 'orso']);
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'orso', 'mira')).toBeNull();
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso'))!.naturaleza).toBe('a');
+  });
+
+  it('rebobinar deshace el vínculo', async () => {
+    const t = await turno({
+      entreEllos: [{ deId: 'orso', aId: 'kaede', direccion: 'baja', naturaleza: 'molesto', motivo: 'le quitó el sitio' }],
+    }, ['kaede', 'orso']);
+    await rebobinar(db, HISTORIA_ID, t.id);
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede')).toBeNull();
   });
 });
