@@ -6,6 +6,12 @@
  * hace que estas aplicaciones olviden; aquí no se hace.
  */
 
+/** Lo que se hace delante de gente ajena, entre pocos, o a solas con alguien. */
+export type AlcanceHecho = 'publico' | 'reservado' | 'intimo';
+
+/** Testigo sin nombre de un hecho público: la gente que estaba en la sala. */
+export const MULTITUD = '__multitud__';
+
 /**
  * Unidad atómica de memoria. Extraída del texto original, no de un resumen.
  */
@@ -36,6 +42,10 @@ export interface Hecho {
    * por mucho que el motor lo tenga en memoria.
    */
   testigos: string[];
+  /** Hasta dónde puede viajar. Solo hechos del jugador; nulo en los demás. */
+  alcance: AlcanceHecho | null;
+  /** La pasada de ecos ya lo miró. */
+  ecosRevisado: boolean;
   creadoEn: string;
 }
 

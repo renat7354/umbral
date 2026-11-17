@@ -37,6 +37,8 @@ async function hecho(
       superadoPor: null,
       entidades: opciones.entidades ?? [],
       testigos: [],
+      alcance: null,
+      ecosRevisado: false,
       creadoEn: new Date().toISOString(),
     },
     opciones.embedding ?? null,

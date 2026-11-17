@@ -1,4 +1,4 @@
-import type { Hecho } from '@umbral/shared';
+import type { AlcanceHecho, Hecho } from '@umbral/shared';
 import type { Db } from '../client.js';
 
 interface FilaHecho {
@@ -10,6 +10,8 @@ interface FilaHecho {
   anclado: boolean;
   superado_por: string | null;
   entidades: string[];
+  alcance?: AlcanceHecho | null;
+  ecos_revisado?: boolean | null;
   creado_en: Date | string;
   testigos?: string[] | null;
 }
@@ -25,6 +27,8 @@ function aHecho(fila: FilaHecho): Hecho {
     superadoPor: fila.superado_por,
     entidades: fila.entidades ?? [],
     testigos: (fila.testigos ?? []).filter((t): t is string => t !== null),
+    alcance: fila.alcance ?? null,
+    ecosRevisado: fila.ecos_revisado ?? false,
     creadoEn: new Date(fila.creado_en).toISOString(),
   };
 }
@@ -45,14 +49,17 @@ export async function guardarHecho(
 ): Promise<void> {
   await db.query(
     `INSERT INTO hecho (id, historia_id, turno_origen_id, texto, importancia,
-                        anclado, superado_por, entidades, embedding)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                        anclado, superado_por, entidades, embedding,
+                        alcance, ecos_revisado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT (id) DO UPDATE SET
        texto = EXCLUDED.texto,
        importancia = EXCLUDED.importancia,
        anclado = EXCLUDED.anclado,
        superado_por = EXCLUDED.superado_por,
-       entidades = EXCLUDED.entidades`,
+       entidades = EXCLUDED.entidades,
+       alcance = EXCLUDED.alcance,
+       ecos_revisado = EXCLUDED.ecos_revisado`,
     [
       hecho.id,
       hecho.historiaId,
@@ -63,6 +70,8 @@ export async function guardarHecho(
       hecho.superadoPor,
       JSON.stringify(hecho.entidades),
       embedding && embedding.length > 0 ? `[${embedding.join(',')}]` : null,
+      hecho.alcance,
+      hecho.ecosRevisado,
     ],
   );
 

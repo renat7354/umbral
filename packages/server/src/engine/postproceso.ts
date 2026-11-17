@@ -13,6 +13,7 @@
 import { z } from 'zod';
 import {
   JUGADOR,
+  MULTITUD,
   type DecisionDirector,
   type EntradaDirector,
   type Personaje,
@@ -61,6 +62,12 @@ export const ExtraccionEsquema = z.object({
       importancia: z.number().int().min(1).max(5),
       anclado: z.boolean(),
       entidades: z.array(z.string()),
+      /**
+       * Solo para lo que hizo el protagonista: 'publico' delante de gente
+       * ajena, 'reservado' entre pocos, 'intimo' a solas con alguien.
+       * 'ninguno' si el hecho no es algo que hizo el protagonista.
+       */
+      alcance: z.enum(['publico', 'reservado', 'intimo', 'ninguno']),
     }),
   ),
   estados: z.array(
@@ -214,6 +221,7 @@ export async function postprocesar(
 
   for (const [i, hecho] of extraccion.hechos.entries()) {
     const id = nuevoId('hecho');
+    const alcance = hecho.alcance === 'ninguno' ? null : hecho.alcance;
     await registrarCambio(db, turnoId, 'hecho', [id]);
     await guardarHecho(
       db,
@@ -226,7 +234,9 @@ export async function postprocesar(
         anclado: hecho.anclado,
         superadoPor: null,
         entidades: hecho.entidades.filter((e) => idsValidos.has(e) || e === JUGADOR),
-        testigos,
+        testigos: alcance === 'publico' ? [...testigos, MULTITUD] : testigos,
+        alcance,
+        ecosRevisado: false,
         creadoEn: new Date().toISOString(),
       },
       vectores[i] ?? null,

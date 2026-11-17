@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { DecisionDirector } from '@umbral/shared';
+import { MULTITUD, type DecisionDirector } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, sembrar } from './ayuda.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
@@ -144,6 +144,7 @@ describe('un turno completo', () => {
             importancia: 4,
             anclado: true,
             entidades: ['kaede'],
+            alcance: 'ninguno',
           },
         ],
       }),
@@ -156,6 +157,41 @@ describe('un turno completo', () => {
     expect(hechos[0]?.anclado).toBe(true);
     // Los testigos los pone el código: quien estaba en escena, más el jugador.
     expect(hechos[0]?.testigos.sort()).toEqual(['__jugador__', 'kaede']);
+  });
+
+  it('un hecho público del jugador guarda su alcance y a la multitud como testigo', async () => {
+    guionar(
+      decision(),
+      'Acusas al revisor delante de todo el vagón.',
+      extraccion({
+        hechos: [
+          {
+            texto: 'Acusaste al revisor delante del vagón',
+            importancia: 4,
+            anclado: false,
+            entidades: ['__jugador__', 'orso'],
+            alcance: 'publico',
+          },
+          {
+            texto: 'Kaede bostezó',
+            importancia: 1,
+            anclado: false,
+            entidades: ['kaede'],
+            alcance: 'ninguno',
+          },
+        ],
+      }),
+    );
+    await turno('Acuso al revisor.');
+
+    const hechos = await listarHechos(db, HISTORIA_ID);
+    const publico = hechos.find((h) => h.texto.startsWith('Acusaste'))!;
+    expect(publico.alcance).toBe('publico');
+    expect(publico.testigos).toContain(MULTITUD);
+    expect(publico.ecosRevisado).toBe(false);
+    const otro = hechos.find((h) => h.texto === 'Kaede bostezó')!;
+    expect(otro.alcance).toBeNull();
+    expect(otro.testigos).not.toContain(MULTITUD);
   });
 
   it('actualiza el estado de quien estuvo en escena', async () => {
@@ -402,7 +438,7 @@ describe('rebobinado', () => {
       'Primer turno.',
       extraccion({
         hechos: [
-          { texto: 'Hecho del primer turno', importancia: 3, anclado: false, entidades: [] },
+          { texto: 'Hecho del primer turno', importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' },
         ],
         estados: [{ personajeId: 'kaede', ubicacion: 'vagón 3', situacionActual: 'Serena.' }],
       }),
@@ -419,7 +455,7 @@ describe('rebobinado', () => {
       'Segundo turno.',
       extraccion({
         hechos: [
-          { texto: 'Hecho del segundo turno', importancia: 5, anclado: true, entidades: ['kaede'] },
+          { texto: 'Hecho del segundo turno', importancia: 5, anclado: true, entidades: ['kaede'], alcance: 'ninguno' },
         ],
         estados: [
           { personajeId: 'kaede', ubicacion: 'locomotora', situacionActual: 'Descompuesta.' },
@@ -475,7 +511,7 @@ describe('rebobinado', () => {
       decision(),
       'Variante A.',
       extraccion({
-        hechos: [{ texto: 'En A, pasó esto', importancia: 3, anclado: false, entidades: [] }],
+        hechos: [{ texto: 'En A, pasó esto', importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' }],
       }),
     );
     const variantA = await turno('b');
@@ -485,7 +521,7 @@ describe('rebobinado', () => {
       decision(),
       'Variante B.',
       extraccion({
-        hechos: [{ texto: 'En B, pasó lo otro', importancia: 3, anclado: false, entidades: [] }],
+        hechos: [{ texto: 'En B, pasó lo otro', importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' }],
       }),
     );
     const variantB = await turno('b');
@@ -538,7 +574,7 @@ describe('rebobinado', () => {
         decision(),
         `Turno ${n}.`,
         extraccion({
-          hechos: [{ texto: `hecho ${n}`, importancia: 3, anclado: false, entidades: [] }],
+          hechos: [{ texto: `hecho ${n}`, importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' }],
         }),
       );
       await turno(n);

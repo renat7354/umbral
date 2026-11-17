@@ -69,6 +69,8 @@ describe('inserciones', () => {
       superadoPor: null,
       entidades: ['kaede'],
       testigos: ['kaede'],
+      alcance: null,
+      ecosRevisado: false,
       creadoEn: new Date().toISOString(),
     });
 
@@ -89,6 +91,8 @@ describe('inserciones', () => {
       superadoPor: null,
       entidades: [],
       testigos: ['kaede', 'orso'],
+      alcance: null,
+      ecosRevisado: false,
       creadoEn: new Date().toISOString(),
     });
     await deshacerEfectos(db, TURNO);
@@ -234,6 +238,8 @@ describe('el invariante completo', () => {
       superadoPor: null,
       entidades: ['kaede'],
       testigos: ['kaede'],
+      alcance: null,
+      ecosRevisado: false,
       creadoEn: new Date().toISOString(),
     });
     await registrarCambio(db, TURNO, 'hecho', ['n2']);
@@ -247,6 +253,8 @@ describe('el invariante completo', () => {
       superadoPor: null,
       entidades: [],
       testigos: [],
+      alcance: null,
+      ecosRevisado: false,
       creadoEn: new Date().toISOString(),
     });
     await registrarCambio(db, TURNO, 'hilo', ['conspiracion']);

@@ -141,6 +141,7 @@ function extraccionDeDemostracion(prompt: string): unknown {
               importancia: 3,
               anclado: false,
               entidades: ['__jugador__'],
+              alcance: 'reservado',
             },
           ]
         : [],

@@ -95,8 +95,8 @@ function proveedorDePartidaLarga() {
         hechos:
           turno === 5
             ? [
-                { texto: PROMESA, importancia: 5, anclado: true, entidades: ['hanne'] },
-                { texto: DETALLE, importancia: 4, anclado: false, entidades: ['__jugador__'] },
+                { texto: PROMESA, importancia: 5, anclado: true, entidades: ['hanne'], alcance: 'ninguno' },
+                { texto: DETALLE, importancia: 4, anclado: false, entidades: ['__jugador__'], alcance: 'ninguno' },
               ]
             : [
                 {
@@ -104,6 +104,7 @@ function proveedorDePartidaLarga() {
                   importancia: 1,
                   anclado: false,
                   entidades: [],
+                  alcance: 'ninguno',
                 },
               ],
         estados: [],

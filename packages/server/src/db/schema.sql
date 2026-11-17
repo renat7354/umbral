@@ -343,3 +343,8 @@ CREATE TABLE IF NOT EXISTS migracion (
 -- Vínculos entre personajes: si el jugador los ha podido ver.
 ALTER TABLE relacion ADD COLUMN IF NOT EXISTS observada boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS idx_relacion_de ON relacion(historia_id, de_id);
+
+-- Ecos: hasta dónde puede viajar lo que hizo el jugador.
+ALTER TABLE hecho ADD COLUMN IF NOT EXISTS alcance text
+  CHECK (alcance IN ('publico', 'reservado', 'intimo'));
+ALTER TABLE hecho ADD COLUMN IF NOT EXISTS ecos_revisado boolean NOT NULL DEFAULT false;

@@ -220,6 +220,8 @@ describe('saneado de la decisión del Director', () => {
       superadoPor: null,
       entidades: [],
       testigos: [],
+      alcance: null,
+      ecosRevisado: false,
       creadoEn: new Date().toISOString(),
     });
     await guardarHilo(db, {
@@ -506,6 +508,8 @@ describe('el Narrador', () => {
         superadoPor: null,
         entidades: [],
         testigos: [],
+        alcance: null,
+        ecosRevisado: false,
         creadoEn: new Date().toISOString(),
       });
     }

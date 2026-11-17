@@ -276,6 +276,8 @@ async function aplicarObjetos(
         superadoPor: null,
         entidades: [obj.poseedorId],
         testigos: [...enEscena, JUGADOR],
+        alcance: null,
+        ecosRevisado: false,
         creadoEn: new Date().toISOString(),
       },
       null,

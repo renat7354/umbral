@@ -70,6 +70,14 @@ No repitas hechos que ya constaban en la historia establecida que te doy.
 - **2** — color con algo de peso.
 - **1** — detalle menor.
 
+# Alcance
+
+Cada hecho lleva 'alcance'. Si lo hizo el protagonista: 'publico' si lo vio
+gente ajena (una sala llena, la corte, un aula, un vagón con pasaje),
+'reservado' si solo estaban los implicados y quizá uno o dos más, 'intimo'
+si era a solas con una persona. Ante la duda, 'reservado'. Si el hecho no
+es algo que hizo el protagonista, 'ninguno'.
+
 # Anclado
 
 Marca 'anclado' solo lo que **nunca** puede perderse, pase el tiempo que pase:

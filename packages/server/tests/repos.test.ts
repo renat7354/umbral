@@ -157,6 +157,8 @@ describe('repositorio de memoria', () => {
       superadoPor: null,
       entidades: opciones.entidades ?? [],
       testigos: opciones.testigos ?? [],
+      alcance: null,
+      ecosRevisado: false,
       creadoEn: new Date().toISOString(),
     });
   }
