@@ -273,6 +273,10 @@ export async function* jugarTurno(
     prosa,
     minutosTranscurridos: ritmoFinal.minutosTranscurridos,
     proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
+    escenaCerrada: ritmoFinal.escenaACerrar,
+    minutoActual: ritmoFinal.minutoNuevo,
+    // El turno ya está guardado: la cuenta lo incluye.
+    turnosEnEscena: await turnosEnEscena(db, ritmoFinal.escenaId),
   });
 
   // El post-proceso ha escrito sugerencias, estados y memoria. El lector se

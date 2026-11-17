@@ -218,3 +218,38 @@ export async function hechosConocidosPor(
   );
   return rows.map(aHecho);
 }
+
+/**
+ * Los hechos del protagonista con alcance que la pasada de ecos aún no ha
+ * revisado, sin los del turno en curso, con el lugar de la escena donde ocurrieron.
+ */
+export async function hechosParaEcos(
+  db: Db,
+  historiaId: string,
+  excluirTurnoId: string,
+): Promise<(Hecho & { lugar: string })[]> {
+  const { rows } = await db.query<FilaHecho & { lugar: string | null }>(
+    `SELECT h.*,
+            COALESCE(
+              (SELECT array_agg(ht.personaje_id) FROM hecho_testigo ht WHERE ht.hecho_id = h.id),
+              ARRAY[]::text[]
+            ) AS testigos,
+            COALESCE(e.lugar, '') AS lugar
+       FROM hecho h
+       LEFT JOIN turno t ON t.id = h.turno_origen_id
+       LEFT JOIN escena e ON e.id = t.escena_id
+      WHERE h.historia_id = $1
+        AND h.alcance IS NOT NULL
+        AND h.ecos_revisado = false
+        AND (h.turno_origen_id IS NULL OR h.turno_origen_id <> $2)
+      ORDER BY h.creado_en`,
+    [historiaId, excluirTurnoId],
+  );
+  return rows.map((f) => ({ ...aHecho(f), lugar: f.lugar ?? '' }));
+}
+
+/** Marca hechos como ya revisados por la pasada. Llamar tras `registrarCambio`. */
+export async function marcarEcosRevisados(db: Db, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await db.query(`UPDATE hecho SET ecos_revisado = true WHERE id = ANY($1::text[])`, [ids]);
+}

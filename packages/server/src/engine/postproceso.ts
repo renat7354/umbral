@@ -51,6 +51,7 @@ import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { aplicarRegistro, RELACION_DESCONOCIDO } from './registro.js';
 import { acotar100, cambioRelacion } from './economia.js';
+import { TURNOS_ENTRE_PASADAS, pasadaDeEcos } from './ecos/pasada.js';
 
 /** Cuántos turnos aguanta una grieta sin refuerzo antes de cerrarse. */
 const TURNOS_PARA_QUE_CIERRE_UNA_GRIETA = 12;
@@ -159,6 +160,12 @@ export interface OpcionesPostproceso {
   minutosTranscurridos: number;
   /** Para qué sirve la escena. Alimenta las sugerencias. */
   proposito: string;
+  /** La escena que cerró este turno, si cerró alguna. Dispara la pasada de ecos. */
+  escenaCerrada: string | null;
+  /** El reloj al cerrar el turno. Los ecos llegan contra él. */
+  minutoActual: number;
+  /** Turnos que lleva la escena en curso. En escenas largas, la pasada se lanza cada 8. */
+  turnosEnEscena: number;
 }
 
 export interface ResultadoPostproceso {
@@ -337,6 +344,15 @@ export async function postprocesar(
   // jugador vuelve a entrar en esta rama después de haberla abandonado.
   // --- Registro -----------------------------------------------------------
   await aplicarRegistro(opciones, extraccion, enEscena);
+
+  // --- Ecos ---------------------------------------------------------------
+  // Al cerrar una escena, o cada 8 turnos si la escena se alarga.
+  if (
+    opciones.escenaCerrada !== null ||
+    (opciones.turnosEnEscena > 0 && opciones.turnosEnEscena % TURNOS_ENTRE_PASADAS === 0)
+  ) {
+    await pasadaDeEcos(opciones);
+  }
 
   await sellarEfectos(db, turnoId);
 

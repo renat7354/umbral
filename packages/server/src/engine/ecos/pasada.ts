@@ -1,0 +1,171 @@
+/**
+ * La pasada de ecos: una llamada al modelo que propone rumores, el validador
+ * puro que los filtra, y el almacén de los que pasan.
+ *
+ * Si falla, el turno sigue siendo válido: los hechos quedan sin revisar y se
+ * reintentan en la siguiente pasada.
+ */
+import { z } from 'zod';
+import { JUGADOR } from '@umbral/shared';
+import type { OpcionesPostproceso } from '../postproceso.js';
+import { hechosParaEcos, marcarEcosRevisados, obtenerHecho } from '../../db/repos/memoria.js';
+import { guardarEco, listarEcos } from '../../db/repos/eco.js';
+import { listarVinculosEntre } from '../../db/repos/hilo.js';
+import { listarCabeceras } from '../../db/repos/registro.js';
+import { listarEstados, listarPersonajes } from '../../db/repos/personaje.js';
+import { obtenerHistoria } from '../../db/repos/historia.js';
+import { obtenerMundo } from '../../db/repos/mundo.js';
+import { registrarCambio } from '../../db/repos/efecto.js';
+import { nuevoId } from '../../util/id.js';
+import { SISTEMA_ECOS, mensajeEcos } from '../prompts/ecos.js';
+import { validarEcos, type ContextoValidacion } from './validar.js';
+
+const PropuestaEsquema = z.object({
+  hechoId: z.string().min(1),
+  desde: z.string().min(1),
+  hacia: z.string().min(1),
+  salto: z.union([z.literal(1), z.literal(2)]),
+  version: z.string().min(1),
+  fiel: z.boolean(),
+  motivo: z.string(),
+  tipoMotivo: z.enum(['chisme', 'preocupacion', 'interes', 'traicion', 'miedo', 'deber']),
+  medio: z.string().min(1),
+  reaccion: z.enum(['sube', 'baja']),
+  naturaleza: z.string().min(1),
+  minutosDeViaje: z.number(),
+});
+const SalidaEcosEsquema = z.object({ ecos: z.array(PropuestaEsquema).default([]) });
+
+export const TURNOS_ENTRE_PASADAS = 8;
+
+export async function pasadaDeEcos(
+  o: OpcionesPostproceso,
+): Promise<{ guardados: number; descartes: string[] }> {
+  const { db, historiaId, turnoId } = o;
+  try {
+    const hechos = await hechosParaEcos(db, historiaId, turnoId);
+    const existentes = await listarEcos(db, historiaId);
+    const segundosPosibles = existentes.filter((e) => e.salto === 1 && e.aplicado);
+    if (hechos.length === 0 && segundosPosibles.length === 0) {
+      return { guardados: 0, descartes: [] };
+    }
+
+    const historia = await obtenerHistoria(db, historiaId);
+    const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
+    if (!historia || !mundo) return { guardados: 0, descartes: [] };
+
+    const personajes = await listarPersonajes(db, mundo.id);
+    const validos = new Set(personajes.filter((p) => p.situacion !== 'retirado').map((p) => p.id));
+    const cabeceras = await listarCabeceras(db, historiaId);
+    const conFicha = cabeceras.map((c) => c.personajeId).filter((id) => id !== JUGADOR);
+    const afiliaciones = new Map(cabeceras.map((c) => [c.personajeId, c.afiliacion]));
+    const ubicaciones = new Map(
+      (await listarEstados(db, historiaId)).map((e) => [e.personajeId, e.ubicacion]),
+    );
+    const relaciones = await listarVinculosEntre(db, historiaId, conFicha);
+    const vinculos = new Map(relaciones.map((r) => [`${r.deId}→${r.aId}`, r.intensidad]));
+
+    const hechosCtx: ContextoValidacion['hechos'] = new Map(
+      hechos.map((h) => [
+        h.id,
+        {
+          texto: h.texto,
+          alcance: h.alcance!,
+          testigos: h.testigos,
+          importancia: h.importancia,
+          lugar: h.lugar,
+        },
+      ]),
+    );
+    // Un segundo salto parte de un hecho que ya se revisó: el validador lo necesita.
+    for (const e of segundosPosibles) {
+      if (hechosCtx.has(e.hechoId)) continue;
+      const h = await obtenerHecho(db, e.hechoId);
+      if (h?.alcance) {
+        hechosCtx.set(h.id, {
+          texto: h.texto,
+          alcance: h.alcance,
+          testigos: h.testigos,
+          importancia: h.importancia,
+          lugar: '',
+        });
+      }
+    }
+
+    const ctx: ContextoValidacion = {
+      minutoActual: o.minutoActual,
+      hechos: hechosCtx,
+      existentes,
+      vinculos,
+      afiliaciones,
+      ubicaciones,
+      validos,
+    };
+
+    const { valor } = await o.proveedor.generarJson({
+      sistema: SISTEMA_ECOS,
+      usuario: mensajeEcos({
+        hechos: hechos.map((h) => ({
+          id: h.id,
+          texto: h.texto,
+          alcance: h.alcance!,
+          testigos: h.testigos,
+          lugar: h.lugar,
+        })),
+        segundosPosibles,
+        personajes: personajes
+          .filter((p) => conFicha.includes(p.id))
+          .map((p) => ({
+            id: p.id,
+            nombre: p.nombre,
+            afiliacion: afiliaciones.get(p.id) ?? '',
+            ubicacion: ubicaciones.get(p.id) ?? '',
+          })),
+        vinculos: relaciones
+          .slice(0, 30)
+          .map((r) => ({ de: r.deId, a: r.aId, intensidad: r.intensidad })),
+        medios: mundo.ecos.medios,
+        minutoActual: o.minutoActual,
+      }),
+      esquema: SalidaEcosEsquema,
+      nombreHerramienta: 'proponer_ecos',
+      maxTokens: 3000,
+    });
+
+    const { aceptados, descartes } = validarEcos(valor.ecos, ctx);
+
+    for (const { propuesta: p, llegaEn } of aceptados) {
+      const id = nuevoId('eco');
+      await registrarCambio(db, turnoId, 'eco', [id]);
+      await guardarEco(db, {
+        id,
+        historiaId,
+        hechoId: p.hechoId,
+        turnoOrigenId: turnoId,
+        desde: p.desde,
+        hacia: p.hacia,
+        salto: p.salto,
+        version: p.version,
+        fiel: p.fiel,
+        motivo: p.motivo,
+        tipoMotivo: p.tipoMotivo,
+        medio: p.medio,
+        reaccion: p.reaccion,
+        naturaleza: p.naturaleza,
+        llegaEn,
+        aplicado: false,
+        alJugadorEn: null,
+      });
+    }
+
+    const revisados = hechos.map((h) => h.id);
+    for (const id of revisados) await registrarCambio(db, turnoId, 'hecho', [id]);
+    await marcarEcosRevisados(db, revisados);
+
+    for (const d of descartes) console.log(`[ecos] descartado: ${d}`);
+    return { guardados: aceptados.length, descartes };
+  } catch (error) {
+    console.error('[ecos] la pasada falló; se reintenta en la siguiente:', error);
+    return { guardados: 0, descartes: [] };
+  }
+}

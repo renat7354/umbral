@@ -38,6 +38,8 @@ export interface OpcionesSimulado {
    * encoló para él.
    */
   alGenerarFicha?: (opciones: OpcionesJson<unknown>) => unknown;
+  /** Qué proponer en la pasada de ecos. También fuera de la cola. */
+  alProponerEcos?: (opciones: OpcionesJson<unknown>) => unknown;
 }
 
 /** Una ficha sin nada: el generador la rellena con valores neutros. */
@@ -88,6 +90,17 @@ export class ProveedorSimulado implements ProveedorModelo {
       const valor = this.opciones.alGenerarFicha
         ? this.opciones.alGenerarFicha(opciones as OpcionesJson<unknown>)
         : FICHA_NEUTRA;
+      return {
+        valor: (opciones.esquema as ZodType<T>).parse(valor),
+        uso: usoEstimado(opciones.usuario, ''),
+        reintentos: 0,
+      };
+    }
+
+    if (opciones.nombreHerramienta === 'proponer_ecos') {
+      const valor = this.opciones.alProponerEcos
+        ? this.opciones.alProponerEcos(opciones as OpcionesJson<unknown>)
+        : { ecos: [] };
       return {
         valor: (opciones.esquema as ZodType<T>).parse(valor),
         uso: usoEstimado(opciones.usuario, ''),
