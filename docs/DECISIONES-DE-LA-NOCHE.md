@@ -400,3 +400,53 @@ pero si pasa algo me pongo detrás de él»): es prudente de más, no inventa.
 
 Lo que no comprobé con los ojos: la sección «Sus vínculos» en pantalla. La API
 la devuelve bien y el tipo compila; el aspecto queda por mirar.
+
+## Ecos del mundo (noviembre)
+
+### Lo que hay
+
+Lo que hace el protagonista se comenta fuera de escena. El extractor marca el
+alcance de cada acto suyo (público, reservado, íntimo); al cerrar escena, o
+cada 8 turnos, una pasada propone rumores y un validador en código aplica las
+reglas de la spec: el origen siempre es un testigo, lo reservado solo va a
+alguien cercano y con motivo, lo público da dos saltos y solo el segundo
+deforma, y todo tarda en viajar. Los rumores llegan con el reloj y mueven
+medio paso a quien los oye. El Narrador sabe quién ha oído qué; el Director
+puede hacer que uno te alcance, y entonces aparece en «Lo que se dice».
+
+### La partida real lo cambió
+
+La primera partida filtró justo lo que no debía: Valentina le pasó a Marcus
+la confesión íntima del protagonista con la etiqueta «deber» y el motivo «no
+soporta cargar sola con ese peso». El validador se fiaba de la etiqueta que
+pone el modelo. Ahora un secreto íntimo solo sale de alguien que tiene al
+protagonista en Recelo o peor, comprobado con la relación guardada: quien te
+aprecia guarda tu secreto. En la misma partida el Narrador inventó que el
+encargado del Gremio sabía lo de la corte sin que ningún rumor le hubiera
+llegado; ahora tiene la regla de que solo sabe lo que hiciste quien lo vio o
+quien lo oyó.
+
+En la segunda partida el secreto se quedó con Valentina, y lo de la corte
+llegó al Gremio por Oberon («cuchicheos en la galería»), con su entrada en
+«Lo que se dice».
+
+### Desviaciones del diseño
+
+- Al llegar un rumor, la relación con el protagonista solo cambia de
+  intensidad: la naturaleza, el motivo y la flecha de la ficha propia no se
+  tocan, porque si no verías el efecto de un rumor que a ti no te ha llegado.
+- La pasada ignora hechos superados y solo vuelve a mirar segundos saltos de
+  hechos públicos que aún no los tienen: si no, llamaba al modelo en cada
+  cierre de escena para siempre.
+- La barra móvil dice «rumores»; el título del mundo cabe en la pestaña de
+  escritorio, no en un botón de 75 px.
+
+### Lo que sigue irregular
+
+- El Narrador adorna: el encargado del Gremio contó versiones de taberna
+  («cuarenta invocados en un sótano») que no son ecos registrados. Son color
+  sobre un rumor que sí le llegó, pero no se guardan.
+- El extractor todavía marca como «reservado» cosas que otro le dice al
+  protagonista.
+- El cambio de lugar al ir al Gremio no abrió escena nueva (seguía «Galería
+  del palacio»): es del ritmo de escenas, no de los ecos.
