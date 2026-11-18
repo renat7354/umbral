@@ -215,3 +215,30 @@ export interface RespuestaMemoria {
   hechos: Hecho[];
   total: number;
 }
+
+export interface ResumenCostePaso {
+  paso: string;
+  llamadas: number;
+  reintentos: number;
+  repeticiones: number;
+  entrada: number;
+  salida: number;
+  cacheLectura: number;
+  cacheEscritura: number;
+  usd: number | null;
+}
+
+export interface ResumenCoste {
+  alcance: { historiaId: string | null; ultimosTurnos: number | null };
+  turnos: number;
+  porPaso: ResumenCostePaso[];
+  totalUsd: number;
+  mediaPorTurnoUsd: number | null;
+  ventana: { desde: string; hasta: string; usd: number; llamadas: number } | null;
+  hoyUsd: number;
+  mesUsd: number;
+  turnosDiariosCon50: number | null;
+  memoriaPerdida: { n: number; pct: number };
+  sinTerminar: { n: number; pct: number };
+  modelosSinPrecio: string[];
+}

@@ -5,7 +5,7 @@
  * que aparezca aquí está en el sitio equivocado.
  */
 
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { JUGADOR } from '@umbral/shared';
@@ -13,6 +13,8 @@ import type { Contexto } from './contexto.js';
 import type { EventoMotor } from './engine/turno.js';
 import { avisoDeProveedor } from './config.js';
 import { nuevoId } from './util/id.js';
+import { firmaDeSesion } from './util/sesion.js';
+import { resumenPorPaso } from './db/repos/llamada.js';
 import { listarMundos, obtenerMundo } from './db/repos/mundo.js';
 import {
   crearHistoria,
@@ -42,23 +44,6 @@ import {
 } from './worlds/loader.js';
 
 const COOKIE = 'umbral_sesion';
-
-/**
- * La sesión va firmada, no guardada.
- *
- * Antes se guardaban los tokens en memoria, y eso significaba que **cada
- * reinicio del servidor cerraba la sesión**. En desarrollo el servidor se
- * reinicia con cada cambio, así que acababas escribiendo la clave cada dos
- * minutos; y en producción, cada despliegue te echaba.
- *
- * Con una firma derivada de la clave de acceso no hace falta estado: el
- * servidor recalcula y compara. Cambiar la clave invalida todas las sesiones,
- * que para una aplicación de un solo usuario es exactamente el comportamiento
- * que se quiere.
- */
-function firmaDeSesion(claveAcceso: string): string {
-  return createHmac('sha256', claveAcceso).update('umbral-sesion-v1').digest('hex');
-}
 
 function firmaValida(recibida: string, esperada: string): boolean {
   const a = Buffer.from(recibida);
@@ -126,6 +111,19 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
   });
 
   app.get('/api/historias', async () => listarHistorias(ctx.db));
+
+  app.get('/api/coste', async (peticion, respuesta) => {
+    const q = z
+      .object({
+        ultimosTurnos: z.coerce.number().int().positive().optional(),
+        historiaId: z.string().optional(),
+        desde: z.string().datetime({ offset: true }).optional(),
+        hasta: z.string().datetime({ offset: true }).optional(),
+      })
+      .safeParse(peticion.query);
+    if (!q.success) return respuesta.code(400).send({ error: 'Parámetros de coste no válidos' });
+    return resumenPorPaso(ctx.db, q.data);
+  });
 
   app.post('/api/historias', async (peticion, respuesta) => {
     const cuerpo = z

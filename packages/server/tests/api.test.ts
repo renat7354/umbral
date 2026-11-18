@@ -718,3 +718,12 @@ describe('lo que se dice por la API', () => {
     expect(completa.ecosNovedad).toBe(false);
   });
 });
+
+describe('coste', () => {
+  it('GET /api/coste pide sesión y devuelve el resumen', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/coste' })).statusCode).toBe(401);
+    const r = await app.inject({ method: 'GET', url: '/api/coste?ultimosTurnos=30', headers: auth() });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ alcance: { ultimosTurnos: 30 }, porPaso: expect.any(Array) });
+  });
+});
