@@ -123,7 +123,7 @@ describe('árbol de turnos', () => {
       coste: null,
       escenaId: null,
       sugerencias: [],
-      creadoEn: new Date().toISOString(),
+      memoria: 'ok', creadoEn: new Date().toISOString(),
     });
   }
 
@@ -295,7 +295,7 @@ describe('el recuento de pasajes de la biblioteca', () => {
         coste: null,
         escenaId: null,
         sugerencias: [],
-        creadoEn: new Date().toISOString(),
+        memoria: 'ok', creadoEn: new Date().toISOString(),
       });
     };
 

@@ -40,6 +40,13 @@ export async function migrar(db: Db): Promise<void> {
        FROM personaje p
       WHERE pe.personaje_id = p.id AND pe.rasgos IS NULL;`,
   );
+
+  /*
+   * Los turnos de antes de E0 no tienen estado de memoria. Se marcan una sola
+   * vez como 'ok' para que `npm run coste` no los cuente como sin terminar.
+   * Corre en el primer arranque, cuando no hay ningún turno en curso.
+   */
+  await aplicarUnaVez(db, 'turno-memoria-ok', `UPDATE turno SET memoria = 'ok' WHERE memoria IS NULL`);
 }
 
 /**
@@ -77,5 +84,6 @@ export const TABLAS_ESPERADAS = [
   'habilidad',
   'objeto',
   'eco',
+  'llamada_modelo',
   'migracion',
 ] as const;

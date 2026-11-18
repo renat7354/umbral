@@ -381,3 +381,33 @@ ALTER TABLE relacion ADD COLUMN IF NOT EXISTS por_rumor boolean NOT NULL DEFAULT
 -- Cómo le llegó el eco al protagonista (no la cadena desde→hacia).
 ALTER TABLE eco ADD COLUMN IF NOT EXISTS al_jugador_medio text;
 ALTER TABLE eco ADD COLUMN IF NOT EXISTS al_jugador_quien text;
+
+-- Una fila por cada intento de llamada al modelo. Sin claves foráneas: el gasto
+-- sobrevive aunque se borre la partida. Rebobinar no la toca.
+CREATE TABLE IF NOT EXISTS llamada_modelo (
+  id              text PRIMARY KEY,
+  -- Orden de inserción: los ids son aleatorios y creado_en puede empatar.
+  serie           bigserial,
+  historia_id     text,
+  turno_id        text,
+  -- Repite PASOS_LLAMADA de llm/provider.ts; una prueba lo comprueba.
+  paso            text NOT NULL CHECK (paso IN
+                    ('director','narrador','extractor','sugerencias','fichas','rumores','otro')),
+  modelo          text NOT NULL,
+  intento         integer NOT NULL DEFAULT 1,
+  repeticion      boolean NOT NULL DEFAULT false,
+  ok              boolean NOT NULL,
+  motivo_error    text,
+  entrada         integer NOT NULL DEFAULT 0,
+  salida          integer NOT NULL DEFAULT 0,
+  cache_lectura   integer NOT NULL DEFAULT 0,
+  cache_escritura integer NOT NULL DEFAULT 0,
+  ms              integer NOT NULL DEFAULT 0,
+  creado_en       timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_llamada_creado ON llamada_modelo(creado_en);
+CREATE INDEX IF NOT EXISTS idx_llamada_turno  ON llamada_modelo(turno_id);
+
+-- Si el post-proceso guardó la memoria del turno. Null = sin terminar.
+ALTER TABLE turno ADD COLUMN IF NOT EXISTS memoria text
+  CHECK (memoria IS NULL OR memoria IN ('ok', 'perdida'));

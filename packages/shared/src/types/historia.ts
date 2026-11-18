@@ -72,6 +72,11 @@ export interface Turno {
    * cada pasaje. Ausente o nulo en los turnos anteriores a guardarlo.
    */
   minuto?: number | null;
+  /**
+   * Si el post-proceso guardó la memoria de este turno: 'ok', 'perdida' (falló
+   * la extracción y su repetición) o null (sin terminar).
+   */
+  memoria: 'ok' | 'perdida' | null;
   creadoEn: string;
 }
 

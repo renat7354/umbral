@@ -22,6 +22,7 @@ interface FilaTurno {
   escena_id: string | null;
   sugerencias: string[] | null;
   minuto: number | null;
+  memoria: 'ok' | 'perdida' | null;
   creado_en: Date | string;
 }
 
@@ -39,6 +40,7 @@ function aTurno(fila: FilaTurno): Turno {
     escenaId: fila.escena_id,
     sugerencias: fila.sugerencias ?? [],
     minuto: fila.minuto ?? null,
+    memoria: fila.memoria ?? null,
     creadoEn: new Date(fila.creado_en).toISOString(),
   };
 }
@@ -47,8 +49,8 @@ export async function guardarTurno(db: Db, turno: Turno): Promise<void> {
   await db.query(
     `INSERT INTO turno (id, historia_id, padre_id, indice, entrada_jugador, prosa,
                         decision_director, nota_del_jugador, coste, escena_id, sugerencias,
-                        minuto)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                        minuto, memoria)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (id) DO UPDATE SET
        prosa = EXCLUDED.prosa,
        decision_director = EXCLUDED.decision_director,
@@ -69,8 +71,18 @@ export async function guardarTurno(db: Db, turno: Turno): Promise<void> {
       turno.escenaId,
       JSON.stringify(turno.sugerencias),
       turno.minuto ?? null,
+      turno.memoria,
     ],
   );
+}
+
+/** Lo llama el post-proceso al terminar la extracción. No es un efecto del turno. */
+export async function fijarMemoria(
+  db: Db,
+  turnoId: string,
+  estado: 'ok' | 'perdida',
+): Promise<void> {
+  await db.query(`UPDATE turno SET memoria = $2 WHERE id = $1`, [turnoId, estado]);
 }
 
 export async function obtenerTurno(db: Db, id: string): Promise<Turno | null> {

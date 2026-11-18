@@ -32,7 +32,7 @@ beforeEach(async () => {
     coste: null,
     escenaId: null,
     sugerencias: [],
-    creadoEn: new Date().toISOString(),
+    memoria: 'ok', creadoEn: new Date().toISOString(),
   });
 });
 

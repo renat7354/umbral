@@ -22,6 +22,7 @@ const POSTERIORES: [string, string][] = [
   ['mundo', 'lugar_inicial'],
   ['mundo', 'ejemplo_jugador'],
   ['efecto_turno', 'valor_nuevo'],
+  ['turno', 'memoria'],
 ];
 
 async function columnaExiste(
@@ -118,6 +119,15 @@ describe('el registro en el esquema', () => {
     await migrar(db); // dos arranques seguidos no multiplican dos veces
     const { rows } = await db.query<{ intensidad: number }>(`SELECT intensidad FROM relacion`);
     expect(rows[0]?.intensidad).toBe(60);
+    await db.cerrar();
+  });
+
+  it('turno-memoria-ok marca los turnos viejos una sola vez', async () => {
+    const { db } = await sembrar(); // ya migrada: el turno raíz es posterior a la migración
+    await db.query(`UPDATE turno SET memoria = NULL`);
+    await migrar(db); // segundo arranque: no vuelve a marcar
+    const { rows } = await db.query<{ memoria: string | null }>(`SELECT memoria FROM turno`);
+    expect(rows.every((r) => r.memoria === null)).toBe(true);
     await db.cerrar();
   });
 
