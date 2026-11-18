@@ -10,6 +10,7 @@ import {
 export * from './provider.js';
 export { ProveedorAnthropic } from './anthropic.js';
 export { ProveedorSimulado } from './simulado.js';
+export { ConRegistro } from './con-registro.js';
 
 /**
  * Reintenta la generación de JSON.
