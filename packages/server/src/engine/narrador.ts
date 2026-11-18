@@ -15,7 +15,7 @@ import {
   type Personaje,
 } from '@umbral/shared';
 import type { ResolucionRitmo } from './ritmo.js';
-import type { ProveedorModelo, Uso } from '../llm/provider.js';
+import type { EtiquetaLlamada, ProveedorModelo, Uso } from '../llm/provider.js';
 import type { Db } from '../db/client.js';
 import {
   conRasgosDePartida,
@@ -209,19 +209,22 @@ export async function montarContextoNarracion(
 export async function* narrar(
   proveedor: ProveedorModelo,
   contexto: ContextoNarracion,
+  etiqueta: EtiquetaLlamada,
 ): AsyncIterable<FragmentoNarracion> {
   const flujo = proveedor.generarStream({
     sistema: SISTEMA_NARRADOR,
     usuario: mensajeVolatilNarrador(contexto),
     bloqueCacheado: bloqueEstableNarrador(contexto.entrada),
     maxTokens: 2000,
+    etiqueta,
   });
 
   for await (const fragmento of flujo) {
     if (fragmento.tipo === 'texto') {
       yield { tipo: 'texto', texto: fragmento.texto };
-    } else {
+    } else if (fragmento.tipo === 'fin') {
       yield { tipo: 'fin', uso: fragmento.uso };
     }
+    // 'inicio' es para el registro de llamadas; el Narrador no lo necesita.
   }
 }

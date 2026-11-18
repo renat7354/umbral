@@ -11,6 +11,7 @@ import { mensajeVolatilNarrador, bloqueEstableNarrador } from '../src/engine/pro
 import { bloqueEstableDirector, mensajeVolatilDirector } from '../src/engine/prompts/director.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { ConReintentos } from '../src/llm/index.js';
+import { USO_CERO, type ProveedorModelo } from '../src/llm/provider.js';
 import { guardarTurno } from '../src/db/repos/turno.js';
 import { guardarEstado } from '../src/db/repos/personaje.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
@@ -579,13 +580,43 @@ describe('el Narrador', () => {
 
     let texto = '';
     let uso = null;
-    for await (const f of narrar(proveedor, contexto)) {
+    for await (const f of narrar(proveedor, contexto, { paso: 'narrador' })) {
       if (f.tipo === 'texto') texto += f.texto;
       if (f.tipo === 'fin') uso = f.uso;
     }
 
     expect(texto).toBe('La puerta cede con un chirrido largo.');
     expect(uso).not.toBeNull();
+  });
+
+  it('narrar descarta el inicio del stream y emite un único fin', async () => {
+    const { entrada, candidatos } = await montarEntradaDirector(db, {
+      historiaId: HISTORIA_ID,
+      entradaJugador: 'x',
+    });
+    const contexto = await montarContextoNarracion(
+      db,
+      HISTORIA_ID,
+      entrada,
+      decision(),
+      candidatos,
+      SIN_RITMO,
+    );
+    const proveedor = {
+      nombre: 'falso',
+      esReal: false,
+      generarJson: async () => { throw new Error('no se usa'); },
+      async *generarStream() {
+        yield { tipo: 'inicio' as const, uso: USO_CERO, modelo: 'm' };
+        yield { tipo: 'texto' as const, texto: 'Hola' };
+        yield { tipo: 'fin' as const, uso: { ...USO_CERO, salida: 3 }, modelo: 'm' };
+      },
+    } as unknown as ProveedorModelo;
+    const fines: unknown[] = [];
+    for await (const f of narrar(proveedor, contexto, { paso: 'narrador' })) {
+      if (f.tipo === 'fin') fines.push(f.uso);
+    }
+    expect(fines).toEqual([{ ...USO_CERO, salida: 3 }]);
   });
 });
 

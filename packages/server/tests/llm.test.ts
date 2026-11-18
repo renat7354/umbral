@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
-import { ConReintentos } from '../src/llm/index.js';
+import { ConReintentos, ErrorDeModelo, type OpcionesJson, type ProveedorModelo } from '../src/llm/index.js';
+import { USO_CERO } from '../src/llm/provider.js';
 import { aUso } from '../src/llm/anthropic.js';
 import { DecisionDirectorEsquema } from '@umbral/shared';
 
@@ -146,5 +147,44 @@ describe('aUso', () => {
 
   it('trata como 0 lo que no viene', () => {
     expect(aUso(undefined)).toEqual({ entrada: 0, salida: 0, cacheados: 0, escrituraCache: 0 });
+  });
+});
+
+describe('etiquetas y modelo', () => {
+  it('el simulado dice su modelo en el JSON y en el stream, con un inicio antes del texto', async () => {
+    const p = new ProveedorSimulado({ guionJson: [{ a: 1 }], guionTexto: ['Hola mundo'] });
+    const r = await p.generarJson({ sistema: '', usuario: '', esquema: z.object({ a: z.number() }) });
+    expect(r.modelo).toBe('simulado');
+    const tipos: string[] = [];
+    for await (const f of p.generarStream({ sistema: '', usuario: '' })) {
+      tipos.push(f.tipo);
+      if (f.tipo !== 'texto') expect(f.modelo).toBe('simulado');
+    }
+    expect(tipos[0]).toBe('inicio');
+    expect(tipos.at(-1)).toBe('fin');
+  });
+
+  it('ConReintentos numera cada intento en la etiqueta', async () => {
+    const vistos: (number | undefined)[] = [];
+    const interno = {
+      nombre: 'falso',
+      esReal: false,
+      async generarJson(o: OpcionesJson<unknown>) {
+        vistos.push(o.etiqueta?.intento);
+        if (vistos.length === 1) throw new ErrorDeModelo('mal');
+        return { valor: 1, uso: USO_CERO, reintentos: 0, modelo: 'm' };
+      },
+      generarStream: () => (async function* () {})(),
+    } as unknown as ProveedorModelo;
+    await new ConReintentos(interno).generarJson({
+      sistema: '', usuario: '', esquema: z.number(), etiqueta: { paso: 'director' },
+    });
+    expect(vistos).toEqual([1, 2]);
+  });
+
+  it('ErrorDeModelo lleva el uso y el modelo cuando los hay', () => {
+    const e = new ErrorDeModelo('no valida', undefined, { uso: USO_CERO, modelo: 'claude-sonnet-5' });
+    expect(e.uso).toEqual(USO_CERO);
+    expect(e.modelo).toBe('claude-sonnet-5');
   });
 });

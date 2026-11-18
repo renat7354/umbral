@@ -20,6 +20,21 @@ export interface Uso {
 
 export const USO_CERO: Uso = { entrada: 0, salida: 0, cacheados: 0, escrituraCache: 0 };
 
+export const PASOS_LLAMADA = [
+  'director', 'narrador', 'extractor', 'sugerencias', 'fichas', 'rumores', 'otro',
+] as const;
+export type PasoLlamada = (typeof PASOS_LLAMADA)[number];
+
+export interface EtiquetaLlamada {
+  paso: PasoLlamada;
+  historiaId?: string;
+  turnoId?: string;
+  /** true en las llamadas de la repetición de la extracción. */
+  repeticion?: boolean;
+  /** Lo rellena `ConReintentos`: 1 en el primer intento. */
+  intento?: number;
+}
+
 export interface OpcionesJson<T> {
   sistema: string;
   usuario: string;
@@ -39,6 +54,7 @@ export interface OpcionesJson<T> {
    * no compra nada.
    */
   modelo?: 'director' | 'rapido';
+  etiqueta?: EtiquetaLlamada;
 }
 
 export interface OpcionesStream {
@@ -48,17 +64,21 @@ export interface OpcionesStream {
   maxTokens?: number;
   /** Arranca la respuesta del modelo con este texto, para fijar el registro. */
   prefijoRespuesta?: string;
+  etiqueta?: EtiquetaLlamada;
 }
 
 export type FragmentoStream =
+  | { tipo: 'inicio'; uso: Uso; modelo: string }
   | { tipo: 'texto'; texto: string }
-  | { tipo: 'fin'; uso: Uso };
+  | { tipo: 'fin'; uso: Uso; modelo: string };
 
 export interface ResultadoJson<T> {
   valor: T;
   uso: Uso;
   /** Cuántos reintentos hicieron falta. 0 significa que salió a la primera. */
   reintentos: number;
+  /** El modelo que respondió, para el registro de llamadas. */
+  modelo: string;
 }
 
 export interface ProveedorModelo {
@@ -70,11 +90,16 @@ export interface ProveedorModelo {
 }
 
 export class ErrorDeModelo extends Error {
+  readonly uso?: Uso;
+  readonly modelo?: string;
   constructor(
     mensaje: string,
     readonly causa?: unknown,
+    extra: { uso?: Uso; modelo?: string } = {},
   ) {
     super(mensaje);
     this.name = 'ErrorDeModelo';
+    if (extra.uso) this.uso = extra.uso;
+    if (extra.modelo) this.modelo = extra.modelo;
   }
 }

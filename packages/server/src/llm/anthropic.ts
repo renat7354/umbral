@@ -131,7 +131,7 @@ export class ProveedorAnthropic implements ProveedorModelo {
         throw new ErrorDeModelo('El Director no devolvió una decisión válida');
       }
 
-      return { valor, uso: aUso(respuesta.usage), reintentos: 0 };
+      return { valor, uso: aUso(respuesta.usage), reintentos: 0, modelo: respuesta.model };
     } catch (error) {
       if (error instanceof ErrorDeModelo) throw error;
       throw new ErrorDeModelo(mensajeDeError(error), error);
@@ -154,7 +154,9 @@ export class ProveedorAnthropic implements ProveedorModelo {
 
     try {
       for await (const evento of stream) {
-        if (evento.type === 'content_block_delta' && evento.delta.type === 'text_delta') {
+        if (evento.type === 'message_start') {
+          yield { tipo: 'inicio', uso: aUso(evento.message.usage), modelo: evento.message.model };
+        } else if (evento.type === 'content_block_delta' && evento.delta.type === 'text_delta') {
           yield { tipo: 'texto', texto: evento.delta.text };
         }
       }
@@ -164,7 +166,7 @@ export class ProveedorAnthropic implements ProveedorModelo {
           `El modelo declinó narrar la escena (${final.stop_details?.category ?? 'sin categoría'})`,
         );
       }
-      yield { tipo: 'fin', uso: aUso(final.usage) };
+      yield { tipo: 'fin', uso: aUso(final.usage), modelo: final.model };
     } catch (error) {
       if (error instanceof ErrorDeModelo) throw error;
       throw new ErrorDeModelo(mensajeDeError(error), error);

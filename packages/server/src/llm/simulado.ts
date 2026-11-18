@@ -20,6 +20,7 @@ import {
   type ProveedorModelo,
   type ResultadoJson,
   type Uso,
+  USO_CERO,
 } from './provider.js';
 
 export interface OpcionesSimulado {
@@ -95,6 +96,7 @@ export class ProveedorSimulado implements ProveedorModelo {
         valor: (opciones.esquema as ZodType<T>).parse(valor),
         uso: usoEstimado(opciones.usuario, ''),
         reintentos: 0,
+        modelo: 'simulado',
       };
     }
 
@@ -106,6 +108,7 @@ export class ProveedorSimulado implements ProveedorModelo {
         valor: (opciones.esquema as ZodType<T>).parse(valor),
         uso: usoEstimado(opciones.usuario, ''),
         reintentos: 0,
+        modelo: 'simulado',
       };
     }
 
@@ -124,6 +127,7 @@ export class ProveedorSimulado implements ProveedorModelo {
         }),
         uso: usoEstimado(opciones.usuario, ''),
         reintentos: 0,
+        modelo: 'simulado',
       };
     }
 
@@ -148,6 +152,7 @@ export class ProveedorSimulado implements ProveedorModelo {
       valor: validado.data,
       uso: usoEstimado(opciones.usuario, JSON.stringify(crudo)),
       reintentos: 0,
+        modelo: 'simulado',
     };
   }
 
@@ -159,10 +164,15 @@ export class ProveedorSimulado implements ProveedorModelo {
     // Trocear por palabras imita el streaming real lo bastante como para que la
     // interfaz se pueda probar sin tener que inventar nada aparte.
     const trozos = texto.match(/\S+\s*/g) ?? [texto];
+    yield {
+      tipo: 'inicio',
+      uso: { ...USO_CERO, entrada: Math.ceil(opciones.usuario.length / 4) },
+      modelo: 'simulado',
+    };
     for (const trozo of trozos) {
       yield { tipo: 'texto', texto: trozo };
     }
-    yield { tipo: 'fin', uso: usoEstimado(opciones.usuario, texto) };
+    yield { tipo: 'fin', uso: usoEstimado(opciones.usuario, texto), modelo: 'simulado' };
   }
 }
 

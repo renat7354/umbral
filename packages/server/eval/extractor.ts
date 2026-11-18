@@ -216,7 +216,7 @@ async function principal() {
   const informe: { actual: Ejecucion; comparaciones: Comparacion[] }[] = [];
 
   for (const modelo of modelos) {
-    // Como en `crearProveedor`: el proveedor real con un reintento, y el
+    // Igual que `contexto.ts`: el proveedor real con un reintento, y el
     // modelo a probar en el carril del Director.
     const proveedor = new ConReintentos(
       new ProveedorAnthropic({

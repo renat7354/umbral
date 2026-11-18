@@ -1,6 +1,3 @@
-import type { Config } from '../config.js';
-import { ProveedorAnthropic } from './anthropic.js';
-import { ProveedorSimulado, type OpcionesSimulado } from './simulado.js';
 import {
   ErrorDeModelo,
   type FragmentoStream,
@@ -39,35 +36,24 @@ export class ConReintentos implements ProveedorModelo {
     let ultimoError: unknown;
     for (let intento = 0; intento < this.intentos; intento++) {
       try {
-        const resultado = await this.interno.generarJson(opciones);
+        const resultado = await this.interno.generarJson({
+          ...opciones,
+          etiqueta: { paso: 'otro', ...opciones.etiqueta, intento: intento + 1 },
+        });
         return { ...resultado, reintentos: intento };
       } catch (error) {
         ultimoError = error;
       }
     }
+    const ultimo = ultimoError instanceof ErrorDeModelo ? ultimoError : null;
     throw new ErrorDeModelo(
       `El modelo no devolvió una estructura válida tras ${this.intentos} intentos`,
       ultimoError,
+      { ...(ultimo?.uso ? { uso: ultimo.uso } : {}), ...(ultimo?.modelo ? { modelo: ultimo.modelo } : {}) },
     );
   }
 
   generarStream(opciones: OpcionesStream): AsyncIterable<FragmentoStream> {
     return this.interno.generarStream(opciones);
   }
-}
-
-export function crearProveedor(
-  config: Config,
-  opcionesSimulado?: OpcionesSimulado,
-): ProveedorModelo {
-  if (config.proveedorModelo === 'anthropic') {
-    return new ConReintentos(
-      new ProveedorAnthropic({
-        apiKey: config.anthropicApiKey,
-        modeloNarrador: config.modeloNarrador,
-        modeloDirector: config.modeloDirector,
-      }),
-    );
-  }
-  return new ConReintentos(new ProveedorSimulado(opcionesSimulado));
 }

@@ -183,7 +183,7 @@ export async function* jugarTurno(
 
   let primeraPalabra = 0;
 
-  for await (const fragmento of narrar(proveedor, contexto)) {
+  for await (const fragmento of narrar(proveedor, contexto, { paso: 'narrador', historiaId })) {
     if (fragmento.tipo === 'texto' && fragmento.texto) {
       if (!primeraPalabra) primeraPalabra = marcar();
       prosa += fragmento.texto;
