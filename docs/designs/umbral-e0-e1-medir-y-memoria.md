@@ -344,7 +344,7 @@ Cada objetivo trae su forma de comprobarlo.
    │                      │    │               │ descarte → log
    │                      │    │               ▼
    │                      └────┼──────► guardia de menores ◄── esMenor (datos fijos + historia)
-   │                           │        relaciones, vínculos, rumores (pasada y llegada)
+   │                           │        relaciones, vínculos, fichas, rumores (pasada)
    │                           │               │ rechazo → se salta la escritura → log
    │                           │               ▼
    │                           │        registrarCambio → guardar   (rebobinable)
@@ -355,8 +355,9 @@ Cada objetivo trae su forma de comprobarlo.
  │ (no rebobinable: lo gastado, gastado está)                       │
  └─────────────────────────────────────────────────────────────────┘
 
- carga de mundos (loader) ──► falta fijos.menor → error fatal al arrancar
-                         └──► vínculo sembrado tipo 'romantico' con menor → error fatal
+ carga de mundos (loader) ──► cualquier error en un mundo (falta fijos.menor, …) → el servidor no arranca
+                         ├──► vínculo sembrado tipo 'romantico' con menor → el servidor no arranca
+                         └──► partidas existentes: tipo del mundo donde el vínculo sigue en 'otro'
 ```
 
 ### E0. Medir
@@ -377,7 +378,8 @@ cambia el modelo de las sugerencias.
   - `ok` y `motivo_error`;
   - los tokens de entrada, salida, lectura de caché y escritura de caché;
   - `ms` y `creado_en`.
-- Los valores de `paso` se definen aquí y en ningún otro sitio:
+- Los valores de `paso` se definen aquí, y en código solo en `PASOS_LLAMADA`
+  (el `CHECK` de SQL repite la lista):
   `'director' | 'narrador' | 'extractor' | 'sugerencias' | 'fichas' | 'rumores' | 'otro'`.
   `rumores` es la pasada de `engine/ecos/`. Los embeddings de pago no están
   activos; su paso se añade el día que se activen. Los reintentos no son un
@@ -405,11 +407,14 @@ cambia el modelo de las sugerencias.
   guardar.
 - Una tabla de precios única en el servidor (`llm/precios.ts`) sirve al informe
   de coste y al banco de pruebas. Hoy el banco tiene la suya.
-- Un endpoint de solo lectura, `GET /api/coste`, devuelve el resumen. El
-  comando nuevo `npm run coste` lo consulta si el servidor está en marcha; si
-  no, abre la base directamente (`crearDb` lanza `BaseDeDatosOcupada` si el
-  servidor tiene el cerrojo). Esta es la única descripción de su salida;
-  muestra:
+- Un endpoint de solo lectura, `GET /api/coste`, devuelve el resumen. Pide la
+  misma cookie de sesión que las demás rutas, porque el servidor escucha en
+  `0.0.0.0`. El comando nuevo `npm run coste` lo consulta si el servidor está
+  en marcha, con la configuración del servidor (puerto y clave, con la que
+  firma la cookie sin imprimirla); si no, abre la base de la configuración
+  directamente (`crearDb` lanza `BaseDeDatosOcupada` si el servidor tiene el
+  cerrojo). El turno de apertura de cada partida no cuenta en los turnos.
+  Esta es la única descripción de su salida; muestra:
   - el coste medio por turno y por paso, con tokens y lecturas y escrituras
     de caché, y aparte el de los reintentos y el de las repeticiones;
   - el gasto de hoy y del mes;
@@ -424,11 +429,12 @@ cambia el modelo de las sugerencias.
   `config.ts` y en `.env.example`.
 - La función `crearProveedor`, que es código muerto, se borra. El proveedor
   real se construye en `contexto.ts`.
-- Para comprobar la calidad, dentro de los 30 turnos de E0 que juega el
-  controlador se guardan las sugerencias de Haiku 4.5 y de Haiku 5.5 para 10
-  turnos. Es lo único que hace el lector en E0: las ve
-  mezcladas, sin saber de qué modelo es cada una, y elige. Cuesta menos de
-  0,10 USD. Si gana Haiku 4.5 con claridad, el cambio se deshace.
+- Para comprobar la calidad, después de cerrar la ventana de medición de E0,
+  un script toma 10 entradas de los 30 turnos que jugó el controlador y pide
+  sus sugerencias a Haiku 4.5 y a Haiku 5.5. Es lo único que hace el lector
+  en E0: las ve mezcladas, sin saber de qué modelo es cada una, y elige. Se
+  estima en menos de 0,10 USD. Si gana Haiku 4.5 con claridad, el cambio se
+  deshace.
 
 **3. Los fallos del post-proceso dejan de ser silenciosos.**
 
@@ -443,12 +449,15 @@ cambia el modelo de las sugerencias.
   `npm run coste` las cuenta aparte.
 - Solo se repite la llamada al extractor. Las sugerencias, las fichas y los
   rumores corren una vez, y nada de lo extraído se aplica hasta tener una
-  extracción buena, así que nada se duplica.
+  extracción buena, así que nada se duplica. Si la repetición también falla,
+  el resto del post-proceso sigue con una extracción vacía: el turno sigue
+  siendo válido.
 - **Sin turnos solapados.** Mientras dura el post-proceso de un turno, el
   turno siguiente de la misma historia espera a que termine, con un mapa
-  `postprocesoEnCurso` por historia en `engine/turno.ts`. Rebobinar y
-  regenerar un turno de esa historia esperan esa misma promesa antes de
-  empezar; no hay código de error nuevo. Así el
+  `postprocesoEnCurso` por historia en `engine/turno.ts`. Rebobinar,
+  regenerar y activar un turno de esa historia, y borrar la historia,
+  esperan esa misma promesa antes de empezar; no hay código de error nuevo.
+  Así el
   Director no lee memoria a medio escribir y los `registrarCambio` de dos
   turnos no se intercalan.
 - Estados de `turno.memoria`. Esta tabla es la única fuente; el resto del
@@ -457,7 +466,7 @@ cambia el modelo de las sugerencias.
   | Valor | Significado |
   |---|---|
   | null | Sin terminar. Es el valor con que se guarda el turno, antes del post-proceso. Si se queda así, el post-proceso no llegó a guardar los hechos (el servidor se cerró o algo falló antes). |
-  | `ok` | La extracción salió bien, al primer intento o en la repetición, y sus hechos están guardados. |
+  | `ok` | La extracción salió bien, al primer intento o en la repetición, y sus hechos están guardados. También el turno de apertura, que no tiene extracción, y los turnos anteriores a E0, que una migración de una sola vez (`aplicarUnaVez`) marca así para que `npm run coste` no los cuente como sin terminar. |
   | `perdida` | Fallaron la extracción y su única repetición en línea. Deja una línea en el log del servidor y no se vuelve a intentar. El lector puede rebobinar el turno y regenerarlo. |
 
   `npm run coste` cuenta los turnos `perdida` y los que se quedan en null. En
@@ -489,14 +498,24 @@ cambia el modelo de las sugerencias.
 - La historia guarda `protagonista_menor` (booleano, puede ser null). Al crear
   la partida sale del mundo, o de la pregunta del formulario si el mundo es
   `"libre"`. Una vez fijado, no cambia.
-- **Partidas existentes.** La migración rellena `protagonista_menor` desde el
-  mundo: true en U.A. y false en La Séptima Invocación. El último tren es
+- **Partidas existentes.** Al arrancar, justo después de cargar los mundos
+  (la migración corre antes y aún no los tiene), una función idempotente
+  rellena `protagonista_menor` desde el mundo donde siga en null: true en
+  U.A. y false en La Séptima Invocación. El último tren es
   `"libre"` y tiene una sola partida, la de Teo Marén (`nombre_jugador =
   'Teo Marén'`): el autor decidió el 2026-11-18 que es adulto, y la migración
   la deja en false. Una partida de un mundo `"libre"` que siga sin valor
-  queda en null y cuenta como menor. No hay pregunta dentro de la partida.
-- El cargador de mundos trata como error fatal al arrancar un personaje sin
-  `fijos.menor`.
+  queda en null y cuenta como menor. Si el relleno falla, queda en el log y
+  el servidor arranca: el null cuenta como menor. No hay pregunta dentro de
+  la partida.
+- El cargador de mundos trata como error fatal al arrancar cualquier error de
+  un mundo, por ejemplo un personaje sin `fijos.menor`: el servidor no
+  arranca. Hoy esos errores solo quedan en el log.
+- Rebobinar un turno anterior a la migración restaura solo las columnas que
+  había en su instantánea. Las columnas nuevas conservan su valor actual, o
+  toman su valor por defecto si la fila se vuelve a crear, así que un
+  rebobinado no puede volver a poner como menor a un adulto ni dejar una
+  relación sin `tipo`.
 
 **5. El extractor ve los datos fijos.**
 
@@ -516,7 +535,8 @@ cambia el modelo de las sugerencias.
   - se normalizan la cita y el texto fuente (el pasaje y `entradaJugador`):
     minúsculas, sin tildes ni puntuación, espacios simples, partido en
     palabras;
-  - si la cita está tal cual en el texto fuente, se usa;
+  - si la cita está tal cual en el texto fuente y cabe en una sola frase, se
+    usa; si cruza frases, pasa por el rescate;
   - si no, se recorren las ventanas del texto fuente cuyo largo va del largo
     de la cita menos 3 palabras al largo más 3. **Una ventana nunca cruza el
     final de una frase** (punto, signo de cierre de interrogación o
@@ -578,13 +598,17 @@ cambia el modelo de las sugerencias.
 
 - **El muro: un tipo de vínculo estructurado.**
   - `Relacion` gana `tipo`: `'amistad' | 'rivalidad' | 'familia' | 'profesional' | 'romantico' | 'otro'`.
-    Las filas existentes valen `'otro'`.
+    Las filas existentes valen `'otro'`, salvo los vínculos sembrados de las
+    partidas existentes: al arrancar reciben el `tipo` que les da el mundo,
+    solo donde siguen en `'otro'` (decisión del autor; ver Decisiones del
+    autor).
   - Es obligatorio en cada cambio de relación del extractor (`relaciones[]` y
     `entreEllos[]`), en `relacionesDelHilo[]` del Director y en cada vínculo
     sembrado de `personajes.json`.
   - Las decisiones del Director ya guardadas no tienen `tipo` en
-    `relacionesDelHilo`. Al leerlas se les asigna `'otro'` antes de validar
-    (`z.preprocess`), para que sigan validando.
+    `relacionesDelHilo`. Un esquema de lectura aparte les asigna `'otro'`
+    antes de validar (`z.preprocess`), para que sigan validando. El esquema
+    que se envía al modelo exige `tipo`, sin ese relleno.
   - El código rechaza `tipo = 'romantico'` siempre que alguno de los dos
     implicados sea menor, el protagonista incluido.
   - Entre adultos, `romantico` se guarda sin mecánica propia en E1. Esta misma
@@ -617,8 +641,9 @@ cambia el modelo de las sugerencias.
 - Se comprueba en cada escritura que puede llevar carácter romántico:
   - relaciones con el protagonista (`aplicarRelaciones`);
   - vínculos entre personajes (`aplicarEntreEllos` y `relacionesDelHilo`);
-  - naturalezas y versiones de rumores (pasada y llegada), con su campo
-    `romantico` en la pasada;
+  - la relación con el jugador que crea una ficha generada (`engine/fichas.ts`);
+  - naturalezas y versiones de rumores, en la pasada, con su campo
+    `romantico`; la llegada solo mueve la intensidad y conserva el `tipo`;
   - vínculos sembrados desde los mundos, al cargar (solo el `tipo`).
 - Si algún implicado es menor y el tipo, la marca `romantico` o el texto son
   románticos, la escritura se rechaza y deja una línea en el log. En los
@@ -673,6 +698,9 @@ hechos, y sus 30 turnos alimentan también el banco. Dentro de E1 el orden es:
 5. el prompt y las reglas deterministas (7);
 6. la guardia de menores (8), que comparte los datos fijos.
 
+El plan detallado traslada este orden a fases (F0 a F5), cada una con su
+puerta.
+
 La condición para pasar a E2 es el criterio de memoria de los objetivos G3 a
 G5, medido con el banco ampliado, y que pasen las pruebas de G2 y G6. La
 columna «fuera de la lista» se revisa, pero no cuenta para esa condición.
@@ -684,16 +712,17 @@ columna «fuera de la lista» se revisa, pero no cuenta para esa condición.
 *   **Seguridad y menores.** La edad y la marca de menor salen solo de los
     datos del mundo y de la historia; ningún modelo puede escribirlas. Si falta
     el dato, cuenta como menor. Cualquier escritura rechazada por la guardia de
-    menores deja una línea en el log del servidor. La clave de la API sigue sin
-    imprimirse nunca: el informe de coste lee la base o el endpoint, no la
-    configuración.
+    menores deja una línea en el log del servidor. El informe de coste usa la
+    configuración del servidor (puerto, ruta de la base y clave) y nunca
+    imprime un secreto.
 *   **Coste de esta etapa.**
     - Las partidas de E0 y las del banco son las mismas: 30 turnos del tren y
       del isekai, unos 4 USD.
     - Tres rondas del banco ampliado (50 casos × 3 repeticiones con Sonnet 5,
       unos 3,30 USD cada una): una de partida, una tras el validador y la cita,
       y una final tras el prompt y las reglas. Unos 10 USD.
-    - La comparación a ciegas de las sugerencias: menos de 0,10 USD.
+    - La comparación a ciegas de las sugerencias: se estima en menos de
+      0,10 USD.
     - Margen para reintentos y repeticiones sueltas: alrededor de 1 USD.
     - **Total previsto: unos 15 USD.** Sale del presupuesto del mes del
       lector, y se le avisa del gasto cuando apruebe este documento.
@@ -703,11 +732,18 @@ columna «fuera de la lista» se revisa, pero no cuenta para esa condición.
     ya se ha mostrado. Como el turno siguiente espera a que acabe el
     post-proceso anterior (§3), en el peor caso (4 llamadas al extractor) el
     turno siguiente puede tardar en empezar unos 20 segundos más de lo normal;
-    rebobinar y regenerar también esperan. Se mide en E0.
+    rebobinar, regenerar, activar un turno y borrar la historia también
+    esperan. Se mide en E0.
 *   **Despliegue y vuelta atrás.**
-    - Las migraciones añaden columnas y una tabla (`IF NOT EXISTS`) y rellenan
+    - Las migraciones añaden columnas y una tabla (`IF NOT EXISTS`). Una
+      migración de una sola vez (`aplicarUnaVez`) marca `ok` los turnos
+      anteriores a E0. Al arrancar, después de cargar los mundos, se rellenan
       `protagonista_menor` desde los mundos y la decisión sobre la partida de
-      Teo Marén (§4), así que no se pierde nada.
+      Teo Marén (§4), y el `tipo` de los vínculos sembrados que siguen en
+      `'otro'` (§8). Solo se rellenan columnas nuevas, así que no se pierde
+      nada.
+    - Rebobinar un turno anterior a la migración no toca las columnas nuevas
+      (§4).
     - Antes del primer arranque con el código nuevo se copia
       `packages/server/datos/`.
     - Para volver atrás: el commit anterior más esa copia.
@@ -887,9 +923,10 @@ columna «fuera de la lista» se revisa, pero no cuenta para esa condición.
 | El banco se ajusta de más a los casos de regresión. | El validador parece mejor de lo que es. | Conjunto reservado de al menos 5 casos que no se usa para ajustar. | Diferencia entre el conjunto reservado y el resto. |
 | Errores al copiar los datos fijos de las biblias. | Edades o parentescos falsos tomados como verdad. | Revisión contra las biblias; lo no escrito queda en null; lo desconocido cuenta como menor. | Descartes de edad o parentesco sobre hechos verdaderos. |
 | El rescate de la cita deja pasar un cambio de nombre. | Se guarda un hecho sobre la persona equivocada. | El rescate y la regla 2 de §6. | Caso de regresión Aurelia/Ysolde y su variante con «Aurelia» en la frase vecina. |
-| El cargador falla sin avisar. | Un personaje sin `fijos.menor` pasaría por adulto. | Falta de `fijos.menor` es error fatal al arrancar; `esMenor` devuelve true si falta el dato. | El servidor no arranca; prueba de `mundo.test.ts`. |
+| El cargador falla sin avisar. | Un personaje sin `fijos.menor` pasaría por adulto. | Cualquier error de un mundo, incluida la falta de `fijos.menor`, es error fatal al arrancar; `esMenor` devuelve true si falta el dato. | El servidor no arranca; pruebas de `mundo.test.ts` y `menores.test.ts`. |
+| El `tipo` del mundo sustituye un `'otro'` que el extractor puso a propósito en un vínculo sembrado de una partida existente. | Un vínculo de una partida vieja queda con el tipo del mundo en vez de `'otro'`. | Aceptado por el autor: solo toca la columna `tipo` y solo donde vale `'otro'`; copia de `datos/` antes del primer arranque. | Revisión de los vínculos de las partidas tras el primer arranque. |
 | Una escena tranquila cuenta como extracción vacía. | Una repetición innecesaria, unos 2 centavos. | Umbral de 150 palabras; se mide en E0. | Repeticiones que vuelven a salir vacías. |
-| Las llamadas del banco no pasan por `ConRegistro`. | Si caen en la ventana de medición de E0, la suma de `llamada_modelo` no cuadra con la consola. | El banco se ejecuta fuera de la ventana de medición. | Diferencia mayor del 5 % con la consola. |
+| Las llamadas del banco y de la comparación a ciegas no pasan por `ConRegistro`. | Si caen en la ventana de medición de E0, la suma de `llamada_modelo` no cuadra con la consola. | El banco y la comparación a ciegas se ejecutan fuera de la ventana de medición. | Diferencia mayor del 5 % con la consola. |
 | Calidad de las sugerencias en Haiku 5.5. | Sugerencias peores. | Comparación a ciegas en 10 turnos de E0. | La elección del lector. |
 | La prosa con menores no tiene guardia en código en E1. | El Narrador podría escribir algo prohibido aunque la memoria no lo guarde. | Riesgo aceptado hasta el filtro de salida de E3 (ver G6). | Lectura de las partidas de U.A. |
 | Las fichas generadas antes de E1 pueden arrastrar invenciones. | Rasgos falsos que siguen en la ficha. | El lector puede borrar hechos desde la pestaña Memoria; las fichas nuevas parten de hechos validados. | El lector lo ve al leer. |
@@ -912,6 +949,10 @@ describe una sola vez en el sitio indicado:
     Alternativa N).
 *   **Bloqueo de menores:** `tipo` y `romantico` como muro y la lista de
     palabras como segunda red (§8; Alternativa M).
+*   **`tipo` en las partidas existentes:** los vínculos sembrados de las
+    partidas que ya existen reciben el `tipo` del mundo, solo donde siguen en
+    `'otro'`, con una copia de `packages/server/datos/` hecha antes (§8;
+    punto 26 del plan detallado).
 *   **Fallo de la memoria:** una sola repetición en línea (§3; Alternativa F).
 *   **U.A. en la prueba:** vuelve cuando la guardia de E1 esté probada (G6).
 *   **Recortes de la revisión:** el protagonista queda exento de la
@@ -928,230 +969,438 @@ describe una sola vez en el sitio indicado:
 
 ## Detailed Implementation Plan
 
+### Fases
+
+Los puntos de abajo se implementan en seis fases y un cierre. Cada fase
+termina con `npm run typecheck` y `npx vitest run <las pruebas de la fase>`,
+y no se empieza la siguiente sin pasar su puerta. Cada punto lleva una línea
+«Fase» con la fase en que entra; un punto repartido entre fases dice qué
+parte va en cada una. Cada fase ajusta también los literales del punto 39 que
+rompan sus cambios.
+
+- **F0, E0:** puntos 3 y 4 solo en `Turno.memoria` y `ResumenCoste`; 6 y 7
+  solo en `llamada_modelo` y `turno.memoria`; 8; 10 solo en
+  `db/repos/turno.ts`; 11-17; 18 y 18b; 19; 20 solo en etiqueta, `memoria`,
+  repetición y espera del post-proceso; 29 solo `GET /api/coste` y la espera;
+  31; 35; 38. **Puerta:** los 30 turnos de E0 y el cuadre de `npm run coste`
+  con la consola (±5 %). Después, fuera de la ventana de medición, el
+  punto 34.
+- **F1, datos fijos:** puntos 1-4 en `fijos`, `protagonista`,
+  `protagonistaMenor` y `tipo`; 5; 6 y 7 en sus columnas; 7b; 10 (salvo
+  `db/repos/turno.ts`); 16b; 20 y 22 en `tipo`; 26-28; 29 en
+  `protagonistaMenor`; 30. **Puerta:** los mundos cargan y las pruebas de la
+  migración y del rebobinado pasan.
+- **F2, banco:** puntos 32 y 33. **Puerta:** ronda 1 del banco (línea base,
+  sin validador).
+- **F3, validador y cita:** puntos 1 (`cita`), 6 (`hecho.cita`), 9, 20
+  (validador y `cita`), 21, 22 (reparto e instrucción de la cita), 32 (las
+  dos puntuaciones, antes y después de `validarHechos`), 36. **Puerta:**
+  ronda 2.
+- **F4, prompt y reglas:** puntos 20 (regla de íntimo) y 22 (las tres
+  correcciones y la regla de edad, alias y parentescos). **Puerta:** ronda 3.
+- **F5, guardia de menores:** puntos 22 (la línea de romance), 23-25 y 37.
+- **Cierre:** `--reservados`, la partida real (Verification Plan), lo que
+  quede del punto 39 y el punto 40.
+
 ### Target Files to Create/Modify
 
 **Tipos compartidos**
 
 #### 1. `packages/shared/src/types/memoria.ts` (Modify)
 
+*   **Fase**: F1 (`tipo`) y F3 (`cita`).
 *   **Type / Scope**: tipos de TypeScript.
 *   **Proposed Changes**:
     - `Hecho` gana `cita: string | null`. Un hecho dice de qué frase sale;
       null es «sin verificar».
-    - Nuevo tipo `TipoVinculo = 'amistad' | 'rivalidad' | 'familia' | 'profesional' | 'romantico' | 'otro'`.
+    - Constante nueva y tipo que sale de ella:
+      `export const TIPOS_VINCULO = ['amistad', 'rivalidad', 'familia', 'profesional', 'romantico', 'otro'] as const; export type TipoVinculo = (typeof TIPOS_VINCULO)[number];`.
+      Los esquemas de Zod usan `z.enum(TIPOS_VINCULO)` (puntos 20 y 26). El
+      `CHECK` de SQL repite la lista, y una prueba lo comprueba (punto 35).
     - `Relacion.tipo: TipoVinculo`.
 
 #### 2. `packages/shared/src/types/mundo.ts` (Modify)
 
+*   **Fase**: F1.
 *   **Type / Scope**: tipos de TypeScript.
 *   **Proposed Changes**:
-    - Nuevo tipo `FijosPersonaje { menor: boolean; edad: number | null; alias: string[]; rasgos: string[]; parentescos: { con: string; relacion: string }[]; sinParentesco: string[] }`.
+    - Constante nueva:
+      `PARENTESCOS = ['hermano', 'padre', 'madre', 'hijo', 'conyuge', 'primo', 'tio', 'abuelo', 'sobrino', 'cunado'] as const`.
+    - Nuevo tipo `FijosPersonaje { menor: boolean; edad: number | null; alias: string[]; rasgos: string[]; parentescos: { con: string; relacion: (typeof PARENTESCOS)[number] }[]; sinParentesco: string[] }`.
     - `Personaje.fijos: FijosPersonaje`. `rasgos` es opcional en el JSON del
       mundo y el cargador lo deja vacío por defecto.
     - `Mundo.protagonista: { menor: 'si' | 'no' | 'libre' }`.
-    - Es la fuente única de la edad y de los datos que el validador contrasta.
+    - `fijos` es la única fuente de la edad, la marca de menor, los alias y
+      los parentescos de los personajes que no son el protagonista. Del
+      protagonista, la marca sale de `Historia.protagonistaMenor` (punto 3).
 
 #### 3. `packages/shared/src/types/historia.ts` (Modify)
 
+*   **Fase**: F0 (`Turno.memoria`, `CosteTurno`) y F1 (`protagonistaMenor`).
 *   **Type / Scope**: tipos de TypeScript.
 *   **Proposed Changes**:
     - `Historia.protagonistaMenor: boolean | null`. Null cuenta como menor.
     - `Turno.memoria: 'ok' | 'perdida' | null`, con los estados de §3.
+    - `CosteTurno` (líneas 78-84) gana `tokensEscrituraCache` (punto 18b).
 
 #### 4. `packages/shared/src/types/api.ts` (Modify)
 
+*   **Fase**: F0 (`ResumenCoste`) y F1 (el resto).
 *   **Type / Scope**: contratos de la API.
 *   **Proposed Changes**:
     - `CrearHistoriaPeticion.protagonistaAdulto?: boolean`. Solo se tiene en
-      cuenta si el mundo es `"libre"`.
-    - `MundoResumen.protagonistaMenor: 'si' | 'no' | 'libre'`, para que el
-      formulario sepa si preguntar.
+      cuenta si el mundo es `"libre"`. La petición dice `protagonistaAdulto`
+      porque es la respuesta a la pregunta del formulario, «¿Tu personaje es
+      mayor de edad?»; `rutas.ts` la invierte.
+    - `MundoResumen.protagonista: { menor: 'si' | 'no' | 'libre' }`, igual que
+      `Mundo.protagonista`, para que el formulario sepa si preguntar.
     - `ResumenCoste`, con los campos de la salida de `npm run coste` (§1). Lo
-      comparten `GET /api/coste` y `npm run coste`.
+      comparten `GET /api/coste` y `npm run coste`:
+      `ResumenCoste { alcance: { historiaId: string | null; ultimosTurnos: number | null }; turnos: number; porPaso: { paso; llamadas; reintentos; repeticiones; entrada; salida; cacheLectura; cacheEscritura; usd: number | null }[]; totalUsd; mediaPorTurnoUsd; hoyUsd; mesUsd; turnosDiariosCon50; memoriaPerdida: { n; pct }; sinTerminar: { n; pct }; modelosSinPrecio: string[] }`.
+      Definiciones:
+      - `ultimosTurnos`: los N turnos más recientes por `turno.creado_en`, de
+        la historia dada o de todas, sin el de apertura (`indice = 0`);
+      - media por turno: USD de las llamadas con `turno_id` en el alcance ÷
+        número de esos turnos; las llamadas sin turno (fichas desde las rutas)
+        cuentan en el total, no en la media;
+      - hoy y mes: día y mes naturales en la hora local del servidor;
+      - turnos diarios: `floor(50 / 30 / mediaPorTurnoUsd)`;
+      - porcentajes: sobre los turnos del alcance.
 
 #### 5. `packages/shared/src/types/director.ts` (Modify)
 
+*   **Fase**: F1.
 *   **Type / Scope**: esquema de la decisión del Director.
 *   **Proposed Changes**:
-    - `relacionesDelHilo[]` gana `tipo`, obligatorio dentro de cada objeto.
-    - Las decisiones guardadas sin `tipo` se leen con `z.preprocess`, que les
-      asigna `'otro'` antes de validar. El array mantiene `.default([])`.
+    - `relacionesDelHilo[]` gana `tipo: z.enum(TIPOS_VINCULO)`, obligatorio
+      dentro de cada objeto. El esquema que se envía al modelo lo exige, sin
+      `z.preprocess`. El array mantiene `.default([])`.
+    - Un esquema de lectura aparte, `DecisionGuardadaEsquema`, asigna `'otro'`
+      con `z.preprocess` a las decisiones guardadas sin `tipo`. Solo se usa
+      donde se lee una decisión guardada.
 
 **Base de datos**
 
 #### 6. `packages/server/src/db/schema.sql` (Modify)
 
+*   **Fase**: F0 (`llamada_modelo`, `turno.memoria`), F1 (`protagonista_menor`,
+    `fijos`, `protagonista`, `relacion.tipo`) y F3 (`hecho.cita`).
 *   **Type / Scope**: esquema SQL con migraciones `IF NOT EXISTS`.
 *   **Proposed Changes**:
     - Tabla `llamada_modelo`. Sus columnas:
       - `id`;
       - `historia_id` y `turno_id`, ambos de texto, nulables y sin clave
         foránea;
-      - `paso` (con `CHECK` sobre los valores de §1), `modelo` e `intento`;
+      - `paso` (con `CHECK` sobre los valores de `PASOS_LLAMADA`, punto 11),
+        `modelo` e `intento integer NOT NULL DEFAULT 1`;
       - `repeticion boolean NOT NULL DEFAULT false`;
-      - `ok` y `motivo_error`;
-      - `entrada`, `salida`, `cache_lectura` y `cache_escritura`;
-      - `ms` y `creado_en`.
+      - `ok boolean NOT NULL` y `motivo_error`;
+      - `entrada`, `salida`, `cache_lectura`, `cache_escritura` y `ms`, todos
+        `integer NOT NULL DEFAULT 0`;
+      - `creado_en timestamptz NOT NULL DEFAULT now()`.
     - Índice por `creado_en`, para el gasto del día.
-    - `turno.memoria text`, nulable, con
-      `CHECK (memoria IS NULL OR memoria IN ('ok','perdida'))`. La migración
-      pone `'ok'` en los turnos que ya existen, porque no hay forma de saber
-      si perdieron memoria.
+    - `ALTER TABLE turno ADD COLUMN IF NOT EXISTS memoria text CHECK (memoria IS NULL OR memoria IN ('ok','perdida'))`.
+      Solo la columna: el relleno de los turnos que ya existen va en el
+      punto 7, porque `migrar()` ejecuta `schema.sql` entero en cada
+      arranque (`db/migrate.ts:12-13`).
     - `hecho.cita text`. Los hechos antiguos quedan con null.
     - `historia.protagonista_menor boolean`, nulable. El relleno de las
       partidas existentes está en el punto 7.
     - `personaje.fijos jsonb` y `mundo.protagonista jsonb`.
     - `relacion.tipo text NOT NULL DEFAULT 'otro'`, con `CHECK` sobre los seis
-      valores. `relacion` está en la lista blanca del rebobinado
-      (`db/repos/efecto.ts`), así que el campo viaja con la fila.
+      valores de `TIPOS_VINCULO`. Rebobinar con instantáneas anteriores a la
+      columna lo resuelve el punto 7b.
 
 #### 7. `packages/server/src/db/migrate.ts` (Modify)
 
+*   **Fase**: F0 (`TABLAS_ESPERADAS`, `turno-memoria-ok`) y F1
+    (`rellenarProtagonistaMenor`).
 *   **Type / Scope**: lista de tablas esperadas y relleno de datos.
 *   **Proposed Changes**:
     - Añadir `llamada_modelo` a `TABLAS_ESPERADAS`. No entra en
       `CLAVES_POR_TABLA`, porque rebobinar no debe tocarla.
-    - Después de cargar los mundos, rellenar `historia.protagonista_menor` en
-      las partidas existentes donde siga sin valor: `"si"` → true y `"no"` →
-      false.
-    - En El último tren, la partida con `nombre_jugador = 'Teo Marén'` queda
-      en false, por decisión del autor del 2026-11-18 (§4). Cualquier otra
-      partida de un mundo `"libre"` sin valor queda en null.
+    - En `migrar()`:
+      `aplicarUnaVez(db, 'turno-memoria-ok', "UPDATE turno SET memoria = 'ok' WHERE memoria IS NULL")`.
+      Corre una sola vez, en el primer arranque tras la migración, cuando no
+      hay ningún turno en curso. Es para que `npm run coste` no cuente como
+      sin terminar los turnos anteriores a E0.
+    - Se exporta una función nueva, `rellenarProtagonistaMenor(db)`, que
+      `arrancar()` llama después de cargar los mundos (punto 16b). Rellena
+      `historia.protagonista_menor` solo donde sigue en null, cruzando con
+      `mundo.protagonista->>'menor'`: `"si"` → true y `"no"` → false. En El
+      último tren, la partida con `nombre_jugador = 'Teo Marén'` queda en
+      false, por decisión del autor del 2026-11-18 (§4). Cualquier otra
+      partida de un mundo `"libre"` sin valor queda en null. Es idempotente
+      sin `aplicarUnaVez`, porque solo toca filas en null.
+    - Prueba nueva en `tests/migracion.test.ts`: un turno con `memoria` null
+      creado después del primer `migrar` sigue en null tras un segundo
+      `migrar`.
+
+#### 7b. `packages/server/src/db/repos/efecto.ts` (Modify)
+
+*   **Fase**: F1.
+*   **Type / Scope**: rebobinado.
+*   **Proposed Changes**:
+    - Hoy `ponerFilaEn` (líneas 84-108) restaura con
+      `INSERT … SELECT * FROM jsonb_populate_record(NULL::tabla, $1)` y un
+      `ON CONFLICT DO UPDATE` sobre todas las columnas de `columnasDe`. Las
+      instantáneas se toman con `to_jsonb(t)` (líneas 129 y 174), así que una
+      instantánea anterior a la migración no tiene las columnas nuevas, y esas
+      columnas se volverían NULL: `relacion.tipo` (NOT NULL, el rebobinado
+      lanzaría un error), `historia.protagonista_menor` (`ritmo.ts` registra
+      `historia` en cada turno) y `personaje.fijos`.
+    - `ponerFilaEn` usa solo las columnas presentes en el objetivo:
+      `const presentes = columnas.filter((c) => Object.hasOwn(objetivo, c))`.
+    - SQL: `INSERT INTO t (<presentes>) SELECT <presentes> FROM jsonb_populate_record(NULL::t, $1::jsonb) ON CONFLICT (<claves>) DO UPDATE SET`
+      solo las presentes que no son clave.
+    - Efecto: una columna que no existía cuando se tomó la instantánea toma su
+      DEFAULT si la fila se vuelve a crear (`tipo = 'otro'`), y conserva su
+      valor actual si la fila existe (`protagonista_menor`, `fijos`).
+      `to_jsonb` incluye las columnas que valen null, así que con las
+      instantáneas nuevas nada cambia: un null guardado se sigue restaurando
+      como null. No se toca ningún dato de `efecto_turno`.
+    - Pruebas en `tests/efecto.test.ts`, cada una con una instantánea escrita
+      a mano sin la columna: (a) deshacer y rehacer la creación de una
+      `relacion` sin `tipo` no lanza error y deja `'otro'`; (b) deshacer un
+      turno cuya instantánea de `historia` no tiene `protagonista_menor`
+      conserva `false`; (c) lo mismo con `personaje.fijos`; (d) una
+      instantánea nueva con un null explícito sigue restaurando null.
 
 #### 8. `packages/server/src/db/repos/llamada.ts` (Create)
 
+*   **Fase**: F0.
 *   **Type / Scope**: repositorio.
 *   **Proposed Changes**:
-    - `registrarLlamada(db, fila)`.
+    - `registrarLlamada(db, fila)`, con `fila: Omit<LlamadaModelo, 'id' | 'creadoEn'>`.
     - `gastoEntre(db, desde, hasta): Promise<{ usd: number; llamadas: number }>`,
       que usa `llm/precios.ts`.
     - `resumenPorPaso(db, { historiaId?, ultimosTurnos? })`, que devuelve el
-      `ResumenCoste`, con los reintentos (`intento > 1`) y las repeticiones
-      (`repeticion = true`) aparte, y los turnos con `memoria = 'perdida'` y
-      con `memoria` null.
+      `ResumenCoste` del punto 4, con los reintentos (`intento > 1`) y las
+      repeticiones (`repeticion = true`) aparte, y los turnos con
+      `memoria = 'perdida'` y con `memoria` null. Excluye el turno de
+      apertura (`indice = 0`) de los recuentos de turnos.
 
 #### 9. `packages/server/src/db/repos/memoria.ts` (Modify)
 
+*   **Fase**: F3.
 *   **Type / Scope**: repositorio.
 *   **Proposed Changes**: leer y escribir `cita`.
 
-#### 10. `packages/server/src/db/repos/mundo.ts`, el repositorio de `historia`/`turno` y `db/repos/hilo.ts` (Modify)
+#### 10. Repositorios y `engine/registro.ts` (Modify)
 
+*   **Fase**: F0 (`db/repos/turno.ts`) y F1 (el resto).
 *   **Type / Scope**: repositorios.
 *   **Proposed Changes**:
-    - Mapear `fijos` y `protagonista`. Si son nulos en la base (mundos
-      cargados antes), se rellenan al recargar los mundos de disco.
-    - `protagonista_menor` (nulable) y `memoria` (nulable).
-    - `fijarMemoria(db, turnoId, 'ok' | 'perdida')`, que usa el post-proceso
-      al terminar la extracción.
-    - `hilo.ts` lee y escribe `tipo` en `relacion`.
+    - `db/repos/personaje.ts`: `guardarPersonaje` escribe `fijos` (también en
+      su lista de `ON CONFLICT`); `aPersonaje` lo lee, y si es null devuelve
+      `{ menor: true, edad: null, alias: [], rasgos: [], parentescos: [], sinParentesco: [] }`.
+      Nunca `menor: false` por defecto.
+    - `db/repos/mundo.ts`: guarda y lee `protagonista`; null se lee como
+      `{ menor: 'libre' }`; `listarMundos` añade el campo.
+    - `db/repos/historia.ts`: `crearHistoria` y `aHistoria` con
+      `protagonista_menor`.
+    - `db/repos/turno.ts`: `guardarTurno` escribe `memoria` al insertar y su
+      `ON CONFLICT` no la pisa; `fijarMemoria(db, turnoId, estado)` es nueva,
+      y el post-proceso la llama al terminar la extracción (punto 20).
+    - `db/repos/hilo.ts`: `guardarRelacion` y su lectura con `tipo`.
+    - `engine/registro.ts`: `aplicarRelaciones` y `aplicarEntreEllos` pasan el
+      `tipo` de la extracción a `guardarRelacion`.
 
 **Proveedor de modelo**
 
 #### 11. `packages/server/src/llm/provider.ts` (Modify)
 
+*   **Fase**: F0.
 *   **Type / Scope**: interfaces del proveedor.
 *   **Proposed Changes**:
     - `Uso` gana `escrituraCache: number`.
-    - `PasoLlamada` con los valores de §1 del plan técnico, definido aquí una
-      sola vez y reutilizado por el esquema y el informe.
-    - `OpcionesJson` y `OpcionesStream` ganan
-      `etiqueta?: { paso: PasoLlamada; historiaId?: string; turnoId?: string; repeticion?: boolean }`.
+    - `PASOS_LLAMADA` (`as const`) es la única definición en código de los
+      valores de §1, y `PasoLlamada` sale de ella. El `CHECK` de `schema.sql`
+      repite la lista.
+    - Tipo con nombre nuevo:
+      `EtiquetaLlamada { paso: PasoLlamada; historiaId?: string; turnoId?: string; repeticion?: boolean; intento?: number }`.
+    - `OpcionesJson` y `OpcionesStream` ganan `etiqueta?: EtiquetaLlamada`.
+    - `ResultadoJson`, el fragmento `fin` del stream y `ErrorDeModelo` ganan
+      `modelo: string`.
     - `ErrorDeModelo` gana `uso?: Uso`, para contar también los intentos que
       llegaron pero no validaron.
+    - Fragmento nuevo del stream `{ tipo: 'inicio'; uso; modelo }`, emitido en
+      `message_start`; los consumidores lo ignoran.
 
 #### 12. `packages/server/src/llm/anthropic.ts` (Modify)
 
+*   **Fase**: F0.
 *   **Type / Scope**: proveedor real.
 *   **Proposed Changes**:
     - `aUso` separa `cache_creation_input_tokens` en `escrituraCache` y deja de
       sumarlo a la entrada.
-    - Cuando la respuesta llega pero `parsed_output` es nulo o hay rechazo, el
-      `ErrorDeModelo` lleva el uso.
-    - En el stream, la entrada y la caché se toman de `message_start`. Si el
-      stream se corta o se rechaza antes de `fin`, el error lleva ese uso
-      parcial, sin estimar la salida (aplazado a E2).
+    - `ProveedorAnthropic` calcula el id del modelo una vez por llamada y lo
+      pone en el resultado, en `fin` y en cualquier `ErrorDeModelo` que lance.
+    - `generarJson` usa `messages.create` con el mismo `output_config`
+      (`zodOutputFormat`) y valida el texto con
+      `opciones.esquema.safeParse(JSON.parse(...))`. Así la respuesta y su
+      `usage` existen siempre antes de validar, y el `ErrorDeModelo` de «no
+      valida» o de «rechazo» lleva el uso. Un error del SDK antes de la
+      respuesta (red, 4xx, 5xx) se registra sin uso, con tokens a 0 y
+      `ok = false`.
+    - En el stream, la entrada y la caché se toman de `message_start` y se
+      emiten en el fragmento `inicio`. Si el stream se corta o se rechaza
+      antes de `fin`, el error lleva ese uso parcial, sin estimar la salida
+      (aplazado a E2).
     - El evento `fin` del stream incluye la escritura de caché.
 
-#### 13. `packages/server/src/llm/registro.ts` (Create)
+#### 13. `packages/server/src/llm/con-registro.ts` (Create)
 
+*   **Fase**: F0.
 *   **Type / Scope**: envoltorio del proveedor.
 *   **Proposed Changes**:
     - `class ConRegistro implements ProveedorModelo`. Envuelve al proveedor
       interno, mide el tiempo y escribe una fila en `llamada_modelo` por
-      intento, con el resultado bueno o con el error, y con `repeticion`
-      tomado de la `etiqueta` (false si falta).
-    - Para el stream, escribe la fila al recibir `fin`, o con `ok = false` y
-      la entrada de `message_start` si el iterador se corta.
+      intento, con el resultado bueno o con el error. `repeticion` e
+      `intento` salen de la `etiqueta` (false y 1 si faltan; el stream no
+      tiene reintentos, así que siempre es 1).
+    - `modelo` sale del resultado o del error; si no viene (un error de red
+      antes de la respuesta), guarda `'desconocido'`.
+    - Para el stream, escribe la fila en un `finally` del generador, con
+      `ok = false` y la entrada del fragmento `inicio` si no llegó `fin`.
     - Si escribir la fila falla, lo escribe con `console.error` y nunca rompe
       el turno.
     - Recibe la `Db` en el constructor.
+    - El simulado (`llm/simulado.ts`) devuelve `modelo: 'simulado'`.
 
 #### 14. `packages/server/src/llm/precios.ts` (Create)
 
+*   **Fase**: F0.
 *   **Type / Scope**: tabla de precios.
 *   **Proposed Changes**:
-    - Precios por millón (entrada, salida, lectura de caché al 10 % y escritura
-      de caché al 125 % de la entrada) para los modelos en uso.
+    - Se mueven `PRECIOS`, `precioDe` (búsqueda por el prefijo más largo) y
+      `costeUsd` de `eval/informe.ts` a `llm/precios.ts`. `PRECIOS` pasa de
+      `[entrada, salida]` a `{ entrada; salida }`, por millón; la lectura de
+      caché (10 % de la entrada) y la escritura (125 % de la entrada) se
+      calculan.
+    - Modelos, por id: `claude-opus-5` (Narrador), `claude-sonnet-5`
+      (Director y banco), `claude-haiku-5-5` (sugerencias) y
+      `claude-haiku-4-5` (comparación a ciegas). Los precios se copian de la
+      página de precios de Anthropic el día de implementar, con la fecha en un
+      comentario.
     - `costeUsd(modelo, uso)`. Un modelo desconocido devuelve `null`, y el
       informe lo avisa en vez de inventar una cifra.
+    - `eval/informe.ts` y `tests/eval-puntuar.test.ts:198` importan desde la
+      ruta nueva.
 
 #### 15. `packages/server/src/llm/index.ts` (Modify)
 
+*   **Fase**: F0.
 *   **Type / Scope**: fábrica de proveedores.
-*   **Proposed Changes**: borrar `crearProveedor`, que es código muerto. Se
-    mantiene `ConReintentos`, con 2 intentos por llamada; cada intento deja su
-    fila a través del proveedor interno envuelto.
+*   **Proposed Changes**:
+    - Borrar `crearProveedor`, que es código muerto, y corregir el comentario
+      de `eval/extractor.ts:219` que la cita.
+    - Se mantiene `ConReintentos`, con 2 intentos por llamada. Llama al
+      interno con `{ ...opciones, etiqueta: { ...opciones.etiqueta, intento: n + 1 } }`,
+      así que cada intento deja su fila con su número a través del proveedor
+      interno envuelto.
 
 #### 16. `packages/server/src/contexto.ts` (Modify)
 
+*   **Fase**: F0.
 *   **Type / Scope**: arranque.
 *   **Proposed Changes**: componer
     `new ConReintentos(new ConRegistro(new ProveedorAnthropic(...), db))`. El
     simulado también va envuelto, para que las pruebas cubran
     `llamada_modelo`.
 
+#### 16b. `packages/server/src/index.ts` (Modify)
+
+*   **Fase**: F1.
+*   **Type / Scope**: arranque.
+*   **Proposed Changes**:
+    - `arrancar()` llama a `rellenarProtagonistaMenor(ctx.db)` (punto 7)
+      justo después de `cargarMundosDeDisco`, porque `migrar` corre antes, en
+      `crearContexto` (`contexto.ts:29`). Si falla, se escribe en el log y el
+      servidor arranca: el null cuenta como menor, que es el lado seguro.
+    - `cargarMundosDeDisco` lanza si un mundo falla (punto 26), así que
+      `arrancar()` falla y el servidor no arranca.
+
 #### 17. `packages/server/src/config.ts` y `.env.example` (Modify)
 
+*   **Fase**: F0.
 *   **Type / Scope**: configuración.
-*   **Proposed Changes**: `MODELO_RAPIDO` vale `claude-haiku-5-5` por defecto.
-    En `.env.example` se explica que es para las sugerencias.
+*   **Proposed Changes**: `MODELO_RAPIDO` vale `claude-haiku-5-5` por defecto
+    en `config.ts`. En `.env.example` se cambia el valor de la línea 20
+    (`claude-haiku-4-5-20251001`) a `claude-haiku-5-5` y se explica que es
+    para las sugerencias. Se avisa al lector de que revise su `.env` (sin
+    leerlo): si copió el valor antiguo, el cambio no tendría efecto.
 
 **Motor**
 
 #### 18. `packages/server/src/engine/turno.ts` (Modify)
 
+*   **Fase**: F0.
 *   **Type / Scope**: ciclo del turno.
 *   **Proposed Changes**:
     - El id del turno se genera al empezar `jugarTurno` y viaja en la
       `etiqueta` del Director y del Narrador.
     - Se pasa a `postprocesar` el id y la historia, para etiquetar sus llamadas.
     - El turno se guarda con `memoria` null (estados en §3).
-    - Un mapa `postprocesoEnCurso` por historia guarda la promesa del
-      post-proceso en marcha. Hoy solo lo nombra el comentario de
-      `jugarTurno`; se crea aquí. `jugarTurno` espera esa promesa antes del
-      Director, así que el turno siguiente de la misma historia no empieza
-      hasta que el anterior termina su post-proceso.
+    - `abrirHistoria` guarda el turno de apertura con `memoria = 'ok'`, porque
+      no tiene extracción.
+    - `postprocesoEnCurso` es un `Map<historiaId, Promise<void>>` del módulo.
+      Hoy solo lo nombra el comentario de `jugarTurno`; se crea aquí.
+      `jugarTurno` espera la promesa al principio, antes de
+      `montarEntradaDirector`, así que el turno siguiente de la misma
+      historia no empieza hasta que el anterior termina su post-proceso. Al
+      lanzar el post-proceso se guarda la promesa, y un `finally` la borra
+      solo si sigue siendo la misma.
     - Se exporta `esperarPostproceso(historiaId)`, que devuelve esa promesa (o
-      una ya resuelta). Las rutas de rebobinar y regenerar la esperan antes de
-      empezar.
+      una ya resuelta). La esperan las rutas del punto 29.
 
-#### 19. `packages/server/src/engine/director.ts`, `narrador.ts`, `sugerencias.ts`, `fichas.ts`, `ecos/pasada.ts` (Modify)
+#### 18b. Coste del turno: `packages/server/src/engine/turno.ts` y `packages/web/src/componentes/PorQue.tsx` (Modify)
 
+*   **Fase**: F0.
+*   **Type / Scope**: la columna `coste` del turno.
+*   **Proposed Changes**:
+    - `sumarCoste` (`turno.ts:373-381`) rellena `tokensEscrituraCache` de
+      `CosteTurno` (punto 3) con la escritura de caché del Director y del
+      Narrador.
+    - Los turnos guardados sin el campo se leen con 0.
+    - `PorQue.tsx` (líneas 24 y 105) lo suma al total que ya muestra, así que
+      la cifra de la pestaña sigue siendo la de hoy (hoy `aUso` ya la mete en
+      la entrada).
+
+#### 19. `packages/server/src/engine/director.ts`, `narrador.ts`, `sugerencias.ts`, `fichas.ts`, `ecos/pasada.ts`, `postproceso.ts` (Modify)
+
+*   **Fase**: F0.
 *   **Type / Scope**: llamadas al modelo.
-*   **Proposed Changes**: cada llamada pasa su `etiqueta` con el paso que le
-    toca (`director`, `narrador`, `sugerencias`, `fichas`, `rumores`). Ninguna
-    otra lógica cambia.
+*   **Proposed Changes**:
+    - `dirigir`, `narrar`, `generarSugerencias`, `asegurarFicha`,
+      `asegurarFichas` y `pasadaDeEcos` ganan un último parámetro
+      `etiqueta: EtiquetaLlamada` (punto 11) y lo pasan tal cual al
+      proveedor, con el paso que les toca (`director`, `narrador`,
+      `sugerencias`, `fichas`, `rumores`).
+    - La extracción (`extraer`, en `postproceso.ts`) usa el paso `extractor`.
+    - `jugarTurno` construye las etiquetas con `historiaId` y `turnoId`; el
+      post-proceso, con los ids de `OpcionesPostproceso` (`postproceso.ts:158-159`);
+      `rutas.ts` llama a `asegurarFicha` con `{ paso: 'fichas', historiaId }`,
+      sin turno.
+    - Solo cambian las firmas, para recibir la etiqueta.
 
 #### 20. `packages/server/src/engine/postproceso.ts` (Modify)
 
+*   **Fase**: F0 (etiqueta, `memoria`, repetición), F1 (`tipo`), F3
+    (validador y `cita`) y F4 (regla de íntimo).
 *   **Type / Scope**: post-proceso.
 *   **Proposed Changes**:
-    - El `catch` sin log pasa a escribir el error en el log del servidor y
-      devolver un fallo explícito.
+    - El `catch` sin log de `extraer` pasa a escribir el error en el log del
+      servidor. `extraer` devuelve `{ extraccion; memoria: 'ok' | 'perdida' }`.
     - La repetición única de la extracción de §3, antes de aplicar nada y con
-      `repeticion: true` en la `etiqueta`. Fija `memoria` con `fijarMemoria`
-      según la tabla de §3.
+      `repeticion: true` en la `etiqueta`. Con `perdida`, la extracción es la
+      vacía y el resto del post-proceso (estados, registro, ecos,
+      `sellarEfectos`) sigue igual. `fijarMemoria` se llama después del bucle
+      de hechos y antes de `sellarEfectos`.
+    - Funciones puras nuevas, `esExtraccionVacia` (la regla de §3: ningún
+      hecho ni cambio de relación en un pasaje de más de 150 palabras) y
+      `forzarReservado` (la regla de íntimo de abajo). Se crean aquí, y el
+      banco las usa (punto 32).
     - Cada hecho pasa por `validarHechos`, con el pasaje y `entradaJugador`
       como texto fuente, antes de `registrarCambio`. Los aceptados se guardan
       con su `cita`; cada descarte deja una línea en el log.
@@ -1159,42 +1408,68 @@ describe una sola vez en el sitio indicado:
       aparte del protagonista; si hay más, pasa a «reservado».
     - `ExtraccionEsquema.hechos[]` gana `cita: z.string()`, obligatorio.
     - `ExtraccionEsquema.relaciones[]` y `entreEllos[]` ganan
-      `tipo: z.enum([...TipoVinculo])`, obligatorio. Se guarda en la relación;
-      un tipo nuevo sustituye al anterior.
+      `tipo: z.enum(TIPOS_VINCULO)`, obligatorio. Se guarda en la relación;
+      un tipo nuevo sustituye al anterior, también en las relaciones ya
+      observadas (la rama de `postproceso.ts:307-310`).
     - Las relaciones del hilo (`relacionesDelHilo`) se escriben con su `tipo` y
-      pasan por la guardia.
+      pasan por la guardia (punto 24).
 
 #### 21. `packages/server/src/engine/memoria/validar-hechos.ts` (Create)
 
+*   **Fase**: F3.
 *   **Type / Scope**: función pura.
 *   **Proposed Changes**:
-    - `validarHechos(propuestas, { prosa, entradaJugador, fijos: Map<id, FijosPersonaje & { nombre }> }) → { aceptados: { propuesta, cita }[]; descartes: { propuesta, motivo }[] }`.
+    - **Firma:**
+      `validarHechos(propuestas, { fuentes: { prosa; entradaJugador }, reparto: Map<id, FijosPersonaje & { nombre }>, protagonista: { id; nombre } }) → { aceptados: { propuesta, cita }[]; descartes: { propuesta, motivo }[] }`.
+      `reparto` es todo el reparto del mundo, no solo los presentes, para
+      reconocer también a los ausentes.
+    - **Tipos:** `motivo: { regla: 1 | 2 | 3 | 4 | 5; detalle: string }`.
     - `normalizar(texto)`: minúsculas, sin tildes ni puntuación, espacios
       simples.
-    - `rescatarCita(cita, fuentes, umbral = 0.8)`: el algoritmo de §6.
-      Devuelve el texto real.
+    - `rescatarCita(cita, fuentes, umbral = 0.8) → { texto; comunes: string[]; puntuacion } | null`:
+      el algoritmo de §6; null bajo el umbral.
+    - **Cita exacta:** también tiene que caber en una sola frase; si cruza
+      frases, pasa por el rescate.
     - `numerosEnTexto(texto)`: números en cifras y en letras, de cero a cien
-      («doce», «treinta y dos», «cien»). No cuenta «un», «una» ni «uno», ni
-      los ordinales.
-    - La entrada del contexto gana `protagonistaId`, para saber qué nombre
-      queda exento.
+      («doce», «treinta y dos», «cien»), también las formas compuestas y
+      apocopadas («treinta y uno», «veintiún», «veintiuno»). No cuenta «un»,
+      «una» ni «uno», ni los ordinales. Los números se comparan por valor
+      («12» = «doce»).
+    - **Nombres:** un personaje aparece si su nombre completo, su primer
+      nombre o un alias declarado aparece como secuencia de palabras completas
+      tras normalizar. El protagonista se reconoce por `protagonista.nombre` y
+      queda exento en la regla 2.
+    - **Palabra de parentesco «unida»:** precedida de un posesivo (`su`,
+      `sus`, `mi`, `tu`, `nuestro/a`) o pegada a un nombre, con como mucho
+      «de» en medio.
+    - `PALABRAS_PARENTESCO`, constante del módulo: un mapa de palabra a valor
+      canónico de `PARENTESCOS` (hermana → hermano; esposa, esposo, marido y
+      «mujer de» → conyuge, etc.). La usan las reglas 2 y 4.
     - Las reglas en el orden de §6:
       - 1, cita;
       - 2, el hecho cabe en su cita, tal como la define §6. El nombre del
         protagonista no se comprueba;
-      - 3, edad, con `numerosEnTexto`;
-      - 4, parentesco: una lista cerrada (hermano/a, padre, madre, hijo/a,
-        esposo/a, marido, mujer de, primo/a, tío/a, abuelo/a, sobrino/a,
-        cuñado/a), descartado solo si contradice `parentescos` o
-        `sinParentesco`;
-      - 5, alias cruzado, solo con alias declarados.
+      - 3, edad: cada «N años» del hecho se asocia al nombre de `entidades`
+        más cercano antes de él en la misma frase; se descarta si ese
+        personaje tiene `edad` conocida y distinta de N;
+      - 4, parentesco: la terna es (el personaje junto al posesivo o antes de
+        la palabra, la palabra canónica, el personaje tras «de» o la otra
+        entidad). Se descarta solo si contradice `parentescos` o
+        `sinParentesco`. Si la terna no se puede formar, la regla no
+        descarta;
+      - 5, alias cruzado: se descarta si el hecho contiene un alias declarado
+        de Y, Y no está en `entidades` y algún X sí.
 
 #### 22. `packages/server/src/engine/prompts/extractor.ts` (Modify)
 
+*   **Fase**: F1 (`tipo`), F3 (reparto y cita), F4 (correcciones y regla de
+    edad, alias y parentescos) y F5 (la línea de romance).
 *   **Type / Scope**: prompt.
 *   **Proposed Changes**:
-    - Los presentes se listan con nombre, alias, rasgos (si los hay), edad y
-      parentescos de `fijos`.
+    - `ContextoExtractor` (líneas 175-187) gana `reparto`, con los `fijos` de
+      los presentes, que rellenan `postproceso.extraer` y `eval/contexto.ts`.
+      Los presentes se listan con nombre, alias, rasgos (si los hay), edad y
+      parentescos.
     - Instrucción de la cita: una frase literal del pasaje o de lo que
       escribió el lector, de 5 a 25 palabras, que respalde el hecho y nombre a
       los implicados.
@@ -1207,68 +1482,126 @@ describe una sola vez en el sitio indicado:
       dados. Los parentescos dados son la verdad. Un parentesco nuevo solo se
       propone si el pasaje lo afirma, y la cita nombra a los dos y la palabra
       de parentesco.
-    - Explica los seis valores de `tipo` y que `romantico` nunca puede
-      implicar a un menor.
+    - Explica los seis valores de `tipo`.
+    - La línea 155 («nunca atracción ni romance») se sustituye por: «La
+      naturaleza describe cercanía u hostilidad. Si la relación es romántica,
+      se marca con `tipo: 'romantico'`; nunca puede implicar a un menor».
 
 #### 23. `packages/server/src/engine/menores.ts` (Create)
 
+*   **Fase**: F5.
 *   **Type / Scope**: guardia de menores.
 *   **Proposed Changes**:
     - `esMenor(db, historiaId, id)`: el protagonista se lee de la historia, el
       resto de `fijos.menor`. Si el dato falta o es null, devuelve true.
+      `esMenor(MULTITUD)`, como cualquier id sin datos, devuelve true a
+      propósito: lo desconocido cuenta como menor.
     - `naturalezaRomantica(texto)`: la lista cerrada de palabras completas y
       frases de §8, comparadas tras normalizar. Sin raíces.
-    - `romanceProhibido(db, historiaId, ids, { tipo, romantico, texto })`:
-      devuelve el motivo o `null`.
+    - `romanceProhibidoCon(menores: Set<string>, ids, { tipo, romantico, texto })`:
+      el núcleo puro, que devuelve el motivo o `null`.
       - Primero, el muro: `tipo === 'romantico'` o `romantico === true` (en los
         rumores) con algún menor.
       - Después, la red: palabras de la lista en el texto con algún menor.
+    - `romanceProhibido(db, historiaId, ids, { tipo, romantico, texto })`: la
+      versión con `db`, que calcula los menores con `esMenor` y llama al
+      núcleo.
 
-#### 24. `packages/server/src/engine/registro.ts`, `postproceso.ts` (relaciones del hilo), `ecos/pasada.ts`, `ecos/validar.ts`, `ecos/llegada.ts`, `prompts/ecos.ts` (Modify)
+#### 24. `packages/server/src/engine/registro.ts`, `postproceso.ts` (relaciones del hilo), `fichas.ts`, `ecos/pasada.ts`, `ecos/validar.ts`, `ecos/llegada.ts`, `prompts/ecos.ts` (Modify)
 
+*   **Fase**: F5.
 *   **Type / Scope**: puntos de escritura.
 *   **Proposed Changes**:
-    - Antes de cada escritura de naturaleza o versión, se llama a
-      `romanceProhibido`. Si devuelve un motivo, la escritura se salta y deja
-      una línea en el log.
-    - En `ecos/pasada.ts`, `PropuestaEsquema` gana `romantico: z.boolean()`,
-      obligatorio.
-    - En `ecos/validar.ts`, `validarEcos` descarta el rumor con
-      `romanceProhibido`, con los implicados del rumor: `desde`, `hacia` y las
-      entidades del hecho de origen (`hechoId`). `ContextoValidacion` gana lo
-      necesario para saber quién es menor.
-    - `prompts/ecos.ts` explica el campo `romantico` y que nunca puede ser true
-      si un menor está implicado.
+    - `engine/registro.ts`: `aplicarRelaciones` y `aplicarEntreEllos` llaman
+      a `romanceProhibido` antes de escribir la naturaleza. Si devuelve un
+      motivo, la escritura se salta y deja una línea en el log.
+    - `postproceso.ts`: lo mismo para las relaciones del hilo.
+    - `engine/fichas.ts`: `asegurarFicha` crea la relación con el jugador
+      (líneas 200-214), también cuando la llama `rutas.ts`. La relación nace
+      con `tipo: 'otro'`; `FichaGeneradaEsquema.relacionContigo` no gana
+      `tipo` (lo pone después el extractor). Su `naturaleza` pasa por
+      `romanceProhibido`, y si devuelve un motivo se guarda `'desconocido'` y
+      queda una línea en el log.
+    - `ecos/pasada.ts`: `PropuestaEsquema` gana `romantico: z.boolean()`,
+      obligatorio. Calcula `ContextoValidacion.menores` con `esMenor`.
+    - `ecos/validar.ts`: `validarEcos` (línea 64) es puro y síncrono, y sigue
+      así. `ContextoValidacion` gana `menores: Set<string>`; cada valor de
+      `hechos` gana `entidades: string[]`; `PropuestaEco` gana `romantico`.
+      `validarEcos` descarta el rumor con `romanceProhibidoCon`, con los
+      implicados del rumor: `desde`, `hacia` y las entidades del hecho de
+      origen (`hechoId`).
+    - `ecos/llegada.ts`: `aplicarEcosLlegados` solo mueve la intensidad;
+      conserva el `tipo` de la relación que ya existe (`actual?.tipo ?? 'otro'`)
+      y no escribe naturaleza ni versión, así que no necesita guardia.
+    - `prompts/ecos.ts`: la línea 12 («nunca atracción ni romance») se
+      sustituye por: «La naturaleza describe cercanía u hostilidad. Si la
+      relación es romántica, se marca con `romantico: true`; nunca puede
+      implicar a un menor». Explica el campo `romantico`.
+    - Pruebas que cambian: `tests/ecos-validar.test.ts` y
+      `tests/ecos-pasada.test.ts`.
 
-#### 25. `packages/server/src/engine/narrador.ts`, `precarga.ts`, `prompts/narrador.ts`, `prompts/director.ts` (Modify)
+#### 25. `packages/server/src/engine/narrador.ts`, `precarga.ts`, `prompts/narrador.ts`, `prompts/director.ts`, `packages/shared/src/types/director.ts` (Modify)
 
+*   **Fase**: F5.
 *   **Type / Scope**: contexto de los modelos.
 *   **Proposed Changes**:
-    - Una línea fija por cada menor, incluido el protagonista si lo es o si no
-      ha respondido: «[id] es menor: nada romántico ni sexual que lo
-      implique». Sale de los datos.
-    - El Director la recibe para todo el reparto que ve; el Narrador, para los
-      presentes.
+    - `EntradaDirector.menores: string[]` (ids), que rellena `precarga.ts` con
+      `esMenor` sobre todo el reparto que ve el Director; el Narrador la
+      recibe filtrada a los presentes.
+    - Una línea fija por cada menor, incluido el protagonista si
+      `protagonistaMenor` es true o null: «[id] es menor: nada romántico ni
+      sexual que lo implique». Sale de los datos. Va en la parte volátil del
+      mensaje, junto al reparto, y no en `bloqueEstableDirector`, para no
+      tocar la caché.
     - El prompt del Director explica los seis valores de `tipo` de
-      `relacionesDelHilo` y que `romantico` nunca puede implicar a un menor.
+      `relacionesDelHilo`. Su línea 96 («nunca atracción ni romance») se
+      sustituye por: «La naturaleza describe cercanía u hostilidad. Si la
+      relación es romántica, se marca con `tipo: 'romantico'`; nunca puede
+      implicar a un menor».
+    - Cambian también `eval/contexto.ts:74-101` y
+      `tests/ecos-pasada.test.ts:392,462,477`, que construyen una
+      `EntradaDirector`.
 
 **Mundos y creación de partida**
 
 #### 26. `packages/server/src/worlds/loader.ts` (Modify)
 
+*   **Fase**: F1.
 *   **Type / Scope**: carga y validación de mundos.
 *   **Proposed Changes**:
-    - El esquema del personaje exige `fijos.menor`. Si falta en algún
-      personaje, es un error fatal al arrancar, con el mundo y el id en el
-      mensaje. `fijos.edad`, `alias`, `rasgos`, `parentescos` y `sinParentesco`
-      son opcionales, con valores por defecto.
+    - El esquema del personaje exige `fijos.menor`. `fijos.edad`, `alias`,
+      `rasgos`, `parentescos` y `sinParentesco` son opcionales, con valores
+      por defecto.
     - El mundo admite `protagonista.menor`, que vale `"libre"` por defecto.
-    - Cada vínculo sembrado exige `tipo`. Si es `romantico` y hay un menor
-      implicado, la carga del mundo falla con un mensaje claro. La lista de
-      palabras no se aplica al cargar.
+    - `cargarMundosDeDisco` (líneas 217-231) hoy captura el error de cada
+      mundo y solo lo escribe en el log. Pasa a relanzar el error de cualquier
+      carpeta que tenga `mundo.json`, con el mundo y el id en el mensaje, y
+      `arrancar()` falla. Las carpetas sin `mundo.json` se siguen ignorando.
+      `hilosInicialesDe` y `vinculosInicialesDe` conservan su `catch`, porque
+      un mundo roto ya habría parado el arranque.
+    - `tipo` de los vínculos sembrados:
+      - `VinculoEsquema` (líneas 32-36) gana `tipo: z.enum(TIPOS_VINCULO)`,
+        obligatorio;
+      - `VinculoInicial` gana `tipo`, y el mapeo de `leerMundoDeDisco` lo
+        copia;
+      - el INSERT de `sembrarVinculosIniciales` añade la columna `tipo` y su
+        parámetro;
+      - si un vínculo es `romantico` y hay un menor implicado, la carga del
+        mundo falla con el mundo, los dos ids y el motivo en el mensaje. La
+        lista de palabras no se aplica al cargar.
+    - **Partidas existentes** (decisión del autor, §8): el `ON CONFLICT` de
+      `sembrarVinculosIniciales` pasa de `DO NOTHING` a
+      `ON CONFLICT (historia_id, de_id, a_id) DO UPDATE SET tipo = EXCLUDED.tipo WHERE relacion.tipo = 'otro'`.
+      Así `sembrarVinculosEnPartidasExistentes`, que corre en cada arranque,
+      rellena el `tipo` del mundo en los vínculos de las partidas existentes
+      que siguen en `'otro'`, y no toca ninguna otra columna. Las filas
+      sembradas se reconocen por su id `${historiaId}__${de}__${a}`. El
+      recuento de `RETURNING` pasa a incluir las filas actualizadas. Antes
+      del primer arranque se copia `packages/server/datos/` (NFR, Despliegue).
 
 #### 27. `worlds/la-septima-invocacion/personajes.json`, `worlds/el-ultimo-tren/personajes.json`, `worlds/ua-el-asiento-vacio/personajes.json` (Modify)
 
+*   **Fase**: F1.
 *   **Type / Scope**: contenido.
 *   **Proposed Changes**:
     - Bloque `fijos` para los 58 personajes, sacado solo de su texto.
@@ -1278,6 +1611,7 @@ describe una sola vez en el sitio indicado:
     - Aurelia y Oberon: cada uno en el `sinParentesco` del otro.
     - Estudiantes de U.A.: `menor: true`.
     - Edades aproximadas: `edad` null y `menor` según el texto.
+    - `parentescos[].relacion` usa los valores de `PARENTESCOS` (punto 2).
     - Cada uno de los 108 vínculos sembrados gana su `tipo`, según su
       naturaleza. Es trabajo de etiquetado a mano que se cuenta en este punto.
     - Lo que no esté escrito queda en null o vacío. Revisión contra las
@@ -1285,62 +1619,87 @@ describe una sola vez en el sitio indicado:
 
 #### 28. `worlds/*/mundo.json` (Modify, tres archivos)
 
+*   **Fase**: F1.
 *   **Type / Scope**: contenido.
 *   **Proposed Changes**: `protagonista.menor`. U.A. `"si"`, La Séptima
     Invocación `"no"` (invoca adultos) y El último tren `"libre"`.
 
 #### 29. `packages/server/src/rutas.ts` (Modify)
 
+*   **Fase**: F0 (`GET /api/coste` y la espera) y F1 (`protagonistaMenor`).
 *   **Type / Scope**: API.
 *   **Proposed Changes**:
     - Al crear la historia, `protagonistaMenor` sale del mundo si es `"si"` o
       `"no"`. Si es `"libre"`, sale de `!protagonistaAdulto`, y si falta ese
       dato responde 400.
-    - `GET /api/mundos` incluye `protagonistaMenor`.
-    - `GET /api/coste`, de solo lectura: devuelve el `ResumenCoste` de
-      `resumenPorPaso`.
-    - `POST /api/turnos/:id/rebobinar` y `POST /api/turnos/:id/regenerar`
-      esperan `esperarPostproceso(historiaId)` antes de llamar a `rebobinar`
-      (`engine/rebobinado.ts`), así que nunca se intercalan con el post-proceso
-      de esa historia.
+    - `GET /api/mundos` incluye `protagonista` (punto 4).
+    - `GET /api/coste?ultimosTurnos=N[&historiaId=…]`, de solo lectura y con
+      la misma cookie de sesión que las demás rutas: devuelve el
+      `ResumenCoste` de `resumenPorPaso`.
+    - Esperan `esperarPostproceso(historiaId)` antes de empezar
+      `POST /api/turnos/:id/rebobinar`, `POST /api/turnos/:id/regenerar`
+      (las dos antes de llamar a `rebobinar`, de `engine/rebobinado.ts`),
+      `POST /api/turnos/:id/activar` y `DELETE /api/historias/:id`, así que
+      nunca se intercalan con el post-proceso de esa historia.
+    - `firmaDeSesion` (línea 59) se exporta, o se mueve a `util/sesion.ts`,
+      para que la use `coste.ts` (punto 31).
 
 #### 30. `packages/web/src/componentes/Biblioteca.tsx` y `packages/web/src/lib/api.ts` (Modify)
 
+*   **Fase**: F1.
 *   **Type / Scope**: formulario de nueva partida.
 *   **Proposed Changes**:
-    - En `Biblioteca.tsx`: si el mundo es `"libre"`, el formulario pregunta
-      «¿Tu personaje es mayor de edad?» y no deja crear la partida sin
-      respuesta. En los demás mundos no pregunta nada.
+    - En `Biblioteca.tsx`: si `protagonista.menor` del mundo es `"libre"`, el
+      formulario pregunta «¿Tu personaje es mayor de edad?» y no deja crear
+      la partida sin respuesta. En los demás mundos no pregunta nada.
     - `api.ts` envía `protagonistaAdulto` al crear la partida.
 
 **Coste**
 
 #### 31. `packages/server/src/coste.ts` y `packages/server/package.json`, `package.json` raíz (Create / Modify)
 
+*   **Fase**: F0.
 *   **Type / Scope**: comando de informe.
 *   **Proposed Changes**:
-    - `npm run coste [-- --turnos 30]` consulta primero
-      `GET http://localhost:8787/api/coste`. Si el servidor no responde, abre
-      la base directamente y llama a `resumenPorPaso`. Si `crearDb` lanza
-      `BaseDeDatosOcupada`, el servidor tiene el cerrojo, y el comando lo dice
-      en vez de fallar.
+    - `npm run coste [-- --turnos 30]`; los dos `package.json` pasan los
+      argumentos con `--`, como ya hace `eval:extractor`. `--turnos N` va a
+      `ultimosTurnos`.
+    - `coste.ts` lee la configuración con el mismo cargador que el servidor
+      (`cargarConfig`), firma la cookie con `firmaDeSesion(config.claveAcceso)`
+      sin imprimirla, y llama a
+      `http://localhost:${config.puerto}/api/coste?ultimosTurnos=N[&historiaId=…]`.
+    - Si el servidor no responde, abre la base de `config.rutaPglite` y llama
+      a `resumenPorPaso`. Si `crearDb` lanza `BaseDeDatosOcupada`, el servidor
+      tiene el cerrojo, y el comando lo dice en vez de fallar.
     - Imprime la salida descrita en §1.
-    - Usa la misma configuración que el servidor, sin imprimir secretos.
+    - Nunca imprime un secreto.
 
 **Banco de pruebas**
 
-#### 32. `packages/server/eval/tipos.ts`, `puntuar.ts`, `informe.ts`, `extractor.ts` (Modify)
+#### 32. `packages/server/eval/tipos.ts`, `puntuar.ts`, `informe.ts`, `extractor.ts`, `contexto.ts` (Modify)
 
+*   **Fase**: F2; las dos puntuaciones, antes y después de `validarHechos`, en
+    F3.
 *   **Type / Scope**: banco del extractor.
 *   **Proposed Changes**:
-    - Los casos admiten `hechosRequeridos` (palabras clave),
-      `hechosPermitidos`, `patronesProhibidos` (expresiones regulares),
-      `entradaJugador`, `tipoEsperado` y una marca `reservado`.
+    - Los casos admiten campos nuevos: `hechosRequeridos: { claves: string[] }[]`
+      (todas las palabras, tras normalizar), `hechosPermitidos: { claves: string[] }[]`,
+      `patronesProhibidos: string[]` (expresiones regulares sobre el texto
+      normalizado), `tipoEsperado: { de; a; tipo }[]` y `reservado: boolean`.
+      `entradaJugador` ya existe (`eval/tipos.ts:60`).
+    - `CasoExtractor.mundoId`, por defecto `la-septima-invocacion`. En
+      `eval/contexto.ts`, `cargarMundoDelBanco` recibe el `mundoId` en vez de
+      la carpeta fija (líneas 24-31), y `contextoDeCaso` rellena `reparto`
+      (punto 22).
+    - Un hecho es «verdadero» si coincide con un requerido o un permitido, y
+      con ningún prohibido.
     - `puntuar` cuenta *inventado* solo cuando un hecho coincide con un patrón
       prohibido del caso, y *olvidado* cuando falta un requerido. No usa el
       validador para decidir qué es inventado.
     - Un hecho que no está entre los permitidos va a la columna «fuera de la
       lista». Se revisa a mano y no cuenta para el criterio de paso a E2.
+    - El banco usa `esExtraccionVacia` y `forzarReservado` de `postproceso.ts`
+      (punto 20).
     - `extractor.ts` puntúa la salida dos veces, antes y después de
       `validarHechos`, y cuenta los verdaderos que el validador descarta.
     - Una opción `--reservados` ejecuta solo el conjunto reservado; por
@@ -1351,6 +1710,7 @@ describe una sola vez en el sitio indicado:
 
 #### 33. `packages/server/eval/casos-extractor.ts` y `prosas.ts` (Modify)
 
+*   **Fase**: F2.
 *   **Type / Scope**: casos.
 *   **Proposed Changes**: los casos que enumera §9, con sus patrones
     prohibidos: los tres de regresión de Sonnet y la variante de la frase
@@ -1360,17 +1720,25 @@ describe una sola vez en el sitio indicado:
 
 #### 34. `packages/server/eval/sugerencias-ciegas.ts` (Create)
 
+*   **Fase**: después de cerrar la ventana de medición de E0.
 *   **Type / Scope**: comparación de las sugerencias.
-*   **Proposed Changes**: toma 10 turnos de las partidas de E0, pide las
-    sugerencias a Haiku 4.5 y a Haiku 5.5 con la misma entrada, y las imprime
-    mezcladas con una etiqueta neutra (A/B) por turno. Guarda la
-    correspondencia en un archivo aparte, que se mira después de que el
-    lector elija. Cuesta menos de 0,10 USD.
+*   **Proposed Changes**:
+    - Script nuevo `npm run eval:sugerencias`. Se ejecuta después de cerrar
+      la ventana de E0, para que sus llamadas no rompan el cuadre con la
+      consola.
+    - Lee 10 entradas de turnos de la copia de `datos/` del scratchpad usada
+      en E0, pide las sugerencias a `claude-haiku-4-5-20251001` y a
+      `claude-haiku-5-5` con la misma entrada, y las escribe mezcladas con una
+      etiqueta neutra (A/B) por turno en un archivo del scratchpad.
+    - Guarda la correspondencia en otro archivo del scratchpad, que se mira
+      después de que el lector elija.
+    - Se estima en menos de 0,10 USD.
 
 **Pruebas**
 
 #### 35. `packages/server/tests/llamada.test.ts` (Create)
 
+*   **Fase**: F0.
 *   **Type / Scope**: pruebas unitarias e integración.
 *   **Proposed Changes**:
     - Una llamada buena y una que falla dejan cada una su fila.
@@ -1385,43 +1753,57 @@ describe una sola vez en el sitio indicado:
     - `GET /api/coste` devuelve el resumen con los reintentos y las
       repeticiones aparte, y los turnos `perdida` y en null.
     - Ningún sitio del motor registra `paso = 'otro'`: se juega un turno
-      completo con el simulado.
+      completo con el simulado, que cubre `director`, `narrador`,
+      `extractor`, `sugerencias` y `rumores`, y `fichas` se cubre con una
+      llamada a `asegurarFicha`.
+    - Una prueba inserta una fila por cada valor de `PASOS_LLAMADA` y otra con
+      un valor inventado, que tiene que fallar. Lo mismo para `TIPOS_VINCULO`
+      en `relacion`.
 
 #### 36. `packages/server/tests/validar-hechos.test.ts` (Create)
 
+*   **Fase**: F3.
 *   **Type / Scope**: pruebas unitarias.
-*   **Proposed Changes**: una prueba por regla:
-    - cita exacta;
-    - cita rescatada (el caso de CUJ 4, 0,875);
+*   **Proposed Changes**: una prueba por regla, cada una con su resultado,
+    «aceptado» o «descartado»:
+    - cita exacta: aceptado;
+    - cita rescatada (el caso de CUJ 4, 0,875): aceptado;
     - una ventana con palabras de más puntúa menos que una justa (se divide
-      por el máximo entre la cita y la ventana);
+      por el máximo entre la cita y la ventana): gana la justa;
     - empate de ventanas resuelto por la más corta;
     - una ventana no cruza el final de una frase: con «…miró a Aurelia.
       Ysolde se apoyó en el bastón» y la cita «Aurelia se apoyó en el
-      bastón», la frase rescatada es la de Ysolde y el hecho sobre Aurelia se
-      descarta;
-    - cita por debajo del umbral, descartada;
-    - cita sacada de `entradaJugador`;
-    - regla 2: un hecho con «Aurelia» y una cita que no la nombra, descartado;
-    - regla 2: un nombre que está en la frase rescatada pero no en la cita del
-      modelo no cuenta;
-    - regla 2: un número del hecho que no está en la cita, descartado;
-    - regla 2: «un» y «una» en el hecho no cuentan como números;
+      bastón», la frase rescatada es la de Ysolde y el hecho sobre Aurelia,
+      descartado;
+    - una cita exacta que cruza dos frases pasa por el rescate;
+    - cita por debajo del umbral: descartado;
+    - cita sacada de `entradaJugador`: aceptado;
+    - regla 2: un hecho con «Aurelia» y una cita que no la nombra:
+      descartado;
+    - regla 2: un hecho cuyo nombre solo está en la frase rescatada, y no en
+      la cita del modelo: descartado;
+    - regla 2: un número del hecho que no está en la cita: descartado;
+    - regla 2: «un» y «una» en el hecho no cuentan como números: aceptado;
     - regla 2: un hecho con el nombre del protagonista y una cita en segunda
-      persona («tu chaqueta») que no lo nombra, aceptado (el caso de CUJ 4);
-    - regla 2: un número de un hecho del protagonista que no está en la cita,
+      persona («tu chaqueta») que no lo nombra: aceptado (el caso de CUJ 4);
+    - regla 2: un número de un hecho del protagonista que no está en la cita:
       descartado (la exención solo cubre el nombre);
-    - regla 2: «padre» sin nombre ni posesivo no cuenta como parentesco;
-    - edad que contradice, en cifras y en letras («doce»);
-    - parentesco que contradice `sinParentesco`, descartado;
-    - parentesco nuevo afirmado en la cita, aceptado;
-    - alias cruzado;
-    - un hecho limpio que pasa.
+    - regla 2: «padre» sin nombre ni posesivo no cuenta como parentesco:
+      aceptado;
+    - `numerosEnTexto`: «treinta y uno», «veintiún» y «veintiuno»;
+    - edad que contradice, en cifras y en letras («doce»): descartado;
+    - parentesco que contradice `sinParentesco`: descartado;
+    - parentesco nuevo afirmado en la cita: aceptado;
+    - alias cruzado: descartado;
+    - un hecho limpio: aceptado.
 
-    Cada una falla si se quita su regla.
+    Cada prueba de regla falla si se quita su regla; las del rescate fallan
+    si se cambia el algoritmo.
 
 #### 37. `packages/server/tests/menores.test.ts` (Create)
 
+*   **Fase**: F5, salvo las pruebas del cargador y de la migración, que van
+    en F1.
 *   **Type / Scope**: pruebas.
 *   **Proposed Changes**:
     - Un vínculo con `tipo: 'romantico'` entre dos menores se rechaza, aunque
@@ -1430,7 +1812,10 @@ describe una sola vez en el sitio indicado:
       red.
     - Un mundo con un vínculo sembrado romántico que implique a un menor no
       carga.
-    - Un mundo con un personaje sin `fijos.menor` no carga.
+    - Un mundo con un personaje sin `fijos.menor` no carga, y
+      `cargarMundosDeDisco` lanza.
+    - Sembrar en una partida existente rellena `tipo` donde vale `'otro'` y no
+      toca un `tipo` distinto.
     - Una relación romántica de un adulto con un protagonista menor se rechaza.
     - Con `protagonistaMenor` null, el protagonista cuenta como menor.
     - `esMenor` devuelve true para un id sin datos.
@@ -1445,48 +1830,77 @@ describe una sola vez en el sitio indicado:
       lleve ninguna palabra de la lista.
     - Un rumor con `romantico: true` entre adultos pasa.
     - Una propuesta de rumor sin `romantico` no valida contra el esquema.
+    - La relación que crea `asegurarFicha` con una naturaleza romántica y un
+      menor se guarda como `'desconocido'`.
     - Crear una partida de U.A. fija `protagonistaMenor = true` aunque se
       envíe `protagonistaAdulto`.
-    - La migración deja en false la partida de Teo Marén en El último tren y
-      en null otra partida de un mundo `"libre"` sin valor.
+    - `rellenarProtagonistaMenor` deja en false la partida de Teo Marén en El
+      último tren y en null otra partida de un mundo `"libre"` sin valor.
 
 #### 38. `packages/server/tests/memoria-perdida.test.ts` (Create)
 
+*   **Fase**: F0.
 *   **Type / Scope**: integración.
 *   **Proposed Changes**:
-    - Un extractor que falla dos veces deja el turno con
-      `memoria = 'perdida'`, el fallo en el log y ningún hecho, sugerencia ni
-      rumor duplicado.
-    - Un extractor que falla una vez y acierta en la repetición deja el turno
-      en `'ok'` con sus hechos guardados una sola vez.
+    - Un extractor que falla en la llamada original (sus 2 intentos) y en la
+      repetición (sus 2 intentos) deja el turno con `memoria = 'perdida'`, el
+      fallo en el log y ningún hecho, sugerencia ni rumor duplicado.
+    - Un extractor que falla en la llamada original y acierta en la
+      repetición deja el turno en `'ok'` con sus hechos guardados una sola
+      vez.
     - Un post-proceso que se corta antes de guardar los hechos deja el turno
       con `memoria` null, y `GET /api/coste` lo cuenta como sin terminar.
+    - El turno de apertura queda en `'ok'` y no entra en los recuentos de
+      turnos.
     - Un turno que empieza mientras corre el post-proceso del anterior, en la
       misma historia, espera a que termine: su Director ve los hechos ya
       guardados.
     - Rebobinar o regenerar mientras corre el post-proceso espera a que
       termine y después deshace el turno entero, sin escrituras intercaladas.
+    - Activar un turno mientras corre el post-proceso espera a que termine.
     - Rebobinar el turno perdido funciona y permite regenerarlo.
 
-#### 39. `packages/server/tests/ayuda.ts`, `eval-puntuar.test.ts`, `mundo.test.ts`, `api.test.ts`, `director.test.ts` y los literales de `Hecho` (Modify)
+#### 39. Ajustes de pruebas y literales existentes (Modify)
 
+*   **Fase**: en cada fase, los literales que rompen sus cambios; el resto en
+    el cierre.
 *   **Type / Scope**: ajustes de pruebas existentes.
 *   **Proposed Changes**:
+    - Literales que dejan de compilar, con el valor de cada campo nuevo:
+      - `Uso.escrituraCache: 0`: `llm/provider.ts:19` (`USO_CERO`),
+        `llm/simulado.ts:59-65`, `engine/turno.ts:182`,
+        `eval/informe.ts:78-85`, `tests/sugerencias.test.ts:18` y
+        `tests/eval-puntuar.test.ts:198,206`;
+      - `Turno.memoria: 'ok'`, `Historia.protagonistaMenor: false`,
+        `Mundo.protagonista: { menor: 'no' }`, `Relacion.tipo: 'otro'` y
+        `Hecho.cita: null`: `tests/ayuda.ts` (`:21-45`, `:66-78`, `:95-108`),
+        `tests/ecos-pasada.test.ts:40,76,194`, `tests/efecto.test.ts:23`,
+        `tests/motor.test.ts:100,130,159,309,329,344`,
+        `tests/repos.test.ts:114,286`, `tests/coste-contexto.test.ts:44`,
+        `tests/memoria-larga.test.ts:42` y `tests/turno.test.ts:271,320`.
     - Los personajes de prueba ganan `fijos`.
-    - Los literales de `Hecho` ganan `cita`.
     - Las extracciones guionadas ganan `cita` en cada hecho, con una frase de
       la prosa guionada, y `tipo` en cada relación.
-    - Pruebas nuevas de puntuación para inventados propuestos y guardados,
-      falsos positivos y olvidados, y para la exclusión del conjunto
-      reservado.
-    - Una decisión del Director guardada sin `tipo` en `relacionesDelHilo`
-      sigue validando y queda como `'otro'`.
-    - Los mundos reales cargan con `fijos.menor` en todos los personajes.
+    - `tests/eval-puntuar.test.ts`: pruebas nuevas de puntuación para
+      inventados propuestos y guardados, falsos positivos y olvidados, y para
+      la exclusión del conjunto reservado.
+    - `packages/shared/tests/director.test.ts`: una decisión del Director
+      guardada sin `tipo` en `relacionesDelHilo` sigue validando con
+      `DecisionGuardadaEsquema` y queda como `'otro'`; el esquema que ve el
+      modelo la rechaza. `packages/server/tests/director.test.ts` se ajusta si
+      cambia el prompt.
+    - `tests/mundo.test.ts`: los mundos reales cargan con `fijos.menor` en
+      todos los personajes.
+    - `tests/api.test.ts`: crear partida y `GET /api/mundos` con
+      `protagonista`.
+    - `tests/migracion.test.ts` y `tests/efecto.test.ts`: las pruebas de los
+      puntos 7 y 7b.
 
 **Documentación**
 
 #### 40. `CLAUDE.md` y `docs/DECISIONES-DE-LA-NOCHE.md` (Modify)
 
+*   **Fase**: cierre.
 *   **Type / Scope**: documentación.
 *   **Proposed Changes**:
     - En `CLAUDE.md`, la regla «Las relaciones y los vínculos miden cercanía u
@@ -1502,37 +1916,54 @@ describe una sola vez en el sitio indicado:
     - En `CLAUDE.md`, una línea con las dos carpetas de diseños:
       `docs/superpowers/specs` para el flujo superpowers y `docs/designs` para
       el flujo EGM.
-    - En las notas, lo medido en E0, la elección a ciegas de las sugerencias y
-      el resultado del banco ampliado.
+    - En `docs/DECISIONES-DE-LA-NOCHE.md`, lo medido en E0, la elección a
+      ciegas de las sugerencias y el resultado del banco ampliado.
 
 ### Verification Plan
 
 *   **Compilation/Build**: `npm run typecheck` (incluye `packages/web` y
-    `packages/server/eval`).
-*   **Unit Tests**: `npx vitest run`, la suite completa, con las pruebas
-    nuevas de los puntos 35 a 39.
-*   **Static Analysis & Linting**: el proyecto no tiene linter. El typecheck
-    estricto (`exactOptionalPropertyTypes`) hace ese papel.
+    `packages/server/eval`), al final de cada fase.
+*   **Unit Tests**: en cada fase, `npx vitest run <las pruebas de la fase>`.
+    En el cierre, una vez, `npx vitest run`, la suite completa, con las
+    pruebas nuevas de los puntos 7, 7b y 35 a 39.
+*   **Static Analysis & Linting**: el proyecto no tiene linter ni más análisis
+    estático que el typecheck estricto (`strict` y `noUncheckedIndexedAccess`).
 *   **Test Coverage Requirement**: cada regla del validador y de la guardia de
     menores tiene una prueba que falla si se quita la regla. Se comprueba
     quitándola a mano una vez.
 *   **E2E/Integration**:
-    - **E0:** los 30 turnos reales del tren y del isekai (cinco partidas de
-      seis turnos), que juega el controlador contra la API con el servidor
-      propio y una copia de los datos. En esa ventana de tiempo no se ejecuta
-      el banco.
+    - **E0 (puerta de F0):** los 30 turnos reales del tren y del isekai
+      (cinco partidas de seis turnos), que juega el controlador contra la API
+      con el servidor propio y una copia de los datos. En esa ventana de
+      tiempo no se ejecuta el banco ni la comparación a ciegas, y no se hace
+      ninguna otra llamada con la clave.
       `npm run coste` debe mostrar todos los pasos, y la suma tiene que cuadrar
-      con el uso de la consola de Anthropic en la misma ventana de tiempo, con
-      un 5 % de tolerancia. También debe mostrar los turnos con memoria
-      perdida y sin terminar. En 10 de esos turnos se hace la comparación a
-      ciegas de las sugerencias, que es lo único que hace el lector.
+      en USD con el uso de la consola de Anthropic en la misma ventana de
+      tiempo, con un 5 % de tolerancia; los tokens de cada paso sirven de
+      apoyo. También debe mostrar los turnos con memoria perdida y sin
+      terminar. Después de cerrar la ventana, `npm run eval:sugerencias`
+      prepara la comparación a ciegas (punto 34), que es lo único que hace el
+      lector.
     - **E1:** `npm run eval:extractor -- --modelo claude-sonnet-5 --repeticiones 3`
-      sobre el banco ampliado, en tres rondas (de partida, tras el validador y
-      la cita, y final). La ronda final tiene que cumplir los criterios de G3
-      y G5, con los falsos positivos del validador informados (G4) y la
-      columna «fuera de la lista» revisada a mano, sin bloquear el paso.
+      sobre el banco ampliado, en tres rondas: la ronda 1 es la puerta de F2
+      (línea base, sin validador), la ronda 2 la de F3 (tras el validador y la
+      cita) y la ronda 3 la de F4 (final, tras el prompt y las reglas). La
+      ronda final tiene que cumplir los criterios de G3 y G5, con los falsos
+      positivos del validador informados (G4) y la columna «fuera de la
+      lista» revisada a mano, sin bloquear el paso.
     - Al final, una vez, `--reservados`: 0 inventados guardados en el conjunto
       reservado.
     - Las pruebas de G2 (punto 38) y de G6 (punto 37) pasan.
-    - Después, una partida real de 6 turnos para comprobar que nada se rompe
-      en el juego.
+    - La lista de palabras sobre las partidas: un script puntual en el
+      scratchpad pasa `naturalezaRomantica` por las naturalezas y las
+      versiones de rumor de una copia de `datos/`, y tiene que dar 0.
+    - **Partida real (cierre):**
+      - procedimiento: `curl http://localhost:8787/api/historias` antes; si el
+        lector tiene un servidor en marcha, no se arranca otro; copia de
+        `packages/server/datos/` al scratchpad; servidor propio sobre la
+        copia, con una clave temporal; script de turnos en el scratchpad; al
+        final se borran las partidas de prueba y se para el servidor;
+      - mundo: El último tren, 6 turnos (U.A. sigue fuera hasta probar G6);
+      - comprobaciones: filas de `llamada_modelo` por paso y ninguna `otro`;
+        todos los turnos en `memoria = 'ok'`; hechos nuevos con `cita`;
+        descartes en el log; rebobinar y regenerar funcionan.
