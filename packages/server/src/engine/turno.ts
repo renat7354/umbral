@@ -20,7 +20,7 @@ import type {
   Turno,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
-import type { ProveedorModelo, Uso } from '../llm/provider.js';
+import { USO_CERO, type ProveedorModelo, type Uso } from '../llm/provider.js';
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { nuevoId } from '../util/id.js';
 import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
@@ -179,7 +179,7 @@ export async function* jugarTurno(
   );
 
   let prosa = '';
-  let usoNarrador: Uso = { entrada: 0, salida: 0, cacheados: 0 };
+  let usoNarrador: Uso = USO_CERO;
 
   let primeraPalabra = 0;
 
@@ -377,5 +377,6 @@ function sumarCoste(director: Uso, narrador: Uso): CosteTurno {
     tokensEntradaNarrador: narrador.entrada,
     tokensSalidaNarrador: narrador.salida,
     tokensCacheados: director.cacheados + narrador.cacheados,
+    tokensEscrituraCache: director.escrituraCache + narrador.escrituraCache,
   };
 }

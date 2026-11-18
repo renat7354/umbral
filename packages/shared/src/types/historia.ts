@@ -81,6 +81,8 @@ export interface CosteTurno {
   tokensEntradaNarrador: number;
   tokensSalidaNarrador: number;
   tokensCacheados: number;
+  /** Escritura de caché del Director y del Narrador. Ausente en turnos de antes de E0. */
+  tokensEscrituraCache?: number;
 }
 
 /**

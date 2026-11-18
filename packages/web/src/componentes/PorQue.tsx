@@ -26,7 +26,8 @@ export function PorQue({ turno }: { turno: Turno }) {
     ? coste.tokensEntradaDirector +
       coste.tokensSalidaDirector +
       coste.tokensEntradaNarrador +
-      coste.tokensSalidaNarrador
+      coste.tokensSalidaNarrador +
+      (coste.tokensEscrituraCache ?? 0)
     : 0;
 
   return (

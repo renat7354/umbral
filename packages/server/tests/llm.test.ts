@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { ConReintentos } from '../src/llm/index.js';
+import { aUso } from '../src/llm/anthropic.js';
 import { DecisionDirectorEsquema } from '@umbral/shared';
 
 const EsquemaSimple = z.object({ nombre: z.string(), edad: z.number() });
@@ -128,5 +129,22 @@ describe('el simulado con el esquema real del Director', () => {
       esquema: DecisionDirectorEsquema,
     });
     expect(valor.compas).toBe('respiro');
+  });
+});
+
+describe('aUso', () => {
+  it('separa la escritura de caché de la entrada', () => {
+    expect(
+      aUso({
+        input_tokens: 100,
+        output_tokens: 20,
+        cache_creation_input_tokens: 900,
+        cache_read_input_tokens: 5000,
+      }),
+    ).toEqual({ entrada: 100, salida: 20, cacheados: 5000, escrituraCache: 900 });
+  });
+
+  it('trata como 0 lo que no viene', () => {
+    expect(aUso(undefined)).toEqual({ entrada: 0, salida: 0, cacheados: 0, escrituraCache: 0 });
   });
 });

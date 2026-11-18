@@ -195,7 +195,7 @@ describe('agregados', () => {
     expect(precioDe('claude-haiku-4-5-20251001')).toEqual([1, 5]);
     expect(precioDe('claude-sonnet-5-5')).toEqual([2, 10]);
     expect(precioDe('otro-modelo')).toBeNull();
-    expect(costeUsd('claude-sonnet-5', { entrada: 1_000_000, salida: 100_000, cacheados: 0 })).toBeCloseTo(3);
+    expect(costeUsd('claude-sonnet-5', { entrada: 1_000_000, salida: 100_000, cacheados: 0, escrituraCache: 0 })).toBeCloseTo(3);
   });
 
   it('el informe se genera con fallos, matriz y comparación', () => {
@@ -203,7 +203,7 @@ describe('agregados', () => {
       casoId: 'acusacion-oberon',
       repeticion: 1,
       ms: 1000,
-      uso: { entrada: 5000, salida: 500, cacheados: 0 },
+      uso: { entrada: 5000, salida: 500, cacheados: 0, escrituraCache: 0 },
       reintentos: 0,
       error: null,
       respuesta: { hechos: [hecho('reservado', 'Acusó a Oberon')], relaciones: [], entreEllos: [] },

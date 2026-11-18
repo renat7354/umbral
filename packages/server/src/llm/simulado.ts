@@ -61,6 +61,7 @@ function usoEstimado(entrada: string, salida: string): Uso {
     entrada: Math.ceil(entrada.length / 4),
     salida: Math.ceil(salida.length / 4),
     cacheados: 0,
+    escrituraCache: 0,
   };
 }
 

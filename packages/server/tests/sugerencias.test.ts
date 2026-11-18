@@ -15,7 +15,7 @@ function proveedorQueDevuelve(sugerencias: string[]): ProveedorModelo {
     esReal: false,
     generarJson: vi.fn(async () => ({
       valor: { sugerencias },
-      uso: { entrada: 0, salida: 0, cacheados: 0 },
+      uso: { entrada: 0, salida: 0, cacheados: 0, escrituraCache: 0 },
       reintentos: 0,
     })),
     generarStream: vi.fn(),

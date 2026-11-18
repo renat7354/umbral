@@ -46,11 +46,12 @@ interface UsoCrudo {
   cache_read_input_tokens?: number | null;
 }
 
-function aUso(crudo: UsoCrudo | undefined): Uso {
+export function aUso(crudo: UsoCrudo | undefined): Uso {
   return {
-    entrada: (crudo?.input_tokens ?? 0) + (crudo?.cache_creation_input_tokens ?? 0),
+    entrada: crudo?.input_tokens ?? 0,
     salida: crudo?.output_tokens ?? 0,
     cacheados: crudo?.cache_read_input_tokens ?? 0,
+    escrituraCache: crudo?.cache_creation_input_tokens ?? 0,
   };
 }
 

@@ -14,9 +14,11 @@ export interface Uso {
   salida: number;
   /** Tokens servidos desde la caché de prompts: la palanca principal de coste. */
   cacheados: number;
+  /** Tokens escritos en la caché. Se cobran al 125 % de la entrada. */
+  escrituraCache: number;
 }
 
-export const USO_CERO: Uso = { entrada: 0, salida: 0, cacheados: 0 };
+export const USO_CERO: Uso = { entrada: 0, salida: 0, cacheados: 0, escrituraCache: 0 };
 
 export interface OpcionesJson<T> {
   sistema: string;

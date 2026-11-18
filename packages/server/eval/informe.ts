@@ -80,8 +80,9 @@ export function resumir(modelo: string, respuestas: RespuestaCruda[]): Ejecucion
       entrada: acc.entrada + (r.uso?.entrada ?? 0),
       salida: acc.salida + (r.uso?.salida ?? 0),
       cacheados: acc.cacheados + (r.uso?.cacheados ?? 0),
+      escrituraCache: acc.escrituraCache + (r.uso?.escrituraCache ?? 0),
     }),
-    { entrada: 0, salida: 0, cacheados: 0 },
+    { entrada: 0, salida: 0, cacheados: 0, escrituraCache: 0 },
   );
   return {
     porTipo: tipos,
