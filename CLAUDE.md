@@ -34,7 +34,7 @@ hechos, sugerencias, fichas, registro, ecos), todo en
   antes de cada escritura dentro de un turno; la tabla tiene que estar en la
   lista blanca de `db/repos/efecto.ts`.
 - **Campos que rellena un modelo: obligatorios** dentro de cada objeto del
-  esquema (un campo opcional, Haiku lo omite siempre). Los arrays nuevos llevan
+  esquema (un campo opcional, el modelo lo omite casi siempre). Los arrays nuevos llevan
   `.default([])` para que las decisiones guardadas sigan validando.
 - **Si una pasada del post-proceso falla, el turno sigue siendo válido.**
 
