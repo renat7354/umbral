@@ -789,3 +789,20 @@ Recuento: **PROPOSE FIX 47 · CONTEST 1 · ESCALATE 1 · DECLINE 11**.
 Fase 9: Status: pendiente de aplicar. Antes, el autor responde [F9-E1].
 
 Fase 9: Status: resolved. Aplicados: [F9-E1] (opción A: `tipo` del mundo solo donde sigue en `otro`, con copia previa de `datos/`), [F9-1] a [F9-47]. No aplicados: [F9-48] (CONTEST: 108 vínculos es correcto) y los DECLINE.
+
+# Fase 9, ronda 2
+
+- **R2-1:** resuelto. En F2 el punto 32 usa solo `esExtraccionVacia`; `reparto` en `contextoDeCaso` pasa a F3 y `forzarReservado` a F4, y «Fases» dice que la ronda 1 se mide sin los dos.
+- **R2-2:** resuelto. Los literales de `tipo` de `engine/fichas.ts:201-213` y `engine/ecos/llegada.ts:71-84` pasan a F1 (puntos 24 y 39), la prueba del `CHECK` de `TIPOS_VINCULO` pasa a F1 (punto 35) y `engine/registro.ts:270` entra en el punto 39, en F3, con `cita: null`.
+- **R2-3:** resuelto con la decisión del autor (exentos): los hechos de `aplicarObjetos` se guardan con `cita` null sin pasar por `validarHechos`; lo dicen G3, §6, el punto 40 («ningún hecho del extractor…») y el Verification Plan.
+- **R2-4:** resuelto con la decisión del autor (adelantar el muro a F1): en F1 entran las líneas nuevas de `prompts/extractor.ts:155` y `prompts/director.ts:96` con la explicación de `tipo`, `esMenor` y el muro de `tipo` (puntos 20, 22, 23, 24, 25 y 37); en F5 quedan la red de palabras, la marca `romantico` de los rumores y `prompts/ecos.ts:12`, y cada puerta deja la rama lista para unirse a `master`.
+- **R2-5:** resuelto. El relleno usa `... WHERE relacion.tipo = 'otro' AND relacion.id = EXCLUDED.id` (punto 26), el punto 37 prueba que una fila del mismo par con otro id no se toca y el riesgo aceptado avisa de que un `otro` puesto a propósito volvería al tipo del mundo.
+- **R2-6:** resuelto. El alcance de `npm run coste` son los turnos con filas en `llamada_modelo`, `totalUsd` suma también las filas sin turno de esa franja, y `--desde`/`--hasta` dan con `gastoEntre` el «total registrado entre A y B» que compara la puerta de F0 (§1, puntos 4, 8, 29 y 31, Fases y Verification Plan).
+- **R2-7:** resuelto con la decisión del autor (pasárselo): `EntradaDirector.vinculos[]` gana `tipo` (punto 5), `precarga.ts` lo rellena y los textos de vínculos del Director y del Narrador (`vinculoEnPalabras`) lo escriben como palabra, en F1 (punto 25); el Non-Goal remite ahí.
+- **R2-8:** resuelto. El punto 19 hace que `narrar` (`engine/narrador.ts:220-225`) descarte `inicio` y traduzca solo `fin`, con una prueba de un único `fin`.
+- **R2-9:** resuelto. El punto 32 añade `CasoExtractor.nombreJugador` (por defecto `NOMBRE_JUGADOR`), que usan `contextoDeCaso` y `validarHechos`, y una caché de `MundoDelBanco` por `mundoId` en `pasarCaso`.
+- **R2-10:** resuelto. En el punto 32, `pasarCaso` repite una vez si `esExtraccionVacia`, el informe cuenta las vacías antes y después y G5 usa la cifra de después.
+- **R2-11:** resuelto con la decisión del autor (marcar como secretos): las entradas de `parentescos` y `sinParentesco` admiten `secreto: true` (false por defecto; §4, puntos 2, 22, 26 y 27); solo las usa la regla 4, ningún prompt las imprime, y el punto 36 prueba que no salen en `mensajeExtractor` y sí bloquean.
+- **R2-12:** resuelto. El punto 35 cubre `rumores` con una llamada directa a `pasadaDeEcos` con su etiqueta, igual que ya hacía con `asegurarFicha` para `fichas`.
+
+Fase 9 ronda 2: Status: resolved

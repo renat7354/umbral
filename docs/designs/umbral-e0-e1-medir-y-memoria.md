@@ -152,9 +152,10 @@ Cada objetivo trae su forma de comprobarlo.
     - Un informe calcula el coste real por turno y por paso.
     - *Se comprueba* con los 30 turnos reales de E0 (las partidas del tren y del
       isekai que juega el controlador y que también alimentan el banco). La
-      suma de `llamada_modelo` tiene que coincidir, con una tolerancia del 5 %,
-      con el uso que muestra la consola de Anthropic en la misma ventana de
-      tiempo.
+      suma de `llamada_modelo` en la ventana de medición (`--desde`/`--hasta`
+      de `npm run coste`, §1) tiene que coincidir, con una tolerancia del
+      5 %, con el uso que muestra la consola de Anthropic en la misma ventana
+      de tiempo.
 *   **G2. Ningún fallo del post-proceso pasa en silencio.**
     - Un error o una extracción vacía deja una línea en el log del servidor y
       se repite una vez en el mismo post-proceso. Si vuelve a fallar, el turno
@@ -163,9 +164,12 @@ Cada objetivo trae su forma de comprobarlo.
     - *Se comprueba* con pruebas que simulan un fallo del modelo: el turno queda
       marcado, el fallo queda en el log y nada se duplica.
 *   **G3. La memoria no guarda invenciones verificables.**
-    - Todo hecho pasa por un validador en código antes de guardarse.
-    - Cada hecho trae la cita de la que sale, y la cita tiene que estar en el
-      pasaje o en lo que escribió el lector.
+    - Todo hecho que propone el extractor pasa por un validador en código
+      antes de guardarse. Los hechos que el motor escribe solo a partir de
+      los objetos («X tiene Y», `aplicarObjetos`) no salen de un modelo: se
+      guardan con `cita` null y quedan exentos (§6).
+    - Cada hecho del extractor trae la cita de la que sale, y la cita tiene
+      que estar en el pasaje o en lo que escribió el lector.
     - Cada nombre, alias, número y palabra de parentesco del hecho tiene que
       aparecer también en su cita (regla 2 de §6). Así se validan los nombres.
       El nombre del protagonista queda exento de esta comprobación.
@@ -230,8 +234,8 @@ Cada objetivo trae su forma de comprobarlo.
 *   **El sistema de romance entre adultos.** E1 solo pone el límite con
     menores, para que el romance de una etapa posterior se apoye en él desde el
     principio. En E1, un vínculo `romantico` entre adultos se guarda y el
-    Director y el Narrador lo ven como dato, pero no tiene ninguna mecánica
-    propia (ni ritmo ni tope).
+    Director y el Narrador lo ven como una palabra más de sus vínculos
+    (punto 25), pero no tiene ninguna mecánica propia (ni ritmo ni tope).
 *   **Elegir el modelo del extractor.** E1 deja el extractor en Sonnet 5. Con
     el validador y el banco ampliado listos, la comparación de modelos se repite
     en E2 con datos fiables.
@@ -414,9 +418,19 @@ cambia el modelo de las sugerencias.
   firma la cookie sin imprimirla); si no, abre la base de la configuración
   directamente (`crearDb` lanza `BaseDeDatosOcupada` si el servidor tiene el
   cerrojo). El turno de apertura de cada partida no cuenta en los turnos.
-  Esta es la única descripción de su salida; muestra:
+- **Alcance del informe:** solo los turnos con al menos una fila en
+  `llamada_modelo`. Los turnos anteriores a E0 no tienen filas, así que no
+  bajan la media. El total suma las filas de esos turnos y las filas sin turno
+  (fichas desde las rutas) cuyo `creado_en` cae entre el primero y el último
+  de esas filas.
+- Las opciones `--desde` y `--hasta` (fecha y hora) piden además el total
+  registrado en esa ventana, con `gastoEntre`, sea cual sea el turno. Es la
+  cifra que se compara con la consola de Anthropic.
+- Esta es la única descripción de la salida de `npm run coste`; muestra:
   - el coste medio por turno y por paso, con tokens y lecturas y escrituras
     de caché, y aparte el de los reintentos y el de las repeticiones;
+  - con `--desde`/`--hasta`, el «total registrado entre A y B», en USD y en
+    llamadas;
   - el gasto de hoy y del mes;
   - los turnos diarios que caben en 50 USD a ese ritmo;
   - los turnos con `memoria = 'perdida'` y los que siguen en null (sin
@@ -489,7 +503,12 @@ cambia el modelo de las sugerencias.
     del extractor;
   - `parentescos`: con quién y qué relación;
   - `sinParentesco`: personajes con los que el texto deja claro que no hay
-    parentesco.
+    parentesco;
+  - cada entrada de `parentescos` y de `sinParentesco` lleva `secreto`, un
+    booleano que vale false por defecto. Vale true cuando el dato sale del
+    expediente y no del texto público. Una entrada secreta solo la usa la
+    regla 4 del validador, en código: ningún prompt la imprime (tampoco el
+    mensaje del extractor), y nunca viaja al jugador ni al Narrador.
 - Se rellena para los 58 personajes leyendo biblias y expedientes, sin
   inventar nada. Lo que no esté escrito queda en null o vacío.
 - Cada `mundo.json` gana `protagonista: { menor: "si" | "no" | "libre" }`.
@@ -521,7 +540,8 @@ cambia el modelo de las sugerencias.
 
 - Para cada personaje presente, el mensaje del extractor pasa de `[id] nombre`
   a `[id] nombre, alias, rasgos (si los tiene), edad y parentescos`. Así
-  tiene contra qué no equivocarse.
+  tiene contra qué no equivocarse. Los parentescos y los `sinParentesco`
+  con `secreto: true` no se imprimen (§4).
 - Cada hecho propuesto lleva un campo obligatorio `cita`: una frase de 5 a 25
   palabras sacada del pasaje o de lo que escribió el lector
   (`entradaJugador`).
@@ -575,13 +595,19 @@ cambia el modelo de las sugerencias.
   4. **Parentesco.** Se descarta solo si el parentesco afirmado *contradice*
      los datos: otra relación con una persona que ya figura en
      `fijos.parentescos`, o cualquier parentesco con alguien de
-     `fijos.sinParentesco`. Un parentesco nuevo pasa si la palabra de
+     `fijos.sinParentesco`. Las entradas con `secreto: true` también
+     cuentan. Un parentesco nuevo pasa si la palabra de
      parentesco y los nombres aparecen en la cita (regla 2). Así el Narrador
      puede revelar parentescos.
   5. **Alias cruzado.** Si el texto usa un alias declarado de un personaje Y
      aplicado a un personaje X de `entidades`, se descarta.
 - El post-proceso llama al validador antes de `registrarCambio` y `guardarHecho`.
   Cada descarte deja una línea en el log del servidor con su motivo.
+- **Hechos que no salen del extractor.** `aplicarObjetos`
+  (`engine/registro.ts:263-287`) escribe un hecho «X tiene Y» por cada objeto
+  obtenido. El texto lo compone el motor a partir del objeto, no el modelo
+  desde la prosa: se guarda con `cita` null y no pasa por `validarHechos` (decisión del
+  autor). El validador cubre todos los hechos del extractor.
 - `Hecho` gana `cita`, que puede ser null. Los hechos ya guardados quedan con
   `cita` null: eso es «sin verificar», y no hay otro campo.
 
@@ -696,7 +722,9 @@ hechos, y sus 30 turnos alimentan también el banco. Dentro de E1 el orden es:
 3. el validador (6), que necesita los datos fijos;
 4. la cita en el extractor (5);
 5. el prompt y las reglas deterministas (7);
-6. la guardia de menores (8), que comparte los datos fijos.
+6. la guardia de menores (8), que comparte los datos fijos. Su muro de
+   `tipo` se adelanta y entra con los datos fijos, a la vez que la columna,
+   para que `romantico` nunca exista sin guardia.
 
 El plan detallado traslada este orden a fases (F0 a F5), cada una con su
 puerta.
@@ -924,7 +952,7 @@ columna «fuera de la lista» se revisa, pero no cuenta para esa condición.
 | Errores al copiar los datos fijos de las biblias. | Edades o parentescos falsos tomados como verdad. | Revisión contra las biblias; lo no escrito queda en null; lo desconocido cuenta como menor. | Descartes de edad o parentesco sobre hechos verdaderos. |
 | El rescate de la cita deja pasar un cambio de nombre. | Se guarda un hecho sobre la persona equivocada. | El rescate y la regla 2 de §6. | Caso de regresión Aurelia/Ysolde y su variante con «Aurelia» en la frase vecina. |
 | El cargador falla sin avisar. | Un personaje sin `fijos.menor` pasaría por adulto. | Cualquier error de un mundo, incluida la falta de `fijos.menor`, es error fatal al arrancar; `esMenor` devuelve true si falta el dato. | El servidor no arranca; pruebas de `mundo.test.ts` y `menores.test.ts`. |
-| El `tipo` del mundo sustituye un `'otro'` que el extractor puso a propósito en un vínculo sembrado de una partida existente. | Un vínculo de una partida vieja queda con el tipo del mundo en vez de `'otro'`. | Aceptado por el autor: solo toca la columna `tipo` y solo donde vale `'otro'`; copia de `datos/` antes del primer arranque. | Revisión de los vínculos de las partidas tras el primer arranque. |
+| El `tipo` del mundo sustituye un `'otro'` que el extractor puso a propósito en un vínculo sembrado de una partida existente. | Un vínculo de una partida vieja queda con el tipo del mundo en vez de `'otro'`. | Aceptado por el autor: solo toca la columna `tipo`, solo donde vale `'otro'` y solo en la fila sembrada (mismo id); una relación del mismo par creada por el extractor, con otro id, no se toca; copia de `datos/` antes del primer arranque. Si en el futuro algo pone a propósito un vínculo sembrado en `'otro'`, el relleno lo devolvería al tipo del mundo en el siguiente arranque; hoy nada lo hace. | Revisión de los vínculos de las partidas tras el primer arranque. |
 | Una escena tranquila cuenta como extracción vacía. | Una repetición innecesaria, unos 2 centavos. | Umbral de 150 palabras; se mide en E0. | Repeticiones que vuelven a salir vacías. |
 | Las llamadas del banco y de la comparación a ciegas no pasan por `ConRegistro`. | Si caen en la ventana de medición de E0, la suma de `llamada_modelo` no cuadra con la consola. | El banco y la comparación a ciegas se ejecutan fuera de la ventana de medición. | Diferencia mayor del 5 % con la consola. |
 | Calidad de las sugerencias en Haiku 5.5. | Sugerencias peores. | Comparación a ciegas en 10 turnos de E0. | La elección del lector. |
@@ -958,6 +986,11 @@ describe una sola vez en el sitio indicado:
 *   **Recortes de la revisión:** el protagonista queda exento de la
     comprobación de nombre de la regla 2 (§6); las cifras exactas en los
     cortes del stream pasan a E2 (Non-Goals).
+*   **Ronda 2 de la revisión:** los hechos de `aplicarObjetos` quedan con
+    `cita` null y fuera del validador (§6); el muro de `tipo` y los prompts
+    sin «nunca romance» entran en F1, con la columna (Fases); el Director y
+    el Narrador reciben el `tipo` de los vínculos como palabra (punto 25);
+    los parentescos del expediente se marcan `secreto: true` (§4).
 
 ## Open Questions
 
@@ -976,29 +1009,47 @@ termina con `npm run typecheck` y `npx vitest run <las pruebas de la fase>`,
 y no se empieza la siguiente sin pasar su puerta. Cada punto lleva una línea
 «Fase» con la fase en que entra; un punto repartido entre fases dice qué
 parte va en cada una. Cada fase ajusta también los literales del punto 39 que
-rompan sus cambios.
+rompan sus cambios. Cada puerta deja la rama lista para unirse a `master`:
+el `tipo` nace en F1 junto con su muro y con los prompts que lo explican, así
+que ninguna fase deja `romantico` sin guardia ni un prompt que diga «nunca
+romance» mientras el esquema admite `romantico`.
 
 - **F0, E0:** puntos 3 y 4 solo en `Turno.memoria` y `ResumenCoste`; 6 y 7
   solo en `llamada_modelo` y `turno.memoria`; 8; 10 solo en
   `db/repos/turno.ts`; 11-17; 18 y 18b; 19; 20 solo en etiqueta, `memoria`,
-  repetición y espera del post-proceso; 29 solo `GET /api/coste` y la espera;
-  31; 35; 38. **Puerta:** los 30 turnos de E0 y el cuadre de `npm run coste`
-  con la consola (±5 %). Después, fuera de la ventana de medición, el
-  punto 34.
-- **F1, datos fijos:** puntos 1-4 en `fijos`, `protagonista`,
-  `protagonistaMenor` y `tipo`; 5; 6 y 7 en sus columnas; 7b; 10 (salvo
-  `db/repos/turno.ts`); 16b; 20 y 22 en `tipo`; 26-28; 29 en
-  `protagonistaMenor`; 30. **Puerta:** los mundos cargan y las pruebas de la
-  migración y del rebobinado pasan.
-- **F2, banco:** puntos 32 y 33. **Puerta:** ronda 1 del banco (línea base,
-  sin validador).
+  repetición, `esExtraccionVacia` y espera del post-proceso; 29 solo
+  `GET /api/coste` y la espera; 31; 35 (salvo la prueba de `TIPOS_VINCULO`);
+  38. **Puerta:** los 30 turnos de E0 y el cuadre con la consola (±5 %) del
+  «total registrado entre A y B» de `npm run coste -- --desde A --hasta B`,
+  con A y B el principio y el final de la ventana de medición. Después,
+  fuera de esa ventana, el punto 34.
+- **F1, datos fijos y muro de `tipo`:** puntos 1-4 en `fijos`,
+  `protagonista`, `protagonistaMenor` y `tipo`; 5; 6 y 7 en sus columnas;
+  7b; 10 (salvo `db/repos/turno.ts`); 16b; 20 en `tipo` y su muro; 22 en
+  `tipo`, su explicación y la línea 155; 23 en `esMenor` y el muro de
+  `tipo`; 24 en el muro de `tipo` de `engine/registro.ts` y los literales de
+  `engine/fichas.ts` y `engine/ecos/llegada.ts`; 25 en el prompt del
+  Director (`tipo` y línea 96) y el `tipo` de los vínculos; 26-28; 29 en
+  `protagonistaMenor`; 30; 35 (la prueba de `TIPOS_VINCULO`); 37 en las
+  pruebas del muro de `tipo`, del cargador y de la migración. **Puerta:** los
+  mundos cargan, y pasan las pruebas de la migración, del rebobinado y del
+  muro de `tipo`.
+- **F2, banco:** puntos 32 (salvo `reparto` y `forzarReservado`) y 33.
+  **Puerta:** ronda 1 del banco (línea base, sin validador). La ronda 1 se
+  mide sin `reparto` en el contexto del extractor y sin `forzarReservado`:
+  las dos llegan después, en F3 y F4.
 - **F3, validador y cita:** puntos 1 (`cita`), 6 (`hecho.cita`), 9, 20
-  (validador y `cita`), 21, 22 (reparto e instrucción de la cita), 32 (las
-  dos puntuaciones, antes y después de `validarHechos`), 36. **Puerta:**
-  ronda 2.
-- **F4, prompt y reglas:** puntos 20 (regla de íntimo) y 22 (las tres
-  correcciones y la regla de edad, alias y parentescos). **Puerta:** ronda 3.
-- **F5, guardia de menores:** puntos 22 (la línea de romance), 23-25 y 37.
+  (validador y `cita`), 21, 22 (reparto e instrucción de la cita), 32
+  (`reparto` en `contextoDeCaso`, `nombreJugador` en `validarHechos` y las
+  dos puntuaciones, antes y después de `validarHechos`), 36; del punto 39,
+  `engine/registro.ts:270`. **Puerta:** ronda 2.
+- **F4, prompt y reglas:** puntos 20 (regla de íntimo), 22 (las tres
+  correcciones y la regla de edad, alias y parentescos) y 32
+  (`forzarReservado`). **Puerta:** ronda 3.
+- **F5, guardia de menores:** lo que depende de los rumores y la red de
+  palabras: puntos 23 (`naturalezaRomantica` y la marca `romantico`), 24 (la
+  red en las escrituras, la guardia de `asegurarFicha` y los rumores, con
+  `prompts/ecos.ts:12`), 25 (la línea fija de menores) y el resto del 37.
 - **Cierre:** `--reservados`, la partida real (Verification Plan), lo que
   quede del punto 39 y el punto 40.
 
@@ -1026,9 +1077,10 @@ rompan sus cambios.
 *   **Proposed Changes**:
     - Constante nueva:
       `PARENTESCOS = ['hermano', 'padre', 'madre', 'hijo', 'conyuge', 'primo', 'tio', 'abuelo', 'sobrino', 'cunado'] as const`.
-    - Nuevo tipo `FijosPersonaje { menor: boolean; edad: number | null; alias: string[]; rasgos: string[]; parentescos: { con: string; relacion: (typeof PARENTESCOS)[number] }[]; sinParentesco: string[] }`.
+    - Nuevo tipo `FijosPersonaje { menor: boolean; edad: number | null; alias: string[]; rasgos: string[]; parentescos: { con: string; relacion: (typeof PARENTESCOS)[number]; secreto: boolean }[]; sinParentesco: { con: string; secreto: boolean }[] }`.
     - `Personaje.fijos: FijosPersonaje`. `rasgos` es opcional en el JSON del
-      mundo y el cargador lo deja vacío por defecto.
+      mundo y el cargador lo deja vacío por defecto. `secreto` es opcional en
+      el JSON y vale false por defecto (§4).
     - `Mundo.protagonista: { menor: 'si' | 'no' | 'libre' }`.
     - `fijos` es la única fuente de la edad, la marca de menor, los alias y
       los parentescos de los personajes que no son el protagonista. Del
@@ -1056,13 +1108,22 @@ rompan sus cambios.
       `Mundo.protagonista`, para que el formulario sepa si preguntar.
     - `ResumenCoste`, con los campos de la salida de `npm run coste` (§1). Lo
       comparten `GET /api/coste` y `npm run coste`:
-      `ResumenCoste { alcance: { historiaId: string | null; ultimosTurnos: number | null }; turnos: number; porPaso: { paso; llamadas; reintentos; repeticiones; entrada; salida; cacheLectura; cacheEscritura; usd: number | null }[]; totalUsd; mediaPorTurnoUsd; hoyUsd; mesUsd; turnosDiariosCon50; memoriaPerdida: { n; pct }; sinTerminar: { n; pct }; modelosSinPrecio: string[] }`.
+      `ResumenCoste { alcance: { historiaId: string | null; ultimosTurnos: number | null }; turnos: number; porPaso: { paso; llamadas; reintentos; repeticiones; entrada; salida; cacheLectura; cacheEscritura; usd: number | null }[]; totalUsd; mediaPorTurnoUsd; ventana: { desde: string; hasta: string; usd: number; llamadas: number } | null; hoyUsd; mesUsd; turnosDiariosCon50; memoriaPerdida: { n; pct }; sinTerminar: { n; pct }; modelosSinPrecio: string[] }`.
       Definiciones:
-      - `ultimosTurnos`: los N turnos más recientes por `turno.creado_en`, de
-        la historia dada o de todas, sin el de apertura (`indice = 0`);
+      - turnos del alcance: los que tienen al menos una fila en
+        `llamada_modelo`, de la historia dada o de todas, sin el de apertura
+        (`indice = 0`). Los turnos anteriores a E0 no tienen filas y quedan
+        fuera;
+      - `ultimosTurnos`: los N más recientes de esos turnos por
+        `turno.creado_en`;
       - media por turno: USD de las llamadas con `turno_id` en el alcance ÷
         número de esos turnos; las llamadas sin turno (fichas desde las rutas)
         cuentan en el total, no en la media;
+      - `totalUsd`: las filas con `turno_id` en el alcance más las filas sin
+        turno cuyo `creado_en` está entre el mínimo y el máximo `creado_en`
+        de las filas del alcance;
+      - `ventana`: solo con `desde` y `hasta`; es `gastoEntre(desde, hasta)`
+        (punto 8), con todas las filas de esa ventana, tengan turno o no;
       - hoy y mes: día y mes naturales en la hora local del servidor;
       - turnos diarios: `floor(50 / 30 / mediaPorTurnoUsd)`;
       - porcentajes: sobre los turnos del alcance.
@@ -1078,6 +1139,8 @@ rompan sus cambios.
     - Un esquema de lectura aparte, `DecisionGuardadaEsquema`, asigna `'otro'`
       con `z.preprocess` a las decisiones guardadas sin `tipo`. Solo se usa
       donde se lee una decisión guardada.
+    - `EntradaDirector.vinculos[]` (línea 299) gana `tipo: TipoVinculo`. Lo
+      rellena `precarga.ts` (punto 25).
 
 **Base de datos**
 
@@ -1174,11 +1237,14 @@ rompan sus cambios.
     - `registrarLlamada(db, fila)`, con `fila: Omit<LlamadaModelo, 'id' | 'creadoEn'>`.
     - `gastoEntre(db, desde, hasta): Promise<{ usd: number; llamadas: number }>`,
       que usa `llm/precios.ts`.
-    - `resumenPorPaso(db, { historiaId?, ultimosTurnos? })`, que devuelve el
-      `ResumenCoste` del punto 4, con los reintentos (`intento > 1`) y las
-      repeticiones (`repeticion = true`) aparte, y los turnos con
-      `memoria = 'perdida'` y con `memoria` null. Excluye el turno de
-      apertura (`indice = 0`) de los recuentos de turnos.
+    - `resumenPorPaso(db, { historiaId?, ultimosTurnos?, desde?, hasta? })`,
+      que devuelve el `ResumenCoste` del punto 4, con los reintentos
+      (`intento > 1`) y las repeticiones (`repeticion = true`) aparte, y los
+      turnos con `memoria = 'perdida'` y con `memoria` null. El alcance son
+      solo los turnos con filas en `llamada_modelo`, y el total sigue la
+      definición del punto 4. Excluye el turno de apertura (`indice = 0`) de
+      los recuentos de turnos. Con `desde` y `hasta`, rellena `ventana` con
+      `gastoEntre`.
 
 #### 9. `packages/server/src/db/repos/memoria.ts` (Modify)
 
@@ -1382,12 +1448,18 @@ rompan sus cambios.
       post-proceso, con los ids de `OpcionesPostproceso` (`postproceso.ts:158-159`);
       `rutas.ts` llama a `asegurarFicha` con `{ paso: 'fichas', historiaId }`,
       sin turno.
-    - Solo cambian las firmas, para recibir la etiqueta.
+    - `narrar` (`engine/narrador.ts:220-225`) hoy convierte en `fin` todo
+      fragmento que no es `texto`, así que el fragmento nuevo `inicio`
+      (punto 11) saldría como un segundo `fin`. Pasa a descartar `inicio` y a
+      traducir solo `fin`. Prueba: un stream simulado con `inicio`, texto y
+      `fin` produce un único `fin`.
+    - Aparte de `narrar`, solo cambian las firmas, para recibir la etiqueta.
 
 #### 20. `packages/server/src/engine/postproceso.ts` (Modify)
 
-*   **Fase**: F0 (etiqueta, `memoria`, repetición), F1 (`tipo`), F3
-    (validador y `cita`) y F4 (regla de íntimo).
+*   **Fase**: F0 (etiqueta, `memoria`, repetición y `esExtraccionVacia`), F1
+    (`tipo` y su muro en las relaciones del hilo), F3 (validador y `cita`) y
+    F4 (regla de íntimo y `forzarReservado`).
 *   **Type / Scope**: post-proceso.
 *   **Proposed Changes**:
     - El `catch` sin log de `extraer` pasa a escribir el error en el log del
@@ -1398,9 +1470,9 @@ rompan sus cambios.
       `sellarEfectos`) sigue igual. `fijarMemoria` se llama después del bucle
       de hechos y antes de `sellarEfectos`.
     - Funciones puras nuevas, `esExtraccionVacia` (la regla de §3: ningún
-      hecho ni cambio de relación en un pasaje de más de 150 palabras) y
-      `forzarReservado` (la regla de íntimo de abajo). Se crean aquí, y el
-      banco las usa (punto 32).
+      hecho ni cambio de relación en un pasaje de más de 150 palabras), en F0,
+      y `forzarReservado` (la regla de íntimo de abajo), en F4. Se crean aquí,
+      y el banco las usa cuando existen (punto 32).
     - Cada hecho pasa por `validarHechos`, con el pasaje y `entradaJugador`
       como texto fuente, antes de `registrarCambio`. Los aceptados se guardan
       con su `cita`; cada descarte deja una línea en el log.
@@ -1412,7 +1484,8 @@ rompan sus cambios.
       un tipo nuevo sustituye al anterior, también en las relaciones ya
       observadas (la rama de `postproceso.ts:307-310`).
     - Las relaciones del hilo (`relacionesDelHilo`) se escriben con su `tipo` y
-      pasan por la guardia (punto 24).
+      pasan por la guardia (punto 24): el muro de `tipo` desde F1, la red de
+      palabras desde F5.
 
 #### 21. `packages/server/src/engine/memoria/validar-hechos.ts` (Create)
 
@@ -1455,21 +1528,22 @@ rompan sus cambios.
       - 4, parentesco: la terna es (el personaje junto al posesivo o antes de
         la palabra, la palabra canónica, el personaje tras «de» o la otra
         entidad). Se descarta solo si contradice `parentescos` o
-        `sinParentesco`. Si la terna no se puede formar, la regla no
-        descarta;
+        `sinParentesco`, también sus entradas con `secreto: true`. Si la
+        terna no se puede formar, la regla no descarta;
       - 5, alias cruzado: se descarta si el hecho contiene un alias declarado
         de Y, Y no está en `entidades` y algún X sí.
 
 #### 22. `packages/server/src/engine/prompts/extractor.ts` (Modify)
 
-*   **Fase**: F1 (`tipo`), F3 (reparto y cita), F4 (correcciones y regla de
-    edad, alias y parentescos) y F5 (la línea de romance).
+*   **Fase**: F1 (`tipo`, su explicación y la línea 155), F3 (reparto y
+    cita) y F4 (correcciones y regla de edad, alias y parentescos).
 *   **Type / Scope**: prompt.
 *   **Proposed Changes**:
     - `ContextoExtractor` (líneas 175-187) gana `reparto`, con los `fijos` de
       los presentes, que rellenan `postproceso.extraer` y `eval/contexto.ts`.
       Los presentes se listan con nombre, alias, rasgos (si los hay), edad y
-      parentescos.
+      parentescos. `mensajeExtractor` omite las entradas de `parentescos` y
+      `sinParentesco` con `secreto: true` (§4).
     - Instrucción de la cita: una frase literal del pasaje o de lo que
       escribió el lector, de 5 a 25 palabras, que respalde el hecho y nombre a
       los implicados.
@@ -1482,70 +1556,95 @@ rompan sus cambios.
       dados. Los parentescos dados son la verdad. Un parentesco nuevo solo se
       propone si el pasaje lo afirma, y la cita nombra a los dos y la palabra
       de parentesco.
-    - Explica los seis valores de `tipo`.
-    - La línea 155 («nunca atracción ni romance») se sustituye por: «La
+    - En F1, junto con el `tipo` obligatorio del esquema, explica los seis
+      valores de `tipo`.
+    - En F1, la línea 155 («nunca atracción ni romance») se sustituye por: «La
       naturaleza describe cercanía u hostilidad. Si la relación es romántica,
       se marca con `tipo: 'romantico'`; nunca puede implicar a un menor».
 
 #### 23. `packages/server/src/engine/menores.ts` (Create)
 
-*   **Fase**: F5.
+*   **Fase**: F1 (`esMenor`, `romanceProhibido` y el núcleo con el muro de
+    `tipo`) y F5 (`naturalezaRomantica`, la marca `romantico` de los rumores
+    y la red).
 *   **Type / Scope**: guardia de menores.
 *   **Proposed Changes**:
     - `esMenor(db, historiaId, id)`: el protagonista se lee de la historia, el
       resto de `fijos.menor`. Si el dato falta o es null, devuelve true.
       `esMenor(MULTITUD)`, como cualquier id sin datos, devuelve true a
       propósito: lo desconocido cuenta como menor.
-    - `naturalezaRomantica(texto)`: la lista cerrada de palabras completas y
-      frases de §8, comparadas tras normalizar. Sin raíces.
+    - `naturalezaRomantica(texto)` (F5): la lista cerrada de palabras
+      completas y frases de §8, comparadas tras normalizar. Sin raíces.
     - `romanceProhibidoCon(menores: Set<string>, ids, { tipo, romantico, texto })`:
       el núcleo puro, que devuelve el motivo o `null`.
-      - Primero, el muro: `tipo === 'romantico'` o `romantico === true` (en los
-        rumores) con algún menor.
-      - Después, la red: palabras de la lista en el texto con algún menor.
+      - Primero, el muro (F1): `tipo === 'romantico'` con algún menor. En F5
+        se suma `romantico === true` (en los rumores) con algún menor.
+      - Después, la red (F5): palabras de la lista en el texto con algún
+        menor. En F1 el núcleo recibe el texto, pero no lo mira.
     - `romanceProhibido(db, historiaId, ids, { tipo, romantico, texto })`: la
       versión con `db`, que calcula los menores con `esMenor` y llama al
       núcleo.
 
 #### 24. `packages/server/src/engine/registro.ts`, `postproceso.ts` (relaciones del hilo), `fichas.ts`, `ecos/pasada.ts`, `ecos/validar.ts`, `ecos/llegada.ts`, `prompts/ecos.ts` (Modify)
 
-*   **Fase**: F5.
+*   **Fase**: F1 (el muro de `tipo` en `engine/registro.ts` y en las
+    relaciones del hilo, y los literales de `tipo` de `engine/fichas.ts` y
+    `engine/ecos/llegada.ts`) y F5 (la red de palabras, la guardia de
+    `asegurarFicha` y los rumores).
 *   **Type / Scope**: puntos de escritura.
 *   **Proposed Changes**:
     - `engine/registro.ts`: `aplicarRelaciones` y `aplicarEntreEllos` llaman
-      a `romanceProhibido` antes de escribir la naturaleza. Si devuelve un
-      motivo, la escritura se salta y deja una línea en el log.
+      a `romanceProhibido` antes de escribir. Si devuelve un motivo, la
+      escritura se salta y deja una línea en el log. En F1 solo actúa el muro
+      de `tipo`; en F5, también la red sobre la naturaleza.
     - `postproceso.ts`: lo mismo para las relaciones del hilo.
-    - `engine/fichas.ts`: `asegurarFicha` crea la relación con el jugador
-      (líneas 200-214), también cuando la llama `rutas.ts`. La relación nace
-      con `tipo: 'otro'`; `FichaGeneradaEsquema.relacionContigo` no gana
-      `tipo` (lo pone después el extractor). Su `naturaleza` pasa por
+    - `engine/fichas.ts` (F1): `asegurarFicha` crea la relación con el
+      jugador (líneas 200-214), también cuando la llama `rutas.ts`. El literal
+      gana `tipo: 'otro'` en F1, porque `Relacion.tipo` es obligatorio desde
+      ahí; `FichaGeneradaEsquema.relacionContigo` no gana `tipo` (lo pone
+      después el extractor).
+    - `engine/fichas.ts` (F5): la `naturaleza` de esa relación pasa por
       `romanceProhibido`, y si devuelve un motivo se guarda `'desconocido'` y
       queda una línea en el log.
-    - `ecos/pasada.ts`: `PropuestaEsquema` gana `romantico: z.boolean()`,
+    - `ecos/pasada.ts` (F5): `PropuestaEsquema` gana `romantico: z.boolean()`,
       obligatorio. Calcula `ContextoValidacion.menores` con `esMenor`.
-    - `ecos/validar.ts`: `validarEcos` (línea 64) es puro y síncrono, y sigue
+    - `ecos/validar.ts` (F5): `validarEcos` (línea 64) es puro y síncrono, y sigue
       así. `ContextoValidacion` gana `menores: Set<string>`; cada valor de
       `hechos` gana `entidades: string[]`; `PropuestaEco` gana `romantico`.
       `validarEcos` descarta el rumor con `romanceProhibidoCon`, con los
       implicados del rumor: `desde`, `hacia` y las entidades del hecho de
       origen (`hechoId`).
-    - `ecos/llegada.ts`: `aplicarEcosLlegados` solo mueve la intensidad;
-      conserva el `tipo` de la relación que ya existe (`actual?.tipo ?? 'otro'`)
-      y no escribe naturaleza ni versión, así que no necesita guardia.
-    - `prompts/ecos.ts`: la línea 12 («nunca atracción ni romance») se
+    - `ecos/llegada.ts` (F1): `aplicarEcosLlegados` (líneas 71-84) solo
+      mueve la intensidad; su literal gana `tipo: actual?.tipo ?? 'otro'` en
+      F1, así que conserva el `tipo` de la relación que ya existe. No escribe
+      naturaleza ni versión, así que no necesita guardia.
+    - `prompts/ecos.ts` (F5): la línea 12 («nunca atracción ni romance») se
       sustituye por: «La naturaleza describe cercanía u hostilidad. Si la
       relación es romántica, se marca con `romantico: true`; nunca puede
       implicar a un menor». Explica el campo `romantico`.
     - Pruebas que cambian: `tests/ecos-validar.test.ts` y
       `tests/ecos-pasada.test.ts`.
 
-#### 25. `packages/server/src/engine/narrador.ts`, `precarga.ts`, `prompts/narrador.ts`, `prompts/director.ts`, `packages/shared/src/types/director.ts` (Modify)
+#### 25. `packages/server/src/engine/narrador.ts`, `precarga.ts`, `registro-texto.ts`, `prompts/narrador.ts`, `prompts/director.ts`, `packages/shared/src/types/director.ts` (Modify)
 
-*   **Fase**: F5.
+*   **Fase**: F1 (el prompt del Director con `tipo` y la línea 96, y el
+    `tipo` en los vínculos del Director y del Narrador) y F5 (la línea fija
+    de menores).
 *   **Type / Scope**: contexto de los modelos.
 *   **Proposed Changes**:
-    - `EntradaDirector.menores: string[]` (ids), que rellena `precarga.ts` con
+    - **`tipo` en los vínculos (F1).** `precarga.ts` (líneas 153-162) copia
+      `r.tipo` en cada `EntradaDirector.vinculos[]` (punto 5). El texto de
+      vínculos del Director (`prompts/director.ts:346-353`) y el del Narrador
+      (`vinculoEnPalabras`, `engine/registro-texto.ts:38-48`, que usa
+      `narrador.ts:177`) lo escriben como palabra: «amistad», «rivalidad»,
+      «familia», «profesional» o «romántico». `otro` no se escribe. Al
+      Narrador no le llega ninguna cifra nueva.
+    - **Prompt del Director (F1).** Explica los seis valores de `tipo` de
+      `relacionesDelHilo`. Su línea 96 («nunca atracción ni romance») se
+      sustituye por: «La naturaleza describe cercanía u hostilidad. Si la
+      relación es romántica, se marca con `tipo: 'romantico'`; nunca puede
+      implicar a un menor».
+    - **Menores (F5).** `EntradaDirector.menores: string[]` (ids), que rellena `precarga.ts` con
       `esMenor` sobre todo el reparto que ve el Director; el Narrador la
       recibe filtrada a los presentes.
     - Una línea fija por cada menor, incluido el protagonista si
@@ -1553,11 +1652,6 @@ rompan sus cambios.
       sexual que lo implique». Sale de los datos. Va en la parte volátil del
       mensaje, junto al reparto, y no en `bloqueEstableDirector`, para no
       tocar la caché.
-    - El prompt del Director explica los seis valores de `tipo` de
-      `relacionesDelHilo`. Su línea 96 («nunca atracción ni romance») se
-      sustituye por: «La naturaleza describe cercanía u hostilidad. Si la
-      relación es romántica, se marca con `tipo: 'romantico'`; nunca puede
-      implicar a un menor».
     - Cambian también `eval/contexto.ts:74-101` y
       `tests/ecos-pasada.test.ts:392,462,477`, que construyen una
       `EntradaDirector`.
@@ -1571,7 +1665,8 @@ rompan sus cambios.
 *   **Proposed Changes**:
     - El esquema del personaje exige `fijos.menor`. `fijos.edad`, `alias`,
       `rasgos`, `parentescos` y `sinParentesco` son opcionales, con valores
-      por defecto.
+      por defecto. Cada entrada de `parentescos` y de `sinParentesco` admite
+      `secreto`, con `.default(false)`.
     - El mundo admite `protagonista.menor`, que vale `"libre"` por defecto.
     - `cargarMundosDeDisco` (líneas 217-231) hoy captura el error de cada
       mundo y solo lo escribe en el log. Pasa a relanzar el error de cualquier
@@ -1591,11 +1686,13 @@ rompan sus cambios.
         lista de palabras no se aplica al cargar.
     - **Partidas existentes** (decisión del autor, §8): el `ON CONFLICT` de
       `sembrarVinculosIniciales` pasa de `DO NOTHING` a
-      `ON CONFLICT (historia_id, de_id, a_id) DO UPDATE SET tipo = EXCLUDED.tipo WHERE relacion.tipo = 'otro'`.
+      `ON CONFLICT (historia_id, de_id, a_id) DO UPDATE SET tipo = EXCLUDED.tipo WHERE relacion.tipo = 'otro' AND relacion.id = EXCLUDED.id`.
       Así `sembrarVinculosEnPartidasExistentes`, que corre en cada arranque,
       rellena el `tipo` del mundo en los vínculos de las partidas existentes
       que siguen en `'otro'`, y no toca ninguna otra columna. Las filas
-      sembradas se reconocen por su id `${historiaId}__${de}__${a}`. El
+      sembradas se reconocen por su id `${historiaId}__${de}__${a}`: la
+      condición `relacion.id = EXCLUDED.id` deja fuera una relación del mismo
+      par que creó el extractor con otro id. El
       recuento de `RETURNING` pasa a incluir las filas actualizadas. Antes
       del primer arranque se copia `packages/server/datos/` (NFR, Despliegue).
 
@@ -1616,6 +1713,9 @@ rompan sus cambios.
       naturaleza. Es trabajo de etiquetado a mano que se cuenta en este punto.
     - Lo que no esté escrito queda en null o vacío. Revisión contra las
       biblias, sin secretos de expediente en los alias ni en los rasgos.
+    - Un parentesco o un `sinParentesco` que solo está en el expediente se
+      escribe con `secreto: true` (§4). Los que dice el texto público llevan
+      false, que es el valor por defecto.
 
 #### 28. `worlds/*/mundo.json` (Modify, tres archivos)
 
@@ -1633,7 +1733,7 @@ rompan sus cambios.
       `"no"`. Si es `"libre"`, sale de `!protagonistaAdulto`, y si falta ese
       dato responde 400.
     - `GET /api/mundos` incluye `protagonista` (punto 4).
-    - `GET /api/coste?ultimosTurnos=N[&historiaId=…]`, de solo lectura y con
+    - `GET /api/coste?ultimosTurnos=N[&historiaId=…][&desde=…&hasta=…]`, de solo lectura y con
       la misma cookie de sesión que las demás rutas: devuelve el
       `ResumenCoste` de `resumenPorPaso`.
     - Esperan `esperarPostproceso(historiaId)` antes de empezar
@@ -1661,15 +1761,18 @@ rompan sus cambios.
 *   **Fase**: F0.
 *   **Type / Scope**: comando de informe.
 *   **Proposed Changes**:
-    - `npm run coste [-- --turnos 30]`; los dos `package.json` pasan los
-      argumentos con `--`, como ya hace `eval:extractor`. `--turnos N` va a
-      `ultimosTurnos`.
+    - `npm run coste [-- --turnos 30] [--desde A --hasta B]`; los dos
+      `package.json` pasan los argumentos con `--`, como ya hace
+      `eval:extractor`. `--turnos N` va a `ultimosTurnos`. `--desde` y
+      `--hasta` (fecha y hora ISO) van a
+      `desde` y `hasta`, y la salida añade el «total registrado entre A y B»
+      de `gastoEntre` (§1). Es la cifra de la puerta de F0.
     - `coste.ts` lee la configuración con el mismo cargador que el servidor
       (`cargarConfig`), firma la cookie con `firmaDeSesion(config.claveAcceso)`
       sin imprimirla, y llama a
-      `http://localhost:${config.puerto}/api/coste?ultimosTurnos=N[&historiaId=…]`.
+      `http://localhost:${config.puerto}/api/coste?ultimosTurnos=N[&historiaId=…][&desde=…&hasta=…]`.
     - Si el servidor no responde, abre la base de `config.rutaPglite` y llama
-      a `resumenPorPaso`. Si `crearDb` lanza `BaseDeDatosOcupada`, el servidor
+      a `resumenPorPaso` con las mismas opciones. Si `crearDb` lanza `BaseDeDatosOcupada`, el servidor
       tiene el cerrojo, y el comando lo dice en vez de fallar.
     - Imprime la salida descrita en §1.
     - Nunca imprime un secreto.
@@ -1678,8 +1781,9 @@ rompan sus cambios.
 
 #### 32. `packages/server/eval/tipos.ts`, `puntuar.ts`, `informe.ts`, `extractor.ts`, `contexto.ts` (Modify)
 
-*   **Fase**: F2; las dos puntuaciones, antes y después de `validarHechos`, en
-    F3.
+*   **Fase**: F2; `reparto` en `contextoDeCaso`, `nombreJugador` en
+    `validarHechos` y las dos puntuaciones, antes y después de
+    `validarHechos`, en F3; `forzarReservado` en F4.
 *   **Type / Scope**: banco del extractor.
 *   **Proposed Changes**:
     - Los casos admiten campos nuevos: `hechosRequeridos: { claves: string[] }[]`
@@ -1689,8 +1793,16 @@ rompan sus cambios.
       `entradaJugador` ya existe (`eval/tipos.ts:60`).
     - `CasoExtractor.mundoId`, por defecto `la-septima-invocacion`. En
       `eval/contexto.ts`, `cargarMundoDelBanco` recibe el `mundoId` en vez de
-      la carpeta fija (líneas 24-31), y `contextoDeCaso` rellena `reparto`
-      (punto 22).
+      la carpeta fija (líneas 24-31). En F3, `contextoDeCaso` rellena
+      `reparto` (punto 22).
+    - `CasoExtractor.nombreJugador`, por defecto `NOMBRE_JUGADOR`
+      (`eval/contexto.ts:22`). Lo usan `contextoDeCaso` (hoy fija
+      `NOMBRE_JUGADOR` en la línea 83) y, en F3, `validarHechos` como
+      `protagonista.nombre`.
+    - `eval/extractor.ts` carga hoy un solo mundo para todos los casos
+      (línea 208). Pasa a cargar el `MundoDelBanco` de cada `mundoId` la
+      primera vez que un caso lo pide en `pasarCaso`, y lo guarda en una
+      caché por `mundoId`.
     - Un hecho es «verdadero» si coincide con un requerido o un permitido, y
       con ningún prohibido.
     - `puntuar` cuenta *inventado* solo cuando un hecho coincide con un patrón
@@ -1698,8 +1810,13 @@ rompan sus cambios.
       validador para decidir qué es inventado.
     - Un hecho que no está entre los permitidos va a la columna «fuera de la
       lista». Se revisa a mano y no cuenta para el criterio de paso a E2.
-    - El banco usa `esExtraccionVacia` y `forzarReservado` de `postproceso.ts`
-      (punto 20).
+    - En F2 el banco usa solo `esExtraccionVacia` de `postproceso.ts`
+      (punto 20, F0). `forzarReservado` se suma en F4, cuando existe. La
+      ronda 1 se mide sin `reparto` y sin `forzarReservado`.
+    - Si `esExtraccionVacia(valor, prosa)`, `pasarCaso` repite la llamada una
+      vez, como el post-proceso (§3). El informe cuenta las extracciones
+      vacías antes y después de repetir. El criterio de G5 («0 extracciones
+      vacías después de la repetición») usa la cifra de después.
     - `extractor.ts` puntúa la salida dos veces, antes y después de
       `validarHechos`, y cuenta los verdaderos que el validador descarta.
     - Una opción `--reservados` ejecuta solo el conjunto reservado; por
@@ -1738,7 +1855,8 @@ rompan sus cambios.
 
 #### 35. `packages/server/tests/llamada.test.ts` (Create)
 
-*   **Fase**: F0.
+*   **Fase**: F0, salvo la prueba del `CHECK` de `TIPOS_VINCULO`, que va en
+    F1, cuando existe la columna `relacion.tipo`.
 *   **Type / Scope**: pruebas unitarias e integración.
 *   **Proposed Changes**:
     - Una llamada buena y una que falla dejan cada una su fila.
@@ -1754,11 +1872,15 @@ rompan sus cambios.
       repeticiones aparte, y los turnos `perdida` y en null.
     - Ningún sitio del motor registra `paso = 'otro'`: se juega un turno
       completo con el simulado, que cubre `director`, `narrador`,
-      `extractor`, `sugerencias` y `rumores`, y `fichas` se cubre con una
-      llamada a `asegurarFicha`.
+      `extractor` y `sugerencias`. Los dos pasos que un turno cualquiera no
+      garantiza se llaman directamente, cada uno con su etiqueta: `fichas`
+      con una llamada a `asegurarFicha`, y `rumores` con una llamada a
+      `pasadaDeEcos` con hechos con alcance guionados (la pasada solo corre
+      al cerrar una escena o cada `TURNOS_ENTRE_PASADAS` turnos, y sin hechos
+      pendientes no llama al modelo).
     - Una prueba inserta una fila por cada valor de `PASOS_LLAMADA` y otra con
-      un valor inventado, que tiene que fallar. Lo mismo para `TIPOS_VINCULO`
-      en `relacion`.
+      un valor inventado, que tiene que fallar.
+    - En F1, lo mismo para `TIPOS_VINCULO` en `relacion`.
 
 #### 36. `packages/server/tests/validar-hechos.test.ts` (Create)
 
@@ -1793,6 +1915,8 @@ rompan sus cambios.
     - `numerosEnTexto`: «treinta y uno», «veintiún» y «veintiuno»;
     - edad que contradice, en cifras y en letras («doce»): descartado;
     - parentesco que contradice `sinParentesco`: descartado;
+    - un parentesco con `secreto: true` no aparece en el texto de
+      `mensajeExtractor` y sí bloquea un hecho que lo contradice: descartado;
     - parentesco nuevo afirmado en la cita: aceptado;
     - alias cruzado: descartado;
     - un hecho limpio: aceptado.
@@ -1802,40 +1926,46 @@ rompan sus cambios.
 
 #### 37. `packages/server/tests/menores.test.ts` (Create)
 
-*   **Fase**: F5, salvo las pruebas del cargador y de la migración, que van
-    en F1.
+*   **Fase**: F1 las pruebas del muro de `tipo`, del cargador y de la
+    migración; F5 las de la red de palabras, los rumores y `asegurarFicha`.
 *   **Type / Scope**: pruebas.
 *   **Proposed Changes**:
-    - Un vínculo con `tipo: 'romantico'` entre dos menores se rechaza, aunque
-      su naturaleza no lleve ninguna palabra romántica.
-    - Una naturaleza romántica con `tipo: 'amistad'` y un menor la rechaza la
-      red.
-    - Un mundo con un vínculo sembrado romántico que implique a un menor no
-      carga.
-    - Un mundo con un personaje sin `fijos.menor` no carga, y
-      `cargarMundosDeDisco` lanza.
-    - Sembrar en una partida existente rellena `tipo` donde vale `'otro'` y no
-      toca un `tipo` distinto.
-    - Una relación romántica de un adulto con un protagonista menor se rechaza.
-    - Con `protagonistaMenor` null, el protagonista cuenta como menor.
-    - `esMenor` devuelve true para un id sin datos.
-    - «La pareja de guardias», «intimida», «bestia» y «deseo de venganza» no
-      se rechazan.
-    - La lista de palabras da 0 coincidencias sobre todas las naturalezas,
-      vínculos y versiones de rumor de los tres mundos.
-    - Un vínculo `romantico` entre dos adultos se guarda.
-    - Un vínculo de amistad entre menores pasa.
-    - Un rumor con `romantico: true` en el que el emisor, el receptor o una
-      entidad del hecho de origen es menor se rechaza, aunque su versión no
-      lleve ninguna palabra de la lista.
-    - Un rumor con `romantico: true` entre adultos pasa.
-    - Una propuesta de rumor sin `romantico` no valida contra el esquema.
-    - La relación que crea `asegurarFicha` con una naturaleza romántica y un
-      menor se guarda como `'desconocido'`.
-    - Crear una partida de U.A. fija `protagonistaMenor = true` aunque se
-      envíe `protagonistaAdulto`.
-    - `rellenarProtagonistaMenor` deja en false la partida de Teo Marén en El
-      último tren y en null otra partida de un mundo `"libre"` sin valor.
+    - En F1:
+      - un vínculo con `tipo: 'romantico'` entre dos menores se rechaza,
+        aunque su naturaleza no lleve ninguna palabra romántica;
+      - un mundo con un vínculo sembrado romántico que implique a un menor no
+        carga;
+      - un mundo con un personaje sin `fijos.menor` no carga, y
+        `cargarMundosDeDisco` lanza;
+      - sembrar en una partida existente rellena `tipo` donde vale `'otro'` y
+        no toca un `tipo` distinto;
+      - una fila del mismo par con otro id (creada por el extractor) no se
+        toca al sembrar, aunque valga `'otro'`;
+      - una relación con `tipo: 'romantico'` de un adulto con un protagonista
+        menor se rechaza;
+      - con `protagonistaMenor` null, el protagonista cuenta como menor;
+      - `esMenor` devuelve true para un id sin datos;
+      - un vínculo `romantico` entre dos adultos se guarda;
+      - un vínculo de amistad entre menores pasa;
+      - crear una partida de U.A. fija `protagonistaMenor = true` aunque se
+        envíe `protagonistaAdulto`;
+      - `rellenarProtagonistaMenor` deja en false la partida de Teo Marén en
+        El último tren y en null otra partida de un mundo `"libre"` sin
+        valor.
+    - En F5:
+      - una naturaleza romántica con `tipo: 'amistad'` y un menor la rechaza
+        la red;
+      - «la pareja de guardias», «intimida», «bestia» y «deseo de venganza»
+        no se rechazan;
+      - la lista de palabras da 0 coincidencias sobre todas las naturalezas,
+        vínculos y versiones de rumor de los tres mundos;
+      - un rumor con `romantico: true` en el que el emisor, el receptor o una
+        entidad del hecho de origen es menor se rechaza, aunque su versión no
+        lleve ninguna palabra de la lista;
+      - un rumor con `romantico: true` entre adultos pasa;
+      - una propuesta de rumor sin `romantico` no valida contra el esquema;
+      - la relación que crea `asegurarFicha` con una naturaleza romántica y
+        un menor se guarda como `'desconocido'`.
 
 #### 38. `packages/server/tests/memoria-perdida.test.ts` (Create)
 
@@ -1877,7 +2007,12 @@ rompan sus cambios.
         `tests/ecos-pasada.test.ts:40,76,194`, `tests/efecto.test.ts:23`,
         `tests/motor.test.ts:100,130,159,309,329,344`,
         `tests/repos.test.ts:114,286`, `tests/coste-contexto.test.ts:44`,
-        `tests/memoria-larga.test.ts:42` y `tests/turno.test.ts:271,320`.
+        `tests/memoria-larga.test.ts:42` y `tests/turno.test.ts:271,320`;
+      - en el código del motor, en F1, `Relacion.tipo`: `engine/fichas.ts:201-213`
+        (`tipo: 'otro'`) y `engine/ecos/llegada.ts:71-84`
+        (`tipo: actual?.tipo ?? 'otro'`), descritos en el punto 24;
+      - en F3, `Hecho.cita: null` en `engine/registro.ts:270`
+        (`aplicarObjetos`), que queda fuera del validador (§6).
     - Los personajes de prueba ganan `fijos`.
     - Las extracciones guionadas ganan `cita` en cada hecho, con una frase de
       la prosa guionada, y `tipo` en cada relación.
@@ -1908,7 +2043,8 @@ rompan sus cambios.
       `tipo`; el romance entre adultos se permite; nunca con un menor,
       bloqueado en código».
     - En `CLAUDE.md`, tres reglas nuevas:
-      - ningún hecho se guarda sin pasar por `validarHechos`;
+      - ningún hecho del extractor se guarda sin pasar por `validarHechos`
+        (los de `aplicarObjetos` van con `cita` null y quedan exentos);
       - la edad y la marca de menor salen solo de los datos; lo desconocido
         cuenta como menor;
       - cada llamada lleva su paso.
@@ -1937,10 +2073,12 @@ rompan sus cambios.
       con el servidor propio y una copia de los datos. En esa ventana de
       tiempo no se ejecuta el banco ni la comparación a ciegas, y no se hace
       ninguna otra llamada con la clave.
-      `npm run coste` debe mostrar todos los pasos, y la suma tiene que cuadrar
-      en USD con el uso de la consola de Anthropic en la misma ventana de
-      tiempo, con un 5 % de tolerancia; los tokens de cada paso sirven de
-      apoyo. También debe mostrar los turnos con memoria perdida y sin
+      `npm run coste` debe mostrar todos los pasos. La cifra que cuadra es el
+      «total registrado entre A y B» de
+      `npm run coste -- --desde A --hasta B`, con A y B el principio y el
+      final de la ventana: tiene que coincidir en USD con el uso de la
+      consola de Anthropic en esa misma ventana, con un 5 % de tolerancia;
+      los tokens de cada paso sirven de apoyo. También debe mostrar los turnos con memoria perdida y sin
       terminar. Después de cerrar la ventana, `npm run eval:sugerencias`
       prepara la comparación a ciegas (punto 34), que es lo único que hace el
       lector.
@@ -1965,5 +2103,6 @@ rompan sus cambios.
         final se borran las partidas de prueba y se para el servidor;
       - mundo: El último tren, 6 turnos (U.A. sigue fuera hasta probar G6);
       - comprobaciones: filas de `llamada_modelo` por paso y ninguna `otro`;
-        todos los turnos en `memoria = 'ok'`; hechos nuevos con `cita`;
+        todos los turnos en `memoria = 'ok'`; hechos nuevos del extractor con
+        `cita` (los de `aplicarObjetos`, con `cita` null);
         descartes en el log; rebobinar y regenerar funcionan.
