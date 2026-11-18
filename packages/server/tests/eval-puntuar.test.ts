@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { CASOS } from '../eval/casos-extractor.js';
 import { cargarMundoDelBanco, contextoDeCaso } from '../eval/contexto.js';
-import { costeUsd, generarInforme, precioDe, resumir, type RespuestaCruda } from '../eval/informe.js';
+import { generarInforme, resumir, type RespuestaCruda } from '../eval/informe.js';
+import { costeUsd, precioDe } from '../src/llm/precios.js';
 import {
   alcancePredicho,
   estabilidad,
@@ -192,8 +193,8 @@ describe('agregados', () => {
   });
 
   it('coste: nombre exacto o prefijo con fecha; sin precio si no se conoce', () => {
-    expect(precioDe('claude-haiku-4-5-20251001')).toEqual([1, 5]);
-    expect(precioDe('claude-sonnet-5-5')).toEqual([2, 10]);
+    expect(precioDe('claude-haiku-4-5-20251001')).toEqual({ entrada: 1, salida: 5 });
+    expect(precioDe('claude-sonnet-5-5')).toEqual({ entrada: 2, salida: 10 });
     expect(precioDe('otro-modelo')).toBeNull();
     expect(costeUsd('claude-sonnet-5', { entrada: 1_000_000, salida: 100_000, cacheados: 0, escrituraCache: 0 })).toBeCloseTo(3);
   });

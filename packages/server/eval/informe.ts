@@ -12,32 +12,7 @@ import {
   type Recuento,
 } from './puntuar.js';
 import { TIPOS_CRITERIO, type AlcanceConNinguno, type Criterio, type TipoCriterio } from './tipos.js';
-
-/** Precios por millón de tokens, en dólares: [entrada, salida]. */
-export const PRECIOS: Record<string, [number, number]> = {
-  'claude-sonnet-5': [2, 10],
-  'claude-sonnet-5-5': [2, 10],
-  'claude-haiku-5-5': [0.1, 0.5],
-  'claude-haiku-4-5': [1, 5],
-  'claude-opus-5-5': [4, 20],
-};
-
-/** El precio de un modelo: nombre exacto, o el prefijo más largo (ids con fecha). */
-export function precioDe(modelo: string): [number, number] | null {
-  if (PRECIOS[modelo]) return PRECIOS[modelo];
-  const prefijo = Object.keys(PRECIOS)
-    .filter((k) => modelo.startsWith(`${k}-`))
-    .sort((a, b) => b.length - a.length)[0];
-  return prefijo ? (PRECIOS[prefijo] ?? null) : null;
-}
-
-/** Coste en dólares. Los tokens servidos de caché se cobran al 10 % de la entrada. */
-export function costeUsd(modelo: string, uso: Uso): number | null {
-  const precio = precioDe(modelo);
-  if (!precio) return null;
-  const [entrada, salida] = precio;
-  return (uso.entrada * entrada + uso.cacheados * entrada * 0.1 + uso.salida * salida) / 1_000_000;
-}
+import { costeUsd } from '../src/llm/precios.js';
 
 export interface RespuestaCruda {
   casoId: string;
@@ -232,15 +207,15 @@ export function generarInforme(
   // --- Tokens y coste
   md.push('## Tokens y coste', '');
   md.push(
-    '| Modelo | llamadas | entrada | salida | caché | coste estimado | por llamada | ms medios |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Modelo | llamadas | entrada | salida | caché (lectura) | escritura caché | coste estimado | por llamada | ms medios |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const { actual } of ejecuciones) {
     const n = actual.respuestas.length;
     const { uso, costeUsd: coste } = actual.resumen;
     const ms = n ? actual.respuestas.reduce((a, r) => a + r.ms, 0) / n : 0;
     md.push(
-      `| ${actual.modelo} | ${n} | ${uso.entrada} | ${uso.salida} | ${uso.cacheados} | ` +
+      `| ${actual.modelo} | ${n} | ${uso.entrada} | ${uso.salida} | ${uso.cacheados} | ${uso.escrituraCache} | ` +
         `${coste === null ? 'sin precio' : `$${coste.toFixed(4)}`} | ` +
         `${coste === null || n === 0 ? '—' : `$${(coste / n).toFixed(5)}`} | ${ms.toFixed(0)} |`,
     );
