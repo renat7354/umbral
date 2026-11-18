@@ -269,3 +269,110 @@ Hay dos propuestas que **cambian algo ya aprobado** y conviene leerlas primero: 
 *   **ZO-16** (demasiado detalle en el plan): ese nivel de detalle es el que pide la plantilla para implementar.
 *   **ZO-7, enviar el banco por lotes:** tiene sentido, pero es trabajo nuevo en el banco. Se apunta en Future Improvements.
 *   **structural-1-8** (formato de rutas): estético.
+
+---
+
+# Ronda 2 (re-auditoría de la fase 7)
+
+**Fuente:** [critic_report_ronda2.md](critic_report_ronda2.md). Es la última ronda permitida de esta fase.
+**Recuento:** PROPOSE FIX 16 (R2-1 a R2-15 y un paquete de menores) · DECLINE: el resto de los menores.
+
+### [R2-1] La regla 1b descartaría casi todos los hechos sobre el protagonista. Severidad: Blocker (regresión)
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - La regla 1b no pide el nombre del protagonista.
+    - Un «tú/te/ti/tu/contigo» o un verbo en segunda persona de la cita cuenta como mención suya.
+    - Se corrige CUJ 4.
+    - Se añade al banco un caso con un hecho sobre el protagonista y prosa en segunda persona.
+
+### [R2-2] G3 y la regla 3 se contradicen en el parentesco. Severidad: Major (regresión)
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:** G3 dice: «la edad, los alias y los parentescos *declarados* salen solo del mundo; un parentesco nuevo puede guardarse si la cita lo afirma y no contradice el mundo».
+
+### [R2-3] «1b.» no es una lista válida en Markdown. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:** se renumeran las reglas 1 a 5.
+
+### [R2-4] Alternativas L y M fuera de grupo, más el desorden de letras (R2-N1). Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:** cada alternativa va a su grupo y las letras se reordenan.
+
+### [R2-5] «Reintento» y «repetición» se mezclan. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - «Reintento» se reserva para `intento > 1` y «repetición» para la del post-proceso.
+    - La columna `repeticion boolean` en `llamada_modelo`.
+    - CUJ 1 cuenta las repeticiones.
+
+### [R2-6] «Memoria perdida» no la ve el lector. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - `npm run coste` muestra los turnos con memoria perdida y sin terminar.
+    - El medio queda nombrado: `turno.memoria` más una línea en el log.
+    - En E1 no se muestra en la interfaz, y queda apuntado en riesgos y en E3.
+    - «Registro» se reserva para la pestaña de la interfaz.
+
+### [R2-7] El rescate se gana con palabras vecinas. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - La puntuación pasa a ser LCS ÷ max(palabras de la cita, palabras de la ventana).
+    - La regla 1b se aplica sobre las palabras comunes a la cita del modelo y a la frase rescatada.
+    - Se añade como caso de regresión la variante con «Aurelia» en la frase vecina.
+
+### [R2-8] «un/una» y el parentesco ambiguo. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - Quedan fuera «un/una/uno» y los ordinales.
+    - Una palabra de parentesco solo cuenta si va unida a un nombre o a un posesivo («su padre», «hermano de X»).
+    - El sentido religioso («padre Oberon») se anota en riesgos.
+    - Caso nuevo en el banco.
+
+### [R2-9] Los rumores quedan fuera del muro de G6. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - Cada eco propuesto lleva un campo obligatorio `romantico: boolean`.
+    - El código lo rechaza si alguno de los implicados es menor. Los implicados son el emisor, el receptor y las entidades del hecho de origen.
+    - La lista de palabras queda como segunda red.
+
+### [R2-10] No se sabe cómo comparar con los hechos permitidos. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - «Inventado» es solo lo que coincide con `patronesProhibidos`.
+    - «Fuera de la lista» es una columna aparte que se revisa a mano y no bloquea el paso a E2.
+
+### [R2-11] Turnos que se solapan durante la repetición. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - El turno siguiente de la misma historia espera a que termine el post-proceso anterior, usando el `postprocesoEnCurso` que ya existe.
+    - Rebobinar se bloquea mientras dura.
+    - La latencia del peor caso queda anotada en riesgos.
+
+### [R2-12] Un post-proceso que no termina deja `ok` sin hechos. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - El turno se guarda con `memoria = null` («sin terminar»), y el post-proceso lo pasa a `ok` o a `perdida`.
+    - `npm run coste` cuenta los que se quedan en null.
+
+### [R2-13] Quién juega los 30 turnos de E0. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - Los juega el controlador contra la API, con una copia de los datos.
+    - El lector solo compara las sugerencias a ciegas.
+    - Se ajusta el Given de CUJ 1.
+
+### [R2-14] Frases que prometen más de lo que se comprueba. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:** las tres redacciones que propone el informe.
+
+### [R2-15] Cuándo vuelve U.A. Severidad: Major
+*   ***AI Suggestion:*** PROPOSE FIX.
+*   **Cambio:**
+    - Una sola condición: U.A. vuelve a la prueba cuando la guardia de E1 esté probada (G6).
+    - La prosa queda protegida por el prompt y la marca de menor, como riesgo aceptado hasta el filtro de E3.
+    - La tabla de riesgos se alinea con esto.
+
+### [R2-N] Paquete de menores. Severidad: Nit
+*   ***AI Suggestion:*** PROPOSE FIX para R2-N3, N6, N9, N10, N11, N12, N13, N17 y N19. Son ajustes de redacción y coherencia baratos.
+*   ***DECLINE:*** R2-N2, N4, N5, N7, N8, N14, N15, N16 y N18 (estilo menor, formato, o limitaciones que se aceptan tal cual). El N8 se anota en riesgos: el banco va fuera de la ventana de medición.
+
+Ronda 2: Status: resolved. Aplicados: R2-1 a R2-15; menores R2-N3, N6, N9, N10, N11, N12, N13, N17 y N19; nota de R2-N8 en la tabla de riesgos.
