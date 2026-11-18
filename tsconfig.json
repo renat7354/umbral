@@ -28,6 +28,6 @@
       "@umbral/shared/*": ["packages/shared/src/*"]
     }
   },
-  "include": ["packages/*/src/**/*", "packages/*/tests/**/*", "vitest.config.ts"],
+  "include": ["packages/*/src/**/*", "packages/*/tests/**/*", "packages/*/eval/**/*", "vitest.config.ts"],
   "exclude": ["node_modules", "**/dist"]
 }

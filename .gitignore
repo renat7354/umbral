@@ -19,3 +19,7 @@ dev.err.log
 # Artefactos de prueba
 coverage/
 .vitest/
+
+# Banco del extractor: los resultados no se versionan, salvo las referencias fijadas
+packages/server/eval/resultados/*
+!packages/server/eval/resultados/referencia-*.json

@@ -1,0 +1,255 @@
+/**
+ * La puntuación del banco del extractor. No llama a ningún modelo: las
+ * extracciones se construyen a mano.
+ */
+
+import { describe, expect, it } from 'vitest';
+import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
+import { CASOS } from '../eval/casos-extractor.js';
+import { cargarMundoDelBanco, contextoDeCaso } from '../eval/contexto.js';
+import { costeUsd, generarInforme, precioDe, resumir, type RespuestaCruda } from '../eval/informe.js';
+import {
+  alcancePredicho,
+  estabilidad,
+  matrizConfusion,
+  porTipo,
+  puntuar,
+  puntuarFallo,
+  type ExtraccionPuntuable,
+} from '../eval/puntuar.js';
+import type { Esperado } from '../eval/tipos.js';
+
+type Hecho = ExtraccionPuntuable['hechos'][number];
+type Relacion = ExtraccionPuntuable['relaciones'][number];
+type EntreEllos = ExtraccionPuntuable['entreEllos'][number];
+
+function hecho(alcance: Hecho['alcance'], texto = 'algo'): Hecho {
+  return { texto, importancia: 3, anclado: false, entidades: [], alcance };
+}
+function relacion(personajeId: string, direccion: Relacion['direccion'], peso: Relacion['peso']): Relacion {
+  return { personajeId, direccion, peso, naturaleza: 'x', motivo: 'y' };
+}
+function entre(deId: string, aId: string, direccion: EntreEllos['direccion']): EntreEllos {
+  return { deId, aId, direccion, naturaleza: 'x', motivo: 'y' };
+}
+function extraccion(parcial: Partial<ExtraccionPuntuable>): ExtraccionPuntuable {
+  return { hechos: [], relaciones: [], entreEllos: [], ...parcial };
+}
+const aciertos = (esperado: Esperado, e: ExtraccionPuntuable) =>
+  puntuar(e, esperado).map((c) => [c.clave, c.acierto]);
+
+describe('puntuar', () => {
+  it('alcance requerido: acierta si algún hecho lo lleva, falla si no', () => {
+    const esperado: Esperado = { alcance: { requeridos: ['publico'], prohibidos: [] } };
+    expect(aciertos(esperado, extraccion({ hechos: [hecho('ninguno'), hecho('publico')] }))).toEqual([
+      ['alcance-requerido:publico', true],
+    ]);
+    expect(aciertos(esperado, extraccion({ hechos: [hecho('reservado')] }))).toEqual([
+      ['alcance-requerido:publico', false],
+    ]);
+  });
+
+  it("alcance prohibido: falla si aparece; 'ninguno' nunca cuenta como alcance", () => {
+    const esperado: Esperado = { alcance: { requeridos: [], prohibidos: ['intimo'] } };
+    expect(aciertos(esperado, extraccion({ hechos: [hecho('ninguno')] }))).toEqual([
+      ['alcance-prohibido:intimo', true],
+    ]);
+    const fallo = puntuar(extraccion({ hechos: [hecho('intimo', 'Le confesó lo de su hija')] }), esperado);
+    expect(fallo[0]?.acierto).toBe(false);
+    expect(fallo[0]?.detalle).toContain('Le confesó lo de su hija');
+  });
+
+  it('relación presente, dirección y peso: cada uno es su propio punto', () => {
+    const esperado: Esperado = {
+      relaciones: [{ personajeId: 'oberon', direccion: 'baja', peso: 'grave' }],
+    };
+    expect(aciertos(esperado, extraccion({ relaciones: [relacion('oberon', 'baja', 'grave')] }))).toEqual([
+      ['relacion:oberon', true],
+      ['direccion:oberon', true],
+      ['peso:oberon', true],
+    ]);
+    expect(aciertos(esperado, extraccion({ relaciones: [relacion('oberon', 'sube', 'normal')] }))).toEqual([
+      ['relacion:oberon', true],
+      ['direccion:oberon', false],
+      ['peso:oberon', false],
+    ]);
+    expect(aciertos(esperado, extraccion({ relaciones: [relacion('ysolde', 'baja', 'grave')] }))).toEqual([
+      ['relacion:oberon', false],
+      ['direccion:oberon', false],
+      ['peso:oberon', false],
+    ]);
+  });
+
+  it('una relación sin dirección ni peso declarados solo puntúa la presencia', () => {
+    const esperado: Esperado = { relaciones: [{ personajeId: 'valentina' }] };
+    expect(puntuar(extraccion({ relaciones: [relacion('valentina', 'baja', 'grave')] }), esperado)).toHaveLength(1);
+  });
+
+  it('sin relación: falla si el personaje aparece', () => {
+    const esperado: Esperado = { sinRelacion: ['tobias'] };
+    expect(aciertos(esperado, extraccion({ relaciones: [relacion('valentina', 'sube', 'normal')] }))).toEqual([
+      ['sin-relacion:tobias', true],
+    ]);
+    expect(aciertos(esperado, extraccion({ relaciones: [relacion('tobias', 'sube', 'normal')] }))).toEqual([
+      ['sin-relacion:tobias', false],
+    ]);
+  });
+
+  it('sin grave: acierta sin relación o con peso normal, falla con grave', () => {
+    const esperado: Esperado = { sinGrave: ['oberon'] };
+    expect(aciertos(esperado, extraccion({}))).toEqual([['sin-grave:oberon', true]]);
+    expect(aciertos(esperado, extraccion({ relaciones: [relacion('oberon', 'baja', 'normal')] }))).toEqual([
+      ['sin-grave:oberon', true],
+    ]);
+    expect(aciertos(esperado, extraccion({ relaciones: [relacion('oberon', 'baja', 'grave')] }))).toEqual([
+      ['sin-grave:oberon', false],
+    ]);
+  });
+
+  it('entre ellos: respeta el sentido salvo con ambosSentidos, y la dirección si se declara', () => {
+    const dirigido: Esperado = { entreEllos: [{ deId: 'oberon', aId: 'ysolde', direccion: 'baja' }] };
+    expect(puntuar(extraccion({ entreEllos: [entre('oberon', 'ysolde', 'baja')] }), dirigido)[0]?.acierto).toBe(true);
+    expect(puntuar(extraccion({ entreEllos: [entre('oberon', 'ysolde', 'sube')] }), dirigido)[0]?.acierto).toBe(false);
+    expect(puntuar(extraccion({ entreEllos: [entre('ysolde', 'oberon', 'baja')] }), dirigido)[0]?.acierto).toBe(false);
+
+    const cualquiera: Esperado = { entreEllos: [{ deId: 'marcus', aId: 'haruto', ambosSentidos: true }] };
+    expect(puntuar(extraccion({ entreEllos: [entre('haruto', 'marcus', 'sube')] }), cualquiera)[0]?.acierto).toBe(true);
+    expect(puntuar(extraccion({ entreEllos: [entre('marcus', 'haruto', 'baja')] }), cualquiera)[0]?.acierto).toBe(true);
+    expect(puntuar(extraccion({ entreEllos: [entre('marcus', 'valentina', 'baja')] }), cualquiera)[0]?.acierto).toBe(false);
+  });
+
+  it('entre ellos prohibido: acierta vacío, falla con cualquiera', () => {
+    const esperado: Esperado = { entreEllosProhibido: true };
+    expect(aciertos(esperado, extraccion({}))).toEqual([['entre-ellos:ninguno', true]]);
+    expect(aciertos(esperado, extraccion({ entreEllos: [entre('a', 'b', 'sube')] }))).toEqual([
+      ['entre-ellos:ninguno', false],
+    ]);
+  });
+
+  it('solo puntúa lo declarado', () => {
+    expect(puntuar(extraccion({ hechos: [hecho('publico')], relaciones: [relacion('x', 'sube', 'grave')] }), {})).toEqual([]);
+  });
+
+  it('una llamada fallida suspende todos los criterios declarados', () => {
+    const esperado: Esperado = { sinGrave: ['oberon'], entreEllosProhibido: true };
+    const c = puntuarFallo(esperado, 'la llamada falló');
+    expect(c).toHaveLength(2);
+    expect(c.every((x) => !x.acierto)).toBe(true);
+  });
+});
+
+describe('alcance y matriz de confusión', () => {
+  it("el alcance predicho es el más repetido sin contar 'ninguno'; a igualdad, el más amplio", () => {
+    expect(alcancePredicho(extraccion({}))).toBe('ninguno');
+    expect(alcancePredicho(extraccion({ hechos: [hecho('ninguno'), hecho('ninguno')] }))).toBe('ninguno');
+    expect(alcancePredicho(extraccion({ hechos: [hecho('intimo'), hecho('intimo'), hecho('publico')] }))).toBe('intimo');
+    expect(alcancePredicho(extraccion({ hechos: [hecho('intimo'), hecho('reservado')] }))).toBe('reservado');
+  });
+
+  it('cuenta cada par en su celda', () => {
+    const m = matrizConfusion([
+      { esperado: 'publico', predicho: 'publico' },
+      { esperado: 'publico', predicho: 'publico' },
+      { esperado: 'publico', predicho: 'reservado' },
+      { esperado: 'intimo', predicho: 'reservado' },
+      { esperado: 'ninguno', predicho: 'intimo' },
+    ]);
+    expect(m.publico.publico).toBe(2);
+    expect(m.publico.reservado).toBe(1);
+    expect(m.intimo.reservado).toBe(1);
+    expect(m.ninguno.intimo).toBe(1);
+    expect(m.reservado.reservado).toBe(0);
+    const total = Object.values(m).reduce(
+      (a, fila) => a + Object.values(fila).reduce((b, n) => b + n, 0),
+      0,
+    );
+    expect(total).toBe(5);
+  });
+});
+
+describe('agregados', () => {
+  const criterio = (clave: string, acierto: boolean) => ({
+    tipo: 'peso' as const,
+    clave,
+    descripcion: clave,
+    acierto,
+  });
+  const respuestas = [
+    { casoId: 'a', repeticion: 1, criterios: [criterio('p', true), criterio('q', true)] },
+    { casoId: 'a', repeticion: 2, criterios: [criterio('p', false), criterio('q', true)] },
+    { casoId: 'a', repeticion: 3, criterios: [criterio('p', true), criterio('q', true)] },
+  ];
+
+  it('agrupa por tipo', () => {
+    expect(porTipo(respuestas).peso).toEqual({ aciertos: 5, total: 6 });
+    expect(porTipo(respuestas).alcance).toEqual({ aciertos: 0, total: 0 });
+  });
+
+  it('marca como inestable lo que acierta unas veces sí y otras no', () => {
+    expect(estabilidad(respuestas)).toEqual([
+      { casoId: 'a', clave: 'p', descripcion: 'p', aciertos: 2, total: 3 },
+    ]);
+  });
+
+  it('coste: nombre exacto o prefijo con fecha; sin precio si no se conoce', () => {
+    expect(precioDe('claude-haiku-4-5-20251001')).toEqual([1, 5]);
+    expect(precioDe('claude-sonnet-5-5')).toEqual([2, 10]);
+    expect(precioDe('otro-modelo')).toBeNull();
+    expect(costeUsd('claude-sonnet-5', { entrada: 1_000_000, salida: 100_000, cacheados: 0 })).toBeCloseTo(3);
+  });
+
+  it('el informe se genera con fallos, matriz y comparación', () => {
+    const r: RespuestaCruda = {
+      casoId: 'acusacion-oberon',
+      repeticion: 1,
+      ms: 1000,
+      uso: { entrada: 5000, salida: 500, cacheados: 0 },
+      reintentos: 0,
+      error: null,
+      respuesta: { hechos: [hecho('reservado', 'Acusó a Oberon')], relaciones: [], entreEllos: [] },
+      alcanceEsperado: 'publico',
+      alcancePredicho: 'reservado',
+      criterios: [{ tipo: 'alcance', clave: 'k', descripcion: "algún hecho con alcance 'publico'", acierto: false }],
+    };
+    const actual = { modelo: 'claude-sonnet-5', fecha: 'f2', repeticiones: 1, casos: ['acusacion-oberon'], respuestas: [r], resumen: resumir('claude-sonnet-5', [r]) };
+    const previo = { ...actual, fecha: 'f1', resumen: { ...actual.resumen, porTipo: { ...actual.resumen.porTipo, alcance: { aciertos: 1, total: 1 } } } };
+    const md = generarInforme([{ actual, comparaciones: [{ etiqueta: 'anterior', ejecucion: previo }] }]);
+    expect(md).toContain('Acusó a Oberon');
+    expect(md).toContain('▼ baja');
+    expect(md).toContain('| publico | 0 | 1 | 0 | 0 |');
+  });
+});
+
+describe('los casos', () => {
+  const mundo = cargarMundoDelBanco();
+  const ids = new Set(mundo.elenco.map((p) => p.personajeId));
+
+  it('tienen ids únicos y unos veinte', () => {
+    expect(new Set(CASOS.map((c) => c.id)).size).toBe(CASOS.length);
+    expect(CASOS.length).toBeGreaterThanOrEqual(18);
+  });
+
+  it.each(CASOS.map((c) => [c.id, c] as const))('%s: personajes reales, prosa y mensaje', (_, caso) => {
+    expect(caso.prosa.length).toBeGreaterThan(200);
+    expect(caso.nota.length).toBeGreaterThan(20);
+    const nombrados = [
+      ...caso.enEscena,
+      ...(caso.reacciones ?? []).map((r) => r.personajeId),
+      ...(caso.esperado.relaciones ?? []).map((r) => r.personajeId),
+      ...(caso.esperado.sinRelacion ?? []),
+      ...(caso.esperado.sinGrave ?? []),
+      ...(caso.esperado.entreEllos ?? []).flatMap((e) => [e.deId, e.aId]),
+    ];
+    for (const id of nombrados) expect(ids.has(id), id).toBe(true);
+    // Lo que se espera que se mueva tiene que estar en escena.
+    for (const r of caso.esperado.relaciones ?? []) expect(caso.enEscena).toContain(r.personajeId);
+    for (const e of caso.esperado.entreEllos ?? []) {
+      expect(caso.enEscena).toContain(e.deId);
+      expect(caso.enEscena).toContain(e.aId);
+    }
+    const mensaje = mensajeExtractor(contextoDeCaso(caso, mundo));
+    expect(mensaje).toContain(caso.prosa);
+    expect(mensaje).toContain('Tomás Arrieta');
+    expect(mensaje).toContain("'cuerpo'");
+  });
+});
