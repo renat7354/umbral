@@ -4,6 +4,7 @@ import { HISTORIA_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
 import { guardarTurno } from '../src/db/repos/turno.js';
 import { gastoEntre, registrarLlamada, resumenPorPaso } from '../src/db/repos/llamada.js';
 
+import { formatearResumen, leerArgumentos } from '../src/coste-texto.js';
 let db: Db;
 beforeEach(async () => {
   ({ db } = await sembrar());
@@ -75,5 +76,29 @@ describe('resumenPorPaso', () => {
     expect(await gastoEntre(db, antes, despues)).toEqual({ usd: 4, llamadas: 2 });
     const r = await resumenPorPaso(db, { desde: antes, hasta: despues });
     expect(r.ventana).toEqual({ desde: antes, hasta: despues, usd: 4, llamadas: 2 });
+  });
+});
+
+describe('npm run coste', () => {
+  it('lee --turnos, --historia, --desde y --hasta', () => {
+    expect(leerArgumentos(['--turnos', '30', '--desde', '2026-11-18T10:00:00Z', '--hasta', '2026-11-18T12:00:00Z'])).toEqual({
+      ultimosTurnos: 30, desde: '2026-11-18T10:00:00Z', hasta: '2026-11-18T12:00:00Z',
+    });
+  });
+
+  it('el texto muestra la media, la ventana, los turnos diarios y los avisos', () => {
+    const texto = formatearResumen({
+      alcance: { historiaId: null, ultimosTurnos: 30 }, turnos: 30,
+      porPaso: [{ paso: 'narrador', llamadas: 30, reintentos: 0, repeticiones: 0, entrada: 1, salida: 2, cacheLectura: 3, cacheEscritura: 4, usd: 2 }],
+      totalUsd: 3.6, mediaPorTurnoUsd: 0.12,
+      ventana: { desde: 'A', hasta: 'B', usd: 3.61, llamadas: 150 },
+      hoyUsd: 3.6, mesUsd: 10, turnosDiariosCon50: 13,
+      memoriaPerdida: { n: 1, pct: 3 }, sinTerminar: { n: 0, pct: 0 }, modelosSinPrecio: ['simulado'],
+    });
+    expect(texto).toContain('0,12');
+    expect(texto).toContain('Total registrado entre A y B');
+    expect(texto).toContain('13');
+    expect(texto).toContain('simulado');
+    expect(texto).toMatch(/memoria perdida.*1/i);
   });
 });
