@@ -37,7 +37,7 @@ describe('generar la ficha', () => {
   it('guarda lo generado, rellena lo que falta y descarta ejes que el mundo no tiene', async () => {
     const proveedor = new ProveedorSimulado({ alGenerarFicha: () => generada });
     expect(
-      await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede' }),
+      await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede', etiqueta: { paso: 'fichas' } }),
     ).toBe(true);
 
     const ficha = await obtenerFicha(db, HISTORIA_ID, 'kaede');
@@ -69,16 +69,16 @@ describe('generar la ficha', () => {
         return generada;
       },
     });
-    await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede' });
+    await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede', etiqueta: { paso: 'fichas' } });
     expect(
-      await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede' }),
+      await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede', etiqueta: { paso: 'fichas' } }),
     ).toBe(false);
     expect(llamadas).toBe(1);
   });
 
   it('el jugador tiene ficha, sabe todo de sí mismo y no tiene relación consigo', async () => {
     const proveedor = new ProveedorSimulado({ alGenerarFicha: () => generada });
-    await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: JUGADOR });
+    await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: JUGADOR, etiqueta: { paso: 'fichas' } });
     const ficha = await obtenerFicha(db, HISTORIA_ID, JUGADOR);
     expect(ficha?.cabecera.conocimiento).toBe(100);
     expect(await obtenerRelacion(db, HISTORIA_ID, JUGADOR, JUGADOR)).toBeNull();
@@ -91,14 +91,14 @@ describe('generar la ficha', () => {
       },
     });
     await expect(
-      asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID }, ['kaede']),
+      asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID, etiqueta: { paso: 'fichas' } }, ['kaede']),
     ).resolves.toBeUndefined();
     expect(await obtenerFicha(db, HISTORIA_ID, 'kaede')).toBeNull();
   });
 
   it('sin respuesta guionada, el simulado devuelve una ficha neutra válida', async () => {
     const proveedor = new ProveedorSimulado();
-    await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede' });
+    await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede', etiqueta: { paso: 'fichas' } });
     expect((await obtenerFicha(db, HISTORIA_ID, 'kaede'))?.atributos).toHaveLength(4);
   });
 });

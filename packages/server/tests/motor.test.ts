@@ -419,7 +419,7 @@ describe('el Director', () => {
       ],
     });
 
-    const { decision: resultado, degradado } = await dirigir(proveedor, entrada);
+    const { decision: resultado, degradado } = await dirigir(proveedor, entrada, { paso: 'director' });
     expect(degradado).toBe(false);
     expect(resultado.entran[0]?.personajeId).toBe('orso');
   });
@@ -435,7 +435,7 @@ describe('el Director', () => {
       2,
     );
 
-    const { decision: resultado, degradado, descartes } = await dirigir(proveedor, entrada);
+    const { decision: resultado, degradado, descartes } = await dirigir(proveedor, entrada, { paso: 'director' });
     expect(degradado).toBe(true);
     expect(resultado.enEscena.map((e) => e.personajeId)).toEqual(['kaede']);
     expect(descartes[0]).toMatch(/emergencia/);
@@ -450,7 +450,7 @@ describe('el Director', () => {
       new ProveedorSimulado({ guionJson: [{ basura: true }, decision({ compas: 'revelacion' })] }),
       2,
     );
-    const { decision: resultado, degradado } = await dirigir(proveedor, entrada);
+    const { decision: resultado, degradado } = await dirigir(proveedor, entrada, { paso: 'director' });
     expect(degradado).toBe(false);
     expect(resultado.compas).toBe('revelacion');
   });
@@ -775,7 +775,7 @@ describe('el Narrador y el registro', () => {
               relacionContigo: { intensidad: 37, naturaleza: 'amable' },
             },
     });
-    await asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID }, [JUGADOR, 'kaede']);
+    await asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID, etiqueta: { paso: 'fichas' } }, [JUGADOR, 'kaede']);
     const { entrada, candidatos } = await montarEntradaDirector(db, {
       historiaId: HISTORIA_ID,
       entradaJugador: 'x',

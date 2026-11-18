@@ -85,6 +85,7 @@ export async function* jugarTurno(
   opciones: OpcionesTurno,
 ): AsyncGenerator<EventoMotor, void, void> {
   const { db, proveedor, historiaId } = opciones;
+  const turnoId = nuevoId('turno');
 
   // Cronómetro por fase. La latencia hasta la primera palabra es lo que decide
   // si el turno se siente vivo o colgado, y sin medirla solo se puede suponer.
@@ -108,7 +109,11 @@ export async function* jugarTurno(
 
   cronometro.precarga = marcar();
 
-  const { decision, uso: usoDirector, descartes } = await dirigir(proveedor, entrada);
+  const { decision, uso: usoDirector, descartes } = await dirigir(proveedor, entrada, {
+    paso: 'director',
+    historiaId,
+    turnoId,
+  });
   cronometro.director = marcar();
   yield { tipo: 'decision', decision, descartes };
 
@@ -183,7 +188,7 @@ export async function* jugarTurno(
 
   let primeraPalabra = 0;
 
-  for await (const fragmento of narrar(proveedor, contexto, { paso: 'narrador', historiaId })) {
+  for await (const fragmento of narrar(proveedor, contexto, { paso: 'narrador', historiaId, turnoId })) {
     if (fragmento.tipo === 'texto' && fragmento.texto) {
       if (!primeraPalabra) primeraPalabra = marcar();
       prosa += fragmento.texto;
@@ -237,7 +242,7 @@ export async function* jugarTurno(
 
   const indice = (padre?.indice ?? -1) + 1;
   const turno: Turno = {
-    id: nuevoId('turno'),
+    id: turnoId,
     historiaId,
     padreId: padre?.id ?? null,
     indice,

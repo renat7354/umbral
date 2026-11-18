@@ -41,7 +41,7 @@ beforeEach(async () => {
       relacionContigo: { intensidad: 31, naturaleza: 'amable' },
     }),
   });
-  await asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID }, [JUGADOR, 'kaede', 'orso']);
+  await asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID, etiqueta: { paso: 'fichas' } }, [JUGADOR, 'kaede', 'orso']);
 });
 
 afterEach(async () => {

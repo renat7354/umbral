@@ -14,7 +14,7 @@
 import { z } from 'zod';
 import { JUGADOR } from '@umbral/shared';
 import type { Db } from '../db/client.js';
-import type { ProveedorModelo } from '../llm/provider.js';
+import type { EtiquetaLlamada, ProveedorModelo } from '../llm/provider.js';
 import { nuevoId } from '../util/id.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
@@ -84,6 +84,7 @@ interface OpcionesFicha {
   proveedor: ProveedorModelo;
   historiaId: string;
   personajeId: string;
+  etiqueta: EtiquetaLlamada;
 }
 
 /** Genera la ficha si no existe. Devuelve si la ha generado ahora. */
@@ -131,6 +132,7 @@ export async function asegurarFicha(o: OpcionesFicha): Promise<boolean> {
     nombreHerramienta: HERRAMIENTA_FICHA,
     descripcionHerramienta: 'La ficha de partida del personaje.',
     maxTokens: 2000,
+    etiqueta: o.etiqueta,
   });
 
   // Lo que sabes de alguien al conocerlo: nada, salvo lo que ya has visto.

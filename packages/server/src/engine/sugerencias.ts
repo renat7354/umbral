@@ -8,7 +8,7 @@
  */
 
 import { z } from 'zod';
-import type { ProveedorModelo } from '../llm/provider.js';
+import type { EtiquetaLlamada, ProveedorModelo } from '../llm/provider.js';
 import {
   SISTEMA_SUGERENCIAS,
   mensajeSugerencias,
@@ -22,6 +22,7 @@ const SugerenciasEsquema = z.object({
 export async function generarSugerencias(
   proveedor: ProveedorModelo,
   contexto: ContextoSugerencias,
+  etiqueta: EtiquetaLlamada,
 ): Promise<string[]> {
   try {
     const { valor } = await proveedor.generarJson({
@@ -30,6 +31,7 @@ export async function generarSugerencias(
       esquema: SugerenciasEsquema,
       modelo: 'rapido',
       maxTokens: 400,
+      etiqueta,
     });
 
     // Se recorta en vez de validar con .length(3): un modelo que devuelve

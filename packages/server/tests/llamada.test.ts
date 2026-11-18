@@ -2,12 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { Db } from '../src/db/client.js';
 import { PASOS_LLAMADA } from '../src/llm/provider.js';
-import { sembrar, TURNO_RAIZ } from './ayuda.js';
+import { HISTORIA_ID, sembrar, TURNO_RAIZ } from './ayuda.js';
 import { fijarMemoria, guardarTurno, obtenerTurno } from '../src/db/repos/turno.js';
 import { ConRegistro } from '../src/llm/con-registro.js';
 import { ConReintentos, ErrorDeModelo, USO_CERO, type ProveedorModelo } from '../src/llm/index.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { listarLlamadas } from '../src/db/repos/llamada.js';
+import { DecisionDirector, JUGADOR } from '@umbral/shared';
+import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
+import { pasadaDeEcos } from '../src/engine/ecos/pasada.js';
+import { guardarHecho } from '../src/db/repos/memoria.js';
+import { rebobinar } from '../src/engine/rebobinado.js';
+import { guardarRelacion } from '../src/db/repos/hilo.js';
+import { guardarCabecera } from '../src/db/repos/registro.js';
 
 let db: Db;
 beforeEach(async () => {
@@ -129,5 +136,78 @@ describe('ConRegistro', () => {
     await expect(json(p)).resolves.toMatchObject({ valor: { a: 1 } });
     expect(error).toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+function decisionMinima(): DecisionDirector {
+  return {
+    enEscena: [{ personajeId: 'kaede', motivo: 'sigue en el vagón' }],
+    entran: [], salen: [], memoriasUsadas: [], hiloQueAvanza: null, compas: 'tension',
+    reacciones: [], relacionesDelHilo: [], formativo: [], personajeNuevoNecesario: null,
+    notaParaNarrador: 'Breve.', escena: { accion: 'continua', salto: null, nueva: null },
+    avance: 'breve', clima: null, ofertaDeSalto: null, ecoAlJugador: null,
+  };
+}
+
+const EXTRACCION_CON_HECHO = {
+  hechos: [{ texto: 'Kaede guarda la carta', importancia: 3, anclado: false, entidades: ['kaede'], alcance: 'ninguno' }],
+  estados: [], siguientePasoDelHilo: null, esfuerzos: [], relaciones: [], entreEllos: [],
+  objetos: [], dinero: [], conocido: [], ecosMencionados: [],
+};
+
+describe('ningún sitio del motor registra paso otro', () => {
+  it('un turno completo, una ficha y una pasada de ecos llevan su paso', async () => {
+    await abrirHistoria(db, HISTORIA_ID, 'Despiertas.');
+    const proveedor = new ConReintentos(
+      new ConRegistro(
+        new ProveedorSimulado({
+          guionJson: [decisionMinima(), EXTRACCION_CON_HECHO],
+          alProponerEcos: () => ({ ecos: [] }),
+        }),
+        db,
+      ),
+    );
+    const turno = await jugarTurnoCompleto({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: 'Miro a Kaede' });
+
+    // rumores: la pasada solo corre al cerrar escena o cada 8 turnos; se llama directamente
+    // con un hecho público pendiente, para que llame al modelo.
+    await guardarHecho(db, {
+      id: 'h-pub', historiaId: HISTORIA_ID, turnoOrigenId: TURNO_RAIZ, texto: 'Gritaste en el vagón',
+      importancia: 3, anclado: false, superadoPor: null, entidades: [JUGADOR],
+      testigos: ['kaede', JUGADOR], alcance: 'publico', ecosRevisado: false,
+      creadoEn: new Date().toISOString(),
+    });
+    // La pasada exige un vínculo cercano entre dos personajes con ficha para proponer ecos.
+    for (const id of ['kaede', 'orso']) {
+      await guardarCabecera(db, {
+        historiaId: HISTORIA_ID, personajeId: id, titulo: '', afiliacion: '', estado: 'entero',
+        dinero: 0, conocimiento: 0,
+      });
+    }
+    await guardarRelacion(db, {
+      id: 'rel-ko', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso', naturaleza: 'amistad',
+      intensidad: 70, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false,
+    });
+    await pasadaDeEcos(
+      {
+        db, proveedor, historiaId: HISTORIA_ID, turnoId: turno.id, indice: 1,
+        entrada: {} as never, decision: {} as never, prosa: '', minutosTranscurridos: 5,
+        proposito: '', escenaCerrada: 'esc', minutoActual: 100, turnosEnEscena: 1,
+      },
+      { paso: 'rumores', historiaId: HISTORIA_ID, turnoId: turno.id },
+    );
+
+    const filas = await listarLlamadas(db);
+    const pasos = new Set(filas.map((f) => f.paso));
+    for (const paso of ['director', 'narrador', 'extractor', 'sugerencias', 'fichas', 'rumores']) {
+      expect(pasos, paso).toContain(paso);
+    }
+    expect(pasos).not.toContain('otro');
+    // El Director y el Narrador quedan asociados a su turno.
+    expect(filas.filter((f) => f.paso === 'director' || f.paso === 'narrador').every((f) => f.turnoId === turno.id)).toBe(true);
+
+    // Rebobinar no borra filas: el gasto ya está hecho.
+    await rebobinar(db, HISTORIA_ID, turno.id);
+    expect(await listarLlamadas(db)).toHaveLength(filas.length);
   });
 });

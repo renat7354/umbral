@@ -251,7 +251,7 @@ describe('el Director ve la escala de poder', () => {
         relacionContigo: { intensidad: 31, naturaleza: 'amable' },
       }),
     });
-    await asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID }, [JUGADOR, 'kaede']);
+    await asegurarFichas({ db, proveedor, historiaId: HISTORIA_ID, etiqueta: { paso: 'fichas' } }, [JUGADOR, 'kaede']);
 
     const { entrada } = await montarEntradaDirector(db, {
       historiaId: HISTORIA_ID,

@@ -188,6 +188,7 @@ export async function postprocesar(
   const enEscena = elencoTrasDecision(decision);
   // Lo que saben de ti los presentes: lo mismo que el Narrador tuvo como «Ha oído».
   const saben = await ecosQueSabenLosPresentes(db, historiaId, enEscena);
+  const base = { historiaId, turnoId };
 
   /*
    * En paralelo: extraer la memoria y pedir las sugerencias.
@@ -204,10 +205,13 @@ export async function postprocesar(
         .filter((p) => enEscena.includes(p.personajeId))
         .map((p) => ({ nombre: p.nombre, resena: p.resena })),
       ultimaAccion: opciones.entrada.entradaJugador,
-    }),
+    }, { paso: 'sugerencias', ...base }),
     // Las fichas de quien estuvo aquí, en paralelo: lo que se aplica más abajo
     // necesita que existan, y generarlas no depende de la extracción.
-    asegurarFichas({ db, proveedor: opciones.proveedor, historiaId }, [JUGADOR, ...enEscena]),
+    asegurarFichas(
+      { db, proveedor: opciones.proveedor, historiaId, etiqueta: { paso: 'fichas', ...base } },
+      [JUGADOR, ...enEscena],
+    ),
   ]);
 
   if (sugerencias.length > 0) {
@@ -375,7 +379,7 @@ export async function postprocesar(
     opciones.escenaCerrada !== null ||
     (opciones.turnosEnEscena > 0 && opciones.turnosEnEscena % TURNOS_ENTRE_PASADAS === 0)
   ) {
-    await pasadaDeEcos(opciones);
+    await pasadaDeEcos(opciones, { paso: 'rumores', ...base });
   }
 
   await sellarEfectos(db, turnoId);
@@ -406,6 +410,7 @@ async function extraer(
       }),
       esquema: ExtraccionEsquema,
       maxTokens: 4000,
+      etiqueta: { paso: 'extractor', historiaId: opciones.historiaId, turnoId: opciones.turnoId },
     });
     return valor;
   } catch {

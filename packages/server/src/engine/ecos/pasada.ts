@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { JUGADOR } from '@umbral/shared';
+import type { EtiquetaLlamada } from '../../llm/provider.js';
 import type { OpcionesPostproceso } from '../postproceso.js';
 import { hechosParaEcos, marcarEcosRevisados, obtenerHecho } from '../../db/repos/memoria.js';
 import { guardarEco, listarEcos } from '../../db/repos/eco.js';
@@ -44,6 +45,7 @@ export const MAX_SEGUNDOS_POSIBLES = 8;
 
 export async function pasadaDeEcos(
   o: OpcionesPostproceso,
+  etiqueta: EtiquetaLlamada,
 ): Promise<{ guardados: number; descartes: string[] }> {
   const { db, historiaId, turnoId } = o;
   try {
@@ -162,6 +164,7 @@ export async function pasadaDeEcos(
       esquema: SalidaEcosEsquema,
       nombreHerramienta: 'proponer_ecos',
       maxTokens: 3000,
+      etiqueta,
     });
 
     const { aceptados, descartes } = validarEcos(valor.ecos, ctx);

@@ -85,7 +85,7 @@ describe('pasadaDeEcos', () => {
     let llamadas = 0;
     const p = new ProveedorSimulado({ alProponerEcos: () => { llamadas++; return { ecos: [] }; } });
     await turnoActual();
-    expect(await pasadaDeEcos(opciones(p))).toEqual({ guardados: 0, descartes: [] });
+    expect(await pasadaDeEcos(opciones(p), { paso: 'rumores' })).toEqual({ guardados: 0, descartes: [] });
     expect(llamadas).toBe(0);
   });
 
@@ -93,7 +93,7 @@ describe('pasadaDeEcos', () => {
     await sembrarHecho();
     await turnoActual();
     const p = new ProveedorSimulado({ alProponerEcos: () => ({ ecos: [propuestaBuena, propuestaMala] }) });
-    const r = await pasadaDeEcos(opciones(p));
+    const r = await pasadaDeEcos(opciones(p), { paso: 'rumores' });
     expect(r.guardados).toBe(1);
     expect(r.descartes).toHaveLength(1);
     const ecos = await listarEcos(db, HISTORIA_ID);
@@ -110,7 +110,7 @@ describe('pasadaDeEcos', () => {
     await turnoActual();
     const p = new ProveedorSimulado({ alProponerEcos: () => { throw new Error('caído'); } });
     const espia = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await pasadaDeEcos(opciones(p))).toEqual({ guardados: 0, descartes: [] });
+    expect(await pasadaDeEcos(opciones(p), { paso: 'rumores' })).toEqual({ guardados: 0, descartes: [] });
     const h = (await listarHechos(db, HISTORIA_ID)).find((x) => x.id === 'h1')!;
     expect(h.ecosRevisado).toBe(false);
     espia.mockRestore();
@@ -122,7 +122,7 @@ describe('pasadaDeEcos', () => {
     await db.query(`UPDATE hecho SET superado_por = 'otro' WHERE id = 'h1'`);
     let llamadas = 0;
     const p = new ProveedorSimulado({ alProponerEcos: () => { llamadas++; return { ecos: [] }; } });
-    await pasadaDeEcos(opciones(p));
+    await pasadaDeEcos(opciones(p), { paso: 'rumores' });
     expect(llamadas).toBe(0);
   });
 
@@ -147,20 +147,20 @@ describe('pasadaDeEcos', () => {
     it('hecho reservado con eco aplicado: sin llamadas', async () => {
       await conEcoAplicado('reservado', false);
       const { c, p } = contar();
-      await pasadaDeEcos(opciones(p));
+      await pasadaDeEcos(opciones(p), { paso: 'rumores' });
       expect(c.n).toBe(0);
     });
     it('hecho público que ya tiene segundo salto: sin llamadas', async () => {
       await conEcoAplicado('publico', true);
       const { c, p } = contar();
-      await pasadaDeEcos(opciones(p));
+      await pasadaDeEcos(opciones(p), { paso: 'rumores' });
       expect(c.n).toBe(0);
     });
     it('un eco llegado hace más de 48 h ya no da segundo salto: sin llamadas', async () => {
       await conEcoAplicado('publico', false);
       const { c, p } = contar();
       // llegó en el minuto 10; 49 h después
-      await pasadaDeEcos(opciones(p, { minutoActual: 10 + 49 * 60 }));
+      await pasadaDeEcos(opciones(p, { minutoActual: 10 + 49 * 60 }), { paso: 'rumores' });
       expect(c.n).toBe(0);
     });
     it('con diez candidatos al segundo salto, el mensaje lista los ocho más recientes', async () => {
@@ -176,14 +176,14 @@ describe('pasadaDeEcos', () => {
       }
       let usuario = '';
       const p = new ProveedorSimulado({ alProponerEcos: (o) => { usuario = o.usuario; return { ecos: [] }; } });
-      await pasadaDeEcos(opciones(p));
+      await pasadaDeEcos(opciones(p), { paso: 'rumores' });
       const listados = [...usuario.matchAll(/→oyente(\d+):/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
       expect(listados).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
     });
     it('hecho público sin segundo salto: una llamada', async () => {
       await conEcoAplicado('publico', false);
       const { c, p } = contar();
-      await pasadaDeEcos(opciones(p));
+      await pasadaDeEcos(opciones(p), { paso: 'rumores' });
       expect(c.n).toBe(1);
     });
   });
@@ -227,7 +227,7 @@ describe('lo íntimo con relaciones reales', () => {
     const p = new ProveedorSimulado({
       alProponerEcos: () => ({ ecos: [{ ...intima, desde: 'valentina' }, { ...intima, desde: 'brenna' }] }),
     });
-    const r = await pasadaDeEcos(opciones(p));
+    const r = await pasadaDeEcos(opciones(p), { paso: 'rumores' });
     expect(r.guardados).toBe(1);
     expect(r.descartes.some((d) => d.includes('valentina') && d.includes('aprecia al protagonista'))).toBe(true);
     expect((await listarEcos(db, HISTORIA_ID)).map((e) => e.desde)).toEqual(['brenna']);
@@ -246,7 +246,7 @@ describe('el prompt', () => {
     await turnoActual();
     let usuario = '';
     const p = new ProveedorSimulado({ alProponerEcos: (o) => { usuario = o.usuario; return { ecos: [] }; } });
-    await pasadaDeEcos(opciones(p));
+    await pasadaDeEcos(opciones(p), { paso: 'rumores' });
     expect(usuario).toContain('# Reglas del mundo');
     expect(usuario).toContain('- El tren nunca se detiene.');
   });

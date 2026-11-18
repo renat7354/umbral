@@ -17,7 +17,7 @@ import {
   type DecisionDirector,
   type EntradaDirector,
 } from '@umbral/shared';
-import { USO_CERO, type ProveedorModelo, type Uso } from '../llm/provider.js';
+import { USO_CERO, type EtiquetaLlamada, type ProveedorModelo, type Uso } from '../llm/provider.js';
 import {
   SISTEMA_DIRECTOR,
   bloqueEstableDirector,
@@ -36,6 +36,7 @@ export interface ResultadoDirector {
 export async function dirigir(
   proveedor: ProveedorModelo,
   entrada: EntradaDirector,
+  etiqueta: EtiquetaLlamada,
 ): Promise<ResultadoDirector> {
   try {
     const { valor, uso } = await proveedor.generarJson({
@@ -44,6 +45,7 @@ export async function dirigir(
       esquema: DecisionDirectorEsquema,
       bloqueCacheado: bloqueEstableDirector(entrada),
       maxTokens: 8000,
+      etiqueta,
     });
 
     const { decision, descartes } = sanearDecision(valor, entrada);

@@ -342,6 +342,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
         proveedor: ctx.proveedor,
         historiaId: id,
         personajeId: JUGADOR,
+        etiqueta: { paso: 'fichas', historiaId: id },
       });
     } catch (error) {
       console.warn('  registro sin generar:', error instanceof Error ? error.message : error);

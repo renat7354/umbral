@@ -30,12 +30,12 @@ describe('generarSugerencias', () => {
       'Contarle lo que viste tú',
     ]);
 
-    expect(await generarSugerencias(proveedor, contexto)).toHaveLength(3);
+    expect(await generarSugerencias(proveedor, contexto, { paso: 'sugerencias' })).toHaveLength(3);
   });
 
   it('pide el modelo rápido, no el del Director', async () => {
     const proveedor = proveedorQueDevuelve(['a', 'b', 'c']);
-    await generarSugerencias(proveedor, contexto);
+    await generarSugerencias(proveedor, contexto, { paso: 'sugerencias' });
 
     expect(proveedor.generarJson).toHaveBeenCalledWith(
       expect.objectContaining({ modelo: 'rapido' }),
@@ -52,16 +52,16 @@ describe('generarSugerencias', () => {
       generarStream: vi.fn(),
     } as unknown as ProveedorModelo;
 
-    expect(await generarSugerencias(proveedor, contexto)).toEqual([]);
+    expect(await generarSugerencias(proveedor, contexto, { paso: 'sugerencias' })).toEqual([]);
   });
 
   it('recorta a tres si el modelo devuelve de más', async () => {
     const proveedor = proveedorQueDevuelve(['a', 'b', 'c', 'd', 'e']);
-    expect(await generarSugerencias(proveedor, contexto)).toHaveLength(3);
+    expect(await generarSugerencias(proveedor, contexto, { paso: 'sugerencias' })).toHaveLength(3);
   });
 
   it('descarta las vacías en vez de pintar botones en blanco', async () => {
     const proveedor = proveedorQueDevuelve(['Preguntar', '   ', 'Callar']);
-    expect(await generarSugerencias(proveedor, contexto)).toEqual(['Preguntar', 'Callar']);
+    expect(await generarSugerencias(proveedor, contexto, { paso: 'sugerencias' })).toEqual(['Preguntar', 'Callar']);
   });
 });
