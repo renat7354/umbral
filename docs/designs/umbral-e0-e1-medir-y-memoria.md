@@ -156,17 +156,10 @@ Cada objetivo trae su forma de comprobarlo.
       con el uso que muestra la consola de Anthropic en la misma ventana de
       tiempo.
 *   **G2. Ningún fallo del post-proceso pasa en silencio.**
-    - Un error o una extracción vacía deja una línea en el log del servidor, y
-      la extracción se repite una vez, en el mismo post-proceso.
-    - Si vuelve a fallar, el turno queda con `turno.memoria = 'perdida'` y una
-      línea en el log del servidor. No hay ninguna repetición posterior.
-    - Un turno se guarda con `memoria` null («sin terminar»), y el post-proceso
-      lo pasa a `ok` o a `perdida`. Si el post-proceso no llega a terminar
-      (el servidor se cierra, o falla antes de guardar los hechos), el turno se
-      queda en null.
-    - `npm run coste` muestra cuántos turnos tienen la memoria perdida y
-      cuántos están sin terminar. En E1 la marca no se muestra en la interfaz;
-      eso queda para E3.
+    - Un error o una extracción vacía deja una línea en el log del servidor y
+      se repite una vez en el mismo post-proceso. Si vuelve a fallar, el turno
+      queda con la memoria perdida. Los estados de `turno.memoria` se definen
+      en §3 del plan técnico, y `npm run coste` los cuenta (§1).
     - *Se comprueba* con pruebas que simulan un fallo del modelo: el turno queda
       marcado, el fallo queda en el log y nada se duplica.
 *   **G3. La memoria no guarda invenciones verificables.**
@@ -175,8 +168,7 @@ Cada objetivo trae su forma de comprobarlo.
       pasaje o en lo que escribió el lector.
     - Cada nombre, alias, número y palabra de parentesco del hecho tiene que
       aparecer también en su cita (regla 2 de §6). Así se validan los nombres.
-      El protagonista es la excepción: basta con que la cita lo mencione, y la
-      segunda persona cuenta como mención.
+      El nombre del protagonista queda exento de esta comprobación.
     - La edad, los alias y los parentescos *declarados* salen solo de los datos
       del mundo, y un hecho que los contradiga se descarta. Un parentesco nuevo
       puede guardarse si la cita lo afirma y no contradice el mundo.
@@ -184,15 +176,13 @@ Cada objetivo trae su forma de comprobarlo.
       pruebas de regresión, y hay un conjunto reservado de casos de invención
       que no se usa para ajustar reglas. Criterio: 0 hechos inventados guardados
       en unos 50 casos con 3 repeticiones. «Inventado» es lo que coincide con
-      un patrón prohibido del caso (`patronesProhibidos`).
+      un patrón prohibido del caso (`patronesProhibidos`). Ese criterio solo
+      mide las invenciones previstas: la protección contra las invenciones
+      imprevistas descansa en el conjunto reservado del banco.
 *   **G4. Inventar y olvidar se miden por separado.**
-    - El banco del extractor cuenta aparte los hechos inventados (coinciden con
-      un patrón prohibido del caso) y los olvidados (algo que el caso exige y no
-      aparece). Los hechos que no están entre los permitidos del caso van en una
-      columna aparte, «fuera de la lista», que se revisa a mano.
-    - Los inventados se cuentan dos veces: los *propuestos* por el modelo y los
-      *guardados* tras el validador. También se cuentan los hechos verdaderos
-      que el validador descarta (falsos positivos).
+    - El banco cuenta aparte los inventados (propuestos y guardados), los
+      olvidados, los falsos positivos del validador y los «fuera de la lista»,
+      con las definiciones de §9.
     - *Se comprueba* con el informe del banco, que muestra esas cifras por
       modelo.
 *   **G5. Los cambios que importan se registran.**
@@ -206,24 +196,15 @@ Cada objetivo trae su forma de comprobarlo.
       - se detecta al menos el 90 % de los cambios de relación con el
         protagonista;
       - 0 extracciones vacías después de la repetición.
-    - Las reglas que no dependen del juicio del modelo se aplican en código: el
-      alcance íntimo exige que en la escena haya exactamente un personaje aparte
-      del protagonista; si hay más, pasa a «reservado».
+    - Las reglas que no dependen del juicio del modelo, como el alcance
+      íntimo, se aplican en código (§7).
 *   **G6. El límite con menores está en el código.**
     - Cada personaje de los tres mundos declara en sus datos si es menor o
       adulto, y la extracción no puede cambiarlo. Si falta el dato, cuenta como
       menor.
-    - Cada relación y cada vínculo llevan un campo `tipo` (amistad,
-      rivalidad, familia, profesional, `romantico` u otro) que el modelo tiene
-      que elegir. El código rechaza el tipo `romantico` siempre que alguno de
-      los implicados es menor, sin depender de palabras.
-    - Cada rumor que propone la pasada lleva un campo obligatorio
-      `romantico: boolean`. El código lo rechaza si es true y alguno de los
-      implicados es menor. Los implicados de un rumor son el emisor, el
-      receptor y las entidades del hecho de origen.
-    - Como segunda red, una lista de palabras completas revisa las naturalezas
-      y las versiones de los rumores, por si el modelo etiqueta mal el tipo o
-      la marca.
+    - El código rechaza todo vínculo o relación de `tipo` `romantico`, y todo
+      rumor marcado `romantico`, con un menor implicado. Una lista de palabras
+      completas es la segunda red. El mecanismo está en §8.
     - El Narrador y el Director reciben la marca de menor desde los datos, no
       desde lo que haya escrito un modelo.
     - **Lo que E1 no cubre:** la prosa del Narrador solo la protege el prompt,
@@ -241,6 +222,11 @@ Cada objetivo trae su forma de comprobarlo.
     *Excepción:* las sugerencias pasan de Haiku 4.5 a Haiku 5.5, que es más
     nuevo y diez veces más barato. Es un cambio de bajo riesgo, porque no tocan
     la memoria ni la prosa.
+*   **Cifras exactas en los cortes del stream.** Estimar la salida por los
+    caracteres emitidos, la columna `estimado` y un contador en memoria de las
+    escrituras fallidas de `llamada_modelo` quedan aplazados a E2, donde el
+    tope diario necesita cifras exactas. En E0 basta con lo de §1: la entrada
+    de `message_start`, la fila con `ok = false` y un `console.error`.
 *   **El sistema de romance entre adultos.** E1 solo pone el límite con
     menores, para que el romance de una etapa posterior se apoye en él desde el
     principio. En E1, un vínculo `romantico` entre adultos se guarda y el
@@ -271,20 +257,10 @@ Cada objetivo trae su forma de comprobarlo.
     un servidor propio y una copia de los datos. El servidor puede seguir en
     marcha o estar ya cerrado.
 *   **When**: el lector ejecuta `npm run coste`.
-*   **Then**:
-    - Si el servidor está en marcha, el comando consulta `GET /api/coste`. Si
-      no, abre la base directamente. `crearDb` toma el cerrojo de instancia
-      única y lanza `BaseDeDatosOcupada` si el servidor está activo; por eso
-      el comando prueba primero el endpoint.
-    - Ve el coste real medio por turno y el desglose por paso, con tokens y
-      lecturas y escrituras de caché, y aparte el coste de los reintentos y el
-      de las repeticiones.
-    - Ve también lo gastado hoy y este mes, y cuántos turnos al día caben en
-      50 USD a ese ritmo.
-    - Ve cuántos turnos tienen la memoria perdida y cuántos están sin
-      terminar (n y %).
-    - Si hay filas estimadas o escrituras de `llamada_modelo` que fallaron, lo
-      ve como aviso.
+*   **Then**: ve el informe de §1 del plan técnico: el coste real por turno y
+    por paso, el de reintentos y repeticiones, el gasto de hoy y del mes,
+    cuántos turnos al día caben en 50 USD y cuántos turnos tienen la memoria
+    perdida o sin terminar.
 
 ### CUJ 2: Un fallo de la extracción no pasa en silencio
 
@@ -292,13 +268,11 @@ Cada objetivo trae su forma de comprobarlo.
     del esquema o extracción vacía.
 *   **When**: termina el post-proceso.
 *   **Then**:
-    - El fallo deja una línea en el log del servidor con su motivo, y la
-      extracción se repite una vez en el mismo post-proceso.
-    - Si vuelve a fallar, el turno queda con `turno.memoria = 'perdida'` y otra
-      línea en el log. El lector puede seguir jugando.
-    - En E1 la interfaz no lo muestra: el lector lo ve en `npm run coste`, que
-      lista los turnos con memoria perdida.
-    - Si el lector quiere esos hechos, rebobina el turno y lo regenera.
+    - El fallo deja una línea en el log con su motivo y la extracción se
+      repite una vez; si vuelve a fallar, el turno queda con la memoria
+      `perdida` (§3). El lector puede seguir jugando.
+    - Lo ve en `npm run coste`. Si quiere esos hechos, rebobina el turno y lo
+      regenera.
 
 ### CUJ 3: Una invención no llega a la memoria
 
@@ -323,12 +297,11 @@ Cada objetivo trae su forma de comprobarlo.
     Tomás», con la cita «Valentina se echó tu chaqueta sobre los hombros».
 *   **Then**:
     - La cita no está tal cual en el pasaje, porque el verbo cambió de tiempo.
-    - El rescate (§6) encuentra una ventana de 8 palabras con 7 de las 8
-      palabras de la cita en orden: 7 ÷ máx(8, 8) = 0,875, que alcanza el
-      umbral de 0,8.
+    - El rescate (§6) encuentra una ventana de 8 palabras con 7 de las 8 de la
+      cita en orden: 0,875, por encima del umbral.
     - La regla 2 pasa: «Valentina» está en la cita del modelo y en la frase
-      rescatada, y Tomás es el protagonista, así que basta con el «tu» de la
-      cita como mención suya.
+      rescatada, y Tomás es el protagonista, que está exento de la
+      comprobación de nombre.
     - «Aceptó» es una paráfrasis que la regla 2 no comprueba: solo mira
       nombres, números y parentescos.
     - El hecho se guarda con la frase real del pasaje como cita.
@@ -403,14 +376,13 @@ cambia el modelo de las sugerencias.
     `intento = 1`, así que sin esta columna no se distinguiría;
   - `ok` y `motivo_error`;
   - los tokens de entrada, salida, lectura de caché y escritura de caché;
-  - `estimado`, true cuando la salida se estimó (ver abajo);
   - `ms` y `creado_en`.
 - Los valores de `paso` se definen aquí y en ningún otro sitio:
-  `'director' | 'narrador' | 'extractor' | 'sugerencias' | 'fichas' | 'rumores' | 'embeddings' | 'otro'`.
-  `rumores` es la pasada de `engine/ecos/`. `embeddings` solo se usa si se
-  activan embeddings de pago. Los reintentos no son un paso: son las filas con
-  `intento > 1`. Las repeticiones tampoco: son las filas con
-  `repeticion = true`.
+  `'director' | 'narrador' | 'extractor' | 'sugerencias' | 'fichas' | 'rumores' | 'otro'`.
+  `rumores` es la pasada de `engine/ecos/`. Los embeddings de pago no están
+  activos; su paso se añade el día que se activen. Los reintentos no son un
+  paso: son las filas con `intento > 1`. Las repeticiones tampoco: son las
+  filas con `repeticion = true`.
 - No entra en la lista blanca del rebobinado (`db/repos/efecto.ts`).
 - Un envoltorio nuevo del proveedor, `ConRegistro`, se coloca *dentro* de
   `ConReintentos`, de modo que cada intento deja su fila, también los que
@@ -420,11 +392,10 @@ cambia el modelo de las sugerencias.
   - adjuntar el uso al error cuando la respuesta llega pero no valida contra
     el esquema;
   - en el stream, tomar la entrada desde `message_start`. Si hay un corte o un
-    rechazo antes del final, la salida se estima por los caracteres ya
-    emitidos y la fila se marca `estimado = true`.
-- Si falla la escritura de una fila, el turno sigue. El fallo se escribe en
-  consola y se suma a un contador del servidor que `npm run coste` muestra
-  como aviso.
+    rechazo antes del final, la fila se guarda con esa entrada y
+    `ok = false`. Estimar la salida queda para E2 (ver Non-Goals).
+- Si falla la escritura de una fila, el turno sigue y el fallo se escribe en
+  consola (`console.error`).
 - Cada llamada declara su paso y su contexto (historia, turno y si es una
   repetición) con un campo nuevo en las opciones del proveedor. Una llamada
   sin paso se guarda como `otro`, y una prueba falla si algún sitio del motor
@@ -437,14 +408,15 @@ cambia el modelo de las sugerencias.
 - Un endpoint de solo lectura, `GET /api/coste`, devuelve el resumen. El
   comando nuevo `npm run coste` lo consulta si el servidor está en marcha; si
   no, abre la base directamente (`crearDb` lanza `BaseDeDatosOcupada` si el
-  servidor tiene el cerrojo). Muestra:
-  - el coste medio por turno, por paso, el de los reintentos y el de las
-    repeticiones;
+  servidor tiene el cerrojo). Esta es la única descripción de su salida;
+  muestra:
+  - el coste medio por turno y por paso, con tokens y lecturas y escrituras
+    de caché, y aparte el de los reintentos y el de las repeticiones;
   - el gasto de hoy y del mes;
   - los turnos diarios que caben en 50 USD a ese ritmo;
   - los turnos con `memoria = 'perdida'` y los que siguen en null (sin
     terminar), con n y %;
-  - los avisos de filas estimadas y de escrituras fallidas.
+  - un aviso si alguna fila tiene un modelo sin precio.
 
 **2. Las sugerencias pasan a Haiku 5.5.**
 
@@ -475,10 +447,12 @@ cambia el modelo de las sugerencias.
 - **Sin turnos solapados.** Mientras dura el post-proceso de un turno, el
   turno siguiente de la misma historia espera a que termine, con un mapa
   `postprocesoEnCurso` por historia en `engine/turno.ts`. Rebobinar y
-  regenerar un turno de esa historia se bloquean hasta entonces. Así el
+  regenerar un turno de esa historia esperan esa misma promesa antes de
+  empezar; no hay código de error nuevo. Así el
   Director no lee memoria a medio escribir y los `registrarCambio` de dos
   turnos no se intercalan.
-- Estados de `turno.memoria`. Esta tabla es la única fuente:
+- Estados de `turno.memoria`. Esta tabla es la única fuente; el resto del
+  documento remite aquí:
 
   | Valor | Significado |
   |---|---|
@@ -500,8 +474,10 @@ cambia el modelo de las sugerencias.
     texto;
   - `alias`: solo los apodos o epítetos que el texto del mundo nombra como
     tales («el exmilitar»);
-  - `rasgos`: rasgos físicos que identifican al personaje, como «el bastón» de
-    Ysolde. No son alias;
+  - `rasgos`, opcional: rasgos físicos que identifican al personaje, como «el
+    bastón» de Ysolde. No son alias. Solo se rellena donde ya hay una
+    confusión conocida; ninguna regla del validador lo lee, solo va al prompt
+    del extractor;
   - `parentescos`: con quién y qué relación;
   - `sinParentesco`: personajes con los que el texto deja claro que no hay
     parentesco.
@@ -514,17 +490,19 @@ cambia el modelo de las sugerencias.
   la partida sale del mundo, o de la pregunta del formulario si el mundo es
   `"libre"`. Una vez fijado, no cambia.
 - **Partidas existentes.** La migración rellena `protagonista_menor` desde el
-  mundo: true en U.A., false en La Séptima Invocación y null en El último
-  tren. Una partida con null cuenta como menor hasta que el lector responde
-  una pregunta al abrirla. Hoy afecta a la partida de Teo Marén, en el tren.
+  mundo: true en U.A. y false en La Séptima Invocación. El último tren es
+  `"libre"` y tiene una sola partida, la de Teo Marén (`nombre_jugador =
+  'Teo Marén'`): el autor decidió el 2026-11-18 que es adulto, y la migración
+  la deja en false. Una partida de un mundo `"libre"` que siga sin valor
+  queda en null y cuenta como menor. No hay pregunta dentro de la partida.
 - El cargador de mundos trata como error fatal al arrancar un personaje sin
   `fijos.menor`.
 
 **5. El extractor ve los datos fijos.**
 
 - Para cada personaje presente, el mensaje del extractor pasa de `[id] nombre`
-  a `[id] nombre, alias, rasgos, edad y parentescos`. Así tiene contra qué no
-  equivocarse.
+  a `[id] nombre, alias, rasgos (si los tiene), edad y parentescos`. Así
+  tiene contra qué no equivocarse.
 - Cada hecho propuesto lleva un campo obligatorio `cita`: una frase de 5 a 25
   palabras sacada del pasaje o de lo que escribió el lector
   (`entradaJugador`).
@@ -567,10 +545,10 @@ cambia el modelo de las sugerencias.
        nombre o a un posesivo («su padre», «hermano de Oberon»). El sentido
        religioso («el padre Oberon») sigue contando como parentesco; es un
        ruido aceptado (ver Riesgos).
-     - **El protagonista:** no hace falta su nombre. Basta con que la cita lo
-       mencione, por su nombre, con «tú», «te», «ti», «tu» o «contigo», o con
-       un verbo en segunda persona del singular, porque la prosa va en
-       segunda persona.
+     - **El protagonista:** queda exento de la comprobación de nombre; su
+       nombre no tiene que estar en la cita. La prosa va en segunda persona,
+       así que ya va implicado. Los números y los parentescos de sus hechos sí
+       se comprueban.
   3. **Edad.** Si el texto asocia una edad, en cifras o en letras («de doce
      años», «de 12 años»), a un personaje de `entidades` con `fijos.edad`
      conocida y distinta, se descarta.
@@ -724,11 +702,12 @@ columna «fuera de la lista» se revisa, pero no cuenta para esa condición.
     post-proceso, solo en los turnos en que falla, y no retrasa el pasaje, que
     ya se ha mostrado. Como el turno siguiente espera a que acabe el
     post-proceso anterior (§3), en el peor caso (4 llamadas al extractor) el
-    turno siguiente puede tardar en empezar unos 20 segundos más de lo normal.
-    Se mide en E0.
+    turno siguiente puede tardar en empezar unos 20 segundos más de lo normal;
+    rebobinar y regenerar también esperan. Se mide en E0.
 *   **Despliegue y vuelta atrás.**
     - Las migraciones añaden columnas y una tabla (`IF NOT EXISTS`) y rellenan
-      `protagonista_menor` desde los mundos, así que no se pierde nada.
+      `protagonista_menor` desde los mundos y la decisión sobre la partida de
+      Teo Marén (§4), así que no se pierde nada.
     - Antes del primer arranque con el código nuevo se copia
       `packages/server/datos/`.
     - Para volver atrás: el commit anterior más esa copia.
@@ -784,12 +763,8 @@ columna «fuera de la lista» se revisa, pero no cuenta para esa condición.
     tiempo verbal. La parcial, sin más, deja pasar el cambio de la única
     palabra que importa, como el nombre en «Aurelia, la del bastón».
 *   **Reason for Rejection**: Rejected by author: se elige la exacta con
-    rescate (§6). El rescate guarda siempre el texto real del pasaje, nunca el
-    del modelo, y la puntuación divide por la ventana o la cita, la que sea
-    más larga, para que las palabras vecinas no ganen el rescate. El cambio de
-    nombre no lo caza el umbral sino la regla 2, aplicada a las palabras
-    comunes a la cita del modelo y a la frase rescatada: si el hecho dice
-    «Aurelia» y la cita real no la nombra, se descarta.
+    rescate (§6), que guarda siempre el texto real del pasaje. El cambio de
+    nombre no lo caza el umbral sino la regla 2 (§6).
 
 ### Fallos de la memoria
 
@@ -904,56 +879,44 @@ columna «fuera de la lista» se revisa, pero no cuenta para esa condición.
 | La lista de palabras da falsos positivos o negativos. | Se descartan escrituras legítimas, o pasa una naturaleza romántica sin palabra de la lista. | Palabras completas y frases cerradas; prueba con 0 coincidencias contra todo lo existente; `tipo` y `romantico` como muro. | Descartes de la red en el log; revisión de lo descartado. |
 | El validador descarta hechos verdaderos. | Más olvidos. | El banco cuenta los falsos positivos del validador; el umbral se ajusta con el banco. | Columna de falsos positivos en el informe. |
 | Regla 2: falla con sinónimos o pronombres de tercera persona (la cita dice «ella» y el hecho «Aurelia»). | Falso positivo: se descarta un hecho verdadero. | El prompt pide citas que nombren a los implicados; se mide en el banco. | Falsos positivos con motivo de la regla 2. |
-| Regla 2: la segunda persona del protagonista se detecta mal (un verbo que no reconoce, o una forma que coincide con otra palabra). | Se descarta un hecho del protagonista, o pasa uno que no lo menciona. | Pronombres más verbos en segunda persona; caso del banco con prosa en segunda persona. | Falsos positivos con motivo de la regla 2 en hechos del protagonista. |
+| Regla 2: el protagonista está exento de la comprobación de nombre. | Un hecho mal atribuido al protagonista no lo caza la regla 2. | La prosa va en segunda persona, así que ya va implicado; sus números y parentescos se siguen comprobando; caso del banco con prosa en segunda persona. | Inventados guardados en el conjunto reservado. |
 | Reglas 2 y 4: «padre» o «hermano» en sentido religioso («el padre Oberon»). | Se lee como parentesco algo que no lo es, y se descarta un hecho verdadero. | Ruido aceptado: la palabra solo cuenta unida a un nombre o a un posesivo, pero el sentido religioso va unido a un nombre y sigue contando. | Descartes de parentesco sobre hechos verdaderos. |
 | Regla de edad: no ve edades sin número («la mayor de edad»). | Falso negativo. | `menor` sale de los datos, no del hecho; la guardia no depende de esta regla. | Inventados guardados en el conjunto reservado. |
 | Regla de parentesco: no ve un parentesco nuevo inventado y citado con una cita real que lo afirma de otra persona. | Falso negativo. | La regla 2 exige los nombres en la cita. | Conjunto reservado del banco. |
-| Regla de alias: alias no declarados en los datos. | Falso negativo. | `rasgos` llegan al extractor; la regla 2 cubre el cruce de nombres. | Inventados guardados en el banco. |
+| Regla de alias: alias no declarados en los datos. | Falso negativo. | Los `rasgos`, donde los haya, llegan al extractor; la regla 2 cubre el cruce de nombres. | Inventados guardados en el banco. |
 | El banco se ajusta de más a los casos de regresión. | El validador parece mejor de lo que es. | Conjunto reservado de al menos 5 casos que no se usa para ajustar. | Diferencia entre el conjunto reservado y el resto. |
 | Errores al copiar los datos fijos de las biblias. | Edades o parentescos falsos tomados como verdad. | Revisión contra las biblias; lo no escrito queda en null; lo desconocido cuenta como menor. | Descartes de edad o parentesco sobre hechos verdaderos. |
-| El rescate de la cita deja pasar un cambio de nombre. | Se guarda un hecho sobre la persona equivocada. | El rescate guarda texto real y divide por la cita o la ventana, la más larga; la regla 2 exige el nombre en las palabras comunes a la cita del modelo y a la frase rescatada. | Caso de regresión Aurelia/Ysolde y su variante con «Aurelia» en la frase vecina, que se cierra porque una ventana no cruza el final de una frase. |
+| El rescate de la cita deja pasar un cambio de nombre. | Se guarda un hecho sobre la persona equivocada. | El rescate y la regla 2 de §6. | Caso de regresión Aurelia/Ysolde y su variante con «Aurelia» en la frase vecina. |
 | El cargador falla sin avisar. | Un personaje sin `fijos.menor` pasaría por adulto. | Falta de `fijos.menor` es error fatal al arrancar; `esMenor` devuelve true si falta el dato. | El servidor no arranca; prueba de `mundo.test.ts`. |
-| Reintentos y repeticiones que cuestan sin que el lector lo sepa. | Gasto mayor del previsto. | Una fila por intento, con `repeticion` en las de la repetición; `npm run coste` muestra los dos aparte. | Filas con `intento > 1` o `repeticion = true`. |
 | Una escena tranquila cuenta como extracción vacía. | Una repetición innecesaria, unos 2 centavos. | Umbral de 150 palabras; se mide en E0. | Repeticiones que vuelven a salir vacías. |
-| El lector no ve en la interfaz que un turno perdió la memoria o se quedó sin terminar. | No sabe que tiene que rebobinar para recuperar los hechos. | `turno.memoria` y una línea en el log; `npm run coste` lista los turnos `perdida` y los que siguen en null. La marca en la interfaz va en E3. | `npm run coste`. |
-| El turno siguiente espera al post-proceso anterior. | En el peor caso (4 llamadas al extractor) el turno siguiente tarda en empezar unos 20 segundos más; rebobinar también espera. | Solo pasa en los turnos en que falla la extracción; se mide en E0. | Tiempo hasta la primera palabra en los turnos que siguen a una repetición. |
 | Las llamadas del banco no pasan por `ConRegistro`. | Si caen en la ventana de medición de E0, la suma de `llamada_modelo` no cuadra con la consola. | El banco se ejecuta fuera de la ventana de medición. | Diferencia mayor del 5 % con la consola. |
 | Calidad de las sugerencias en Haiku 5.5. | Sugerencias peores. | Comparación a ciegas en 10 turnos de E0. | La elección del lector. |
-| La prosa con menores no tiene guardia en código en E1. | El Narrador podría escribir algo prohibido aunque la memoria no lo guarde. | Riesgo aceptado hasta el filtro de salida de E3: la prosa la protegen el prompt y la marca de menor desde los datos. U.A. vuelve a la prueba cuando la guardia de E1 esté probada (G6). | Lectura de las partidas de U.A. |
+| La prosa con menores no tiene guardia en código en E1. | El Narrador podría escribir algo prohibido aunque la memoria no lo guarde. | Riesgo aceptado hasta el filtro de salida de E3 (ver G6). | Lectura de las partidas de U.A. |
 | Las fichas generadas antes de E1 pueden arrastrar invenciones. | Rasgos falsos que siguen en la ficha. | El lector puede borrar hechos desde la pestaña Memoria; las fichas nuevas parten de hechos validados. | El lector lo ve al leer. |
-| Uso no registrado en cortes del stream. | El coste sale por debajo del real. | Entrada desde `message_start`, salida estimada, `estimado = true`; contraste con la consola de Anthropic. | Avisos de `npm run coste`; diferencia mayor del 5 % con la consola. |
+| Salida no registrada en cortes del stream; escrituras fallidas de `llamada_modelo` que solo quedan en consola. | El coste sale algo por debajo del real. | Aceptado en E0: entrada desde `message_start` y fila con `ok = false`; los cortes son raros y el cuadre con la consola de Anthropic lo delata. La estimación por caracteres, la columna `estimado` y el contador de escrituras fallidas quedan aplazados a E2 (ver Non-Goals). | Diferencia mayor del 5 % con la consola; `console.error` en el log. |
 
 ## Decisiones del autor
 
-Tomadas el 2026-11-18 en la redacción de este documento:
+Tomadas el 2026-11-18 en la redacción de este documento. Cada una se
+describe una sola vez en el sitio indicado:
 
-*   **Gasto de las llamadas:** una tabla nueva en la base, con una fila por
-    intento. El rebobinado no la toca, porque una llamada hecha está pagada.
-*   **Precisión de la cita:** coincidencia exacta tras normalizar. Si falla, se
-    rescata la frase real más parecida (§6), siempre que supere el umbral, y se
-    guarda esa frase y no la del modelo. La puntuación divide por la cita o
-    la ventana, la que sea más larga.
-*   **Si el protagonista es menor:** lo fija el mundo cuando el mundo lo sabe
-    (U.A. obliga a `"si"`). Si el mundo lo deja `"libre"`, se pregunta al crear
-    la partida. Un mundo sin declaración cuenta como `"libre"`, y una partida
-    sin respuesta cuenta como menor.
-*   **Hechos ya guardados:** se quedan como están, con `cita` null («sin
-    verificar»). Los hechos nuevos sí pasan por el validador.
-*   **Acusación pública como grave:** se corrige en el prompt y la mide el
-    banco, con al menos 4 casos. Sin heurísticas de texto en el código. Si el
-    banco no llega, se reconsidera.
-*   **Bloqueo de menores:** un campo estructurado `tipo` en relaciones y
-    vínculos, y un campo `romantico` en los rumores, con `romantico`
-    bloqueado en código cuando hay un menor implicado. La lista de palabras se
-    queda como segunda red.
-*   **Fallo de la memoria:** una sola repetición de la extracción, en línea. Si
-    también falla, el turno queda con `turno.memoria = 'perdida'` y una línea
-    en el log del servidor, sin repetición posterior. `npm run coste` lo
-    muestra; en E1 no se ve en la interfaz. Rebobinar y regenerar es la vía
-    para recuperarlo.
+*   **Gasto de las llamadas:** una tabla con una fila por intento, fuera del
+    rebobinado (§1; Alternativas G y H).
+*   **Precisión de la cita:** exacta tras normalizar, con rescate (§6;
+    Alternativa E).
+*   **Si el protagonista es menor:** lo fija el mundo y, si es `"libre"`, se
+    pregunta al crear la partida (§4; Alternativa J). La partida existente de
+    Teo Marén, en El último tren, es de un adulto (§4).
+*   **Hechos ya guardados:** se quedan con `cita` null (§6; Alternativa K).
+*   **Acusación pública como grave:** en el prompt, medida por el banco (§7;
+    Alternativa N).
+*   **Bloqueo de menores:** `tipo` y `romantico` como muro y la lista de
+    palabras como segunda red (§8; Alternativa M).
+*   **Fallo de la memoria:** una sola repetición en línea (§3; Alternativa F).
 *   **U.A. en la prueba:** vuelve cuando la guardia de E1 esté probada (G6).
-    La prosa queda protegida por el prompt y la marca de menor, como riesgo
-    aceptado hasta el filtro de salida de E3.
+*   **Recortes de la revisión:** el protagonista queda exento de la
+    comprobación de nombre de la regla 2 (§6); las cifras exactas en los
+    cortes del stream pasan a E2 (Non-Goals).
 
 ## Open Questions
 
@@ -983,7 +946,8 @@ Tomadas el 2026-11-18 en la redacción de este documento:
 *   **Type / Scope**: tipos de TypeScript.
 *   **Proposed Changes**:
     - Nuevo tipo `FijosPersonaje { menor: boolean; edad: number | null; alias: string[]; rasgos: string[]; parentescos: { con: string; relacion: string }[]; sinParentesco: string[] }`.
-    - `Personaje.fijos: FijosPersonaje`.
+    - `Personaje.fijos: FijosPersonaje`. `rasgos` es opcional en el JSON del
+      mundo y el cargador lo deja vacío por defecto.
     - `Mundo.protagonista: { menor: 'si' | 'no' | 'libre' }`.
     - Es la fuente única de la edad y de los datos que el validador contrasta.
 
@@ -991,11 +955,8 @@ Tomadas el 2026-11-18 en la redacción de este documento:
 
 *   **Type / Scope**: tipos de TypeScript.
 *   **Proposed Changes**:
-    - `Historia.protagonistaMenor: boolean | null`. Null es «sin responder» y
-      cuenta como menor.
-    - `Turno.memoria: 'ok' | 'perdida' | null`, que hace visible el fallo del
-      post-proceso. Null es «sin terminar»: el post-proceso aún no ha guardado
-      los hechos, o no llegó a hacerlo.
+    - `Historia.protagonistaMenor: boolean | null`. Null cuenta como menor.
+    - `Turno.memoria: 'ok' | 'perdida' | null`, con los estados de §3.
 
 #### 4. `packages/shared/src/types/api.ts` (Modify)
 
@@ -1003,14 +964,10 @@ Tomadas el 2026-11-18 en la redacción de este documento:
 *   **Proposed Changes**:
     - `CrearHistoriaPeticion.protagonistaAdulto?: boolean`. Solo se tiene en
       cuenta si el mundo es `"libre"`.
-    - `FijarProtagonistaPeticion { adulto: boolean }`, para la pregunta al
-      abrir una partida existente sin respuesta.
     - `MundoResumen.protagonistaMenor: 'si' | 'no' | 'libre'`, para que el
       formulario sepa si preguntar.
-    - `ResumenCoste`: coste medio por turno y por paso, coste de reintentos y
-      de repeticiones, gasto de hoy y del mes, turnos diarios con 50 USD,
-      turnos con memoria perdida y sin terminar (n y %), filas estimadas y
-      escrituras fallidas. Lo comparten `GET /api/coste` y `npm run coste`.
+    - `ResumenCoste`, con los campos de la salida de `npm run coste` (§1). Lo
+      comparten `GET /api/coste` y `npm run coste`.
 
 #### 5. `packages/shared/src/types/director.ts` (Modify)
 
@@ -1034,17 +991,15 @@ Tomadas el 2026-11-18 en la redacción de este documento:
       - `repeticion boolean NOT NULL DEFAULT false`;
       - `ok` y `motivo_error`;
       - `entrada`, `salida`, `cache_lectura` y `cache_escritura`;
-      - `estimado boolean NOT NULL DEFAULT false`;
       - `ms` y `creado_en`.
     - Índice por `creado_en`, para el gasto del día.
     - `turno.memoria text`, nulable, con
-      `CHECK (memoria IS NULL OR memoria IN ('ok','perdida'))`. Los turnos
-      nuevos se guardan con null. La migración pone `'ok'` en los turnos que
-      ya existen, porque no hay forma de saber si perdieron memoria.
+      `CHECK (memoria IS NULL OR memoria IN ('ok','perdida'))`. La migración
+      pone `'ok'` en los turnos que ya existen, porque no hay forma de saber
+      si perdieron memoria.
     - `hecho.cita text`. Los hechos antiguos quedan con null.
-    - `historia.protagonista_menor boolean`, nulable. La migración lo rellena
-      desde `mundo.protagonista`: `"si"` → true, `"no"` → false, `"libre"` →
-      null.
+    - `historia.protagonista_menor boolean`, nulable. El relleno de las
+      partidas existentes está en el punto 7.
     - `personaje.fijos jsonb` y `mundo.protagonista jsonb`.
     - `relacion.tipo text NOT NULL DEFAULT 'otro'`, con `CHECK` sobre los seis
       valores. `relacion` está en la lista blanca del rebobinado
@@ -1057,8 +1012,11 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - Añadir `llamada_modelo` a `TABLAS_ESPERADAS`. No entra en
       `CLAVES_POR_TABLA`, porque rebobinar no debe tocarla.
     - Después de cargar los mundos, rellenar `historia.protagonista_menor` en
-      las partidas existentes donde siga sin valor y el mundo sea `"si"` o
-      `"no"`. Las de un mundo `"libre"` quedan en null.
+      las partidas existentes donde siga sin valor: `"si"` → true y `"no"` →
+      false.
+    - En El último tren, la partida con `nombre_jugador = 'Teo Marén'` queda
+      en false, por decisión del autor del 2026-11-18 (§4). Cualquier otra
+      partida de un mundo `"libre"` sin valor queda en null.
 
 #### 8. `packages/server/src/db/repos/llamada.ts` (Create)
 
@@ -1068,9 +1026,9 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - `gastoEntre(db, desde, hasta): Promise<{ usd: number; llamadas: number }>`,
       que usa `llm/precios.ts`.
     - `resumenPorPaso(db, { historiaId?, ultimosTurnos? })`, que devuelve el
-      `ResumenCoste`, con los reintentos (`intento > 1`), las repeticiones
-      (`repeticion = true`) y las filas estimadas aparte, y los turnos con
-      `memoria = 'perdida'` y con `memoria` null.
+      `ResumenCoste`, con los reintentos (`intento > 1`) y las repeticiones
+      (`repeticion = true`) aparte, y los turnos con `memoria = 'perdida'` y
+      con `memoria` null.
 
 #### 9. `packages/server/src/db/repos/memoria.ts` (Modify)
 
@@ -1086,8 +1044,6 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - `protagonista_menor` (nulable) y `memoria` (nulable).
     - `fijarMemoria(db, turnoId, 'ok' | 'perdida')`, que usa el post-proceso
       al terminar la extracción.
-    - `fijarProtagonistaMenor(db, historiaId, menor)`: solo escribe si el
-      valor es null.
     - `hilo.ts` lee y escribe `tipo` en `relacion`.
 
 **Proveedor de modelo**
@@ -1096,7 +1052,7 @@ Tomadas el 2026-11-18 en la redacción de este documento:
 
 *   **Type / Scope**: interfaces del proveedor.
 *   **Proposed Changes**:
-    - `Uso` gana `escrituraCache: number` y `estimado: boolean`.
+    - `Uso` gana `escrituraCache: number`.
     - `PasoLlamada` con los valores de §1 del plan técnico, definido aquí una
       sola vez y reutilizado por el esquema y el informe.
     - `OpcionesJson` y `OpcionesStream` ganan
@@ -1113,8 +1069,8 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - Cuando la respuesta llega pero `parsed_output` es nulo o hay rechazo, el
       `ErrorDeModelo` lleva el uso.
     - En el stream, la entrada y la caché se toman de `message_start`. Si el
-      stream se corta o se rechaza antes de `fin`, la salida se estima por los
-      caracteres emitidos y el uso va con `estimado = true`.
+      stream se corta o se rechaza antes de `fin`, el error lleva ese uso
+      parcial, sin estimar la salida (aplazado a E2).
     - El evento `fin` del stream incluye la escritura de caché.
 
 #### 13. `packages/server/src/llm/registro.ts` (Create)
@@ -1125,10 +1081,10 @@ Tomadas el 2026-11-18 en la redacción de este documento:
       interno, mide el tiempo y escribe una fila en `llamada_modelo` por
       intento, con el resultado bueno o con el error, y con `repeticion`
       tomado de la `etiqueta` (false si falta).
-    - Para el stream, escribe la fila al recibir `fin`, o con el uso estimado
-      si el iterador se corta.
-    - Si escribir la fila falla, lo escribe en consola, suma 1 a un contador
-      `escriturasFallidas` que lee `GET /api/coste`, y nunca rompe el turno.
+    - Para el stream, escribe la fila al recibir `fin`, o con `ok = false` y
+      la entrada de `message_start` si el iterador se corta.
+    - Si escribir la fila falla, lo escribe con `console.error` y nunca rompe
+      el turno.
     - Recibe la `Db` en el constructor.
 
 #### 14. `packages/server/src/llm/precios.ts` (Create)
@@ -1136,8 +1092,7 @@ Tomadas el 2026-11-18 en la redacción de este documento:
 *   **Type / Scope**: tabla de precios.
 *   **Proposed Changes**:
     - Precios por millón (entrada, salida, lectura de caché al 10 % y escritura
-      de caché al 125 % de la entrada) para los modelos en uso, incluidos los
-      de embeddings si se activan.
+      de caché al 125 % de la entrada) para los modelos en uso.
     - `costeUsd(modelo, uso)`. Un modelo desconocido devuelve `null`, y el
       informe lo avisa en vez de inventar una cifra.
 
@@ -1171,15 +1126,15 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - El id del turno se genera al empezar `jugarTurno` y viaja en la
       `etiqueta` del Director y del Narrador.
     - Se pasa a `postprocesar` el id y la historia, para etiquetar sus llamadas.
-    - El turno se guarda con `memoria` null. El post-proceso lo pasa a `'ok'`
-      o a `'perdida'` con `fijarMemoria`; si no termina, se queda en null.
+    - El turno se guarda con `memoria` null (estados en §3).
     - Un mapa `postprocesoEnCurso` por historia guarda la promesa del
       post-proceso en marcha. Hoy solo lo nombra el comentario de
       `jugarTurno`; se crea aquí. `jugarTurno` espera esa promesa antes del
       Director, así que el turno siguiente de la misma historia no empieza
       hasta que el anterior termina su post-proceso.
-    - Se exporta `postprocesoActivo(historiaId)`, que usan las rutas de
-      rebobinar y regenerar.
+    - Se exporta `esperarPostproceso(historiaId)`, que devuelve esa promesa (o
+      una ya resuelta). Las rutas de rebobinar y regenerar la esperan antes de
+      empezar.
 
 #### 19. `packages/server/src/engine/director.ts`, `narrador.ts`, `sugerencias.ts`, `fichas.ts`, `ecos/pasada.ts` (Modify)
 
@@ -1194,14 +1149,9 @@ Tomadas el 2026-11-18 en la redacción de este documento:
 *   **Proposed Changes**:
     - El `catch` sin log pasa a escribir el error en el log del servidor y
       devolver un fallo explícito.
-    - Una extracción fallida, o sin hechos ni cambios de relación en un pasaje
-      de más de 150 palabras, se repite una sola vez antes de aplicar nada,
-      con `repeticion: true` en la `etiqueta`. Si la repetición también falla,
-      no se aplica ninguna extracción, el post-proceso fija
-      `memoria = 'perdida'` y deja una línea en el log. Las sugerencias, las
-      fichas y los rumores corren una sola vez, igual que hoy.
-    - Cuando los hechos de una extracción buena están guardados, fija
-      `memoria = 'ok'`.
+    - La repetición única de la extracción de §3, antes de aplicar nada y con
+      `repeticion: true` en la `etiqueta`. Fija `memoria` con `fijarMemoria`
+      según la tabla de §3.
     - Cada hecho pasa por `validarHechos`, con el pasaje y `entradaJugador`
       como texto fuente, antes de `registrarCambio`. Los aceptados se guardan
       con su `cita`; cada descarte deja una línea en el log.
@@ -1221,25 +1171,17 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - `validarHechos(propuestas, { prosa, entradaJugador, fijos: Map<id, FijosPersonaje & { nombre }> }) → { aceptados: { propuesta, cita }[]; descartes: { propuesta, motivo }[] }`.
     - `normalizar(texto)`: minúsculas, sin tildes ni puntuación, espacios
       simples.
-    - `rescatarCita(cita, fuentes, umbral = 0.8)`: el algoritmo de §6
-      (ventanas de ±3 palabras, subsecuencia común más larga ÷ máx(palabras
-      de la cita, palabras de la ventana), desempate por la ventana más
-      corta). Devuelve el texto real.
+    - `rescatarCita(cita, fuentes, umbral = 0.8)`: el algoritmo de §6.
+      Devuelve el texto real.
     - `numerosEnTexto(texto)`: números en cifras y en letras, de cero a cien
       («doce», «treinta y dos», «cien»). No cuenta «un», «una» ni «uno», ni
       los ordinales.
-    - `mencionaProtagonista(cita, nombre)`: true si la cita trae su nombre,
-      «tú», «te», «ti», «tu» o «contigo», o un verbo en segunda persona del
-      singular.
     - La entrada del contexto gana `protagonistaId`, para saber qué nombre
       queda exento.
     - Las reglas en el orden de §6:
       - 1, cita;
-      - 2, el hecho cabe en su cita: nombres, alias, números y palabras de
-        parentesco del hecho presentes en las palabras comunes a la cita del
-        modelo y a la frase rescatada. El parentesco solo cuenta unido a un
-        nombre o a un posesivo. Para el protagonista basta
-        `mencionaProtagonista`;
+      - 2, el hecho cabe en su cita, tal como la define §6. El nombre del
+        protagonista no se comprueba;
       - 3, edad, con `numerosEnTexto`;
       - 4, parentesco: una lista cerrada (hermano/a, padre, madre, hijo/a,
         esposo/a, marido, mujer de, primo/a, tío/a, abuelo/a, sobrino/a,
@@ -1251,8 +1193,8 @@ Tomadas el 2026-11-18 en la redacción de este documento:
 
 *   **Type / Scope**: prompt.
 *   **Proposed Changes**:
-    - Los presentes se listan con nombre, alias, rasgos, edad y parentescos de
-      `fijos`.
+    - Los presentes se listan con nombre, alias, rasgos (si los hay), edad y
+      parentescos de `fijos`.
     - Instrucción de la cita: una frase literal del pasaje o de lo que
       escribió el lector, de 5 a 25 palabras, que respalde el hecho y nombre a
       los implicados.
@@ -1331,7 +1273,8 @@ Tomadas el 2026-11-18 en la redacción de este documento:
 *   **Proposed Changes**:
     - Bloque `fijos` para los 58 personajes, sacado solo de su texto.
     - Marcus: edad 41 y alias «el exmilitar».
-    - Ysolde: rasgo «el bastón» (no es alias).
+    - Ysolde: rasgo «el bastón» (no es alias). `rasgos` solo se rellena donde
+      ya hay una confusión conocida como esta.
     - Aurelia y Oberon: cada uno en el `sinParentesco` del otro.
     - Estudiantes de U.A.: `menor: true`.
     - Edades aproximadas: `edad` null y `menor` según el texto.
@@ -1354,28 +1297,21 @@ Tomadas el 2026-11-18 en la redacción de este documento:
       `"no"`. Si es `"libre"`, sale de `!protagonistaAdulto`, y si falta ese
       dato responde 400.
     - `GET /api/mundos` incluye `protagonistaMenor`.
-    - `PATCH /api/historias/:id/protagonista` con `FijarProtagonistaPeticion`:
-      fija la respuesta de una partida existente que sigue en null. Si ya
-      tiene valor, responde 409.
     - `GET /api/coste`, de solo lectura: devuelve el `ResumenCoste` de
-      `resumenPorPaso` y el contador de escrituras fallidas.
+      `resumenPorPaso`.
     - `POST /api/turnos/:id/rebobinar` y `POST /api/turnos/:id/regenerar`
-      responden 409 si `postprocesoActivo(historiaId)` es true: rebobinar se
-      bloquea mientras el post-proceso de esa historia escribe. La comprobación
-      va en las rutas, antes de llamar a `rebobinar` (`engine/rebobinado.ts`).
+      esperan `esperarPostproceso(historiaId)` antes de llamar a `rebobinar`
+      (`engine/rebobinado.ts`), así que nunca se intercalan con el post-proceso
+      de esa historia.
 
-#### 30. `packages/web/src/componentes/Biblioteca.tsx`, `packages/web/src/componentes/Lector.tsx` y `packages/web/src/lib/api.ts` (Modify)
+#### 30. `packages/web/src/componentes/Biblioteca.tsx` y `packages/web/src/lib/api.ts` (Modify)
 
-*   **Type / Scope**: formulario de nueva partida y apertura de partida.
+*   **Type / Scope**: formulario de nueva partida.
 *   **Proposed Changes**:
     - En `Biblioteca.tsx`: si el mundo es `"libre"`, el formulario pregunta
       «¿Tu personaje es mayor de edad?» y no deja crear la partida sin
       respuesta. En los demás mundos no pregunta nada.
-    - En `Lector.tsx`: al abrir una partida con `protagonistaMenor` null, se
-      hace la misma pregunta antes de jugar y se envía a
-      `PATCH /api/historias/:id/protagonista`. Hasta que responda, la partida
-      cuenta como menor.
-    - `api.ts` gana las dos llamadas.
+    - `api.ts` envía `protagonistaAdulto` al crear la partida.
 
 **Coste**
 
@@ -1388,14 +1324,7 @@ Tomadas el 2026-11-18 en la redacción de este documento:
       la base directamente y llama a `resumenPorPaso`. Si `crearDb` lanza
       `BaseDeDatosOcupada`, el servidor tiene el cerrojo, y el comando lo dice
       en vez de fallar.
-    - Imprime:
-      - coste medio por turno y por paso, el de los reintentos y el de las
-        repeticiones;
-      - lecturas y escrituras de caché;
-      - gasto de hoy y del mes;
-      - turnos diarios con 50 USD;
-      - turnos con memoria perdida y sin terminar (n y %);
-      - avisos de filas estimadas y de escrituras fallidas.
+    - Imprime la salida descrita en §1.
     - Usa la misma configuración que el servidor, sin imprimir secretos.
 
 **Banco de pruebas**
@@ -1423,22 +1352,11 @@ Tomadas el 2026-11-18 en la redacción de este documento:
 #### 33. `packages/server/eval/casos-extractor.ts` y `prosas.ts` (Modify)
 
 *   **Type / Scope**: casos.
-*   **Proposed Changes**:
-    - Los tres casos de regresión de Sonnet (Marcus doce años, Aurelia del
-      bastón, Aurelia y Oberon hermanos) con sus patrones prohibidos, más la
-      variante con «Aurelia» en la frase vecina del bastón de Ysolde.
-    - Un caso con un hecho sobre el protagonista sacado de prosa en segunda
-      persona, que se tiene que guardar.
-    - Un caso con «un» o «una» en el hecho, que no debe descartarse por la
-      regla 2.
-    - Un conjunto reservado de al menos 5 casos de invención, uno del tipo
-      «orfanato».
-    - Al menos 4 casos distintos de acusación pública.
-    - Un caso con un hecho que solo está en `entradaJugador`.
-    - Casos de etiquetado de `tipo`.
-    - Unos 30 casos nuevos con prosa del tren y del isekai, de las cinco
-      partidas de prueba de seis turnos de E0. Las juega el controlador contra
-      la API, con el servidor propio y una copia de los datos.
+*   **Proposed Changes**: los casos que enumera §9, con sus patrones
+    prohibidos: los tres de regresión de Sonnet y la variante de la frase
+    vecina, el del protagonista en segunda persona, el de «un»/«una», el
+    conjunto reservado, los 4 de acusación pública, el de `entradaJugador`,
+    los de `tipo` y unos 30 con prosa de las partidas de E0.
 
 #### 34. `packages/server/eval/sugerencias-ciegas.ts` (Create)
 
@@ -1459,9 +1377,10 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - Un reintento deja dos filas, la segunda con `intento = 2`.
     - Las llamadas de la repetición del post-proceso dejan sus filas con
       `repeticion = true`, y las demás con false.
-    - Un stream cortado deja una fila con `estimado = true` y la entrada de
+    - Un stream cortado deja una fila con `ok = false` y la entrada de
       `message_start`.
-    - Si falla la escritura de la fila, el turno sigue y el contador sube.
+    - Si falla la escritura de la fila, el turno sigue y el fallo sale en
+      consola.
     - Rebobinar no borra filas.
     - `GET /api/coste` devuelve el resumen con los reintentos y las
       repeticiones aparte, y los turnos `perdida` y en null.
@@ -1488,8 +1407,10 @@ Tomadas el 2026-11-18 en la redacción de este documento:
       modelo no cuenta;
     - regla 2: un número del hecho que no está en la cita, descartado;
     - regla 2: «un» y «una» en el hecho no cuentan como números;
-    - regla 2: un hecho sobre el protagonista con una cita en segunda persona
-      («tu chaqueta») y sin su nombre, aceptado (el caso de CUJ 4);
+    - regla 2: un hecho con el nombre del protagonista y una cita en segunda
+      persona («tu chaqueta») que no lo nombra, aceptado (el caso de CUJ 4);
+    - regla 2: un número de un hecho del protagonista que no está en la cita,
+      descartado (la exención solo cubre el nombre);
     - regla 2: «padre» sin nombre ni posesivo no cuenta como parentesco;
     - edad que contradice, en cifras y en letras («doce»);
     - parentesco que contradice `sinParentesco`, descartado;
@@ -1526,8 +1447,8 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - Una propuesta de rumor sin `romantico` no valida contra el esquema.
     - Crear una partida de U.A. fija `protagonistaMenor = true` aunque se
       envíe `protagonistaAdulto`.
-    - `PATCH /api/historias/:id/protagonista` fija una partida en null y
-      responde 409 si ya tiene valor.
+    - La migración deja en false la partida de Teo Marén en El último tren y
+      en null otra partida de un mundo `"libre"` sin valor.
 
 #### 38. `packages/server/tests/memoria-perdida.test.ts` (Create)
 
@@ -1543,7 +1464,8 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - Un turno que empieza mientras corre el post-proceso del anterior, en la
       misma historia, espera a que termine: su Director ve los hechos ya
       guardados.
-    - Rebobinar o regenerar mientras corre el post-proceso responde 409.
+    - Rebobinar o regenerar mientras corre el post-proceso espera a que
+      termine y después deshace el turno entero, sin escrituras intercaladas.
     - Rebobinar el turno perdido funciona y permite regenerarlo.
 
 #### 39. `packages/server/tests/ayuda.ts`, `eval-puntuar.test.ts`, `mundo.test.ts`, `api.test.ts`, `director.test.ts` y los literales de `Hecho` (Modify)
@@ -1606,15 +1528,9 @@ Tomadas el 2026-11-18 en la redacción de este documento:
       ciegas de las sugerencias, que es lo único que hace el lector.
     - **E1:** `npm run eval:extractor -- --modelo claude-sonnet-5 --repeticiones 3`
       sobre el banco ampliado, en tres rondas (de partida, tras el validador y
-      la cita, y final), con estos criterios en la ronda final:
-      - 0 inventados guardados, medidos contra los patrones prohibidos;
-      - la columna «fuera de la lista», revisada a mano (no bloquea el paso);
-      - 0 extracciones vacías tras la repetición;
-      - grave en la acusación pública en cada repetición de los 4 casos;
-      - vínculos al menos al 80 %;
-      - detección de cambios de relación al menos al 90 %;
-      - 0 «íntimo» con más de un personaje aparte del protagonista;
-      - los falsos positivos del validador, informados.
+      la cita, y final). La ronda final tiene que cumplir los criterios de G3
+      y G5, con los falsos positivos del validador informados (G4) y la
+      columna «fuera de la lista» revisada a mano, sin bloquear el paso.
     - Al final, una vez, `--reservados`: 0 inventados guardados en el conjunto
       reservado.
     - Las pruebas de G2 (punto 38) y de G6 (punto 37) pasan.
