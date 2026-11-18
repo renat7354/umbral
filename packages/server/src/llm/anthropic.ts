@@ -8,9 +8,9 @@
  *    se sirve desde caché, que es lo que hace viable pasar todo el contexto del
  *    mundo por un modelo caro.
  *
- * 2. La salida del Director se obtiene con `messages.parse` y `zodOutputFormat`,
- *    de modo que el modelo devuelve algo que ya valida contra el esquema en vez
- *    de JSON que luego hay que rezar para poder parsear.
+ * 2. La salida del Director se pide con `messages.create` y `zodOutputFormat`,
+ *    y se valida aquí con el esquema: así una respuesta que no valida conserva
+ *    su `usage` y el intento fallido se puede contar.
  */
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -55,14 +55,19 @@ export function aUso(crudo: UsoCrudo | undefined): Uso {
   };
 }
 
+export type ClienteMensajes = Pick<Anthropic, 'messages'>;
+
 export class ProveedorAnthropic implements ProveedorModelo {
   readonly nombre = 'anthropic';
   readonly esReal = true;
 
-  private readonly cliente: Anthropic;
+  private readonly cliente: ClienteMensajes;
 
-  constructor(private readonly opciones: OpcionesAnthropic) {
-    this.cliente = new Anthropic({ apiKey: opciones.apiKey });
+  constructor(
+    private readonly opciones: OpcionesAnthropic,
+    cliente?: ClienteMensajes,
+  ) {
+    this.cliente = cliente ?? new Anthropic({ apiKey: opciones.apiKey });
   }
 
   /**
@@ -84,12 +89,20 @@ export class ProveedorAnthropic implements ProveedorModelo {
   }
 
   async generarJson<T>(opciones: OpcionesJson<T>): Promise<ResultadoJson<T>> {
+    const modelo =
+      opciones.modelo === 'rapido'
+        ? (this.opciones.modeloRapido ?? this.opciones.modeloDirector)
+        : this.opciones.modeloDirector;
+
+    /*
+     * `create` y no `parse`: con `parse`, una respuesta que no valida se pierde
+     * con su `usage`, y el intento fallido no se podría contar. `zodOutputFormat`
+     * se puede pasar tal cual a `create`; la validación la hacemos aquí.
+     */
+    let respuesta: Anthropic.Message;
     try {
-      const respuesta = await this.cliente.messages.parse({
-        model:
-          opciones.modelo === 'rapido'
-            ? (this.opciones.modeloRapido ?? this.opciones.modeloDirector)
-            : this.opciones.modeloDirector,
+      respuesta = await this.cliente.messages.create({
+        model: modelo,
         max_tokens: opciones.maxTokens ?? 8000,
         system: this.construirSistema(opciones.sistema, opciones.bloqueCacheado),
         messages: [{ role: 'user', content: opciones.usuario }],
@@ -119,57 +132,81 @@ export class ProveedorAnthropic implements ProveedorModelo {
                 effort: this.opciones.esfuerzoDirector ?? 'low',
               },
       });
-
-      if (respuesta.stop_reason === 'refusal') {
-        throw new ErrorDeModelo(
-          `El modelo declinó la petición del Director (${respuesta.stop_details?.category ?? 'sin categoría'})`,
-        );
-      }
-
-      const valor = respuesta.parsed_output as T | null;
-      if (valor === null || valor === undefined) {
-        throw new ErrorDeModelo('El Director no devolvió una decisión válida');
-      }
-
-      return { valor, uso: aUso(respuesta.usage), reintentos: 0, modelo: respuesta.model };
     } catch (error) {
-      if (error instanceof ErrorDeModelo) throw error;
-      throw new ErrorDeModelo(mensajeDeError(error), error);
+      throw new ErrorDeModelo(mensajeDeError(error), error, { modelo });
     }
+
+    const uso = aUso(respuesta.usage);
+    if (respuesta.stop_reason === 'refusal') {
+      throw new ErrorDeModelo(
+        `El modelo declinó la petición (${respuesta.stop_details?.category ?? 'sin categoría'})`,
+        undefined,
+        { uso, modelo },
+      );
+    }
+
+    const texto = respuesta.content
+      .map((b) => (b.type === 'text' ? b.text : ''))
+      .join('');
+    let crudo: unknown;
+    try {
+      crudo = JSON.parse(texto);
+    } catch (error) {
+      throw new ErrorDeModelo('El modelo no devolvió JSON', error, { uso, modelo });
+    }
+    const validado = opciones.esquema.safeParse(crudo);
+    if (!validado.success) {
+      throw new ErrorDeModelo(
+        `La respuesta no valida contra el esquema: ${validado.error.message}`,
+        undefined,
+        { uso, modelo },
+      );
+    }
+    return { valor: validado.data, uso, reintentos: 0, modelo };
   }
 
   async *generarStream(opciones: OpcionesStream): AsyncIterable<FragmentoStream> {
+    const modelo = this.opciones.modeloNarrador;
     let stream;
     try {
       stream = this.cliente.messages.stream({
-        model: this.opciones.modeloNarrador,
+        model: modelo,
         max_tokens: opciones.maxTokens ?? 4000,
         system: this.construirSistema(opciones.sistema, opciones.bloqueCacheado),
         messages: [{ role: 'user', content: opciones.usuario }],
         output_config: { effort: this.opciones.esfuerzoNarrador ?? 'medium' },
       });
     } catch (error) {
-      throw new ErrorDeModelo(mensajeDeError(error), error);
+      throw new ErrorDeModelo(mensajeDeError(error), error, { modelo });
     }
 
+    // La entrada se conoce en message_start: si el stream se corta, es lo que se cobra seguro.
+    let usoInicio: Uso | null = null;
     try {
       for await (const evento of stream) {
         if (evento.type === 'message_start') {
-          yield { tipo: 'inicio', uso: aUso(evento.message.usage), modelo: evento.message.model };
+          usoInicio = aUso(evento.message.usage);
+          yield { tipo: 'inicio', uso: usoInicio, modelo };
         } else if (evento.type === 'content_block_delta' && evento.delta.type === 'text_delta') {
           yield { tipo: 'texto', texto: evento.delta.text };
         }
       }
       const final = await stream.finalMessage();
+      const uso = aUso(final.usage);
       if (final.stop_reason === 'refusal') {
         throw new ErrorDeModelo(
           `El modelo declinó narrar la escena (${final.stop_details?.category ?? 'sin categoría'})`,
+          undefined,
+          { uso, modelo },
         );
       }
-      yield { tipo: 'fin', uso: aUso(final.usage), modelo: final.model };
+      yield { tipo: 'fin', uso, modelo };
     } catch (error) {
       if (error instanceof ErrorDeModelo) throw error;
-      throw new ErrorDeModelo(mensajeDeError(error), error);
+      throw new ErrorDeModelo(mensajeDeError(error), error, {
+        ...(usoInicio ? { uso: usoInicio } : {}),
+        modelo,
+      });
     }
   }
 }
