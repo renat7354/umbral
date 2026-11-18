@@ -13,11 +13,11 @@
  * explicación.
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buscarEnv } from '../src/config.js';
+import { buscarEnv, cargarConfig } from '../src/config.js';
 
 const RAIZ_SERVIDOR = fileURLToPath(new URL('..', import.meta.url));
 const RAIZ_REPO = fileURLToPath(new URL('../../..', import.meta.url));
@@ -64,5 +64,18 @@ describe('buscarEnv', () => {
     expect(encontrado?.replace(/\\/g, '/')).toBe(
       join(RAIZ_REPO, '.env').replace(/\\/g, '/'),
     );
+  });
+});
+
+describe('cargarConfig', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('las sugerencias usan Haiku 5.5 por defecto', () => {
+    // Con MODELO_RAPIDO vacío (texto() lo trata como no definido), así no
+    // depende de lo que haya en el .env local del usuario.
+    vi.stubEnv('MODELO_RAPIDO', '');
+    expect(cargarConfig().modeloRapido).toBe('claude-haiku-5-5');
   });
 });
