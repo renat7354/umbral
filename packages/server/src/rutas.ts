@@ -28,7 +28,7 @@ import {
   listarHechos,
 } from './db/repos/memoria.js';
 import { obtenerTurno } from './db/repos/turno.js';
-import { abrirHistoria, jugarTurno } from './engine/turno.js';
+import { abrirHistoria, esperarPostproceso, jugarTurno } from './engine/turno.js';
 import { activarTurno, rebobinar } from './engine/rebobinado.js';
 import { montarFichaPersonaje, montarHistoriaCompleta } from './servicios/historia.js';
 import { montarRegistro } from './servicios/registro.js';
@@ -181,6 +181,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
 
   app.delete('/api/historias/:id', async (peticion) => {
     const { id } = peticion.params as { id: string };
+    await esperarPostproceso(id);
     await borrarHistoria(ctx.db, id);
     return { ok: true };
   });
@@ -241,6 +242,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     const turno = await obtenerTurno(ctx.db, id);
     if (!turno) return respuesta.code(404).send({ error: 'No existe ese turno' });
 
+    await esperarPostproceso(turno.historiaId);
     try {
       const resultado = await rebobinar(ctx.db, turno.historiaId, id);
       return { ok: true, turnoActualId: resultado.turnoActual.id };
@@ -257,6 +259,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     const turno = await obtenerTurno(ctx.db, id);
     if (!turno) return respuesta.code(404).send({ error: 'No existe ese turno' });
 
+    await esperarPostproceso(turno.historiaId);
     const resultado = await activarTurno(ctx.db, turno.historiaId, id);
     return { ok: true, turnoActualId: resultado.turnoActual.id };
   });
@@ -275,6 +278,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       return respuesta.code(400).send({ error: 'La escena de apertura no se puede regenerar' });
     }
 
+    await esperarPostproceso(turno.historiaId);
     await rebobinar(ctx.db, turno.historiaId, id);
 
     return transmitirTurno(respuesta, () =>

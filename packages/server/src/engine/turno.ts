@@ -75,11 +75,24 @@ export type EventoMotor =
   | { tipo: 'error'; mensaje: string };
 
 /**
+ * El post-proceso en curso de cada historia.
+ *
+ * Mientras dura, el turno siguiente de esa historia espera: así el Director no
+ * lee memoria a medio escribir y los `registrarCambio` de dos turnos no se
+ * intercalan. Rebobinar, regenerar, activar y borrar esperan lo mismo.
+ */
+const postprocesoEnCurso = new Map<string, Promise<void>>();
+
+export function esperarPostproceso(historiaId: string): Promise<void> {
+  return postprocesoEnCurso.get(historiaId) ?? Promise.resolve();
+}
+
+/**
  * Genera un turno y va emitiendo lo que ocurre.
  *
  * El consumidor recibe el evento 'fin' en cuanto el turno está guardado. El
- * post-proceso arranca justo después y se puede esperar con la promesa que
- * devuelve `postprocesoEnCurso`.
+ * post-proceso ya está lanzado para entonces (aunque el consumidor deje de
+ * leer, sigue), y el turno siguiente de la historia lo espera.
  */
 export async function* jugarTurno(
   opciones: OpcionesTurno,
@@ -91,6 +104,8 @@ export async function* jugarTurno(
   // si el turno se siente vivo o colgado, y sin medirla solo se puede suponer.
   const cronometro = { inicio: Date.now(), precarga: 0, director: 0, narrador: 0 };
   const marcar = () => Date.now() - cronometro.inicio;
+
+  await esperarPostproceso(historiaId);
 
   yield { tipo: 'pensando', fase: 'director' };
 
@@ -156,6 +171,7 @@ export async function* jugarTurno(
       }
     : decision;
 
+  const turnosEnEscenaActual = escenaEnCurso ? await turnosEnEscena(db, escenaEnCurso.id) : 0;
   const resolucion = resolverRitmo({
     decision: decisionEfectiva,
     calendario,
@@ -164,7 +180,7 @@ export async function* jugarTurno(
     escenaAbierta: escenaEnCurso,
     siguienteIndice: await siguienteIndiceDeEscena(db, historiaId),
     instantesSeguidos: instantesSeguidosEn(rama),
-    turnosEnEscena: escenaEnCurso ? await turnosEnEscena(db, escenaEnCurso.id) : 0,
+    turnosEnEscena: turnosEnEscenaActual,
     saltoDelJugador: Boolean(opciones.saltoPedido),
   });
 
@@ -263,10 +279,12 @@ export async function* jugarTurno(
   await aplicarRitmo(db, turno.id, historiaId, ritmoFinal);
   await fijarTurnoActual(db, historiaId, turno.id);
 
-  // El jugador ya puede leer. Todo lo que viene después es trabajo invisible.
-  yield { tipo: 'fin', turno };
+  // El turno ya está guardado: la cuenta lo incluye.
+  const turnosEnEscenaFinal = await turnosEnEscena(db, ritmoFinal.escenaId);
 
-  await postprocesar({
+  // Se lanza y se registra ANTES de emitir 'fin', para que ningún turno nuevo
+  // pueda colarse entre medias; si el consumidor deja de leer, sigue igual.
+  const enCurso = postprocesar({
     db,
     proveedor,
     ...(opciones.embeddings ? { embeddings: opciones.embeddings } : {}),
@@ -280,9 +298,21 @@ export async function* jugarTurno(
     proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
     escenaCerrada: ritmoFinal.escenaACerrar,
     minutoActual: ritmoFinal.minutoNuevo,
-    // El turno ya está guardado: la cuenta lo incluye.
-    turnosEnEscena: await turnosEnEscena(db, ritmoFinal.escenaId),
+    turnosEnEscena: turnosEnEscenaFinal,
+  })
+    .then(() => undefined)
+    .catch((error: unknown) => {
+      console.error('  post-proceso: falló —', error instanceof Error ? error.message : error);
+    });
+  postprocesoEnCurso.set(historiaId, enCurso);
+  void enCurso.finally(() => {
+    if (postprocesoEnCurso.get(historiaId) === enCurso) postprocesoEnCurso.delete(historiaId);
   });
+
+  // El jugador ya puede leer. Todo lo que viene después es trabajo invisible.
+  yield { tipo: 'fin', turno };
+
+  await enCurso;
 
   // El post-proceso ha escrito sugerencias, estados y memoria. El lector se
   // pintó en 'fin', que fue antes de todo eso: hay que avisarle.

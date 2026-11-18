@@ -5,7 +5,8 @@ import { HISTORIA_ID, sembrar } from './ayuda.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { ConReintentos } from '../src/llm/index.js';
 import { ConRegistro } from '../src/llm/con-registro.js';
-import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
+import { abrirHistoria, esperarPostproceso, jugarTurno, jugarTurnoCompleto } from '../src/engine/turno.js';
+import { activarTurno, rebobinar } from '../src/engine/rebobinado.js';
 import { obtenerTurno } from '../src/db/repos/turno.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
 import { listarLlamadas } from '../src/db/repos/llamada.js';
@@ -105,5 +106,87 @@ describe('memoria del turno', () => {
     const nuevo = await jugarTurnoCompleto({ db, proveedor: p, historiaId: HISTORIA_ID, entradaJugador: 'Miro' });
     expect((await obtenerTurno(db, nuevo.id))!.memoria).toBe('ok');
     vi.restoreAllMocks();
+  });
+});
+
+/**
+ * Un proveedor cuyo primer extractor espera a `soltar`, y el segundo Director
+ * anota cuántos hechos ve. Se cuenta por paso: las sugerencias y las fichas
+ * también pasan por generarJson.
+ */
+function proveedorConExtractorBloqueado(guion: unknown[]) {
+  let soltar!: () => void;
+  const bloqueo = new Promise<void>((r) => (soltar = r));
+  const vistoPorDirector: number[] = [];
+  const sim = new ProveedorSimulado({ guionJson: guion });
+  const original = sim.generarJson.bind(sim);
+  let extracciones = 0;
+  let directores = 0;
+  sim.generarJson = (async (o: Parameters<typeof original>[0]) => {
+    if (o.etiqueta?.paso === 'extractor' && ++extracciones === 1) await bloqueo;
+    if (o.etiqueta?.paso === 'director' && ++directores === 2) {
+      vistoPorDirector.push((await listarHechos(db, HISTORIA_ID)).length);
+    }
+    return original(o);
+  }) as typeof sim.generarJson;
+  return { sim, soltar: () => soltar(), vistoPorDirector };
+}
+
+/** Lee un turno hasta 'fin' y abandona el generador: el post-proceso sigue. */
+async function turnoHastaFin(sim: ProveedorSimulado, entrada: string) {
+  const gen = jugarTurno({ db, proveedor: sim, historiaId: HISTORIA_ID, entradaJugador: entrada });
+  for await (const e of gen) if (e.tipo === 'fin') return e.turno;
+  throw new Error('el turno terminó sin emitir fin');
+}
+
+describe('sin turnos solapados', () => {
+  it('un turno que empieza durante el post-proceso del anterior espera a que termine', async () => {
+    const { sim, soltar, vistoPorDirector } = proveedorConExtractorBloqueado([
+      decision(), conHecho('Kaede esconde la carta'), decision(), EXTRACCION_VACIA,
+    ]);
+    await turnoHastaFin(sim, 'Uno');
+
+    const segundo = jugarTurnoCompleto({ db, proveedor: sim, historiaId: HISTORIA_ID, entradaJugador: 'Dos' });
+    const temporizador = setTimeout(soltar, 50);
+    await segundo;
+    clearTimeout(temporizador);
+    expect(vistoPorDirector[0]).toBeGreaterThan(0);
+  });
+
+  it('esperarPostproceso de una historia sin post-proceso se resuelve enseguida', async () => {
+    await expect(esperarPostproceso('nadie')).resolves.toBeUndefined();
+  });
+
+  it('rebobinar espera al post-proceso en curso y deshace también sus hechos', async () => {
+    const { sim, soltar } = proveedorConExtractorBloqueado([decision(), conHecho('Kaede esconde la carta')]);
+    const turno = await turnoHastaFin(sim, 'Uno');
+
+    let rebobinado = false;
+    const rebobinando = esperarPostproceso(HISTORIA_ID)
+      .then(() => rebobinar(db, HISTORIA_ID, turno.id))
+      .then(() => { rebobinado = true; });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(rebobinado).toBe(false);
+
+    soltar();
+    await rebobinando;
+    expect(await listarHechos(db, HISTORIA_ID)).toHaveLength(0);
+  });
+
+  it('activarTurno termina después del post-proceso', async () => {
+    const { sim, soltar } = proveedorConExtractorBloqueado([decision(), conHecho('Kaede esconde la carta')]);
+    const turno = await turnoHastaFin(sim, 'Uno');
+
+    let activado = false;
+    const activando = esperarPostproceso(HISTORIA_ID)
+      .then(() => activarTurno(db, HISTORIA_ID, turno.padreId!))
+      .then(() => { activado = true; });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(activado).toBe(false);
+
+    soltar();
+    await activando;
+    expect(activado).toBe(true);
+    expect(await listarHechos(db, HISTORIA_ID)).toHaveLength(0);
   });
 });
