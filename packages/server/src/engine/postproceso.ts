@@ -46,7 +46,7 @@ import {
 import { elencoTrasDecision } from './escena.js';
 import { SISTEMA_EXTRACTOR, mensajeExtractor } from './prompts/extractor.js';
 import { generarSugerencias } from './sugerencias.js';
-import { guardarSugerencias } from '../db/repos/turno.js';
+import { fijarMemoria, guardarSugerencias } from '../db/repos/turno.js';
 import { asegurarFichas } from './fichas.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
@@ -151,6 +151,22 @@ export type Extraccion = z.infer<typeof ExtraccionEsquema>;
 /** Lo que devuelve el modelo antes de validar: los campos con default pueden faltar. */
 export type EntradaExtraccion = z.input<typeof ExtraccionEsquema>;
 
+export const EXTRACCION_VACIA: Extraccion = {
+  hechos: [], estados: [], siguientePasoDelHilo: null, esfuerzos: [], relaciones: [],
+  entreEllos: [], objetos: [], dinero: [], conocido: [], ecosMencionados: [],
+};
+
+/** Ningún hecho ni cambio de relación en un pasaje de más de 150 palabras. */
+export function esExtraccionVacia(extraccion: Extraccion, prosa: string): boolean {
+  const palabras = prosa.split(/\s+/).filter(Boolean).length;
+  return (
+    palabras > 150 &&
+    extraccion.hechos.length === 0 &&
+    extraccion.relaciones.length === 0 &&
+    extraccion.entreEllos.length === 0
+  );
+}
+
 export interface OpcionesPostproceso {
   db: Db;
   proveedor: ProveedorModelo;
@@ -196,7 +212,7 @@ export async function postprocesar(
    * Son independientes y ninguna debe esperar a la otra. Y las dos corren
    * cuando el jugador ya está leyendo, así que lo que tarden no se nota.
    */
-  const [extraccion, sugerencias] = await Promise.all([
+  const [{ extraccion, memoria }, sugerencias] = await Promise.all([
     extraer(opciones, enEscena, saben),
     generarSugerencias(opciones.proveedor, {
       prosa: opciones.prosa,
@@ -382,6 +398,7 @@ export async function postprocesar(
     await pasadaDeEcos(opciones, { paso: 'rumores', ...base });
   }
 
+  await fijarMemoria(db, turnoId, memoria);
   await sellarEfectos(db, turnoId);
 
   void prosa;
@@ -394,10 +411,10 @@ async function extraer(
   opciones: OpcionesPostproceso,
   enEscena: string[],
   saben: Eco[],
-): Promise<Extraccion> {
-  try {
-    const historia = await obtenerHistoria(opciones.db, opciones.historiaId);
-    const mundo = historia ? await obtenerMundo(opciones.db, historia.mundoId) : null;
+): Promise<{ extraccion: Extraccion; memoria: 'ok' | 'perdida' }> {
+  const historia = await obtenerHistoria(opciones.db, opciones.historiaId);
+  const mundo = historia ? await obtenerMundo(opciones.db, historia.mundoId) : null;
+  const pedir = async (repeticion: boolean) => {
     const { valor } = await opciones.proveedor.generarJson({
       sistema: SISTEMA_EXTRACTOR,
       usuario: mensajeExtractor({
@@ -410,26 +427,35 @@ async function extraer(
       }),
       esquema: ExtraccionEsquema,
       maxTokens: 4000,
-      etiqueta: { paso: 'extractor', historiaId: opciones.historiaId, turnoId: opciones.turnoId },
+      etiqueta: {
+        paso: 'extractor',
+        historiaId: opciones.historiaId,
+        turnoId: opciones.turnoId,
+        repeticion,
+      },
     });
     return valor;
-  } catch {
-    // Si la extracción falla, el turno sigue siendo válido: simplemente no
-    // aporta memoria. Perder un turno de memoria es malo; perder el turno es
-    // peor.
-    return {
-      hechos: [],
-      estados: [],
-      siguientePasoDelHilo: null,
-      esfuerzos: [],
-      relaciones: [],
-      entreEllos: [],
-      objetos: [],
-      dinero: [],
-      conocido: [],
-      ecosMencionados: [],
-    };
+  };
+
+  /*
+   * Una repetición, en línea, antes de aplicar nada: así nada se duplica.
+   * Si la repetición también falla, el turno sigue sin memoria y queda marcado.
+   * Perder un turno de memoria es malo; perder el turno es peor.
+   */
+  for (const repeticion of [false, true]) {
+    try {
+      const extraccion = await pedir(repeticion);
+      if (!esExtraccionVacia(extraccion, opciones.prosa)) return { extraccion, memoria: 'ok' };
+      if (repeticion) return { extraccion, memoria: 'ok' }; // vacía dos veces: se acepta como está
+      console.error(`  extractor: extracción vacía en el turno ${opciones.turnoId}; se repite`);
+    } catch (error) {
+      console.error(
+        `  extractor: falló en el turno ${opciones.turnoId}${repeticion ? ' (repetición)' : ''} —`,
+        error instanceof Error ? error.message : error,
+      );
+    }
   }
+  return { extraccion: EXTRACCION_VACIA, memoria: 'perdida' };
 }
 
 async function calcularVectores(
