@@ -540,7 +540,12 @@ cambia el modelo de las sugerencias.
     palabras;
   - si la cita está tal cual en el texto fuente, se usa;
   - si no, se recorren las ventanas del texto fuente cuyo largo va del largo
-    de la cita menos 3 palabras al largo más 3;
+    de la cita menos 3 palabras al largo más 3. **Una ventana nunca cruza el
+    final de una frase** (punto, signo de cierre de interrogación o
+    exclamación, raya de diálogo o salto de párrafo, detectados antes de
+    normalizar). Así un nombre de la frase anterior no puede entrar en la
+    frase rescatada: cierra la variante «…miró a Aurelia. Ysolde se apoyó en
+    el bastón»;
   - la puntuación de una ventana es la subsecuencia común más larga, en
     palabras, dividida por el máximo entre las palabras de la cita y las de la
     ventana. Así las palabras que sobran en la ventana restan;
@@ -906,7 +911,7 @@ columna «fuera de la lista» se revisa, pero no cuenta para esa condición.
 | Regla de alias: alias no declarados en los datos. | Falso negativo. | `rasgos` llegan al extractor; la regla 2 cubre el cruce de nombres. | Inventados guardados en el banco. |
 | El banco se ajusta de más a los casos de regresión. | El validador parece mejor de lo que es. | Conjunto reservado de al menos 5 casos que no se usa para ajustar. | Diferencia entre el conjunto reservado y el resto. |
 | Errores al copiar los datos fijos de las biblias. | Edades o parentescos falsos tomados como verdad. | Revisión contra las biblias; lo no escrito queda en null; lo desconocido cuenta como menor. | Descartes de edad o parentesco sobre hechos verdaderos. |
-| El rescate de la cita deja pasar un cambio de nombre. | Se guarda un hecho sobre la persona equivocada. | El rescate guarda texto real y divide por la cita o la ventana, la más larga; la regla 2 exige el nombre en las palabras comunes a la cita del modelo y a la frase rescatada. | Caso de regresión Aurelia/Ysolde y su variante con «Aurelia» en la frase vecina. |
+| El rescate de la cita deja pasar un cambio de nombre. | Se guarda un hecho sobre la persona equivocada. | El rescate guarda texto real y divide por la cita o la ventana, la más larga; la regla 2 exige el nombre en las palabras comunes a la cita del modelo y a la frase rescatada. | Caso de regresión Aurelia/Ysolde y su variante con «Aurelia» en la frase vecina, que se cierra porque una ventana no cruza el final de una frase. |
 | El cargador falla sin avisar. | Un personaje sin `fijos.menor` pasaría por adulto. | Falta de `fijos.menor` es error fatal al arrancar; `esMenor` devuelve true si falta el dato. | El servidor no arranca; prueba de `mundo.test.ts`. |
 | Reintentos y repeticiones que cuestan sin que el lector lo sepa. | Gasto mayor del previsto. | Una fila por intento, con `repeticion` en las de la repetición; `npm run coste` muestra los dos aparte. | Filas con `intento > 1` o `repeticion = true`. |
 | Una escena tranquila cuenta como extracción vacía. | Una repetición innecesaria, unos 2 centavos. | Umbral de 150 palabras; se mide en E0. | Repeticiones que vuelven a salir vacías. |
@@ -1472,6 +1477,10 @@ Tomadas el 2026-11-18 en la redacción de este documento:
     - una ventana con palabras de más puntúa menos que una justa (se divide
       por el máximo entre la cita y la ventana);
     - empate de ventanas resuelto por la más corta;
+    - una ventana no cruza el final de una frase: con «…miró a Aurelia.
+      Ysolde se apoyó en el bastón» y la cita «Aurelia se apoyó en el
+      bastón», la frase rescatada es la de Ysolde y el hecho sobre Aurelia se
+      descarta;
     - cita por debajo del umbral, descartada;
     - cita sacada de `entradaJugador`;
     - regla 2: un hecho con «Aurelia» y una cita que no la nombra, descartado;
