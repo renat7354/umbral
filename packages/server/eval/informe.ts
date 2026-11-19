@@ -35,15 +35,31 @@ export interface RespuestaCruda {
   inventados?: string[];
   /** Hechos que no son requeridos ni permitidos. Se revisan a mano. */
   fueraDeLista?: string[];
+  /** La puntuación de lo que propuso el modelo. `criterios` es la de lo que se guardaría tras el validador. */
+  criteriosAntes?: Criterio[];
+  /** Los inventados que sobreviven al validador. Sin el campo (F2), son los mismos que `inventados`. */
+  inventadosGuardados?: string[];
+  /** Lo que descartó el validador. Sin el campo (F2), no había validador. */
+  descartes?: DescarteCrudo[];
+}
+
+/** Un hecho que el validador no dejó guardar. `verdadero`: era requerido o permitido (falso positivo). */
+export interface DescarteCrudo {
+  texto: string;
+  regla: number;
+  detalle: string;
+  verdadero: boolean;
 }
 
 export interface ResumenMemoria {
   /** Hechos que coinciden con un patrón prohibido, sumados en todas las respuestas. */
   inventadosPropuestos: number;
-  /** Sin validador (F2) es igual a los propuestos: todo lo propuesto se guarda. */
+  /** Los que sobreviven al validador; sin validador (F2), igual a los propuestos. */
   inventadosGuardados: number;
-  /** null hasta F3: no hay validador que descarte nada. */
+  /** null si la ejecución no tenía validador (F2). */
   falsosPositivosValidador: number | null;
+  /** Hechos descartados por el validador; null sin validador. */
+  descartesValidador?: number | null;
   /** Requeridos que faltan / requeridos declarados, contando cada repetición que respondió. */
   olvidados: Recuento;
   fueraDeLista: number;
@@ -70,6 +86,10 @@ export interface Ejecucion {
 
 export function resumirMemoria(respuestas: RespuestaCruda[]): ResumenMemoria {
   let inventadosPropuestos = 0;
+  let inventadosGuardados = 0;
+  let falsos = 0;
+  let descartados = 0;
+  let conValidador = false;
   let fuera = 0;
   let vaciasAntes = 0;
   let vaciasDespues = 0;
@@ -78,6 +98,12 @@ export function resumirMemoria(respuestas: RespuestaCruda[]): ResumenMemoria {
     // Una llamada fallida ya sale en «errores de llamada»: no olvidó ni inventó nada.
     if (r.error !== null) continue;
     inventadosPropuestos += r.inventados?.length ?? 0;
+    inventadosGuardados += (r.inventadosGuardados ?? r.inventados)?.length ?? 0;
+    if (r.descartes) {
+      conValidador = true;
+      descartados += r.descartes.length;
+      falsos += r.descartes.filter((d) => d.verdadero).length;
+    }
     fuera += r.fueraDeLista?.length ?? 0;
     if (r.vaciaAntes) vaciasAntes++;
     if (r.vaciaDespues) vaciasDespues++;
@@ -89,8 +115,9 @@ export function resumirMemoria(respuestas: RespuestaCruda[]): ResumenMemoria {
   }
   return {
     inventadosPropuestos,
-    inventadosGuardados: inventadosPropuestos,
-    falsosPositivosValidador: null,
+    inventadosGuardados,
+    falsosPositivosValidador: conValidador ? falsos : null,
+    descartesValidador: conValidador ? descartados : null,
     olvidados,
     fueraDeLista: fuera,
     vaciasAntes,
@@ -199,9 +226,12 @@ export function generarInforme(
   const filaMemoria = (nombre: string, f: (m: ResumenMemoria) => string) =>
     md.push(`| ${nombre} | ${ejecuciones.map((e) => (e.actual.resumen.memoria ? f(e.actual.resumen.memoria) : '—')).join(' | ')} |`);
   filaMemoria('inventados propuestos', (m) => String(m.inventadosPropuestos));
-  filaMemoria('inventados guardados (sin validador hasta F3)', (m) => String(m.inventadosGuardados));
+  filaMemoria('inventados guardados (tras el validador)', (m) => String(m.inventadosGuardados));
   filaMemoria('falsos positivos del validador', (m) =>
     m.falsosPositivosValidador === null ? '—' : String(m.falsosPositivosValidador),
+  );
+  filaMemoria('descartes del validador', (m) =>
+    m.descartesValidador === null || m.descartesValidador === undefined ? '—' : String(m.descartesValidador),
   );
   filaMemoria('olvidados', (m) => `${m.olvidados.aciertos} de ${m.olvidados.total}`);
   filaMemoria('fuera de la lista', (m) => String(m.fueraDeLista));
@@ -248,6 +278,27 @@ export function generarInforme(
     const lineas = actual.respuestas
       .filter((r) => (r.fueraDeLista?.length ?? 0) > 0)
       .map((r) => `- ${r.casoId} #${r.repeticion}: ${(r.fueraDeLista ?? []).map((h) => `«${mostrar(r.casoId, h)}»`).join('; ')}`);
+    md.push(...(lineas.length ? lineas : ['- Ninguno.']), '');
+  }
+
+  // --- Descartes del validador
+  md.push('## Descartes del validador', '');
+  md.push('Lo que el validador no dejó guardar. ⚠ es un falso positivo: un hecho requerido o permitido por el caso.', '');
+  for (const { actual } of ejecuciones) {
+    md.push(`**${actual.modelo}**`, '');
+    const lineas = actual.respuestas
+      .filter((r) => (r.descartes?.length ?? 0) > 0)
+      .map(
+        (r) =>
+          `- ${r.casoId} #${r.repeticion}: ` +
+          (r.descartes ?? [])
+            .map((d) =>
+              opciones.ocultar?.(r.casoId, d.texto)
+                ? OCULTO
+                : `${d.verdadero ? '⚠ ' : ''}«${d.texto}» (regla ${d.regla}: ${d.detalle})`,
+            )
+            .join('; '),
+      );
     md.push(...(lineas.length ? lineas : ['- Ninguno.']), '');
   }
 

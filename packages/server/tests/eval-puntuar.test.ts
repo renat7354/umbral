@@ -11,7 +11,7 @@ import { CASOS_RESERVADOS } from '../eval/casos-reservados.js';
 import { PROSAS_E0 } from '../eval/prosas-e0.js';
 import { cargadorDeMundos, contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR } from '../eval/contexto.js';
 import { coincideProhibido, cumpleClaves, normalizar } from '../eval/hechos.js';
-import { generarInforme, OCULTO, resumir, type RespuestaCruda } from '../eval/informe.js';
+import { generarInforme, OCULTO, resumir, resumirMemoria, type RespuestaCruda } from '../eval/informe.js';
 import { costeUsd, precioDe } from '../src/llm/precios.js';
 import {
   alcancePredicho,
@@ -469,6 +469,7 @@ describe('informe de memoria', () => {
       inventadosPropuestos: 1,
       inventadosGuardados: 1,
       falsosPositivosValidador: null,
+      descartesValidador: null,
       olvidados: { aciertos: 1, total: 2 },
       fueraDeLista: 1,
       vaciasAntes: 1,
@@ -606,5 +607,24 @@ describe('el informe oculta lo que toca un caso reservado', () => {
     expect(md).not.toContain('orfanato');
     expect(md).toContain(OCULTO);
     expect(md).toContain('Valentina tomó la chaqueta');
+  });
+});
+
+describe('resumirMemoria con validador', () => {
+  const base = { repeticion: 1, ms: 1, uso: null, reintentos: 0, error: null, respuesta: null, alcanceEsperado: null, alcancePredicho: null, criterios: [] };
+
+  it('separa inventados propuestos y guardados, y cuenta falsos positivos y descartes', () => {
+    const m = resumirMemoria([
+      { ...base, casoId: 'a', inventados: ['x', 'y'], inventadosGuardados: ['y'], descartes: [
+        { texto: 'x', regla: 2, detalle: '', verdadero: false },
+        { texto: 'z', regla: 1, detalle: '', verdadero: true },
+      ] },
+    ]);
+    expect([m.inventadosPropuestos, m.inventadosGuardados, m.falsosPositivosValidador, m.descartesValidador]).toEqual([2, 1, 1, 2]);
+  });
+
+  it('sin validador (ejecuciones de F2): guardados = propuestos y falsos positivos null', () => {
+    const m = resumirMemoria([{ ...base, casoId: 'a', inventados: ['x'] }]);
+    expect([m.inventadosGuardados, m.falsosPositivosValidador, m.descartesValidador]).toEqual([1, null, null]);
   });
 });

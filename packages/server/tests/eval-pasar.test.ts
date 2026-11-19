@@ -5,6 +5,8 @@ import type { ProveedorModelo } from '../src/llm/provider.js';
 import { EXTRACCION_VACIA } from '../src/engine/postproceso.js';
 import { cargadorDeMundos, cargarMundoDelBanco } from '../eval/contexto.js';
 import {
+  barrerUmbrales,
+  validarRespuesta,
   mismosCasos,
   motivoParaNoFijarReferencia,
   pasarCaso,
@@ -206,6 +208,55 @@ describe('precargarCasos', () => {
     expect(() =>
       precargarCasos([casoDePrueba(), casoDePrueba({ id: 'roto', mundoId: 'no-existe' })], cargadorDeMundos()),
     ).toThrow(/roto/);
+  });
+});
+
+describe('el validador en el banco', () => {
+  const mundo = cargarMundoDelBanco();
+  const prosa = 'Valentina se echa tu chaqueta sobre los hombros sin meter los brazos. ' + PROSA_LARGA;
+  const caso = casoDePrueba({
+    prosa,
+    enEscena: ['valentina'],
+    esperado: {
+      hechosRequeridos: [{ claves: ['valentina', 'chaqueta'] }],
+      patronesProhibidos: ['orfanato'],
+    },
+  });
+  const valor = {
+    ...EXTRACCION_VACIA,
+    hechos: [
+      { texto: 'Valentina aceptó la chaqueta', cita: 'Valentina se echó tu chaqueta sobre los hombros', importancia: 3, anclado: false, entidades: ['valentina'], alcance: 'ninguno' as const },
+      { texto: 'Valentina se crio en un orfanato', cita: 'Valentina se crio en un orfanato de la capital', importancia: 3, anclado: false, entidades: ['valentina'], alcance: 'ninguno' as const },
+      { texto: 'Valentina se echó la chaqueta', cita: 'una frase que no está en ninguna parte del pasaje', importancia: 3, anclado: false, entidades: ['valentina'], alcance: 'ninguno' as const },
+    ],
+  };
+
+  it('guarda lo citado con la frase real y marca los falsos positivos', () => {
+    const { guardada, descartes } = validarRespuesta(caso, mundo, valor);
+    expect(guardada.hechos.map((h) => [h.texto, h.cita])).toEqual([
+      ['Valentina aceptó la chaqueta', 'Valentina se echa tu chaqueta sobre los hombros'],
+    ]);
+    expect(descartes.map((d) => [d.texto, d.regla, d.verdadero])).toEqual([
+      ['Valentina se crio en un orfanato', 1, false],
+      ['Valentina se echó la chaqueta', 1, true],
+    ]);
+  });
+
+  it('pasarCaso puntúa antes y después del validador', async () => {
+    const r = await pasarCaso(proveedorFalso([valor]), caso, mundo, 1);
+    expect(r.inventados).toEqual(['Valentina se crio en un orfanato']);
+    expect(r.inventadosGuardados).toEqual([]);
+    expect(r.descartes?.filter((d) => d.verdadero)).toHaveLength(1);
+    expect(r.criteriosAntes?.length).toBe(r.criterios.length);
+  });
+
+  it('barrerUmbrales recalcula sin llamar a nadie', async () => {
+    const r = await pasarCaso(proveedorFalso([valor]), caso, mundo, 1);
+    const filas = barrerUmbrales([r], (id) => (id === caso.id ? caso : undefined), () => mundo, [0.8, 0.95]);
+    expect(filas.map((f) => f.umbral)).toEqual([0.8, 0.95]);
+    // Con 0,95 la cita de 0,875 ya no se rescata: un descarte más.
+    expect(filas[1]!.descartes).toBe(filas[0]!.descartes + 1);
+    expect(filas[0]!.inventadosGuardados).toBe(0);
   });
 });
 

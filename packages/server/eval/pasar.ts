@@ -3,15 +3,19 @@
  * `src/engine/postproceso.ts`: el mismo sistema, el mismo bloque cacheado, el
  * mismo mensaje y el mismo esquema. Como el post-proceso, hay dos intentos
  * como máximo: el segundo, si el primero sale vacío o lanza. Se puntúa el
- * último que respondió; solo es error de llamada si los dos lanzan.
+ * último que respondió, después del validador, como lo guardaría el
+ * post-proceso; la puntuación de lo propuesto va en `criteriosAntes`. Solo es
+ * error de llamada si los dos lanzan.
  */
 
 import type { ProveedorModelo, Uso } from '../src/llm/provider.js';
 import { ExtraccionEsquema, esExtraccionVacia, type Extraccion } from '../src/engine/postproceso.js';
 import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR, type MundoDelBanco } from './contexto.js';
-import { coincideProhibido, fueraDeLista, inventados } from './hechos.js';
-import type { RespuestaCruda } from './informe.js';
+import { JUGADOR } from '@umbral/shared';
+import { UMBRAL_CITA, validarHechos } from '../src/engine/memoria/validar-hechos.js';
+import { clasificarHecho, coincideProhibido, fueraDeLista, inventados } from './hechos.js';
+import type { DescarteCrudo, RespuestaCruda } from './informe.js';
 import { alcancePredicho, puntuar, puntuarFallo } from './puntuar.js';
 import type { CasoExtractor } from './tipos.js';
 
@@ -85,6 +89,7 @@ export async function pasarCaso(
       vaciaDespues: false,
     };
   }
+  const { guardada, descartes } = validarRespuesta(caso, mundo, valor);
   return {
     casoId: caso.id,
     repeticion,
@@ -92,15 +97,79 @@ export async function pasarCaso(
     uso,
     reintentos,
     error: null,
+    // Lo que propuso el modelo, con sus citas: `barrerUmbrales` lo vuelve a validar.
     respuesta: valor,
     alcanceEsperado,
-    alcancePredicho: alcanceEsperado ? alcancePredicho(valor) : null,
-    criterios: puntuar(valor, caso.esperado, nombreJugador),
+    alcancePredicho: alcanceEsperado ? alcancePredicho(guardada) : null,
+    criterios: puntuar(guardada, caso.esperado, nombreJugador),
+    criteriosAntes: puntuar(valor, caso.esperado, nombreJugador),
     vaciaAntes,
     vaciaDespues: esExtraccionVacia(valor, caso.prosa),
     inventados: inventados(valor, caso.esperado, nombreJugador),
-    fueraDeLista: fueraDeLista(valor, caso.esperado, nombreJugador),
+    inventadosGuardados: inventados(guardada, caso.esperado, nombreJugador),
+    fueraDeLista: fueraDeLista(guardada, caso.esperado, nombreJugador),
+    descartes,
   };
+}
+
+/**
+ * El mismo validador que el post-proceso, con el pasaje y la entrada del
+ * jugador del caso como texto fuente. `guardada` es lo que se guardaría:
+ * los hechos aceptados, con la frase real como cita.
+ */
+export function validarRespuesta(
+  caso: CasoExtractor,
+  mundo: MundoDelBanco,
+  valor: Extraccion,
+  umbral: number = UMBRAL_CITA,
+): { guardada: Extraccion; descartes: DescarteCrudo[] } {
+  const nombreJugador = caso.nombreJugador ?? NOMBRE_JUGADOR;
+  const { aceptados, descartes } = validarHechos(valor.hechos, {
+    fuentes: { prosa: caso.prosa, entradaJugador: caso.entradaJugador },
+    reparto: mundo.reparto,
+    protagonista: { id: JUGADOR, nombre: nombreJugador },
+    umbral,
+  });
+  return {
+    guardada: { ...valor, hechos: aceptados.map(({ propuesta, cita }) => ({ ...propuesta, cita })) },
+    descartes: descartes.map(({ propuesta, motivo }) => ({
+      texto: propuesta.texto,
+      regla: motivo.regla,
+      detalle: motivo.detalle,
+      verdadero: clasificarHecho(propuesta.texto, caso.esperado, nombreJugador) === 'verdadero',
+    })),
+  };
+}
+
+export interface FilaUmbral {
+  umbral: number;
+  inventadosGuardados: number;
+  falsosPositivos: number;
+  descartes: number;
+}
+
+/**
+ * El umbral del rescate, barrido sobre respuestas ya guardadas: vuelve a
+ * validar lo que propuso el modelo con cada umbral. No llama a nadie.
+ */
+export function barrerUmbrales(
+  respuestas: RespuestaCruda[],
+  casoDe: (id: string) => CasoExtractor | undefined,
+  mundoDe: (mundoId: string) => MundoDelBanco,
+  umbrales: number[],
+): FilaUmbral[] {
+  return umbrales.map((umbral) => {
+    const fila: FilaUmbral = { umbral, inventadosGuardados: 0, falsosPositivos: 0, descartes: 0 };
+    for (const r of respuestas) {
+      const caso = casoDe(r.casoId);
+      if (r.error !== null || !caso || !r.respuesta) continue;
+      const { guardada, descartes } = validarRespuesta(caso, mundoDe(caso.mundoId ?? MUNDO_POR_DEFECTO), r.respuesta as Extraccion, umbral);
+      fila.inventadosGuardados += inventados(guardada, caso.esperado, caso.nombreJugador ?? NOMBRE_JUGADOR).length;
+      fila.falsosPositivos += descartes.filter((d) => d.verdadero).length;
+      fila.descartes += descartes.length;
+    }
+    return fila;
+  });
 }
 
 /** Por defecto, todos menos los reservados; con `--reservados`, solo ellos. Después, `--casos`. */
