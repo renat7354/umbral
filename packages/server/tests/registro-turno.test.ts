@@ -217,7 +217,7 @@ describe('relaciones nacidas de un rumor', () => {
   it('la ficha propia no enseña a quien solo te conoce de oídas, hasta que algo en escena lo toca', async () => {
     await turno({});
     await guardarHecho(db, {
-      id: 'h-rumor', historiaId: HISTORIA_ID, turnoOrigenId: TURNO_RAIZ, texto: 'Empujaste la puerta',
+      id: 'h-rumor', historiaId: HISTORIA_ID, turnoOrigenId: TURNO_RAIZ, texto: 'Empujaste la puerta', cita: null,
       importancia: 3, anclado: false, superadoPor: null, entidades: [], testigos: ['kaede', JUGADOR],
       alcance: 'publico', ecosRevisado: true, creadoEn: new Date().toISOString(),
     });

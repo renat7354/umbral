@@ -558,6 +558,7 @@ describe('lo que se dice por la API', () => {
       historiaId: id,
       turnoOrigenId: antes.rama[0]!.id,
       texto: 'Algo ocurrio en el vagon',
+      cita: null,
       importancia: 3,
       anclado: false,
       superadoPor: null,
@@ -633,7 +634,7 @@ describe('lo que se dice por la API', () => {
       await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })
     ).json() as HistoriaCompleta;
     await guardarHecho(ctx.db, {
-      id: `${id}-hc`, historiaId: id, turnoOrigenId: antes.rama[0]!.id, texto: 'Algo ocurrio',
+      id: `${id}-hc`, historiaId: id, turnoOrigenId: antes.rama[0]!.id, texto: 'Algo ocurrio', cita: null,
       importancia: 3, anclado: false, superadoPor: null, entidades: [], testigos: ['orso'],
       alcance: 'publico', ecosRevisado: true, creadoEn: new Date().toISOString(),
     });
@@ -683,6 +684,7 @@ describe('lo que se dice por la API', () => {
       historiaId: id,
       turnoOrigenId: propia.rama[0]!.id,
       texto: 'Algo en otra rama',
+      cita: null,
       importancia: 3,
       anclado: false,
       superadoPor: null,

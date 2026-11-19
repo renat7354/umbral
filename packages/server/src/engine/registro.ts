@@ -318,6 +318,9 @@ async function aplicarObjetos(
         historiaId,
         turnoOrigenId: turnoId,
         texto: `${quien} tiene ${nombre}${obj.descripcion ? ` (${obj.descripcion})` : ''}.`,
+        // Lo escribe el motor a partir del objeto, no un modelo desde la prosa:
+        // no tiene cita y no pasa por el validador (decisión del autor).
+        cita: null,
         importancia: 3,
         anclado: true,
         superadoPor: null,

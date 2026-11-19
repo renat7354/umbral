@@ -426,3 +426,6 @@ ALTER TABLE mundo ADD COLUMN IF NOT EXISTS protagonista jsonb;
 -- E1: si el protagonista de la partida es menor. Nulo cuenta como menor; el
 -- arranque lo rellena en las partidas existentes (rellenarProtagonistaMenor).
 ALTER TABLE historia ADD COLUMN IF NOT EXISTS protagonista_menor boolean;
+-- F3: la frase de la que sale un hecho. Null es «sin verificar»: los hechos
+-- anteriores y los que el motor escribe a partir de los objetos.
+ALTER TABLE hecho ADD COLUMN IF NOT EXISTS cita text;

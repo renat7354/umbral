@@ -6,6 +6,7 @@ interface FilaHecho {
   historia_id: string;
   turno_origen_id: string | null;
   texto: string;
+  cita?: string | null;
   importancia: number;
   anclado: boolean;
   superado_por: string | null;
@@ -22,6 +23,7 @@ function aHecho(fila: FilaHecho): Hecho {
     historiaId: fila.historia_id,
     turnoOrigenId: fila.turno_origen_id,
     texto: fila.texto,
+    cita: fila.cita ?? null,
     importancia: fila.importancia,
     anclado: fila.anclado,
     superadoPor: fila.superado_por,
@@ -50,8 +52,8 @@ export async function guardarHecho(
   await db.query(
     `INSERT INTO hecho (id, historia_id, turno_origen_id, texto, importancia,
                         anclado, superado_por, entidades, embedding,
-                        alcance, ecos_revisado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                        alcance, ecos_revisado, cita)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      ON CONFLICT (id) DO UPDATE SET
        texto = EXCLUDED.texto,
        importancia = EXCLUDED.importancia,
@@ -59,7 +61,8 @@ export async function guardarHecho(
        superado_por = EXCLUDED.superado_por,
        entidades = EXCLUDED.entidades,
        alcance = EXCLUDED.alcance,
-       ecos_revisado = EXCLUDED.ecos_revisado`,
+       ecos_revisado = EXCLUDED.ecos_revisado,
+       cita = EXCLUDED.cita`,
     [
       hecho.id,
       hecho.historiaId,
@@ -72,6 +75,7 @@ export async function guardarHecho(
       embedding && embedding.length > 0 ? `[${embedding.join(',')}]` : null,
       hecho.alcance,
       hecho.ecosRevisado,
+      hecho.cita,
     ],
   );
 

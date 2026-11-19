@@ -317,7 +317,7 @@ describe('el Director ve los ecos', () => {
   async function conEco() {
     const { db } = await sembrar();
     await guardarHecho(db, {
-      id: 'h-eco', historiaId: HISTORIA_ID, turnoOrigenId: null, texto: 'Acusaste a Orso',
+      id: 'h-eco', historiaId: HISTORIA_ID, turnoOrigenId: null, texto: 'Acusaste a Orso', cita: null,
       importancia: 3, anclado: false, superadoPor: null, entidades: [],
       testigos: ['orso', JUGADOR], alcance: 'reservado', ecosRevisado: true,
       creadoEn: new Date().toISOString(),

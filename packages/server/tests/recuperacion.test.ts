@@ -32,6 +32,7 @@ async function hecho(
       historiaId: HISTORIA_ID,
       turnoOrigenId: TURNO_RAIZ,
       texto,
+      cita: null,
       importancia: opciones.importancia ?? 3,
       anclado: opciones.anclado ?? false,
       superadoPor: null,

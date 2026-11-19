@@ -219,6 +219,7 @@ describe('saneado de la decisión del Director', () => {
       historiaId: HISTORIA_ID,
       turnoOrigenId: TURNO_RAIZ,
       texto: 'algo pasó',
+      cita: null,
       importancia: 3,
       anclado: false,
       superadoPor: null,
@@ -508,6 +509,7 @@ describe('el Narrador', () => {
         historiaId: HISTORIA_ID,
         turnoOrigenId: TURNO_RAIZ,
         texto: `hecho ${id}`,
+        cita: null,
         importancia: 3,
         anclado: false,
         superadoPor: null,
@@ -869,7 +871,7 @@ describe('el Narrador y el registro', () => {
 describe('los ecos en el Narrador', () => {
   async function sembrarEco() {
     await guardarHecho(db, {
-      id: 'h-eco', historiaId: HISTORIA_ID, turnoOrigenId: null, texto: 'Acusaste a Orso de mentir',
+      id: 'h-eco', historiaId: HISTORIA_ID, turnoOrigenId: null, texto: 'Acusaste a Orso de mentir', cita: null,
       importancia: 3, anclado: false, superadoPor: null, entidades: [],
       testigos: ['orso', JUGADOR], alcance: 'reservado', ecosRevisado: true,
       creadoEn: new Date().toISOString(),
@@ -902,7 +904,7 @@ describe('los ecos en el Narrador', () => {
   it('con cinco ecos llegados a un presente, el Narrador recibe los tres más recientes', async () => {
     for (let i = 1; i <= 5; i++) {
       await guardarHecho(db, {
-        id: `h-c${i}`, historiaId: HISTORIA_ID, turnoOrigenId: null, texto: `Hecho ${i}`,
+        id: `h-c${i}`, historiaId: HISTORIA_ID, turnoOrigenId: null, texto: `Hecho ${i}`, cita: null,
         importancia: 3, anclado: false, superadoPor: null, entidades: [],
         testigos: ['orso', JUGADOR], alcance: 'publico', ecosRevisado: true,
         creadoEn: new Date().toISOString(),

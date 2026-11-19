@@ -172,7 +172,7 @@ describe('ningún sitio del motor registra paso otro', () => {
     // rumores: la pasada solo corre al cerrar escena o cada 8 turnos; se llama directamente
     // con un hecho público pendiente, para que llame al modelo.
     await guardarHecho(db, {
-      id: 'h-pub', historiaId: HISTORIA_ID, turnoOrigenId: TURNO_RAIZ, texto: 'Gritaste en el vagón',
+      id: 'h-pub', historiaId: HISTORIA_ID, turnoOrigenId: TURNO_RAIZ, texto: 'Gritaste en el vagón', cita: null,
       importancia: 3, anclado: false, superadoPor: null, entidades: [JUGADOR],
       testigos: ['kaede', JUGADOR], alcance: 'publico', ecosRevisado: false,
       creadoEn: new Date().toISOString(),

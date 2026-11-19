@@ -269,6 +269,8 @@ export async function postprocesar(
         historiaId,
         turnoOrigenId: turnoId,
         texto: hecho.texto,
+        // Provisional: la Task 4 la sustituye por la cita rescatada.
+        cita: null,
         importancia: hecho.importancia,
         anclado: hecho.anclado,
         superadoPor: null,

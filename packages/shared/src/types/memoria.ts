@@ -22,6 +22,12 @@ export interface Hecho {
   turnoOrigenId: string | null;
   /** "Kaede sabe que fuiste tú quien rompió la ventana." */
   texto: string;
+  /**
+   * La frase del pasaje, o de lo que escribió el lector, de la que sale el
+   * hecho, tal como la rescató el validador. Null es «sin verificar»: los
+   * hechos anteriores a F3 y los que el motor escribe solo (los objetos).
+   */
+  cita: string | null;
   /** 1-5. Sube si la historia demuestra que importaba. */
   importancia: number;
   /**

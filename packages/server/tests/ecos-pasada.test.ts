@@ -44,7 +44,7 @@ async function sembrarHecho() {
   });
   await vinculoCercano();
   await guardarHecho(db, {
-    id: 'h1', historiaId: HISTORIA_ID, turnoOrigenId: 't-origen', texto: 'Dejó marcado a Orso',
+    id: 'h1', historiaId: HISTORIA_ID, turnoOrigenId: 't-origen', texto: 'Dejó marcado a Orso', cita: null,
     importancia: 3, anclado: false, superadoPor: null, entidades: [],
     testigos: ['kaede', JUGADOR], alcance: 'reservado', ecosRevisado: false,
     creadoEn: new Date().toISOString(),
@@ -214,7 +214,7 @@ describe('lo íntimo con relaciones reales', () => {
     await rel('r-vo', 'valentina', 'orso', 70);
     await rel('r-bo', 'brenna', 'orso', 70);
     await guardarHecho(db, {
-      id: 'h-int', historiaId: HISTORIA_ID, turnoOrigenId: 't-origen', texto: 'Confesó su miedo',
+      id: 'h-int', historiaId: HISTORIA_ID, turnoOrigenId: 't-origen', texto: 'Confesó su miedo', cita: null,
       importancia: 4, anclado: false, superadoPor: null, entidades: [],
       testigos: ['valentina', 'brenna', JUGADOR], alcance: 'intimo', ecosRevisado: false,
       creadoEn: new Date().toISOString(),
@@ -313,7 +313,7 @@ describe('la pasada desde el turno', () => {
 
   async function sembrarHechoEnRaiz() {
     await guardarHecho(db, {
-      id: 'h1', historiaId: HISTORIA_ID, turnoOrigenId: TURNO_RAIZ, texto: 'Dejó marcado a Orso',
+      id: 'h1', historiaId: HISTORIA_ID, turnoOrigenId: TURNO_RAIZ, texto: 'Dejó marcado a Orso', cita: null,
       importancia: 3, anclado: false, superadoPor: null, entidades: [],
       testigos: ['kaede', JUGADOR], alcance: 'reservado', ecosRevisado: false,
       creadoEn: new Date().toISOString(),
