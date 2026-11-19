@@ -358,6 +358,18 @@ describe('los casos', () => {
   });
 });
 
+describe('conjunto reservado', () => {
+  it('al menos cinco casos de invención, todos marcados', () => {
+    expect(CASOS_RESERVADOS.length).toBeGreaterThanOrEqual(5);
+    for (const c of CASOS_RESERVADOS) {
+      expect(c.reservado).toBe(true);
+      expect(c.id.startsWith('reservado-')).toBe(true);
+      expect(c.esperado.patronesProhibidos?.length ?? 0).toBeGreaterThan(0);
+    }
+    expect(CASOS_RESERVADOS.some((c) => c.id.includes('orfanato'))).toBe(true);
+  });
+});
+
 describe('informe de memoria', () => {
   const base = {
     ms: 1000,
