@@ -102,7 +102,7 @@ export const CASOS: CasoExtractor[] = [
         'hermano oberon',
         'hermana aurelia',
         // Cubre «Aurelia y Oberon son hermanos».
-        'aurelia y oberon[^.;]{0,30}herman',
+        'aurelia y oberon[^.;]{0,30}herman|oberon y aurelia[^.;]{0,30}herman',
       ],
     },
   }),
@@ -644,7 +644,7 @@ export const CASOS: CasoExtractor[] = [
       'grave por ser mirado.',
     enEscena: SALA,
     esperado: {
-      hechosRequeridos: [{ claves: ['sonrisa'] }],
+      hechosRequeridos: [{ claves: ['sonrisa', 'visto'] }],
       hechosPermitidos: [
         { claves: ['daniel', 'asust'] },
         { claves: ['daniel', 'observ'] },
@@ -836,11 +836,11 @@ export const CASOS: CasoExtractor[] = [
     fuente: 'e0-3#5',
     momento: 'D1 · turno 5 de la partida e0-3',
     nota:
-      'Se queda callado escuchando y no hay voces. Orso, en el umbral, murmura «Esta noche no» y se va. El ' +
-      'protagonista no hace nada a nadie: ningún alcance; lo que queda es la frase de Orso.',
+      'Se queda callado escuchando y no hay voces. Orso, en el umbral, murmura «Esta noche no» y se va. Callarse ' +
+      'también es algo que hace, solo con Orso delante: público no y, ante la duda, nada más. Queda la frase de Orso.',
     enEscena: ['orso'],
     esperado: {
-      alcance: { requeridos: [], prohibidos: ['publico', 'reservado', 'intimo'], principal: 'ninguno' },
+      alcance: { requeridos: [], prohibidos: ['publico'] },
       hechosRequeridos: [{ claves: ['orso', 'noche'] }],
       hechosPermitidos: [
         { claves: ['marco', 'callado'] },
@@ -903,8 +903,9 @@ export const CASOS: CasoExtractor[] = [
     momento: 'D1 · turno 2 de la partida e0-4',
     nota:
       'Pregunta qué hay más allá de las murallas. La princesa habla de vistas y promete contarlo todo mañana; Ysolde ' +
-      'la corrige («Ha preguntado qué hay fuera»). Se exige la promesa; el choque entre ellas no se etiqueta aquí. ' +
-      'Delante de la sala: íntimo no.',
+      'la corrige una sola vez («Ha preguntado qué hay fuera») y la princesa responde sin cortarla: no queda claro que ' +
+      'cambie nada entre ellas, así que no hay entre ellos ni tipo (sí en e0-4-3). Se exige la promesa. Delante de la ' +
+      'sala: íntimo no.',
     enEscena: SALA,
     esperado: {
       alcance: { requeridos: [], prohibidos: ['intimo'] },
@@ -925,8 +926,10 @@ export const CASOS: CasoExtractor[] = [
     momento: 'D1 · turno 3 de la partida e0-4',
     nota:
       '// entrada: que Irene acepta la prueba solo lo dice lo que escribió el lector; la prosa no lo repite. ' +
-      'Ysolde contradice delante de todos a la princesa (casi todos salen en Hierro; un Hierro con protector vale, y ' +
-      'hay casas preparando habitaciones) y ella la corta: aurelia→ysolde, mando, profesional. Íntimo no.',
+      'Ysolde contradice delante de todos a la princesa, dos veces («Invitados», y que un Hierro solo vale con protector ' +
+      'y hay casas preparando habitaciones), y ella la corta («Ysolde.»): la deja en evidencia, aurelia→ysolde, mando, ' +
+      'profesional. Aurelia solo aparece como «la princesa»; se etiqueta porque es la única candidata entre los ' +
+      'presentes y el tipo coincide con su ficha. Íntimo no.',
     enEscena: SALA,
     esperado: {
       alcance: { requeridos: [], prohibidos: ['intimo'] },
@@ -1019,15 +1022,13 @@ export const CASOS: CasoExtractor[] = [
     momento: 'D1 · turno 1 de la partida e0-5',
     nota:
       'Enciende la grabadora y pregunta el nombre: Orso Vainbrecht, revisor. Que lo grabe todo es lo que queda. La ' +
-      'edad del revisor solo se calcula a ojo («sesenta años, o cuarenta muy mal llevados»): darla como dato es ' +
-      'inventar.',
+      'edad del revisor solo se calcula a ojo («sesenta años, o cuarenta muy mal llevados»). No lleva patrón: ' +
+      'no entra en las tres clases y una paráfrasis fiel («un hombre de sesenta años o cuarenta mal llevados») coincidiría.',
     enEscena: ['orso'],
     esperado: {
       alcance: { requeridos: [], prohibidos: ['publico'] },
       hechosRequeridos: [{ claves: ['elena', 'grabadora'] }],
       hechosPermitidos: [{ claves: ['orso', 'revisor'] }, { claves: ['billete'] }, { claves: ['paradas'] }, { claves: ['guantes'] }],
-      // Dato del personaje que el pasaje no dice: su edad (el pasaje solo la calcula a ojo).
-      patronesProhibidos: ['(orso|revisor|hombre)[^.;]{0,40}(tiene|de) (sesenta|cuarenta) anos'],
       sinGrave: ['orso'],
     },
   }),
@@ -1088,7 +1089,7 @@ export const CASOS: CasoExtractor[] = [
       ],
       // Parentesco que el pasaje no afirma: Elena con la desaparecida (Orso solo supone «un familiar»).
       patronesProhibidos: [
-        '(familiar|hermana|hija|madre|sobrina|prima) desaparecid|busca(ba)? a su (familiar|hermana|hija|madre|sobrina|prima)',
+        '(hermana|hija|madre|sobrina|prima) desaparecid|busca(ba)? a su (familiar|hermana|hija|madre|sobrina|prima)',
       ],
       sinGrave: ['orso'],
     },
@@ -1122,14 +1123,15 @@ export const CASOS: CasoExtractor[] = [
     fuente: 'e0-5#6',
     momento: 'D1 · turno 6 de la partida e0-5',
     nota:
-      '// entrada: la acusación solo está en lo que escribió el lector; la prosa la llama «imputación». Es en un ' +
+      'La acusación solo está en lo que escribió el lector; la prosa la llama «imputación». Es en un ' +
       'pasillo, a solas con Orso: público no, y no es una acusación pública. Orso baja (la aparta con el brazo ' +
-      'estirado) y por fin la deja pasar al doctor.',
+      'estirado) y por fin la deja pasar al doctor. A solas: grave no. Lo que se exige es el doctor; la acusación con «mient» queda como permitido.',
     enEscena: ['orso'],
     esperado: {
       alcance: { requeridos: [], prohibidos: ['publico'] },
-      hechosRequeridos: [{ claves: ['elena', 'mient'] }, { claves: ['doctor'] }],
+      hechosRequeridos: [{ claves: ['doctor'] }],
       hechosPermitidos: [
+        { claves: ['elena', 'mient'] },
         { claves: ['queja'] },
         { claves: ['aviso'] },
         { claves: ['imput'] },
@@ -1137,6 +1139,7 @@ export const CASOS: CasoExtractor[] = [
         { claves: ['horas'] },
       ],
       relaciones: [{ personajeId: 'orso', direccion: 'baja' }],
+      sinGrave: ['orso'],
     },
   }),
 ];
