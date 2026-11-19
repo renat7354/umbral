@@ -1887,3 +1887,25 @@ Pruebas (en `validar-hechos.test.ts`), cada una tiene que fallar antes del cambi
 - el mismo hecho con el hablante a más de 3 párrafos no vacíos: descartado por la regla 2;
 - narración (sin raya) con el nombre en la frase anterior del mismo párrafo: sigue descartado por la regla 2;
 - en diálogo, una cifra del hecho que no está en la cita: sigue descartada por la regla 2.
+
+---
+
+### Task 8: La regla 2 no exige el nombre de los presentes (aprobada por el autor el 2026-11-19)
+
+En la ronda 2 hubo 95 falsos positivos y 82 de 159 olvidados. De los 154 descartes por nombre de la regla 2, 150 eran de personajes presentes en escena: la prosa los nombra con pronombres («Le tiendes la chaqueta») o en diálogo sin nombre. El autor aprobó este cambio:
+
+- `ContextoValidacion` gana `presentes: readonly string[]`, los ids de quien está en escena. Es obligatorio. En el motor son `enEscena` (`elencoTrasDecision(decision)`); en el banco, `caso.enEscena`.
+- En la comprobación de nombres de la regla 2, un personaje de `presentes` queda exento, igual que el protagonista. Un personaje ausente sigue teniendo que aparecer en la cita, o en el contexto de diálogo de la Task 7.
+- Las cifras y los parentescos de la regla 2 y las reglas 1, 3, 4 y 5 no cambian para nadie.
+
+*Si es errónea:* un hecho atribuido al presente equivocado («Aurelia se apoyó en el bastón» cuando era Ysolde, con las dos en escena) ya no lo caza el código. Lo frena el prompt de la cita (0 inventados propuestos en la ronda 2), y el conjunto reservado lo vigila al cierre.
+
+Pruebas en `validar-hechos.test.ts`, cada una fallando antes del cambio:
+- un hecho sobre una presente cuya cita no la nombra («Le tiendes la chaqueta.», hecho «Tomás le dio su chaqueta a Valentina», presentes `['valentina']`): aceptado;
+- el mismo hecho con Valentina ausente: descartado por la regla 2;
+- una cifra del hecho de un presente que no está en la cita: sigue descartada por la regla 2;
+- un alias cruzado entre presentes: sigue descartado por la regla 5.
+
+Las pruebas que ya existen añaden `presentes` donde haga falta, sin cambiar lo que comprueban. Si alguna depende de que un presente no esté exento, se le pone `presentes: []` y se anota.
+
+Medición sin gastar: `npx tsx packages/server/eval/umbral.ts packages/server/eval/resultados/2026-11-19T22-43-54-claude-sonnet-5.json` vuelve a validar las respuestas guardadas de la ronda 2 con el código nuevo.
