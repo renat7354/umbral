@@ -51,8 +51,8 @@ function proveedorFalso(respuestas: unknown[]): ProveedorModelo & { llamadas: nu
 const LLENA = {
   ...EXTRACCION_VACIA,
   hechos: [
-    { texto: 'Tomás miró alrededor', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' },
-    { texto: 'Su hermano le esperaba', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' },
+    { texto: 'Tomás miró alrededor', cita: 'palabra1 palabra2 palabra3 palabra4 palabra5', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' },
+    { texto: 'Su hermano le esperaba', cita: 'palabra6 palabra7 palabra8 palabra9 palabra10', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' },
   ],
 };
 
@@ -128,7 +128,7 @@ describe('pasarCaso con llamadas que lanzan', () => {
   it('pasa el nombre del caso a la puntuación', async () => {
     const conJugador = {
       ...EXTRACCION_VACIA,
-      hechos: [{ texto: '__jugador__ ayudó al herido', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' }],
+      hechos: [{ texto: '__jugador__ ayudó al herido', cita: 'palabra11 palabra12 palabra13 palabra14 palabra15', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' }],
     };
     const esperado = { hechosRequeridos: [{ claves: ['lucia', 'herid'] }] };
     const r = await pasarCaso(

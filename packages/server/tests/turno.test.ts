@@ -142,6 +142,7 @@ describe('un turno completo', () => {
         hechos: [
           {
             texto: 'El billete de Kaede es falso',
+            cita: 'Kaede admite que el billete es falso',
             importancia: 4,
             anclado: true,
             entidades: ['kaede'],
@@ -163,11 +164,12 @@ describe('un turno completo', () => {
   it('un hecho público del jugador guarda su alcance y a la multitud como testigo', async () => {
     guionar(
       decision(),
-      'Acusas al revisor delante de todo el vagón.',
+      'Acusas al revisor delante de todo el vagón. Kaede bosteza sin disimulo.',
       extraccion({
         hechos: [
           {
             texto: 'Acusaste al revisor delante del vagón',
+            cita: 'Acusas al revisor delante de todo el vagón',
             importancia: 4,
             anclado: false,
             entidades: ['__jugador__', 'orso'],
@@ -175,6 +177,7 @@ describe('un turno completo', () => {
           },
           {
             texto: 'Kaede bostezó',
+            cita: 'Kaede bosteza sin disimulo',
             importancia: 1,
             anclado: false,
             entidades: ['kaede'],
@@ -442,7 +445,7 @@ describe('rebobinado', () => {
       'Primer turno.',
       extraccion({
         hechos: [
-          { texto: 'Hecho del primer turno', importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' },
+          { texto: 'Hecho del primer turno', cita: 'Primer turno', importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' },
         ],
         estados: [{ personajeId: 'kaede', ubicacion: 'vagón 3', situacionActual: 'Serena.' }],
       }),
@@ -459,7 +462,7 @@ describe('rebobinado', () => {
       'Segundo turno.',
       extraccion({
         hechos: [
-          { texto: 'Hecho del segundo turno', importancia: 5, anclado: true, entidades: ['kaede'], alcance: 'ninguno' },
+          { texto: 'Hecho del segundo turno', cita: 'Segundo turno', importancia: 5, anclado: true, entidades: ['kaede'], alcance: 'ninguno' },
         ],
         estados: [
           { personajeId: 'kaede', ubicacion: 'locomotora', situacionActual: 'Descompuesta.' },
@@ -515,7 +518,7 @@ describe('rebobinado', () => {
       decision(),
       'Variante A.',
       extraccion({
-        hechos: [{ texto: 'En A, pasó esto', importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' }],
+        hechos: [{ texto: 'En A, pasó esto', cita: 'Variante A', importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' }],
       }),
     );
     const variantA = await turno('b');
@@ -525,7 +528,7 @@ describe('rebobinado', () => {
       decision(),
       'Variante B.',
       extraccion({
-        hechos: [{ texto: 'En B, pasó lo otro', importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' }],
+        hechos: [{ texto: 'En B, pasó lo otro', cita: 'Variante B', importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' }],
       }),
     );
     const variantB = await turno('b');
@@ -578,7 +581,7 @@ describe('rebobinado', () => {
         decision(),
         `Turno ${n}.`,
         extraccion({
-          hechos: [{ texto: `hecho ${n}`, importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' }],
+          hechos: [{ texto: `hecho ${n}`, cita: `Turno ${n}`, importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' }],
         }),
       );
       await turno(n);

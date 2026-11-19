@@ -47,7 +47,7 @@ const VinculoEsquema = z.object({
 });
 
 /** `menor` es obligatorio: sin él el mundo no carga. El resto tiene defecto. */
-const FijosEsquema = z.object({
+export const FijosEsquema = z.object({
   menor: z.boolean(),
   edad: z.number().int().min(0).nullable().default(null),
   alias: z.array(z.string().min(1)).default([]),

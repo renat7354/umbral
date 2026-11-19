@@ -150,7 +150,7 @@ function decisionMinima(): DecisionDirector {
 }
 
 const EXTRACCION_CON_HECHO = {
-  hechos: [{ texto: 'Kaede guarda la carta', importancia: 3, anclado: false, entidades: ['kaede'], alcance: 'ninguno' }],
+  hechos: [{ texto: 'Kaede guarda la carta', cita: 'Kaede guarda la carta', importancia: 3, anclado: false, entidades: ['kaede'], alcance: 'ninguno' }],
   estados: [], siguientePasoDelHilo: null, esfuerzos: [], relaciones: [], entreEllos: [],
   objetos: [], dinero: [], conocido: [], ecosMencionados: [],
 };
@@ -162,6 +162,7 @@ describe('ningún sitio del motor registra paso otro', () => {
       new ConRegistro(
         new ProveedorSimulado({
           guionJson: [decisionMinima(), EXTRACCION_CON_HECHO],
+          guionTexto: ['Kaede guarda la carta.'],
           alProponerEcos: () => ({ ecos: [] }),
         }),
         db,

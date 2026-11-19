@@ -7,7 +7,7 @@
  * siempre. Merece cuidado.
  */
 
-import type { DecisionDirector, EntradaDirector } from '@umbral/shared';
+import { fijosPublicos, type DecisionDirector, type EntradaDirector, type FijosPersonaje } from '@umbral/shared';
 
 export const SISTEMA_EXTRACTOR = `Extraes memoria estructurada de un pasaje de novela. No escribes ficción.`;
 
@@ -101,6 +101,18 @@ mayoría de los pasajes no se ancla nada.
 Los identificadores entre corchetes de los personajes a los que se refiere cada
 hecho. Usa '__jugador__' para el protagonista. Solo identificadores que te haya
 dado; no inventes ninguno.
+
+# La cita
+
+Cada hecho lleva 'cita': una frase copiada **literalmente** del pasaje o de
+lo que hizo el protagonista, de 5 a 25 palabras, que respalde el hecho y nombre a
+los implicados. Cópiala tal cual: sin cambiar los tiempos verbales, sin juntar
+dos frases y sin añadir nombres que la frase no dice. El protagonista puede
+salir como «tú»: su nombre no hace falta en la cita.
+
+El motor descarta el hecho si la cita no está en el texto, y también si el
+hecho nombra a alguien, da una cifra o afirma un parentesco que su cita no
+recoge. Si ninguna frase respalda un hecho, no lo propongas.
 
 # Estados
 
@@ -198,16 +210,32 @@ export interface ContextoExtractor {
    * que el Narrador recibió como «Ha oído». Solo estos ids pueden mencionarse.
    */
   saben: { id: string; hacia: string; version: string }[];
+  /**
+   * Los datos fijos del reparto. El mensaje imprime solo los de los presentes
+   * y nunca una entrada secreta (`fijosPublicos`).
+   */
+  reparto: ReadonlyMap<string, FijosPersonaje>;
+}
+
+/** « — también «la princesa»; 28 años; sin parentesco con [oberon] Oberon Kaels», o vacío. */
+function datosFijos(fijos: FijosPersonaje | undefined, nombreDe: (id: string) => string): string {
+  if (!fijos) return '';
+  const publicos = fijosPublicos(fijos);
+  const partes: string[] = [];
+  if (publicos.alias.length > 0) partes.push(`también «${publicos.alias.join('», «')}»`);
+  if (publicos.rasgos.length > 0) partes.push(`se le reconoce por ${publicos.rasgos.join(', ')}`);
+  if (publicos.edad !== null) partes.push(`${publicos.edad} años`);
+  for (const p of publicos.parentescos) partes.push(`parentesco (${p.relacion}) con [${p.con}] ${nombreDe(p.con)}`);
+  for (const s of publicos.sinParentesco) partes.push(`sin parentesco con [${s.con}] ${nombreDe(s.con)}`);
+  return partes.length > 0 ? ` — ${partes.join('; ')}` : '';
 }
 
 export function mensajeExtractor(contexto: ContextoExtractor): string {
   const { entrada, decision, prosa, enEscena } = contexto;
 
+  const nombreDe = (id: string) => entrada.elenco.find((e) => e.personajeId === id)?.nombre ?? id;
   const presentes = enEscena
-    .map((id) => {
-      const p = entrada.elenco.find((e) => e.personajeId === id);
-      return `- [${id}] ${p?.nombre ?? id}`;
-    })
+    .map((id) => `- [${id}] ${nombreDe(id)}${datosFijos(contexto.reparto.get(id), nombreDe)}`)
     .join('\n');
 
   const yaSabido = entrada.memoriasCandidatas

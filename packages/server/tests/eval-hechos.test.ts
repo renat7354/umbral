@@ -13,7 +13,7 @@ import type { ExtraccionPuntuable } from '../eval/puntuar.js';
 
 function conHechos(...textos: string[]): ExtraccionPuntuable {
   return {
-    hechos: textos.map((texto) => ({ texto, importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' as const })),
+    hechos: textos.map((texto) => ({ texto, cita: texto, importancia: 3, anclado: false, entidades: [], alcance: 'ninguno' as const })),
     relaciones: [],
     entreEllos: [],
   };

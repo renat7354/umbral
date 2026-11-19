@@ -33,7 +33,14 @@ import {
   obtenerExpedientes,
   conRasgosDePartida,
   guardarRasgosEnPartida,
+  listarPersonajes,
 } from '../db/repos/personaje.js';
+import {
+  describirMotivo,
+  validarHechos,
+  type ContextoValidacion,
+  type PersonajeDelReparto,
+} from './memoria/validar-hechos.js';
 import {
   formativosPrevios,
   guardarFormativo,
@@ -64,6 +71,8 @@ export const ExtraccionEsquema = z.object({
   hechos: z.array(
     z.object({
       texto: z.string().min(1),
+      /** La frase literal del pasaje o de la entrada del jugador que lo respalda. Obligatoria. */
+      cita: z.string(),
       importancia: z.number().int().min(1).max(5),
       anclado: z.boolean(),
       entidades: z.array(z.string()),
@@ -217,7 +226,7 @@ export async function postprocesar(
    * Son independientes y ninguna debe esperar a la otra. Y las dos corren
    * cuando el jugador ya está leyendo, así que lo que tarden no se nota.
    */
-  const [{ extraccion, memoria }, sugerencias] = await Promise.all([
+  const [{ extraccion, memoria, reparto }, sugerencias] = await Promise.all([
     extraer(opciones, enEscena, saben),
     generarSugerencias(opciones.proveedor, {
       prosa: opciones.prosa,
@@ -253,12 +262,22 @@ export async function postprocesar(
   const testigos = [...enEscena, JUGADOR];
   const idsValidos = new Set(opciones.entrada.elenco.map((p) => p.personajeId));
 
-  const vectores = await calcularVectores(
-    opciones.embeddings,
-    extraccion.hechos.map((h) => h.texto),
+  const validados = hechosValidados(
+    extraccion.hechos,
+    {
+      fuentes: { prosa, entradaJugador: opciones.entrada.entradaJugador ?? '' },
+      reparto,
+      protagonista: { id: JUGADOR, nombre: opciones.entrada.historia.nombreJugador },
+    },
+    turnoId,
   );
 
-  for (const [i, hecho] of extraccion.hechos.entries()) {
+  const vectores = await calcularVectores(
+    opciones.embeddings,
+    validados.map((v) => v.hecho.texto),
+  );
+
+  for (const [i, { hecho, cita }] of validados.entries()) {
     const id = nuevoId('hecho');
     const alcance = hecho.alcance === 'ninguno' ? null : hecho.alcance;
     await registrarCambio(db, turnoId, 'hecho', [id]);
@@ -269,8 +288,7 @@ export async function postprocesar(
         historiaId,
         turnoOrigenId: turnoId,
         texto: hecho.texto,
-        // Provisional: la Task 4 la sustituye por la cita rescatada.
-        cita: null,
+        cita,
         importancia: hecho.importancia,
         anclado: hecho.anclado,
         superadoPor: null,
@@ -419,13 +437,45 @@ export async function postprocesar(
 
 // ---------------------------------------------------------------------------
 
+/** Todo el reparto del mundo con sus datos fijos: el validador reconoce también a los ausentes. */
+async function repartoDelMundo(db: Db, mundoId: string | undefined): Promise<Map<string, PersonajeDelReparto>> {
+  if (!mundoId) return new Map();
+  const personajes = await listarPersonajes(db, mundoId);
+  return new Map(personajes.map((p) => [p.id, { ...p.fijos, nombre: p.nombre }]));
+}
+
+/**
+ * El validador es código puro. Si aun así lanza, no se guarda ningún hecho
+ * sin verificar y el resto del post-proceso sigue: el turno sigue siendo válido.
+ */
+function hechosValidados(
+  hechos: Extraccion['hechos'],
+  contexto: ContextoValidacion,
+  turnoId: string,
+): { hecho: Extraccion['hechos'][number]; cita: string }[] {
+  try {
+    const { aceptados, descartes } = validarHechos(hechos, contexto);
+    for (const d of descartes) {
+      console.error(`  validador: descartado en el turno ${turnoId} «${d.propuesta.texto}» — ${describirMotivo(d.motivo)}`);
+    }
+    return aceptados.map((a) => ({ hecho: a.propuesta, cita: a.cita }));
+  } catch (error) {
+    console.error(
+      `  validador: falló en el turno ${turnoId}; no se guarda ningún hecho —`,
+      error instanceof Error ? error.message : error,
+    );
+    return [];
+  }
+}
+
 async function extraer(
   opciones: OpcionesPostproceso,
   enEscena: string[],
   saben: Eco[],
-): Promise<{ extraccion: Extraccion; memoria: 'ok' | 'perdida' }> {
+): Promise<{ extraccion: Extraccion; memoria: 'ok' | 'perdida'; reparto: Map<string, PersonajeDelReparto> }> {
   const historia = await obtenerHistoria(opciones.db, opciones.historiaId);
   const mundo = historia ? await obtenerMundo(opciones.db, historia.mundoId) : null;
+  const reparto = await repartoDelMundo(opciones.db, historia?.mundoId);
   const pedir = async (repeticion: boolean) => {
     const { valor } = await opciones.proveedor.generarJson({
       sistema: SISTEMA_EXTRACTOR,
@@ -437,6 +487,7 @@ async function extraer(
         enEscena,
         ejes: (mundo?.sistema.atributos ?? []).map(({ clave, nombre }) => ({ clave, nombre })),
         saben: saben.map((e) => ({ id: e.id, hacia: e.hacia, version: e.version })),
+        reparto,
       }),
       esquema: ExtraccionEsquema,
       maxTokens: 4000,
@@ -458,8 +509,8 @@ async function extraer(
   for (const repeticion of [false, true]) {
     try {
       const extraccion = await pedir(repeticion);
-      if (!esExtraccionVacia(extraccion, opciones.prosa)) return { extraccion, memoria: 'ok' };
-      if (repeticion) return { extraccion, memoria: 'ok' }; // vacía dos veces: se acepta como está
+      if (!esExtraccionVacia(extraccion, opciones.prosa)) return { extraccion, memoria: 'ok', reparto };
+      if (repeticion) return { extraccion, memoria: 'ok', reparto }; // vacía dos veces: se acepta como está
       console.error(`  extractor: extracción vacía en el turno ${opciones.turnoId}; se repite`);
     } catch (error) {
       console.error(
@@ -468,7 +519,7 @@ async function extraer(
       );
     }
   }
-  return { extraccion: EXTRACCION_VACIA, memoria: 'perdida' };
+  return { extraccion: EXTRACCION_VACIA, memoria: 'perdida', reparto };
 }
 
 async function calcularVectores(

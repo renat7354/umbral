@@ -30,14 +30,16 @@ const decision = (): DecisionDirector => ({
   escena: { accion: 'continua', salto: null, nueva: null }, avance: 'breve', clima: null,
   ofertaDeSalto: null, ecoAlJugador: null,
 });
+/** La prosa que narra el simulado: cada hecho guionado se cita con una de sus frases. */
+const PROSA = 'Kaede esconde la carta. Kaede tose. Kaede ríe.';
 const conHecho = (texto: string) => ({
   ...EXTRACCION_VACIA,
-  hechos: [{ texto, importancia: 3, anclado: false, entidades: ['kaede'], alcance: 'ninguno' }],
+  hechos: [{ texto, cita: texto, importancia: 3, anclado: false, entidades: ['kaede'], alcance: 'ninguno' }],
 });
 const MALA = { hechos: 'esto no valida' };
 
 function proveedor(guion: unknown[]) {
-  return new ConReintentos(new ConRegistro(new ProveedorSimulado({ guionJson: guion }), db));
+  return new ConReintentos(new ConRegistro(new ProveedorSimulado({ guionJson: guion, alGenerarTexto: () => PROSA }), db));
 }
 
 describe('la llamada del extractor', () => {
@@ -106,7 +108,7 @@ describe('memoria del turno', () => {
       new ConRegistro(
         new ProveedorSimulado({
           guionJson: [decision(), EXTRACCION_VACIA, conHecho('Kaede tose')],
-          guionTexto: ['palabra '.repeat(200)],
+          guionTexto: [`${PROSA} ${'palabra '.repeat(200)}`],
         }),
         db,
       ),
@@ -142,7 +144,7 @@ function proveedorConExtractorBloqueado(guion: unknown[]) {
   let soltar!: () => void;
   const bloqueo = new Promise<void>((r) => (soltar = r));
   const vistoPorDirector: number[] = [];
-  const sim = new ProveedorSimulado({ guionJson: guion });
+  const sim = new ProveedorSimulado({ guionJson: guion, alGenerarTexto: () => PROSA });
   const original = sim.generarJson.bind(sim);
   let extracciones = 0;
   let directores = 0;

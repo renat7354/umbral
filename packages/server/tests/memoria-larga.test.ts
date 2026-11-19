@@ -96,12 +96,13 @@ function proveedorDePartidaLarga() {
         hechos:
           turno === 5
             ? [
-                { texto: PROMESA, importancia: 5, anclado: true, entidades: ['hanne'], alcance: 'ninguno' },
-                { texto: DETALLE, importancia: 4, anclado: false, entidades: ['__jugador__'], alcance: 'ninguno' },
+                { texto: PROMESA, cita: 'Prometiste a Hanne que la acompañarías en la próxima hora lenta', importancia: 5, anclado: true, entidades: ['hanne'], alcance: 'ninguno' },
+                { texto: DETALLE, cita: 'El billete de Ingrid tiene una quemadura de cigarrillo en la esquina', importancia: 4, anclado: false, entidades: ['__jugador__'], alcance: 'ninguno' },
               ]
             : [
                 {
                   texto: `Ruido intrascendente del turno ${turno}: alguien tosió en el pasillo`,
+                  cita: `Ruido intrascendente del turno ${turno}: alguien tosió en el pasillo`,
                   importancia: 1,
                   anclado: false,
                   entidades: [],
@@ -113,7 +114,11 @@ function proveedorDePartidaLarga() {
       };
       return extraccion;
     },
-    alGenerarTexto: () => 'El tren sigue. Nada de esto importa demasiado, y aun así ocurre.',
+    // La prosa contiene las frases que citan los hechos de ese turno.
+    alGenerarTexto: () =>
+      turno === 5
+        ? `${PROMESA}. ${DETALLE}.`
+        : `El tren sigue. Ruido intrascendente del turno ${turno}: alguien tosió en el pasillo.`,
   });
 }
 

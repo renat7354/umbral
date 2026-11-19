@@ -138,6 +138,8 @@ function extraccionDeDemostracion(prompt: string): unknown {
         ? [
             {
               texto: `El protagonista: ${accion.slice(0, 160)}`,
+              // Literal de lo que escribió el jugador: el validador la busca en su entrada.
+              cita: accion.slice(0, 160),
               importancia: 3,
               anclado: false,
               entidades: ['__jugador__'],

@@ -29,7 +29,7 @@ type Relacion = ExtraccionPuntuable['relaciones'][number];
 type EntreEllos = ExtraccionPuntuable['entreEllos'][number];
 
 function hecho(alcance: Hecho['alcance'], texto = 'algo'): Hecho {
-  return { texto, importancia: 3, anclado: false, entidades: [], alcance };
+  return { texto, cita: texto, importancia: 3, anclado: false, entidades: [], alcance };
 }
 function relacion(
   personajeId: string,

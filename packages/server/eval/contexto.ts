@@ -17,6 +17,8 @@ import {
   type ResenaEnContexto,
 } from '@umbral/shared';
 import type { ContextoExtractor } from '../src/engine/prompts/extractor.js';
+import { FijosEsquema } from '../src/worlds/loader.js';
+import type { PersonajeDelReparto } from '../src/engine/memoria/validar-hechos.js';
 import type { CasoExtractor } from './tipos.js';
 
 export const NOMBRE_JUGADOR = 'Tomás Arrieta';
@@ -32,6 +34,8 @@ export interface MundoDelBanco {
   reglasNarrativas: string[];
   elenco: ResenaEnContexto[];
   ejes: { clave: string; nombre: string }[];
+  /** Todo el reparto con sus datos fijos, como lo ve el post-proceso. */
+  reparto: Map<string, PersonajeDelReparto>;
 }
 
 export function cargarMundoDelBanco(mundoId: string = MUNDO_POR_DEFECTO): MundoDelBanco {
@@ -48,6 +52,7 @@ export function cargarMundoDelBanco(mundoId: string = MUNDO_POR_DEFECTO): MundoD
     nombre: string;
     resena: string;
     situacion: ResenaEnContexto['situacion'];
+    fijos: unknown;
   }[];
   return {
     nombre: mundo.nombre,
@@ -63,6 +68,8 @@ export function cargarMundoDelBanco(mundoId: string = MUNDO_POR_DEFECTO): MundoD
       ubicacion: null,
     })),
     ejes: (mundo.sistema?.atributos ?? []).map(({ clave, nombre }) => ({ clave, nombre })),
+    // Mismo esquema que el cargador: los campos que faltan en el JSON toman su valor por defecto.
+    reparto: new Map(personajes.map((p) => [p.id, { ...FijosEsquema.parse(p.fijos), nombre: p.nombre }])),
   };
 }
 
@@ -121,5 +128,6 @@ export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): Conte
     enEscena: caso.enEscena,
     ejes: mundo.ejes,
     saben: [],
+    reparto: mundo.reparto,
   };
 }
