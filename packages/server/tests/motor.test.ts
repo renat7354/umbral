@@ -301,6 +301,7 @@ describe('saneado de la decisión del Director', () => {
       deId,
       aId,
       direccion: 'baja' as const,
+      tipo: 'otro' as const,
       naturaleza: n,
       motivo: n,
     });
@@ -328,8 +329,8 @@ describe('saneado de la decisión del Director', () => {
       decision({
         hiloQueAvanza: { hiloId: 'h1', paso: 'x' },
         relacionesDelHilo: [
-          { deId: 'kaede', aId: JUGADOR, direccion: 'baja', naturaleza: 'a', motivo: 'a' },
-          { deId: JUGADOR, aId: 'kaede', direccion: 'baja', naturaleza: 'b', motivo: 'b' },
+          { deId: 'kaede', aId: JUGADOR, direccion: 'baja', tipo: 'otro', naturaleza: 'a', motivo: 'a' },
+          { deId: JUGADOR, aId: 'kaede', direccion: 'baja', tipo: 'otro', naturaleza: 'b', motivo: 'b' },
         ],
       }),
       entrada,
@@ -343,7 +344,7 @@ describe('saneado de la decisión del Director', () => {
       decision({
         hiloQueAvanza: null,
         relacionesDelHilo: [
-          { deId: 'kaede', aId: 'orso', direccion: 'baja', naturaleza: 'a', motivo: 'a' },
+          { deId: 'kaede', aId: 'orso', direccion: 'baja', tipo: 'otro', naturaleza: 'a', motivo: 'a' },
         ],
       }),
       entrada,

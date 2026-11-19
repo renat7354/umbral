@@ -91,10 +91,16 @@ lo cuentes todo al jugador.
 
 Si el paso del hilo cambia lo que sienten entre sí sus participantes (una
 discusión en el consejo, un favor, una traición), decláralo en
-relacionesDelHilo: quién siente, hacia quién, sube o baja, y por qué. Como
-mucho dos. Solo entre participantes del hilo, nunca el protagonista. Mide
-cercanía u hostilidad, nunca atracción ni romance. La naturaleza describe lo
-que se ve, nunca un secreto.
+relacionesDelHilo: quién siente, hacia quién, sube o baja, de qué tipo y por
+qué. Como mucho dos. Solo entre participantes del hilo, nunca el protagonista.
+La naturaleza describe cercanía u hostilidad. Si la relación es romántica, se
+marca con tipo: 'romantico'; nunca puede implicar a un menor. La naturaleza
+describe lo que se ve, nunca un secreto.
+
+'tipo' es la clase de vínculo: 'amistad' (afecto o compañerismo), 'rivalidad'
+(competencia u oposición), 'familia' (parentesco), 'profesional' (trabajo,
+mando, servicio o clase), 'romantico' (atracción o pareja) u 'otro' (ninguna
+de las anteriores, o no está claro). Ante la duda, 'otro'.
 
 Un hilo con urgencia alta lleva demasiado tiempo esperando: dale sitio pronto.
 

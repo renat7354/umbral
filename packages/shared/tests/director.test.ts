@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DecisionDirectorEsquema,
+  DecisionGuardadaEsquema,
   decisionDeEmergencia,
   type DecisionDirector,
 } from '../src/types/director.js';
@@ -109,5 +110,25 @@ describe('decisionDeEmergencia', () => {
     const decision = decisionDeEmergencia([]);
     expect(DecisionDirectorEsquema.safeParse(decision).success).toBe(true);
     expect(decision.enEscena).toHaveLength(0);
+  });
+});
+
+describe('DecisionGuardadaEsquema', () => {
+  const sinTipo = { deId: 'kaede', aId: 'orso', direccion: 'baja', naturaleza: 'recelo', motivo: 'votó en contra' };
+
+  it('una decisión guardada sin tipo en relacionesDelHilo sigue validando y queda en otro', () => {
+    const r = DecisionGuardadaEsquema.safeParse({ ...decisionValida(), relacionesDelHilo: [sinTipo] });
+    expect(r.success).toBe(true);
+    expect(r.data?.relacionesDelHilo[0]?.tipo).toBe('otro');
+  });
+
+  it('el esquema que ve el modelo exige tipo', () => {
+    expect(DecisionDirectorEsquema.safeParse({ ...decisionValida(), relacionesDelHilo: [sinTipo] }).success).toBe(false);
+  });
+
+  it('un tipo que no existe no valida ni al leer', () => {
+    expect(
+      DecisionGuardadaEsquema.safeParse({ ...decisionValida(), relacionesDelHilo: [{ ...sinTipo, tipo: 'amoroso' }] }).success,
+    ).toBe(false);
   });
 });

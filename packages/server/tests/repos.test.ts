@@ -10,7 +10,7 @@ import {
 } from '../src/db/repos/personaje.js';
 import { listarMundos, obtenerMundo } from '../src/db/repos/mundo.js';
 import { listarHistorias } from '../src/db/repos/historia.js';
-import { guardarTurno, hermanos, hojaDesde, ramaHasta } from '../src/db/repos/turno.js';
+import { guardarTurno, hermanos, hojaDesde, obtenerTurno, ramaHasta } from '../src/db/repos/turno.js';
 import {
   guardarHecho,
   hechosAnclados,
@@ -26,7 +26,7 @@ import {
   obtenerRelacion,
   subirUrgenciaDeIgnorados,
 } from '../src/db/repos/hilo.js';
-import { JUGADOR, type Eco } from '@umbral/shared';
+import { JUGADOR, decisionDeEmergencia, type DecisionDirector, type Eco } from '@umbral/shared';
 import {
   ecosAlJugador,
   ecosLlegadosA,
@@ -146,6 +146,18 @@ describe('árbol de turnos', () => {
     await turno('t1', TURNO_RAIZ, 1, 'uno');
     await turno('t2', 't1', 2, 'dos');
     expect(await hojaDesde(db, TURNO_RAIZ)).toBe('t2');
+  });
+  it('una decisión guardada sin tipo en relacionesDelHilo se lee con tipo otro', async () => {
+    const vieja = {
+      ...decisionDeEmergencia(['kaede']),
+      relacionesDelHilo: [{ deId: 'kaede', aId: 'orso', direccion: 'baja', naturaleza: 'recelo', motivo: 'votó en contra' }],
+    };
+    await guardarTurno(db, {
+      id: 't-viejo', historiaId: HISTORIA_ID, padreId: TURNO_RAIZ, indice: 1, entradaJugador: '', prosa: 'x',
+      decisionDirector: vieja as unknown as DecisionDirector, notaDelJugador: null, coste: null, escenaId: null,
+      sugerencias: [], memoria: 'ok', creadoEn: new Date().toISOString(),
+    });
+    expect((await obtenerTurno(db, 't-viejo'))?.decisionDirector?.relacionesDelHilo[0]?.tipo).toBe('otro');
   });
 });
 

@@ -17,7 +17,9 @@ import { crearDbDePrueba, type Db } from '../src/db/client.js';
 import { migrar, rellenarProtagonistaMenor } from '../src/db/migrate.js';
 import { crearHistoria, obtenerHistoria } from '../src/db/repos/historia.js';
 import { prepararArranque } from '../src/index.js';
-import { guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
+import { guardarHilo, guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
+import { montarEntradaDirector } from '../src/engine/precarga.js';
+import { bloqueEstableDirector } from '../src/engine/prompts/director.js';
 import {
   DIRECTORIO_MUNDOS,
   cargarMundosDeDisco,
@@ -377,6 +379,67 @@ describe('el muro de tipo en lo que escribe el extractor', () => {
 
   it('el prompt del extractor explica los seis tipos y ya no prohíbe el romance en bloque', () => {
     const p = bloqueEstableExtractor();
+    for (const t of TIPOS_VINCULO) expect(p).toContain(`'${t}'`);
+    expect(p).toContain('nunca puede implicar a un menor');
+    expect(p).not.toContain('nunca atracción ni romance');
+  });
+});
+
+describe('el muro de tipo en las relaciones del hilo', () => {
+  let db: Db;
+  let proveedor: ProveedorSimulado;
+  beforeEach(async () => {
+    ({ db } = await sembrar());
+    proveedor = new ProveedorSimulado({ alGenerarFicha: () => fichaNeutra });
+    await abrirHistoria(db, HISTORIA_ID, 'Despiertas.');
+    await guardarHilo(db, {
+      id: 'consejo', historiaId: HISTORIA_ID, titulo: 'El consejo', descripcion: 'Discuten',
+      participantes: ['kaede', 'orso'], estado: 'abierto', siguientePaso: 'Votan', urgencia: 7, ultimoAvance: 0,
+    });
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await db.cerrar();
+  });
+
+  async function pasoDelHilo(tipo: TipoVinculo) {
+    proveedor.encolarJson({
+      ...decisionDeEmergencia(['mira']),
+      hiloQueAvanza: { hiloId: 'consejo', paso: 'el consejo discute' },
+      relacionesDelHilo: [{ deId: 'kaede', aId: 'orso', direccion: 'baja', tipo, naturaleza: 'votó con él', motivo: 'el consejo' }],
+    });
+    proveedor.encolarTexto('Mira espera en el pasillo.');
+    proveedor.encolarJson({ hechos: [], estados: [], siguientePasoDelHilo: null });
+    return jugarTurnoCompleto({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: 'Espero.' });
+  }
+
+  it('rechaza romantico con un menor y deja una línea en el log', async () => {
+    await guardarPersonaje(db, { ...personajeDePrueba('kaede', 'Kaede'), fijos: fijosDePrueba(true) });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await pasoDelHilo('romantico');
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso')).toBeNull();
+    expect(log.mock.calls.some((c) => String(c[0]).includes('guardia de menores'))).toBe(true);
+  });
+
+  it('guarda romantico entre adultos', async () => {
+    await pasoDelHilo('romantico');
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso'))?.tipo).toBe('romantico');
+  });
+
+  it('un tipo nuevo sustituye al anterior también en un vínculo ya observado', async () => {
+    await guardarRelacion(db, {
+      id: 'rel-ko', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso', tipo: 'rivalidad', naturaleza: 'aliados',
+      intensidad: 50, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: true, porRumor: false,
+    });
+    await pasoDelHilo('amistad');
+    const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso');
+    expect(rel?.tipo).toBe('amistad');
+    expect(rel?.naturaleza).toBe('aliados'); // fuera de cámara no enseña naturaleza nueva
+  });
+
+  it('el prompt del Director explica los seis tipos y ya no prohíbe el romance en bloque', async () => {
+    const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    const p = bloqueEstableDirector(entrada);
     for (const t of TIPOS_VINCULO) expect(p).toContain(`'${t}'`);
     expect(p).toContain('nunca puede implicar a un menor');
     expect(p).not.toContain('nunca atracción ni romance');

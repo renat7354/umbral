@@ -150,7 +150,7 @@ export function tipoResultante(propuesto: TipoVinculo, actual: TipoVinculo | und
  * La guardia de menores. Si falla o rechaza, la escritura se salta: nunca se
  * permite por un error tragado.
  */
-async function rechazoDeMenores(
+export async function rechazoDeMenores(
   db: Db,
   historiaId: string,
   ids: string[],

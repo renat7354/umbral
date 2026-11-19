@@ -6,7 +6,7 @@
  * arrepiente.
  */
 
-import type { CosteTurno, DecisionDirector, Turno } from '@umbral/shared';
+import { DecisionGuardadaEsquema, type CosteTurno, type DecisionDirector, type Turno } from '@umbral/shared';
 import type { Db } from '../client.js';
 
 interface FilaTurno {
@@ -26,6 +26,17 @@ interface FilaTurno {
   creado_en: Date | string;
 }
 
+/**
+ * Las decisiones guardadas se leen con su propio esquema: las de antes de E1
+ * reciben 'otro' en el tipo de sus relaciones del hilo. Si una decisión muy
+ * vieja no valida por otra cosa, se devuelve tal cual, como antes.
+ */
+function leerDecision(cruda: DecisionDirector | null): DecisionDirector | null {
+  if (!cruda) return null;
+  const leida = DecisionGuardadaEsquema.safeParse(cruda);
+  return leida.success ? leida.data : cruda;
+}
+
 function aTurno(fila: FilaTurno): Turno {
   return {
     id: fila.id,
@@ -34,7 +45,7 @@ function aTurno(fila: FilaTurno): Turno {
     indice: fila.indice,
     entradaJugador: fila.entrada_jugador,
     prosa: fila.prosa,
-    decisionDirector: fila.decision_director,
+    decisionDirector: leerDecision(fila.decision_director),
     notaDelJugador: fila.nota_del_jugador,
     coste: fila.coste,
     escenaId: fila.escena_id,

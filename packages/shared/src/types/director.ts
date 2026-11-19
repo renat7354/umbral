@@ -10,7 +10,7 @@
  */
 
 import { z } from 'zod';
-import type { Hecho, Hilo } from './memoria.js';
+import { TIPOS_VINCULO, type Hecho, type Hilo } from './memoria.js';
 import type { SituacionPersonaje } from './mundo.js';
 import type { BandaAvance, DestinoSalto } from './tiempo.js';
 
@@ -67,6 +67,17 @@ export const MAX_REACCIONES = 3;
 /** Más de dos vínculos movidos por un solo paso de hilo es ruido. */
 export const MAX_RELACIONES_DEL_HILO = 2;
 
+/** Cómo cambia lo que siente un participante del hilo por otro. */
+const RelacionDelHiloEsquema = z.object({
+  deId: z.string().min(1),
+  aId: z.string().min(1),
+  direccion: z.enum(['sube', 'baja']),
+  naturaleza: z.string().min(1),
+  motivo: z.string().min(1),
+  /** La clase de vínculo. Obligatorio: el motor rechaza 'romantico' con un menor. */
+  tipo: z.enum(TIPOS_VINCULO),
+});
+
 export const DecisionDirectorEsquema = z.object({
   /** Quién sigue en escena y por qué. */
   enEscena: z.array(
@@ -111,15 +122,7 @@ export const DecisionDirectorEsquema = z.object({
    * Es lo que hace que el mundo cambie sin el jugador delante.
    */
   relacionesDelHilo: z
-    .array(
-      z.object({
-        deId: z.string().min(1),
-        aId: z.string().min(1),
-        direccion: z.enum(['sube', 'baja']),
-        naturaleza: z.string().min(1),
-        motivo: z.string().min(1),
-      }),
-    )
+    .array(RelacionDelHiloEsquema)
     .default([]),
 
   compas: CompasEsquema,
@@ -223,6 +226,21 @@ export const DecisionDirectorEsquema = z.object({
 });
 
 export type DecisionDirector = z.infer<typeof DecisionDirectorEsquema>;
+
+/**
+ * Para LEER decisiones ya guardadas, nunca para el modelo. Las anteriores a
+ * E1 no traen `tipo` en relacionesDelHilo: se les pone 'otro' antes de validar.
+ */
+export const DecisionGuardadaEsquema = DecisionDirectorEsquema.extend({
+  relacionesDelHilo: z
+    .array(
+      z.preprocess(
+        (r) => (r !== null && typeof r === 'object' && !('tipo' in r) ? { ...r, tipo: 'otro' } : r),
+        RelacionDelHiloEsquema,
+      ),
+    )
+    .default([]),
+});
 
 /** Un personaje tal y como el Director lo ve: solo la reseña, nunca el expediente. */
 export interface ResenaEnContexto {

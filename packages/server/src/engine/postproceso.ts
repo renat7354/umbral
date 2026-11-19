@@ -51,7 +51,7 @@ import { fijarMemoria, guardarSugerencias } from '../db/repos/turno.js';
 import { asegurarFichas } from './fichas.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
-import { aplicarRegistro, RELACION_DESCONOCIDO } from './registro.js';
+import { aplicarRegistro, rechazoDeMenores, tipoResultante, RELACION_DESCONOCIDO } from './registro.js';
 import { acotar100, cambioRelacion } from './economia.js';
 import { aplicarEcosLlegados, marcarEcosAlJugador } from './ecos/llegada.js';
 import { ecosQueSabenLosPresentes } from '../db/repos/eco.js';
@@ -325,21 +325,25 @@ export async function postprocesar(
       });
       for (const r of decision.relacionesDelHilo) {
         const actual = await obtenerRelacion(db, historiaId, r.deId, r.aId);
+        const tipo = tipoResultante(r.tipo, actual?.tipo);
+        if (await rechazoDeMenores(db, historiaId, [r.deId, r.aId], tipo, r.naturaleza, `el vínculo de hilo ${r.deId}→${r.aId}`)) {
+          continue;
+        }
         const id = actual?.id ?? nuevoId('rel');
         const desde = actual?.intensidad ?? RELACION_DESCONOCIDO;
         await registrarCambio(db, turnoId, 'relacion', [id]);
         const intensidad = acotar100(desde + cambioRelacion(desde, r.direccion));
         if (actual?.observada) {
           // Ya lo había visto el jugador: fuera de cámara solo se mueve la
-          // intensidad, sin enseñarle naturaleza nueva ni triángulo.
-          await guardarRelacion(db, { ...actual, intensidad, notaReciente: r.motivo });
+          // intensidad y el tipo, sin enseñarle naturaleza nueva ni triángulo.
+          await guardarRelacion(db, { ...actual, intensidad, notaReciente: r.motivo, tipo });
         } else {
           await guardarRelacion(db, {
             id,
             historiaId,
             deId: r.deId,
             aId: r.aId,
-            tipo: actual?.tipo ?? 'otro',
+            tipo,
             naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
             intensidad,
             notaReciente: r.motivo,
