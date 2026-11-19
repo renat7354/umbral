@@ -125,18 +125,138 @@ function subsecuenciaComun(a: string[], b: string[]): string[] {
 // --- Rescate de la cita -----------------------------------------------------
 
 export interface CitaRescatada {
-  /** La frase real del texto fuente: sustituye a la del modelo. */
+  /** La frase real del texto fuente (o las frases seguidas): sustituye a la del modelo. */
   texto: string;
-  /** Las palabras comunes a la cita del modelo y a la frase rescatada. */
+  /** Las palabras comunes a la cita del modelo y a lo rescatado, trozo tras trozo. */
   comunes: string[];
   puntuacion: number;
+  /**
+   * Si lo rescatado sale de un párrafo de diálogo (empieza por raya): ese párrafo
+   * entero y los no vacíos de antes, del más cercano al más lejano, como mucho 3.
+   * Solo sirve para los nombres de la regla 2; quien corta en el primero que
+   * nombra a alguien del reparto es el validador, que conoce el reparto.
+   */
+  dialogo?: { parrafo: string; anteriores: string[] };
+}
+
+/** Cuántos párrafos no vacíos se retrocede, como mucho, desde una cita de diálogo. */
+const PARRAFOS_ATRAS_DIALOGO = 3;
+
+/** Una frase del texto fuente, con los tokens en posiciones del texto entero. */
+interface FraseFuente {
+  tokens: Token[];
+  parrafo: number;
+}
+
+interface Parrafo {
+  texto: string;
+  dialogo: boolean;
+  vacio: boolean;
+}
+
+interface Fuente {
+  texto: string;
+  frases: FraseFuente[];
+  parrafos: Parrafo[];
 }
 
 /**
- * Recorre las ventanas de cada frase del texto fuente, de la longitud de la
- * cita menos 3 a la longitud más 3, sin cruzar nunca un final de frase.
- * Puntuación: subsecuencia común / máximo entre la cita y la ventana. Gana la
- * más alta; si empatan, la más corta. Null por debajo del umbral.
+ * Párrafos (separados por saltos de línea) y frases (separadas por
+ * `FIN_DE_FRASE`, que nunca cruzan un párrafo). Las posiciones de los tokens son
+ * del texto entero, para poder cortar varias frases seguidas de una vez.
+ */
+function analizarFuente(texto: string): Fuente {
+  const frases: FraseFuente[] = [];
+  const parrafos: Parrafo[] = [];
+  let desde = 0;
+  for (const linea of texto.split('\n')) {
+    const parrafo = parrafos.length;
+    parrafos.push({ texto: linea, dialogo: /^[—―]/.test(linea.trim()), vacio: tokens(linea).length === 0 });
+    let inicio = 0;
+    // `FIN_DE_FRASE` sin el salto de línea, que aquí ya separa los párrafos.
+    const cortes = [...linea.matchAll(/[.!?…]+/g)].map((m) => [m.index, m.index + m[0].length] as const);
+    for (const [fin, siguiente] of [...cortes, [linea.length, linea.length] as const]) {
+      const ts = tokens(linea.slice(inicio, fin)).map((t) => ({ ...t, inicio: t.inicio + desde + inicio, fin: t.fin + desde + inicio }));
+      if (ts.length > 0) frases.push({ tokens: ts, parrafo });
+      inicio = siguiente;
+    }
+    desde += linea.length + 1;
+  }
+  return { texto, frases, parrafos };
+}
+
+interface Ventana {
+  inicio: number;
+  fin: number;
+  comunes: string[];
+  largo: number;
+  /** El divisor: el máximo entre la cita (o el trozo) y la ventana. */
+  maximo: number;
+}
+
+const puntuacionDe = (v: { comunes: string[]; maximo: number }) => v.comunes.length / v.maximo;
+
+/**
+ * La mejor ventana de una frase, de la longitud de lo buscado menos 3 a la
+ * longitud más 3. Puntuación: subsecuencia común / máximo entre lo buscado y la
+ * ventana. Gana la más alta; si empatan, la más corta.
+ */
+function mejorVentana(buscada: string[], frase: FraseFuente): Ventana | null {
+  const ps = frase.tokens;
+  const min = Math.max(1, buscada.length - 3);
+  const max = Math.min(ps.length, buscada.length + 3);
+  let mejor: Ventana | null = null;
+  for (let largo = min; largo <= max; largo++) {
+    for (let i = 0; i + largo <= ps.length; i++) {
+      const ventana = ps.slice(i, i + largo);
+      const comunes = subsecuenciaComun(buscada, ventana.map((t) => t.palabra));
+      const v: Ventana = { inicio: ventana[0]!.inicio, fin: ventana[largo - 1]!.fin, comunes, largo, maximo: Math.max(buscada.length, largo) };
+      if (!mejor || puntuacionDe(v) > puntuacionDe(mejor) || (puntuacionDe(v) === puntuacionDe(mejor) && largo < mejor.largo)) mejor = v;
+    }
+  }
+  return mejor;
+}
+
+interface Candidato {
+  fuente: Fuente;
+  /** El índice de la primera frase rescatada. */
+  frase: number;
+  inicio: number;
+  fin: number;
+  comunes: string[];
+  largo: number;
+  puntuacion: number;
+}
+
+function mejorCandidato(a: Candidato | null, b: Candidato | null): Candidato | null {
+  if (!a || !b) return a ?? b;
+  return b.puntuacion > a.puntuacion || (b.puntuacion === a.puntuacion && b.largo < a.largo) ? b : a;
+}
+
+function contextoDeDialogo(fuente: Fuente, parrafo: number): CitaRescatada['dialogo'] {
+  const p = fuente.parrafos[parrafo]!;
+  if (!p.dialogo) return undefined;
+  const anteriores: string[] = [];
+  for (let i = parrafo - 1; i >= 0 && anteriores.length < PARRAFOS_ATRAS_DIALOGO; i--) {
+    if (!fuente.parrafos[i]!.vacio) anteriores.push(fuente.parrafos[i]!.texto);
+  }
+  return { parrafo: p.texto, anteriores };
+}
+
+/**
+ * Rescata la cita del modelo en el texto fuente (la prosa o lo que escribió el
+ * lector, cada uno por su lado).
+ *
+ * - Cita de una frase: la mejor ventana de una frase del texto; nunca cruza un
+ *   final de frase.
+ * - Cita de varias frases: cada frase de la cita se rescata en una frase del
+ *   texto, y las rescatadas tienen que ser seguidas, del mismo párrafo y en el
+ *   mismo orden. Cada trozo llega al umbral por su cuenta; la puntuación es la
+ *   suma de las palabras comunes entre la suma de los máximos, y el texto va del
+ *   principio del primer trozo al final del último. También se prueba la cita
+ *   entera en una sola frase, como antes; gana la mejor.
+ *
+ * Gana la puntuación más alta; si empatan, la más corta. Null por debajo del umbral.
  */
 export function rescatarCita(
   cita: string,
@@ -145,30 +265,44 @@ export function rescatarCita(
 ): CitaRescatada | null {
   const buscada = palabrasDe(cita);
   if (buscada.length === 0) return null;
-  let mejor: (CitaRescatada & { largo: number }) | null = null;
-  for (const frase of [...frasesDe(fuentes.prosa), ...frasesDe(fuentes.entradaJugador)]) {
-    const ps = frase.tokens;
-    const min = Math.max(1, buscada.length - 3);
-    const max = Math.min(ps.length, buscada.length + 3);
-    for (let largo = min; largo <= max; largo++) {
-      for (let i = 0; i + largo <= ps.length; i++) {
-        const ventana = ps.slice(i, i + largo);
-        const comunes = subsecuenciaComun(buscada, ventana.map((t) => t.palabra));
-        const puntuacion = comunes.length / Math.max(buscada.length, largo);
-        if (!mejor || puntuacion > mejor.puntuacion || (puntuacion === mejor.puntuacion && largo < mejor.largo)) {
-          mejor = {
-            texto: frase.texto.slice(ventana[0]!.inicio, ventana[largo - 1]!.fin),
-            comunes,
-            puntuacion,
-            largo,
-          };
-        }
-      }
+  const trozos = frasesDe(cita).map((f) => f.tokens.map((t) => t.palabra));
+  let mejor: Candidato | null = null;
+  for (const fuente of [analizarFuente(fuentes.prosa), analizarFuente(fuentes.entradaJugador)]) {
+    // La cita entera, dentro de una frase.
+    fuente.frases.forEach((frase, i) => {
+      const v = mejorVentana(buscada, frase);
+      if (v) mejor = mejorCandidato(mejor, { fuente, frase: i, inicio: v.inicio, fin: v.fin, comunes: v.comunes, largo: v.largo, puntuacion: puntuacionDe(v) });
+    });
+    if (trozos.length < 2) continue;
+    // Trozo a trozo, en frases seguidas del mismo párrafo.
+    const ventanas = trozos.map((trozo) => fuente.frases.map((frase) => mejorVentana(trozo, frase)));
+    for (let s = 0; s + trozos.length <= fuente.frases.length; s++) {
+      const parrafo = fuente.frases[s]!.parrafo;
+      if (fuente.frases[s + trozos.length - 1]!.parrafo !== parrafo) continue;
+      const vs = trozos.map((_, j) => ventanas[j]![s + j]);
+      if (vs.some((v) => !v || puntuacionDe(v) < umbral)) continue;
+      const elegidas = vs as Ventana[];
+      const comunes = elegidas.flatMap((v) => v.comunes);
+      const maximo = elegidas.reduce((n, v) => n + v.maximo, 0);
+      mejor = mejorCandidato(mejor, {
+        fuente,
+        frase: s,
+        inicio: elegidas[0]!.inicio,
+        fin: elegidas[elegidas.length - 1]!.fin,
+        comunes,
+        largo: elegidas.reduce((n, v) => n + v.largo, 0),
+        puntuacion: comunes.length / maximo,
+      });
     }
   }
-  if (!mejor || mejor.puntuacion < umbral) return null;
-  return { texto: mejor.texto, comunes: mejor.comunes, puntuacion: mejor.puntuacion };
+  const m = mejor as Candidato | null;
+  if (!m || m.puntuacion < umbral) return null;
+  const rescatada: CitaRescatada = { texto: m.fuente.texto.slice(m.inicio, m.fin), comunes: m.comunes, puntuacion: m.puntuacion };
+  const dialogo = contextoDeDialogo(m.fuente, m.fuente.frases[m.frase]!.parrafo);
+  if (dialogo) rescatada.dialogo = dialogo;
+  return rescatada;
 }
+
 
 // --- Números ----------------------------------------------------------------
 
@@ -403,6 +537,23 @@ function esEdad(n: Numero, ps: readonly string[]): boolean {
 
 type Veredicto = { cita: string } | { motivo: MotivoDescarte };
 
+/**
+ * En una cita de diálogo, quien habla suele estar nombrado fuera de la frase
+ * citada. Cuentan como nombrados los del párrafo de diálogo entero y los de los
+ * párrafos anteriores, hasta el primero que nombra a alguien del reparto (ese
+ * incluido). Solo para los nombres: cifras y parentescos siguen en `comunes`.
+ */
+function nombradosEnElDialogo(rescate: CitaRescatada, contexto: ContextoValidacion): string[] {
+  if (!rescate.dialogo) return [];
+  const ids = menciones(palabrasDe(rescate.dialogo.parrafo), contexto).map((m) => m.id);
+  for (const anterior of rescate.dialogo.anteriores) {
+    const delReparto = menciones(palabrasDe(anterior), contexto).filter((m) => contexto.reparto.has(m.id));
+    ids.push(...delReparto.map((m) => m.id));
+    if (delReparto.length > 0) break;
+  }
+  return ids;
+}
+
 function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto {
   // Regla 1: la cita está en el texto fuente.
   const rescate = rescatarCita(p.cita ?? '', contexto.fuentes, contexto.umbral ?? UMBRAL_CITA);
@@ -412,6 +563,7 @@ function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto 
   const hecho = palabrasDe(p.texto);
   const msHecho = menciones(hecho, contexto);
   const enCita = new Set(menciones(rescate.comunes, contexto).map((m) => m.id));
+  for (const id of nombradosEnElDialogo(rescate, contexto)) enCita.add(id);
   for (const m of msHecho) {
     if (m.id === contexto.protagonista.id) continue; // la prosa va en segunda persona
     if (!enCita.has(m.id)) return { motivo: { regla: 2, detalle: `nombra a ${nombreDe(m.id, contexto)} y la cita no` } };

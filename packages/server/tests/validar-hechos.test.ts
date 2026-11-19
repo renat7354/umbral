@@ -97,13 +97,11 @@ describe('regla 1: la cita', () => {
     ).toBe(true);
   });
 
-  it('una cita exacta que cruza dos frases pasa por el rescate', () => {
+  it('una cita exacta que cruza dos frases seguidas se rescata trozo a trozo (enmienda: antes puntuaba 3/5)', () => {
     const prosa = 'Marcus calla. Valentina se ríe de la broma del cocinero.';
-    // Tal cual estaría en el texto si se ignorase el punto; como no cabe en una frase, puntúa 3/5.
-    const r = rescatarCita('Marcus calla. Valentina se ríe', { prosa, entradaJugador: '' }, 0.5);
-    expect(r?.texto).toBe('Valentina se ríe');
-    expect(r?.puntuacion).toBe(0.6);
-    expect(rescatarCita('Marcus calla. Valentina se ríe', { prosa, entradaJugador: '' })).toBeNull();
+    const r = rescatarCita('Marcus calla. Valentina se ríe', { prosa, entradaJugador: '' });
+    expect(r?.texto).toBe('Marcus calla. Valentina se ríe');
+    expect(r?.puntuacion).toBe(1);
   });
 
   it('cita por debajo del umbral: descartado', () => {
@@ -264,5 +262,93 @@ describe('el nombre de pila del protagonista y el reparto', () => {
     };
     const r = validarHechos([propuesta('Marcus dejó el rifle', 'deja el rifle sobre la mesa del cuartel', ['marcus'])], ctx);
     expect(r.descartes[0]?.motivo.regla).toBe(2);
+  });
+});
+
+describe('enmienda: citas de varias frases', () => {
+  it('cita de tres frases seguidas de un párrafo: aceptado, con el texto real de las tres', () => {
+    const prosa = 'Hay polvo en el suelo de la sala.\n\nSe puede volver. Los cinco primeros grupos volvieron. El sexto también. Nadie lo discute.';
+    expect(
+      veredicto(propuesta('Los cinco primeros grupos de invocados volvieron', 'Se puede volver. Los cinco primeros grupos volvieron. El sexto también.', []), prosa),
+    ).toEqual({ aceptado: true, cita: 'Se puede volver. Los cinco primeros grupos volvieron. El sexto también' });
+  });
+
+  it('cita de dos frases que en el texto están en párrafos distintos: descartado por la regla 1', () => {
+    const cita = 'Marcus deja el rifle sobre la mesa. Valentina recoge las balas del suelo.';
+    const hecho = propuesta('Marcus dejó el rifle y Valentina recogió las balas', cita, ['marcus', 'valentina']);
+    // Control: en el mismo párrafo, se acepta.
+    expect(veredicto(hecho, 'Marcus deja el rifle sobre la mesa. Valentina recoge las balas del suelo.').aceptado).toBe(true);
+    expect(veredicto(hecho, 'Marcus deja el rifle sobre la mesa.\n\nValentina recoge las balas del suelo.')).toEqual({ aceptado: false, regla: 1 });
+  });
+
+  it('cita de dos frases que no son seguidas: descartado por la regla 1', () => {
+    const cita = 'Marcus deja el rifle sobre la mesa. Valentina recoge las balas del suelo.';
+    const hecho = propuesta('Marcus dejó el rifle y Valentina recogió las balas', cita, ['marcus', 'valentina']);
+    expect(veredicto(hecho, 'Marcus deja el rifle sobre la mesa. Valentina recoge las balas del suelo. Afuera llueve.').aceptado).toBe(true);
+    expect(veredicto(hecho, 'Marcus deja el rifle sobre la mesa. Afuera llueve. Valentina recoge las balas del suelo.')).toEqual({ aceptado: false, regla: 1 });
+    // Ni en otro orden.
+    expect(veredicto(hecho, 'Valentina recoge las balas del suelo. Marcus deja el rifle sobre la mesa.')).toEqual({ aceptado: false, regla: 1 });
+  });
+
+  it('cada trozo tiene que llegar al umbral, aunque la suma llegue', () => {
+    const prosa = 'Marcus deja el rifle sobre la mesa del cuartel. Valentina se ríe.';
+    // Suma: (9 + 1) / (9 + 3) = 0,83; el segundo trozo, 1/3.
+    expect(rescatarCita('Marcus deja el rifle sobre la mesa del cuartel. Valentina corre lejos.', { prosa, entradaJugador: '' })).toBeNull();
+  });
+
+  it('la variante de la frase vecina sigue descartada', () => {
+    const prosa = 'La archimaga miró a Aurelia. Ysolde se apoyó en el bastón.';
+    expect(veredicto(propuesta('Aurelia se apoyó en el bastón', 'Aurelia se apoyó en el bastón', ['aurelia']), prosa)).toEqual({ aceptado: false, regla: 2 });
+    // Control: citando las dos frases, el rescate las da enteras.
+    expect(rescatarCita('La archimaga miró a Aurelia. Ysolde se apoyó en el bastón.', { prosa, entradaJugador: '' })?.texto).toBe(
+      'La archimaga miró a Aurelia. Ysolde se apoyó en el bastón',
+    );
+  });
+});
+
+describe('enmienda: citas de diálogo (solo los nombres de la regla 2)', () => {
+  it('el hablante nombrado en la narración del párrafo anterior: aceptado', () => {
+    const prosa = 'Aurelia se endereza la corona.\n\n—La Iglesia custodia el Círculo —dice—. Pero la orden de abrirlo lleva mi firma.';
+    expect(veredicto(propuesta('Aurelia admitió que la orden lleva su firma', 'Pero la orden de abrirlo lleva mi firma.', ['aurelia']), prosa)).toEqual({
+      aceptado: true,
+      cita: 'Pero la orden de abrirlo lleva mi firma',
+    });
+  });
+
+  it('el hablante a dos párrafos sin nombre: aceptado', () => {
+    const prosa = 'Ysolde abre el cuaderno.\n\nLos dedos buscan una página.\n\n—Sé lo que dicen los libros. Dicen que existe.';
+    expect(veredicto(propuesta('Ysolde sabe lo que dicen los libros', 'Sé lo que dicen los libros. Dicen que existe.', ['ysolde']), prosa)).toEqual({
+      aceptado: true,
+      cita: 'Sé lo que dicen los libros. Dicen que existe',
+    });
+  });
+
+  it('el hablante a más de 3 párrafos no vacíos: descartado por la regla 2', () => {
+    const hecho = propuesta('Ysolde sabe lo que dicen los libros', 'Sé lo que dicen los libros.', ['ysolde']);
+    // Control: a tres párrafos (el tercero es el que nombra), aceptado; los vacíos no cuentan.
+    expect(veredicto(hecho, 'Ysolde abre el cuaderno.\n\n\n\nLos dedos buscan una página.\n\nLa lámpara parpadea.\n\n—Sé lo que dicen los libros.').aceptado).toBe(true);
+    expect(
+      veredicto(hecho, 'Ysolde abre el cuaderno.\n\nLos dedos buscan una página.\n\nLa lámpara parpadea.\n\nFuera, el viento golpea los postigos.\n\n—Sé lo que dicen los libros.'),
+    ).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('se para en el primer párrafo que nombra a alguien del reparto', () => {
+    const prosa = 'Ysolde abre el cuaderno.\n\nMarcus la mira sin decir nada.\n\n—Sé lo que dicen los libros.';
+    expect(veredicto(propuesta('Ysolde sabe lo que dicen los libros', 'Sé lo que dicen los libros.', ['ysolde']), prosa)).toEqual({ aceptado: false, regla: 2 });
+    expect(veredicto(propuesta('Marcus sabe lo que dicen los libros', 'Sé lo que dicen los libros.', ['marcus']), prosa).aceptado).toBe(true);
+  });
+
+  it('narración (sin raya) con el nombre en la frase anterior del mismo párrafo: sigue descartado por la regla 2', () => {
+    const hecho = propuesta('Aurelia admitió que la orden lleva su firma', 'La orden de abrirlo lleva mi firma.', ['aurelia']);
+    // Control: la misma frase como diálogo, aceptada.
+    expect(veredicto(hecho, 'Aurelia se endereza la corona.\n\n—La orden de abrirlo lleva mi firma.').aceptado).toBe(true);
+    expect(veredicto(hecho, 'Aurelia se endereza la corona. La orden de abrirlo lleva mi firma.')).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('en diálogo, una cifra del hecho que no está en la cita: sigue descartada por la regla 2', () => {
+    const prosa = 'Aurelia se endereza la corona tres veces.\n\n—La orden de abrirlo lleva mi firma.';
+    const cita = 'La orden de abrirlo lleva mi firma.';
+    expect(veredicto(propuesta('Aurelia admitió que la orden lleva su firma', cita, ['aurelia']), prosa).aceptado).toBe(true);
+    expect(veredicto(propuesta('Aurelia firmó la orden tres veces', cita, ['aurelia']), prosa)).toEqual({ aceptado: false, regla: 2 });
   });
 });
