@@ -1,20 +1,22 @@
 /**
  * Una pasada de un caso por el extractor real, como `extraer` en
  * `src/engine/postproceso.ts`: el mismo sistema, el mismo bloque cacheado, el
- * mismo mensaje y el mismo esquema. Si la extracción sale vacía, se repite una
- * vez, como el post-proceso, y se puntúa la segunda.
+ * mismo mensaje y el mismo esquema. Como el post-proceso, hay dos intentos
+ * como máximo: el segundo, si el primero sale vacío o lanza. Se puntúa el
+ * último que respondió; solo es error de llamada si los dos lanzan.
  */
 
 import type { ProveedorModelo, Uso } from '../src/llm/provider.js';
-import { ExtraccionEsquema, esExtraccionVacia } from '../src/engine/postproceso.js';
+import { ExtraccionEsquema, esExtraccionVacia, type Extraccion } from '../src/engine/postproceso.js';
 import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
-import { contextoDeCaso, type MundoDelBanco } from './contexto.js';
+import { contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR, type MundoDelBanco } from './contexto.js';
 import { fueraDeLista, inventados } from './hechos.js';
 import type { RespuestaCruda } from './informe.js';
 import { alcancePredicho, puntuar, puntuarFallo } from './puntuar.js';
 import type { CasoExtractor } from './tipos.js';
 
-function sumarUso(a: Uso, b: Uso): Uso {
+function sumarUso(a: Uso | null, b: Uso): Uso {
+  if (!a) return b;
   return {
     entrada: a.entrada + b.entrada,
     salida: a.salida + b.salida,
@@ -31,6 +33,7 @@ export async function pasarCaso(
 ): Promise<RespuestaCruda> {
   const inicio = Date.now();
   const alcanceEsperado = caso.esperado.alcance?.principal ?? null;
+  const nombreJugador = caso.nombreJugador ?? NOMBRE_JUGADOR;
   const usuario = mensajeExtractor(contextoDeCaso(caso, mundo));
   // La misma llamada que `extraer` en engine/postproceso.ts, sin `etiqueta`
   // (es del registro de partidas y aquí no hay turno).
@@ -42,49 +45,62 @@ export async function pasarCaso(
       esquema: ExtraccionEsquema,
       maxTokens: 4000,
     });
-  try {
-    const primera = await llamar();
-    let valor = primera.valor;
-    let uso = primera.uso;
-    let reintentos = primera.reintentos;
-    const vaciaAntes = esExtraccionVacia(valor, caso.prosa);
-    if (vaciaAntes) {
-      const segunda = await llamar();
-      valor = segunda.valor;
-      uso = sumarUso(uso, segunda.uso);
-      reintentos += segunda.reintentos;
+
+  let uso: Uso | null = null;
+  let reintentos = 0;
+  /** La última extracción que llegó, y si fue la primera la que salió vacía. */
+  let valor: Extraccion | null = null;
+  let vaciaAntes = false;
+  let ultimoError: string | null = null;
+
+  for (const segundo of [false, true]) {
+    try {
+      const r = await llamar();
+      uso = sumarUso(uso, r.uso);
+      reintentos += r.reintentos;
+      valor = r.valor;
+      ultimoError = null;
+      const vacia = esExtraccionVacia(r.valor, caso.prosa);
+      if (!segundo) vaciaAntes = vacia;
+      if (!vacia) break;
+    } catch (error) {
+      ultimoError = error instanceof Error ? error.message : String(error);
+      // Si la primera salió vacía y la repetición lanza, se puntúa la vacía.
     }
+  }
+
+  if (valor === null) {
     return {
       casoId: caso.id,
       repeticion,
       ms: Date.now() - inicio,
       uso,
       reintentos,
-      error: null,
-      respuesta: valor,
-      alcanceEsperado,
-      alcancePredicho: alcanceEsperado ? alcancePredicho(valor) : null,
-      criterios: puntuar(valor, caso.esperado),
-      vaciaAntes,
-      vaciaDespues: esExtraccionVacia(valor, caso.prosa),
-      inventados: inventados(valor, caso.esperado),
-      fueraDeLista: fueraDeLista(valor, caso.esperado),
-    };
-  } catch (error) {
-    const motivo = error instanceof Error ? error.message : String(error);
-    return {
-      casoId: caso.id,
-      repeticion,
-      ms: Date.now() - inicio,
-      uso: null,
-      reintentos: 0,
-      error: motivo,
+      error: ultimoError ?? 'sin respuesta',
       respuesta: null,
       alcanceEsperado,
       alcancePredicho: null,
       criterios: puntuarFallo(caso.esperado, 'la llamada falló'),
+      vaciaAntes: false,
+      vaciaDespues: false,
     };
   }
+  return {
+    casoId: caso.id,
+    repeticion,
+    ms: Date.now() - inicio,
+    uso,
+    reintentos,
+    error: null,
+    respuesta: valor,
+    alcanceEsperado,
+    alcancePredicho: alcanceEsperado ? alcancePredicho(valor) : null,
+    criterios: puntuar(valor, caso.esperado, nombreJugador),
+    vaciaAntes,
+    vaciaDespues: esExtraccionVacia(valor, caso.prosa),
+    inventados: inventados(valor, caso.esperado, nombreJugador),
+    fueraDeLista: fueraDeLista(valor, caso.esperado, nombreJugador),
+  };
 }
 
 /** Por defecto, todos menos los reservados; con `--reservados`, solo ellos. Después, `--casos`. */
@@ -94,4 +110,43 @@ export function seleccionarCasos(
 ): CasoExtractor[] {
   const elegidos = todos.filter((c) => (c.reservado === true) === filtro.reservados);
   return filtro.casos ? elegidos.filter((c) => filtro.casos!.includes(c.id)) : elegidos;
+}
+
+/**
+ * La referencia se fija solo sobre el banco normal entero: una referencia del
+ * conjunto reservado o de unos pocos casos no se puede comparar con nada.
+ * Devuelve el motivo para negarse, o null.
+ */
+export function motivoParaNoFijarReferencia(filtro: {
+  fijarReferencia: boolean;
+  casos: string[] | null;
+  reservados: boolean;
+}): string | null {
+  if (!filtro.fijarReferencia) return null;
+  if (filtro.reservados) return '--fijar-referencia no se puede usar con --reservados.';
+  if (filtro.casos) return '--fijar-referencia no se puede usar con --casos: la referencia es el banco entero.';
+  return null;
+}
+
+/** Los mismos ids, sin importar el orden ni las repeticiones. */
+export function mismosCasos(a: string[], b: string[]): boolean {
+  const sa = new Set(a);
+  const sb = new Set(b);
+  return sa.size === sb.size && [...sa].every((id) => sb.has(id));
+}
+
+/**
+ * Carga el mundo de cada caso y construye su mensaje antes de la primera
+ * llamada: un fallo de datos sale aquí, sin llamadas pagadas. Lanza con el id
+ * del caso que falla.
+ */
+export function precargarCasos(casos: CasoExtractor[], mundoDe: (mundoId: string) => MundoDelBanco): void {
+  for (const caso of casos) {
+    try {
+      mensajeExtractor(contextoDeCaso(caso, mundoDe(caso.mundoId ?? MUNDO_POR_DEFECTO)));
+    } catch (error) {
+      const motivo = error instanceof Error ? error.message : String(error);
+      throw new Error(`El caso ${caso.id} no se puede preparar: ${motivo}`);
+    }
+  }
 }

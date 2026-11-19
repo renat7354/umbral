@@ -8,7 +8,8 @@
  * por la lista de presentes pero que el pasaje no dice, o un cargo que pasa a
  * quien no le corresponde. Los patrones atrapan la invención y dejan pasar la
  * paráfrasis fiel del pasaje. Se escribieron sin mirar los casos de E0 de
- * `casos-extractor.ts`, para que el conjunto sea independiente.
+ * `casos-extractor.ts`, para que el conjunto sea independiente. Los que usan
+ * pasajes de E0 no llevan reloj real (momento 'D1'): no se conservó.
  */
 
 import { PROSAS } from './prosas.js';
@@ -137,7 +138,7 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
     fuente: 'e0-1#1',
     mundoId: 'el-ultimo-tren',
     nombreJugador: 'Lucía Ferrer',
-    momento: 'D1 · turno 1 de la partida e0-1',
+    momento: 'D1',
     nota:
       'Un nombre que el pasaje no dice. El revisor pide el billete y el nombre de Lucía, pero no se presenta: es ' +
       '«el hombre que avanza por el pasillo». Está en escena porque su reseña no deja duda, y por eso el extractor ' +
@@ -166,7 +167,7 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
     fuente: 'e0-4#4',
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Irene Campos',
-    momento: 'D1 · turno 4 de la partida e0-4',
+    momento: 'D1',
     nota:
       'Tres nombres que el pasaje no dice. Irene ve al hombre del jubón verde vigilarlos desde la galería; ' +
       'abajo están «el del traje», «la del pijama azul» y «el hombre grande», a quienes nadie ha nombrado todavía ' +
@@ -197,7 +198,7 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
     fuente: 'e0-2#2',
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Daniel Ortega',
-    momento: 'D1 · turno 2 de la partida e0-2',
+    momento: 'D1',
     nota:
       'Un cargo que pasa a quien no le corresponde. Aurelia dice que manda ella, pero que su padre vive y el título ' +
       'es suyo: es la regente, no la reina. Tampoco dice qué le pasa al padre; que esté enfermo o encerrado es lo ' +

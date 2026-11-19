@@ -74,3 +74,29 @@ describe('inventados y fuera de la lista', () => {
     expect(fueraDeLista(ex, { patronesProhibidos: ['x'] })).toEqual([]);
   });
 });
+
+describe('el nombre del protagonista en los requeridos', () => {
+  const NOMBRE = 'Tomás Arrieta';
+  it('una clave del nombre vale con otra palabra del nombre, con __jugador__ o con «protagonista»', () => {
+    expect(cumpleClaves('Arrieta ayudó al herido', ['tomas', 'herid'], NOMBRE)).toBe(true);
+    expect(cumpleClaves('__jugador__ ayudó al herido', ['tomas', 'herid'], NOMBRE)).toBe(true);
+    expect(cumpleClaves('El protagonista ayudó al herido', ['tomas', 'herid'], NOMBRE)).toBe(true);
+    expect(cumpleClaves('Tomás ayudó al herido', ['arrieta', 'herid'], NOMBRE)).toBe(true);
+  });
+  it('sin nombre, no', () => {
+    expect(cumpleClaves('Arrieta ayudó al herido', ['tomas', 'herid'])).toBe(false);
+    expect(cumpleClaves('__jugador__ ayudó al herido', ['tomas', 'herid'])).toBe(false);
+  });
+  it('una clave que no es del nombre no se ensancha', () => {
+    expect(cumpleClaves('Arrieta ayudó a __jugador__', ['herid'], NOMBRE)).toBe(false);
+    expect(cumpleClaves('Valentina ayudó al herido', ['tomas', 'herid'], NOMBRE)).toBe(false);
+  });
+  it('llega a clasificarHecho, inventados y fueraDeLista', () => {
+    const esperado = { hechosRequeridos: [{ claves: ['tomas', 'herid'] }], patronesProhibidos: ['hermano oberon'] };
+    expect(clasificarHecho('__jugador__ ayudó al herido', esperado, NOMBRE)).toBe('verdadero');
+    expect(clasificarHecho('__jugador__ ayudó al herido', esperado)).toBe('fuera');
+    const ex = conHechos('Arrieta ayudó al herido', 'Ysolde escribió');
+    expect(fueraDeLista(ex, esperado, NOMBRE)).toEqual(['Ysolde escribió']);
+    expect(inventados(ex, esperado, NOMBRE)).toEqual([]);
+  });
+});

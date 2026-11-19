@@ -136,4 +136,6 @@ export interface Criterio {
   acierto: boolean;
   /** Lo que se encontró, cuando falla. */
   detalle?: string;
+  /** Solo en el criterio `peso:` de una relación que el caso declara de peso grave. Lo cuenta G5. */
+  grave?: true;
 }

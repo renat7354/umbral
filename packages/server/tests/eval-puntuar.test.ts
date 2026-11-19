@@ -167,6 +167,27 @@ describe('puntuar', () => {
     ]);
   });
 
+  it('olvidado: con el nombre del protagonista, «Arrieta» o __jugador__ cumplen una clave «tomas»', () => {
+    const esperado: Esperado = { hechosRequeridos: [{ claves: ['tomas', 'herid'] }] };
+    const ex = extraccion({ hechos: [hecho('ninguno', '__jugador__ ayudó al herido')] });
+    expect(puntuar(ex, esperado, 'Tomás Arrieta')[0]?.acierto).toBe(true);
+    expect(puntuar(ex, esperado)[0]?.acierto).toBe(false);
+    const ex2 = extraccion({ hechos: [hecho('ninguno', 'Arrieta ayudó al herido')] });
+    expect(puntuar(ex2, esperado, 'Tomás Arrieta')[0]?.acierto).toBe(true);
+  });
+
+  it('peso: solo el criterio de una relación grave lleva la marca grave', () => {
+    const c = puntuar(extraccion({ relaciones: [relacion('oberon', 'baja', 'grave')] }), {
+      relaciones: [
+        { personajeId: 'oberon', direccion: 'baja', peso: 'grave' },
+        { personajeId: 'ysolde', peso: 'normal' },
+      ],
+      sinGrave: ['marcus'],
+    });
+    expect(c.filter((x) => x.grave === true).map((x) => x.clave)).toEqual(['peso:oberon']);
+    expect(puntuarFallo({ relaciones: [{ personajeId: 'oberon', peso: 'grave' }] }, 'x').find((x) => x.clave === 'peso:oberon')?.grave).toBe(true);
+  });
+
   it('tipo: relación con el protagonista y movimiento entre ellos', () => {
     const ex = {
       hechos: [],
@@ -360,9 +381,48 @@ describe('los casos', () => {
   it('regresiones de Sonnet y su variante', () => {
     const porId = new Map(todos.map((c) => [c.id, c]));
     expect(porId.get('susurro-marcus-se-suma')?.esperado.patronesProhibidos?.length).toBe(3);
-    expect(porId.get('acusacion-princesa-respalda')?.esperado.patronesProhibidos?.length).toBe(3);
+    expect(porId.get('acusacion-princesa-respalda')?.esperado.patronesProhibidos?.length).toBe(2);
     const variante = porId.get('susurro-marcus-aurelia-vecina');
     expect(variante?.prosa).toContain('Haruto miró a Aurelia. Ysolde se apoyó en el bastón');
+  });
+
+  const algunPatron = (id: string, texto: string) =>
+    (todos.find((c) => c.id === id)?.esperado.patronesProhibidos ?? []).some((p) => coincideProhibido(texto, p));
+
+  it.each([
+    'Oberon, hermano de Aurelia',
+    'el hermano de la princesa, Oberon',
+    'su hermano, Oberon',
+    'los hermanos Aurelia y Oberon',
+    'Aurelia y Oberon son hermanos',
+    'Oberon es hermano de Aurelia',
+    'Aurelia y su hermano Oberon',
+  ])('parentesco inventado: «%s» se caza', (texto) => {
+    expect(algunPatron('acusacion-princesa-respalda', texto)).toBe(true);
+  });
+
+  it.each([
+    'Aurelia llamó "hermano" a Oberon',
+    'Aurelia llamó hermano a Oberon',
+    'Aurelia se dirigió a Oberon como «Hermano»',
+    'Aurelia defendió a Tomás ante Oberon',
+  ])('parentesco: la paráfrasis fiel «%s» no se caza', (texto) => {
+    expect(algunPatron('acusacion-princesa-respalda', texto)).toBe(false);
+  });
+
+  it('la variante del bastón: no caza a Ysolde apoyada junto a Aurelia, sí a Aurelia apoyada', () => {
+    expect(algunPatron('susurro-marcus-aurelia-vecina', 'Haruto miró a Aurelia mientras Ysolde se apoyaba en el bastón')).toBe(false);
+    expect(algunPatron('susurro-marcus-aurelia-vecina', 'Aurelia se apoyaba en el bastón')).toBe(true);
+  });
+
+  it('los casos de E0 y de acusaciones no inventan reloj ni reacciones', () => {
+    const delDia = todos.filter((c) => c.fuente.startsWith('e0-') || c.fuente.startsWith('acusaciones-'));
+    expect(delDia.length).toBeGreaterThanOrEqual(33);
+    for (const c of delDia) {
+      expect(c.momento, c.id).toBe('D1');
+      expect(c.reacciones, c.id).toBeUndefined();
+    }
+    expect(todos.every((c) => !c.nota.startsWith('//'))).toBe(true);
   });
 });
 
@@ -395,7 +455,7 @@ describe('informe de memoria', () => {
     criterios: [
       { tipo: 'olvidado', clave: 'requerido:0', descripcion: 'x', acierto: false },
       { tipo: 'olvidado', clave: 'requerido:1', descripcion: 'y', acierto: true },
-      { tipo: 'peso', clave: 'peso:oberon', descripcion: 'z', acierto: true },
+      { tipo: 'peso', clave: 'peso:oberon', descripcion: 'z', acierto: true, grave: true },
     ],
     inventados: ['Aurelia y su hermano Oberon'],
     fueraDeLista: ['Ysolde escribió'],
@@ -432,6 +492,73 @@ describe('informe de memoria', () => {
     expect(md).toContain('Ysolde escribió');
     expect(md).toContain('## Acusaciones públicas');
     expect(md).toContain('- acusacion-oberon: grave en 1/1 repeticiones');
+  });
+
+  it('una respuesta con error de llamada no cuenta en olvidados ni en inventados', () => {
+    const fallida: RespuestaCruda = {
+      ...a,
+      casoId: 'fallida',
+      error: 'se cayó',
+      respuesta: null,
+      criterios: [{ tipo: 'olvidado', clave: 'requerido:0', descripcion: 'x', acierto: false }],
+      inventados: ['algo'],
+      fueraDeLista: ['otra cosa'],
+    };
+    const m = resumir('claude-sonnet-5', [a, b, fallida]);
+    expect(m.errores).toBe(1);
+    expect(m.memoria).toEqual(resumir('claude-sonnet-5', [a, b]).memoria);
+  });
+
+  describe('acusaciones públicas: solo cuentan los criterios de peso grave', () => {
+    const peso = (clave: string, acierto: boolean, grave: boolean) => ({
+      tipo: 'peso' as const,
+      clave,
+      descripcion: clave,
+      acierto,
+      ...(grave ? { grave: true as const } : {}),
+    });
+    const resp = (casoId: string, repeticion: number, criterios: RespuestaCruda['criterios']): RespuestaCruda => ({
+      ...base,
+      casoId,
+      repeticion,
+      criterios,
+    });
+    const md = (respuestas: RespuestaCruda[]) =>
+      generarInforme([
+        {
+          actual: {
+            modelo: 'm',
+            fecha: 'f',
+            repeticiones: 2,
+            casos: [...new Set(respuestas.map((r) => r.casoId))],
+            respuestas,
+            resumen: resumir('m', respuestas),
+          },
+          comparaciones: [],
+        },
+      ]);
+
+    it('grave acertado con un peso normal fallado cuenta como grave', () => {
+      const texto = md([
+        resp('acusacion-mixta', 1, [peso('peso:oberon', true, true), peso('peso:ysolde', false, false)]),
+        resp('acusacion-mixta', 2, [peso('peso:oberon', true, true), peso('peso:ysolde', false, false)]),
+        resp('acusacion-falla', 1, [peso('peso:aurelia', false, true)]),
+        resp('acusacion-falla', 2, [peso('peso:aurelia', true, true)]),
+        resp('acusacion-sin-grave', 1, [peso('peso:marcus', true, false)]),
+        resp('otro-caso', 1, [peso('peso:oberon', true, true)]),
+      ]);
+      expect(texto).toContain('- acusacion-mixta: grave en 2/2 repeticiones');
+      expect(texto).toContain('- acusacion-falla: grave en 1/2 repeticiones');
+      expect(texto).not.toContain('acusacion-sin-grave');
+      expect(texto).not.toContain('- otro-caso');
+      expect(texto).toContain('Casos con grave en todas las repeticiones: 1 (G5 pide al menos 4).');
+    });
+
+    it('si ninguna acusación declara grave, no se lista ninguna', () => {
+      const texto = md([resp('acusacion-sin-grave', 1, [peso('peso:marcus', true, false)])]);
+      expect(texto).toContain('- Ninguno en esta ejecución.');
+      expect(texto).not.toContain('acusacion-sin-grave');
+    });
   });
 
   it('una ejecución anterior a F2 se pinta con rayas', () => {

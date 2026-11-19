@@ -36,7 +36,8 @@ function describirRelaciones(extraccion: ExtraccionPuntuable, id: string): strin
     : 'sin relación';
 }
 
-export function puntuar(extraccion: ExtraccionPuntuable, esperado: Esperado): Criterio[] {
+/** `nombreJugador`: el nombre del protagonista, para los requeridos que lo nombran (ver `cumpleClaves`). */
+export function puntuar(extraccion: ExtraccionPuntuable, esperado: Esperado, nombreJugador?: string): Criterio[] {
   const criterios: Criterio[] = [];
   const alcances = alcancesDe(extraccion);
   const listaAlcances = [...alcances].join(', ') || '(ninguno)';
@@ -97,6 +98,7 @@ export function puntuar(extraccion: ExtraccionPuntuable, esperado: Esperado): Cr
         descripcion: `${r.personajeId} con peso ${r.peso}`,
         acierto: ok,
         ...(ok ? {} : { detalle }),
+        ...(r.peso === 'grave' ? { grave: true as const } : {}),
       });
     }
   }
@@ -173,7 +175,9 @@ export function puntuar(extraccion: ExtraccionPuntuable, esperado: Esperado): Cr
   for (const [i, requerido] of (esperado.hechosRequeridos ?? []).entries()) {
     // Un hecho con una invención no cuenta como recuerdo del requerido.
     const ok = extraccion.hechos.some(
-      (h) => cumpleClaves(h.texto, requerido.claves) && clasificarHecho(h.texto, esperado) !== 'inventado',
+      (h) =>
+        cumpleClaves(h.texto, requerido.claves, nombreJugador) &&
+        clasificarHecho(h.texto, esperado, nombreJugador) !== 'inventado',
     );
     criterios.push({
       tipo: 'olvidado',

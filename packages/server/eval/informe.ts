@@ -44,7 +44,7 @@ export interface ResumenMemoria {
   inventadosGuardados: number;
   /** null hasta F3: no hay validador que descarte nada. */
   falsosPositivosValidador: number | null;
-  /** Requeridos que faltan / requeridos declarados, contando cada repetición. */
+  /** Requeridos que faltan / requeridos declarados, contando cada repetición que respondió. */
   olvidados: Recuento;
   fueraDeLista: number;
   vaciasAntes: number;
@@ -75,6 +75,8 @@ export function resumirMemoria(respuestas: RespuestaCruda[]): ResumenMemoria {
   let vaciasDespues = 0;
   const olvidados: Recuento = { aciertos: 0, total: 0 };
   for (const r of respuestas) {
+    // Una llamada fallida ya sale en «errores de llamada»: no olvidó ni inventó nada.
+    if (r.error !== null) continue;
     inventadosPropuestos += r.inventados?.length ?? 0;
     fuera += r.fueraDeLista?.length ?? 0;
     if (r.vaciaAntes) vaciasAntes++;
@@ -201,9 +203,12 @@ export function generarInforme(
   md.push('## Acusaciones públicas', '');
   for (const { actual } of ejecuciones) {
     md.push(`**${actual.modelo}**`, '');
+    // Solo cuentan los criterios de peso grave declarado: los de peso normal de
+    // otros personajes del mismo caso no dicen nada de la acusación.
     const porCaso = new Map<string, Map<number, Criterio[]>>();
     for (const r of actual.respuestas) {
       if (!r.casoId.startsWith('acusacion-')) continue;
+      if (!r.criterios.some((c) => c.grave === true)) continue;
       const reps = porCaso.get(r.casoId) ?? new Map<number, Criterio[]>();
       reps.set(r.repeticion, r.criterios);
       porCaso.set(r.casoId, reps);
@@ -216,8 +221,8 @@ export function generarInforme(
     for (const [casoId, reps] of porCaso) {
       let graves = 0;
       for (const criterios of reps.values()) {
-        const pesos = criterios.filter((c) => c.tipo === 'peso' && c.clave.startsWith('peso:'));
-        if (pesos.length > 0 && pesos.every((c) => c.acierto)) graves++;
+        const deGrave = criterios.filter((c) => c.grave === true);
+        if (deGrave.length > 0 && deGrave.every((c) => c.acierto)) graves++;
       }
       if (graves === reps.size) todasGraves++;
       md.push(`- ${casoId}: grave en ${graves}/${reps.size} repeticiones`);

@@ -15,6 +15,7 @@
  *   --concurrencia <n>    llamadas a la vez (por defecto 4)
  *   --reservados          solo el conjunto reservado (por defecto se excluye; se ejecuta al cierre de E1)
  *   --fijar-referencia    guarda esta ejecución como referencia-<modelo>.json
+ *                         (solo con el banco normal entero: ni --reservados ni --casos)
  *
  * Deja en `eval/resultados/` el crudo de cada modelo (`<fecha>-<modelo>.json`)
  * y un `informe.md`.
@@ -29,7 +30,13 @@ import { ConReintentos, ProveedorAnthropic } from '../src/llm/index.js';
 import { CASOS } from './casos-extractor.js';
 import { CASOS_RESERVADOS } from './casos-reservados.js';
 import { cargadorDeMundos, MUNDO_POR_DEFECTO } from './contexto.js';
-import { pasarCaso, seleccionarCasos } from './pasar.js';
+import {
+  mismosCasos,
+  motivoParaNoFijarReferencia,
+  pasarCaso,
+  precargarCasos,
+  seleccionarCasos,
+} from './pasar.js';
 import { generarInforme, resumir, type Comparacion, type Ejecucion } from './informe.js';
 
 const DIR_RESULTADOS = join(dirname(fileURLToPath(import.meta.url)), 'resultados');
@@ -115,17 +122,24 @@ function nombreSeguro(modelo: string): string {
   return modelo.replace(/[^A-Za-z0-9._-]/g, '_');
 }
 
-/** La ejecución anterior más reciente de este modelo, si la hay. */
-function ejecucionAnterior(modelo: string, excepto: string): Ejecucion | null {
+/**
+ * La ejecución anterior más reciente de este modelo con el mismo conjunto de
+ * casos, si la hay: comparar con otra selección no dice nada.
+ */
+function ejecucionAnterior(modelo: string, excepto: string, casos: string[]): Ejecucion | null {
   if (!existsSync(DIR_RESULTADOS)) return null;
   const sufijo = `-${nombreSeguro(modelo)}.json`;
   const ficheros = readdirSync(DIR_RESULTADOS)
     .filter((f) => /^\d{4}-\d{2}-\d{2}T/.test(f) && f.endsWith(sufijo) && f !== excepto)
     // La fecha tiene longitud fija: el resto del nombre tiene que ser exactamente el modelo.
     .filter((f) => f.slice(20) === sufijo.slice(1))
-    .sort();
-  const ultimo = ficheros.at(-1);
-  return ultimo ? leerEjecucion(join(DIR_RESULTADOS, ultimo)) : null;
+    .sort()
+    .reverse();
+  for (const f of ficheros) {
+    const e = leerEjecucion(join(DIR_RESULTADOS, f));
+    if (e && Array.isArray(e.casos) && mismosCasos(e.casos, casos)) return e;
+  }
+  return null;
 }
 
 function leerEjecucion(ruta: string): Ejecucion | null {
@@ -138,6 +152,8 @@ function leerEjecucion(ruta: string): Ejecucion | null {
 
 async function principal() {
   const args = leerArgumentos(process.argv.slice(2));
+  const noFijar = motivoParaNoFijarReferencia(args);
+  if (noFijar) fallar(`${noFijar}\n    No se ha hecho ninguna llamada.`);
   const config = cargarConfig();
 
   if (config.proveedorModelo !== 'anthropic') {
@@ -156,10 +172,24 @@ async function principal() {
     if (desconocidos.length) fallar(`Casos desconocidos: ${desconocidos.join(', ')}`);
   }
   const casos = seleccionarCasos(todos, { casos: args.casos, reservados: args.reservados });
+  if (casos.length === 0) {
+    fallar(
+      `La selección no deja ningún caso (${args.reservados ? 'conjunto reservado' : 'banco normal'}` +
+        `${args.casos ? `, --casos ${args.casos.join(',')}` : ''}).\n` +
+        '    ¿Un caso reservado sin --reservados, o uno normal con él? No se ha hecho ninguna llamada.',
+    );
+  }
   const modelos = args.modelos.length ? args.modelos : [config.modeloDirector];
 
-  confiarEnCertificadosDelSistema();
   const mundoDe = cargadorDeMundos();
+  // Todos los mundos y mensajes antes de la primera llamada: un fallo de datos no gasta nada.
+  try {
+    precargarCasos(casos, mundoDe);
+  } catch (error) {
+    fallar(`${error instanceof Error ? error.message : String(error)}\n    No se ha hecho ninguna llamada.`);
+  }
+
+  confiarEnCertificadosDelSistema();
   mkdirSync(DIR_RESULTADOS, { recursive: true });
   const fecha = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
 
@@ -212,7 +242,7 @@ async function principal() {
     };
 
     const comparaciones: Comparacion[] = [];
-    const anterior = ejecucionAnterior(modelo, fichero);
+    const anterior = ejecucionAnterior(modelo, fichero, ejecucion.casos);
     if (anterior) comparaciones.push({ etiqueta: 'anterior', ejecucion: anterior });
     const rutaReferencia = join(DIR_RESULTADOS, `referencia-${nombreSeguro(modelo)}.json`);
     const referencia = existsSync(rutaReferencia) ? leerEjecucion(rutaReferencia) : null;

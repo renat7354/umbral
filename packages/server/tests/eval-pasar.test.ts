@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import type { ProveedorModelo } from '../src/llm/provider.js';
 import { EXTRACCION_VACIA } from '../src/engine/postproceso.js';
 import { cargadorDeMundos, cargarMundoDelBanco } from '../eval/contexto.js';
-import { pasarCaso, seleccionarCasos } from '../eval/pasar.js';
+import {
+  mismosCasos,
+  motivoParaNoFijarReferencia,
+  pasarCaso,
+  precargarCasos,
+  seleccionarCasos,
+} from '../eval/pasar.js';
 import type { CasoExtractor } from '../eval/tipos.js';
 
 const PROSA_LARGA = Array.from({ length: 200 }, (_, i) => `palabra${i}`).join(' ');
@@ -23,14 +29,16 @@ function casoDePrueba(extra: Partial<CasoExtractor> = {}): CasoExtractor {
   };
 }
 
-/** Devuelve las respuestas en orden y cuenta las llamadas. */
+/** Devuelve las respuestas en orden y cuenta las llamadas; un `Error` en la lista se lanza. */
 function proveedorFalso(respuestas: unknown[]): ProveedorModelo & { llamadas: number } {
   const p = {
     nombre: 'falso',
     esReal: false,
     llamadas: 0,
     async generarJson<T>() {
-      const valor = respuestas[p.llamadas++] as T;
+      const siguiente = respuestas[p.llamadas++];
+      if (siguiente instanceof Error) throw siguiente;
+      const valor = siguiente as T;
       return { valor, uso: { entrada: 10, salida: 5, cacheados: 0, escrituraCache: 0 }, reintentos: 0, modelo: 'falso' };
     },
     generarStream() {
@@ -77,6 +85,69 @@ describe('pasarCaso', () => {
   });
 });
 
+describe('pasarCaso con llamadas que lanzan', () => {
+  const mundo = cargarMundoDelBanco();
+  const caida = () => new Error('se cayó la conexión');
+
+  it('lanza y luego llena: dos llamadas, se puntúa la segunda y no es error', async () => {
+    const p = proveedorFalso([caida(), LLENA]);
+    const r = await pasarCaso(p, casoDePrueba(), mundo, 1);
+    expect(p.llamadas).toBe(2);
+    expect(r.error).toBeNull();
+    expect(r.vaciaAntes).toBe(false);
+    expect(r.vaciaDespues).toBe(false);
+    expect(r.uso?.entrada).toBe(10);
+    expect(r.criterios.find((c) => c.tipo === 'olvidado')?.acierto).toBe(true);
+    expect(r.inventados).toEqual(['Su hermano le esperaba']);
+  });
+
+  it('vacía y luego lanza: se puntúa la vacía, sin error, vacía antes y después', async () => {
+    const p = proveedorFalso([EXTRACCION_VACIA, caida()]);
+    const r = await pasarCaso(p, casoDePrueba(), mundo, 1);
+    expect(p.llamadas).toBe(2);
+    expect(r.error).toBeNull();
+    expect(r.respuesta).toEqual(EXTRACCION_VACIA);
+    expect(r.vaciaAntes).toBe(true);
+    expect(r.vaciaDespues).toBe(true);
+    expect(r.uso?.entrada).toBe(10);
+    expect(r.criterios.find((c) => c.tipo === 'olvidado')?.acierto).toBe(false);
+  });
+
+  it('lanza dos veces: error de llamada, con las vacías a false', async () => {
+    const p = proveedorFalso([caida(), caida()]);
+    const r = await pasarCaso(p, casoDePrueba(), mundo, 1);
+    expect(p.llamadas).toBe(2);
+    expect(r.error).toBe('se cayó la conexión');
+    expect(r.respuesta).toBeNull();
+    expect(r.uso).toBeNull();
+    expect(r.vaciaAntes).toBe(false);
+    expect(r.vaciaDespues).toBe(false);
+    expect(r.criterios.every((c) => !c.acierto)).toBe(true);
+  });
+
+  it('pasa el nombre del caso a la puntuación', async () => {
+    const conJugador = {
+      ...EXTRACCION_VACIA,
+      hechos: [{ texto: '__jugador__ ayudó al herido', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' }],
+    };
+    const esperado = { hechosRequeridos: [{ claves: ['lucia', 'herid'] }] };
+    const r = await pasarCaso(
+      proveedorFalso([conJugador]),
+      casoDePrueba({ nombreJugador: 'Lucía Ferrer', esperado }),
+      mundo,
+      1,
+    );
+    expect(r.criterios[0]?.acierto).toBe(true);
+    const porDefecto = await pasarCaso(
+      proveedorFalso([conJugador]),
+      casoDePrueba({ esperado: { hechosRequeridos: [{ claves: ['tomas', 'herid'] }] } }),
+      mundo,
+      1,
+    );
+    expect(porDefecto.criterios[0]?.acierto).toBe(true);
+  });
+});
+
 describe('mundos y nombre por caso', () => {
   it('carga el mundo del tren', () => {
     const tren = cargarMundoDelBanco('el-ultimo-tren');
@@ -108,5 +179,32 @@ describe('seleccionarCasos', () => {
   });
   it('--casos filtra dentro de lo elegido', () => {
     expect(seleccionarCasos(todos, { casos: ['b'], reservados: false }).map((c) => c.id)).toEqual(['b']);
+  });
+});
+
+describe('referencia y comparación', () => {
+  it('--fijar-referencia se niega con --reservados o con --casos', () => {
+    expect(motivoParaNoFijarReferencia({ fijarReferencia: true, casos: null, reservados: false })).toBeNull();
+    expect(motivoParaNoFijarReferencia({ fijarReferencia: true, casos: null, reservados: true })).toMatch(/--reservados/);
+    expect(motivoParaNoFijarReferencia({ fijarReferencia: true, casos: ['a'], reservados: false })).toMatch(/--casos/);
+    expect(motivoParaNoFijarReferencia({ fijarReferencia: false, casos: ['a'], reservados: true })).toBeNull();
+  });
+
+  it('solo se compara con el mismo conjunto de casos', () => {
+    expect(mismosCasos(['a', 'b'], ['b', 'a'])).toBe(true);
+    expect(mismosCasos(['a', 'b'], ['a'])).toBe(false);
+    expect(mismosCasos(['a', 'b'], ['a', 'c'])).toBe(false);
+  });
+});
+
+describe('precargarCasos', () => {
+  it('prepara todos los mensajes sin llamar a nada', () => {
+    expect(() => precargarCasos([casoDePrueba()], cargadorDeMundos())).not.toThrow();
+  });
+
+  it('un mundo que no existe falla antes de ninguna llamada, con el id del caso', () => {
+    expect(() =>
+      precargarCasos([casoDePrueba(), casoDePrueba({ id: 'roto', mundoId: 'no-existe' })], cargadorDeMundos()),
+    ).toThrow(/roto/);
   });
 });

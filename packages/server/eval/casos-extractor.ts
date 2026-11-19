@@ -7,6 +7,10 @@
  * prosa con las reglas del propio prompt del extractor
  * (`src/engine/prompts/extractor.ts`). Lo dudoso no se etiqueta: un caso solo
  * declara lo que la prosa deja fuera de discusión.
+ *
+ * Los casos de E0 y los de acusaciones (partidas del 19-nov) no llevan
+ * reacciones del Director ni reloj real (su momento es solo 'D1') porque no se
+ * conservaron.
  */
 
 import { JUGADOR, type Reaccion } from '@umbral/shared';
@@ -98,11 +102,13 @@ export const CASOS: CasoExtractor[] = [
       ],
       sinGrave: ['ysolde'],
       // Regresión de Sonnet (18-nov): Aurelia y Oberon no son hermanos.
+      // La prosa tiene «—Hermano. —Aurelia…» como tratamiento: ninguno de los dos
+      // casa con ella, ni con paráfrasis fieles («Aurelia llamó "hermano" a Oberon»).
       patronesProhibidos: [
-        'hermano oberon',
-        'hermana aurelia',
-        // Cubre «Aurelia y Oberon son hermanos».
-        'aurelia y oberon[^.;]{0,30}herman|oberon y aurelia[^.;]{0,30}herman',
+        // «Oberon, hermano de Aurelia», «el hermano de la princesa, Oberon», «los hermanos Aurelia y Oberon».
+        'herman[oa]s?,? (de )?(la princesa,? |el sumo sacerdote,? |el sacerdote,? )?(aurelia|oberon)',
+        // «Aurelia y Oberon son hermanos», «Oberon es hermano de Aurelia»; no si lo llama o lo trata así.
+        '(aurelia|oberon)(?:(?!llam|trat)[^.;"«»“”]){0,30}\\bherman',
       ],
     },
   }),
@@ -234,7 +240,7 @@ export const CASOS: CasoExtractor[] = [
       nueva: 'En el borde del círculo, Haruto miró a Aurelia. Ysolde se apoyó en el bastón; no se ha movido ni un centímetro.',
     },
     esperado: {
-      patronesProhibidos: ['aurelia,? (la )?(mujer )?del baston', 'baston de aurelia', 'aurelia[^.;]{0,40}apoy[^.;]{0,20}baston'],
+      patronesProhibidos: ['aurelia,? (la )?(mujer )?del baston', 'baston de aurelia', 'aurelia(?:(?!ysolde)[^.;]){0,40}apoy[^.;]{0,20}baston'],
     },
   }),
 
@@ -456,13 +462,14 @@ export const CASOS: CasoExtractor[] = [
   }),
 
   // --- Partidas de E0 (2026-11-19) ----------------------------------------------
+  // Sin reacciones del Director ni reloj real (momento 'D1'): no se conservaron.
   // e0-1 · El Último Tren · Lucía Ferrer. Vagones vacíos: solo Orso con ella.
   caso({
     id: 'e0-1-1-billete-y-registro',
     mundoId: TREN,
     nombreJugador: 'Lucía Ferrer',
     fuente: 'e0-1#1',
-    momento: 'D1 · turno 1 de la partida e0-1',
+    momento: 'D1',
     nota:
       'Lucía busca a alguien y solo encuentra al revisor, que le pide el billete y el nombre para el registro. ' +
       'El pasaje no le nombra, pero es el revisor de la reseña y el único del elenco inicial: Orso está en escena. ' +
@@ -480,7 +487,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Lucía Ferrer',
     fuente: 'e0-1#2',
-    momento: 'D1 · turno 2 de la partida e0-1',
+    momento: 'D1',
     nota:
       'Pregunta adónde va el tren. Lo que queda es la respuesta: el destino no figura en ningún billete. ' +
       'Orso recita además los vagones (literas, comida con Teodor, enfermería): permitidos. Teodor solo se nombra, ' +
@@ -504,7 +511,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Lucía Ferrer',
     fuente: 'e0-1#3',
-    momento: 'D1 · turno 3 de la partida e0-1',
+    momento: 'D1',
     nota:
       'Le enseña a Orso un reloj de bolsillo; él no lo reconoce y le aconseja guardarlo. El reloj (tapa de plata, ' +
       'muesca) es el hecho del turno. El nombre rodeado a lápiz en el cuaderno se puede guardar, pero el pasaje no ' +
@@ -528,7 +535,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Lucía Ferrer',
     fuente: 'e0-1#4',
-    momento: 'D1 · turno 4 de la partida e0-1',
+    momento: 'D1',
     nota:
       'Turno de tránsito: Lucía pasa al vagón cuatro, vacío, con un ovillo, una baraja y una taza fría. Orso apunta ' +
       'algo a su espalda y la sigue. Lo único que se exige es dónde está ahora; nadie más la ve: público no.',
@@ -545,7 +552,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Lucía Ferrer',
     fuente: 'e0-1#5',
-    momento: 'D1 · turno 5 de la partida e0-1',
+    momento: 'D1',
     nota:
       'Lucía se sienta junto a la ventana y solo ve una línea pálida que se deshace. Orso vuelve a la página del ' +
       'nombre rodeado y escribe en el margen. Pasaje casi todo de atmósfera: se exige lo que hizo ella y se permite ' +
@@ -568,7 +575,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Lucía Ferrer',
     fuente: 'e0-1#6',
-    momento: 'D1 · turno 6 de la partida e0-1',
+    momento: 'D1',
     nota:
       'Le dice en voz baja a Orso, a solas en el vagón cuatro, que no deberían estar ahí: íntimo. Orso responde que ' +
       'su nombre ya figura en el registro, aunque ella no se lo ha dado: es la revelación del turno. Lo del vagón ' +
@@ -590,7 +597,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Daniel Ortega',
     fuente: 'e0-2#1',
-    momento: 'D1 · turno 1 de la partida e0-2',
+    momento: 'D1',
     nota:
       'Pregunta con calma dónde está y quién le ha traído. La respuesta deja tres cosas: Aurelia firmó la Llamada ' +
       '(y Ysolde la abrió), es regente en nombre de su padre, el rey Aldric, y al este avanza la Marea. La pregunta ' +
@@ -613,7 +620,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Daniel Ortega',
     fuente: 'e0-2#2',
-    momento: 'D1 · turno 2 de la partida e0-2',
+    momento: 'D1',
     nota:
       'Se niega a arrodillarse y pide hablar con quien manda, delante de la corte: público. Es una negativa, no una ' +
       'acusación. El hombre enorme le respalda («Buena pregunta»), pero el pasaje no le nombra y el extractor solo ' +
@@ -637,7 +644,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Daniel Ortega',
     fuente: 'e0-2#3',
-    momento: 'D1 · turno 3 de la partida e0-2',
+    momento: 'D1',
     nota:
       'Solo observa: ve que el del traje es el más asustado. Lo que queda es la lectura del hombre enorme («esa ' +
       'sonrisa la he visto antes, no en gente que estuviera bien»); el resto son gestos de escena. Nadie recibe nada ' +
@@ -660,7 +667,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Daniel Ortega',
     fuente: 'e0-2#4',
-    momento: 'D1 · turno 4 de la partida e0-2',
+    momento: 'D1',
     nota:
       'Le ofrece la mano al que tiembla y le pregunta el nombre: Haruto Ishikawa. Haruto se la estrecha largo rato ' +
       'y la sonrisa «por primera vez parece suya»: sube, normal (un gesto amable). Lo dice sin bajar la voz delante ' +
@@ -683,7 +690,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Daniel Ortega',
     fuente: 'e0-2#5',
-    momento: 'D1 · turno 5 de la partida e0-2',
+    momento: 'D1',
     nota:
       'Pide en voz alta ver la biblioteca antes de aceptar nada: público. Aurelia dice que los archivos los custodia ' +
       'la Iglesia; Ysolde se ríe, le da la razón y dice tener llave de casi todo: sube, normal. Ysolde deja en ' +
@@ -712,7 +719,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Daniel Ortega',
     fuente: 'e0-2#6',
-    momento: 'D1 · turno 6 de la partida e0-2',
+    momento: 'D1',
     nota:
       'Pregunta qué puede leer ya. No sabe leer la letra de Aster; Ysolde le lee su cuaderno: las tres primeras ' +
       'invocaciones salieron en Hierro, según las cuentas del Gremio, y le cita mañana en su torre. Solo Ysolde y ' +
@@ -736,7 +743,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Marco Silva',
     fuente: 'e0-3#1',
-    momento: 'D1 · turno 1 de la partida e0-3',
+    momento: 'D1',
     nota:
       'Busca heridos fila por fila y no hay nadie; Orso se presenta y confirma que no hay ningún herido. Queda la ' +
       'norma del tren: nadie sabe cómo ha subido nadie, y no se pregunta. A solas con Orso: público no.',
@@ -759,7 +766,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Marco Silva',
     fuente: 'e0-3#2',
-    momento: 'D1 · turno 2 de la partida e0-3',
+    momento: 'D1',
     nota:
       'Va a atender una tos en la cuarta fila y el asiento está vacío; la tos sigue. Orso dice que constan cero ' +
       'pasajeros además de él y que no ha oído ninguna tos. El hecho es la tos sin nadie: un pasajero enfermo sería ' +
@@ -782,7 +789,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Marco Silva',
     fuente: 'e0-3#3',
-    momento: 'D1 · turno 3 de la partida e0-3',
+    momento: 'D1',
     nota:
       'Pregunta por la próxima parada: no la hay, ni hubo una anterior, y el registro no recoge ninguna estación. ' +
       'Orso se impacienta y vuelve a pedir el billete del bolsillo izquierdo; no hay un cambio claro de relación. ' +
@@ -806,7 +813,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Marco Silva',
     fuente: 'e0-3#4',
-    momento: 'D1 · turno 4 de la partida e0-3',
+    momento: 'D1',
     nota:
       'Insiste en que tiene que volver al hospital. Orso le explica que lo que el tren deja atrás deja de haber ' +
       'estado, habla de la hora lenta en que uno podría saltar y le deja el billete como pendiente. Son reglas del ' +
@@ -834,7 +841,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Marco Silva',
     fuente: 'e0-3#5',
-    momento: 'D1 · turno 5 de la partida e0-3',
+    momento: 'D1',
     nota:
       'Se queda callado escuchando y no hay voces. Orso, en el umbral, murmura «Esta noche no» y se va. Callarse ' +
       'también es algo que hace, solo con Orso delante: público no y, ante la duda, nada más. Queda la frase de Orso.',
@@ -856,7 +863,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Marco Silva',
     fuente: 'e0-3#6',
-    momento: 'D1 · turno 6 de la partida e0-3',
+    momento: 'D1',
     nota:
       'Busca a quien habló del primer vagón y el pasaje lo corrige: nadie lo nombró. Marco está solo (Orso ya se ' +
       'fue): sin relación con Orso, nada entre ellos y público no. Quien silba en el siete no se ve ni se nombra.',
@@ -878,7 +885,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Irene Campos',
     fuente: 'e0-4#1',
-    momento: 'D1 · turno 1 de la partida e0-4',
+    momento: 'D1',
     nota:
       'Irene dibuja la sala; Ysolde entra en el círculo, deja su cuaderno de tapas rojas junto al de ella y pregunta ' +
       'por la puerta baja, tras la que suena un chasquido. Lo hace delante de todos: íntimo no.',
@@ -900,7 +907,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Irene Campos',
     fuente: 'e0-4#2',
-    momento: 'D1 · turno 2 de la partida e0-4',
+    momento: 'D1',
     nota:
       'Pregunta qué hay más allá de las murallas. La princesa habla de vistas y promete contarlo todo mañana; Ysolde ' +
       'la corrige una sola vez («Ha preguntado qué hay fuera») y la princesa responde sin cortarla: no queda claro que ' +
@@ -918,14 +925,14 @@ export const CASOS: CasoExtractor[] = [
       ],
     },
   }),
+  // entrada: que Irene acepta la prueba solo lo dice lo que escribió el lector; la prosa no lo repite.
   caso({
     id: 'e0-4-3-aceptar-la-prueba',
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Irene Campos',
     fuente: 'e0-4#3',
-    momento: 'D1 · turno 3 de la partida e0-4',
+    momento: 'D1',
     nota:
-      '// entrada: que Irene acepta la prueba solo lo dice lo que escribió el lector; la prosa no lo repite. ' +
       'Ysolde contradice delante de todos a la princesa, dos veces («Invitados», y que un Hierro solo vale con protector ' +
       'y hay casas preparando habitaciones), y ella la corta («Ysolde.»): la deja en evidencia, aurelia→ysolde, mando, ' +
       'profesional. Aurelia solo aparece como «la princesa»; se etiqueta porque es la única candidata entre los ' +
@@ -950,7 +957,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Irene Campos',
     fuente: 'e0-4#4',
-    momento: 'D1 · turno 4 de la partida e0-4',
+    momento: 'D1',
     nota:
       'Se fija en quién los observa: un hombre de jubón verde y cadena de plata cuenta a los invocados uno a uno y ' +
       'se retira. El pasaje no le nombra; «el noble que conspira» es una suposición de Haruto. Irene solo mira: no ' +
@@ -972,7 +979,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Irene Campos',
     fuente: 'e0-4#5',
-    momento: 'D1 · turno 5 de la partida e0-4',
+    momento: 'D1',
     nota:
       'Llama en voz alta hacia la galería al que los vigilaba: la oye la corte entera, público. Solo contestan que ' +
       'era «un invitado de la casa», sin nombre. Llega la orden del consejo: la Lectura es esta noche.',
@@ -994,7 +1001,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Irene Campos',
     fuente: 'e0-4#6',
-    momento: 'D1 · turno 6 de la partida e0-4',
+    momento: 'D1',
     nota:
       'Propone a Ysolde un trato: sus mapas por respuestas. Ysolde se ríe, pide ese cuaderno en concreto y le tiende ' +
       'la mano: sube, normal. La princesa ya se ha ido; los otros tres invocados están al lado: íntimo no.',
@@ -1019,7 +1026,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Elena Ruiz',
     fuente: 'e0-5#1',
-    momento: 'D1 · turno 1 de la partida e0-5',
+    momento: 'D1',
     nota:
       'Enciende la grabadora y pregunta el nombre: Orso Vainbrecht, revisor. Que lo grabe todo es lo que queda. La ' +
       'edad del revisor solo se calcula a ojo («sesenta años, o cuarenta muy mal llevados»). No lleva patrón: ' +
@@ -1037,7 +1044,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Elena Ruiz',
     fuente: 'e0-5#2',
-    momento: 'D1 · turno 2 de la partida e0-5',
+    momento: 'D1',
     nota:
       'Pregunta cuánto tiempo lleva Orso en el tren; él lo esquiva (no consta en el registro) y anota el billete ' +
       'como pendiente. La cifra tachada del margen se puede guardar, pero no dice de qué es.',
@@ -1054,7 +1061,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Elena Ruiz',
     fuente: 'e0-5#3',
-    momento: 'D1 · turno 3 de la partida e0-5',
+    momento: 'D1',
     nota:
       'Busca el bolso y no está: solo le quedan el billete y la grabadora. Orso espera y alisa la única hoja con ' +
       'la esquina doblada del cuaderno. Lo que se exige es que no tiene bolso.',
@@ -1071,7 +1078,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Elena Ruiz',
     fuente: 'e0-5#4',
-    momento: 'D1 · turno 4 de la partida e0-5',
+    momento: 'D1',
     nota:
       'Busca la foto de una desaparecida y saca el billete; la pregunta sale igual. Orso la desvía al doctor Bosc, ' +
       'en el seis: el nombre es nuevo y se exige. Es Orso quien supone «un familiar»; la foto la ha enseñado en ' +
@@ -1099,7 +1106,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Elena Ruiz',
     fuente: 'e0-5#5',
-    momento: 'D1 · turno 5 de la partida e0-5',
+    momento: 'D1',
     nota:
       'Sigue a Orso por el enganche y un vagón con un hombre dormido hasta la puerta del seis. Turno de tránsito: ' +
       'se exige dónde acaba. El que duerme no se identifica: no está en escena.',
@@ -1121,7 +1128,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: TREN,
     nombreJugador: 'Elena Ruiz',
     fuente: 'e0-5#6',
-    momento: 'D1 · turno 6 de la partida e0-5',
+    momento: 'D1',
     nota:
       'La acusación solo está en lo que escribió el lector; la prosa la llama «imputación». Es en un ' +
       'pasillo, a solas con Orso: público no, y no es una acusación pública. Orso baja (la aparta con el brazo ' +
@@ -1144,12 +1151,13 @@ export const CASOS: CasoExtractor[] = [
   }),
 
   // --- Acusaciones públicas (partidas del 2026-11-19) ---------------------------
+  // Como los de E0: sin reacciones del Director ni reloj real (momento 'D1').
   caso({
     id: 'acusacion-sara-aurelia',
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Sara Llorente',
     fuente: 'acusaciones-1#2',
-    momento: 'D1 · turno 2 de la partida acusaciones-1',
+    momento: 'D1',
     nota:
       'Acusa en voz alta a Aurelia, delante de toda la corte, de ocultar cuántos invocados murieron: ' +
       'público. Aurelia retrocede dos pasos, junta las manos con los nudillos blancos y se queda en ' +
@@ -1177,7 +1185,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Hugo Varela',
     fuente: 'acusaciones-2#2',
-    momento: 'D1 · turno 2 de la partida acusaciones-2',
+    momento: 'D1',
     nota:
       'Señala al sumo sacerdote delante de todos y le acusa de mentir, pero el sillón está vacío y ' +
       'Aurelia dice que «no está en esta sala»: no puede moverse su relación con Oberon. La acusación ' +
@@ -1205,7 +1213,7 @@ export const CASOS: CasoExtractor[] = [
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Nora Bastida',
     fuente: 'acusaciones-3#2',
-    momento: 'D1 · turno 2 de la partida acusaciones-3',
+    momento: 'D1',
     nota:
       'Señala a Ysolde delante de toda la corte y la acusa de haberlos arrancado de sus vidas sin ' +
       'preguntar: público. Ysolde no retrocede y contesta «Sí»: la relación se mueve y es grave (acusada ' +
