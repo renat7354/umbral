@@ -9,7 +9,7 @@
  */
 
 import type { ProveedorModelo, Uso } from '../src/llm/provider.js';
-import { ExtraccionEsquema, esExtraccionVacia, type Extraccion } from '../src/engine/postproceso.js';
+import { ExtraccionEsquema, esExtraccionVacia, forzarReservado, type Extraccion } from '../src/engine/postproceso.js';
 import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR, type MundoDelBanco } from './contexto.js';
 import { JUGADOR } from '@umbral/shared';
@@ -160,7 +160,15 @@ export function validarRespuesta(
     umbral,
   });
   return {
-    guardada: { ...valor, hechos: aceptados.map(({ propuesta, cita }) => ({ ...propuesta, cita })) },
+    guardada: {
+      ...valor,
+      hechos: aceptados.map(({ propuesta, cita }) => ({
+        ...propuesta,
+        cita,
+        // Lo mismo que hace el post-proceso al guardar.
+        alcance: forzarReservado(propuesta.alcance, caso.enEscena),
+      })),
+    },
     descartes: descartes.map(({ propuesta, motivo }) => ({
       texto: propuesta.texto,
       regla: motivo.regla,

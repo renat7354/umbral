@@ -232,6 +232,21 @@ describe('el validador en el banco', () => {
     ],
   };
 
+  it('lo guardado pasa «íntimo» a «reservado» si hay más de un presente', () => {
+    const prosaIntima = 'Le dices a Valentina en voz baja que viste al sacerdote esconder algo. Haruto finge no oír nada. ' + PROSA_LARGA;
+    const casoIntimo = casoDePrueba({ prosa: prosaIntima, enEscena: ['valentina', 'haruto'], esperado: {} });
+    const valorIntimo = {
+      ...EXTRACCION_VACIA,
+      hechos: [{
+        texto: 'Tomás le contó a Valentina que vio al sacerdote esconder algo',
+        cita: 'Le dices a Valentina en voz baja que viste al sacerdote esconder algo',
+        importancia: 3, anclado: false, entidades: ['valentina'], alcance: 'intimo' as const,
+      }],
+    };
+    expect(validarRespuesta(casoIntimo, mundo, valorIntimo).guardada.hechos.map((h) => h.alcance)).toEqual(['reservado']);
+    expect(validarRespuesta({ ...casoIntimo, enEscena: ['valentina'] }, mundo, valorIntimo).guardada.hechos.map((h) => h.alcance)).toEqual(['intimo']);
+  });
+
   it('guarda lo citado con la frase real y marca los falsos positivos', () => {
     const { guardada, descartes } = validarRespuesta(caso, mundo, valor);
     expect(guardada.hechos.map((h) => [h.texto, h.cita])).toEqual([

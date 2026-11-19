@@ -181,6 +181,18 @@ export function esExtraccionVacia(extraccion: Extraccion, prosa: string): boolea
   );
 }
 
+export type AlcanceExtraido = Extraccion['hechos'][number]['alcance'];
+
+/**
+ * «Íntimo» exige estar a solas con una persona: exactamente un personaje en
+ * escena aparte del protagonista. Con más, o con nadie, pasa a «reservado».
+ * La regla es del código, no del modelo (§7 del diseño).
+ */
+export function forzarReservado(alcance: AlcanceExtraido, enEscena: readonly string[]): AlcanceExtraido {
+  if (alcance !== 'intimo') return alcance;
+  return enEscena.filter((id) => id !== JUGADOR).length === 1 ? 'intimo' : 'reservado';
+}
+
 export interface OpcionesPostproceso {
   db: Db;
   proveedor: ProveedorModelo;
@@ -280,7 +292,8 @@ export async function postprocesar(
 
   for (const [i, { hecho, cita }] of validados.entries()) {
     const id = nuevoId('hecho');
-    const alcance = hecho.alcance === 'ninguno' ? null : hecho.alcance;
+    const forzado = forzarReservado(hecho.alcance, enEscena);
+    const alcance = forzado === 'ninguno' ? null : forzado;
     await registrarCambio(db, turnoId, 'hecho', [id]);
     await guardarHecho(
       db,
