@@ -37,6 +37,20 @@ export interface RespuestaCruda {
   fueraDeLista?: string[];
 }
 
+export interface ResumenMemoria {
+  /** Hechos que coinciden con un patrón prohibido, sumados en todas las respuestas. */
+  inventadosPropuestos: number;
+  /** Sin validador (F2) es igual a los propuestos: todo lo propuesto se guarda. */
+  inventadosGuardados: number;
+  /** null hasta F3: no hay validador que descarte nada. */
+  falsosPositivosValidador: number | null;
+  /** Requeridos que faltan / requeridos declarados, contando cada repetición. */
+  olvidados: Recuento;
+  fueraDeLista: number;
+  vaciasAntes: number;
+  vaciasDespues: number;
+}
+
 export interface Ejecucion {
   modelo: string;
   fecha: string;
@@ -49,6 +63,36 @@ export interface Ejecucion {
     uso: Uso;
     costeUsd: number | null;
     errores: number;
+    /** Opcional: las ejecuciones guardadas antes de F2 no la tienen. */
+    memoria?: ResumenMemoria;
+  };
+}
+
+export function resumirMemoria(respuestas: RespuestaCruda[]): ResumenMemoria {
+  let inventadosPropuestos = 0;
+  let fuera = 0;
+  let vaciasAntes = 0;
+  let vaciasDespues = 0;
+  const olvidados: Recuento = { aciertos: 0, total: 0 };
+  for (const r of respuestas) {
+    inventadosPropuestos += r.inventados?.length ?? 0;
+    fuera += r.fueraDeLista?.length ?? 0;
+    if (r.vaciaAntes) vaciasAntes++;
+    if (r.vaciaDespues) vaciasDespues++;
+    for (const c of r.criterios) {
+      if (c.tipo !== 'olvidado') continue;
+      olvidados.total++;
+      if (!c.acierto) olvidados.aciertos++;
+    }
+  }
+  return {
+    inventadosPropuestos,
+    inventadosGuardados: inventadosPropuestos,
+    falsosPositivosValidador: null,
+    olvidados,
+    fueraDeLista: fuera,
+    vaciasAntes,
+    vaciasDespues,
   };
 }
 
@@ -73,6 +117,7 @@ export function resumir(modelo: string, respuestas: RespuestaCruda[]): Ejecucion
     uso,
     costeUsd: costeUsd(modelo, uso),
     errores: respuestas.filter((r) => r.error !== null).length,
+    memoria: resumirMemoria(respuestas),
   };
 }
 
@@ -135,6 +180,61 @@ export function generarInforme(
   }
   md.push(`| **total** | ${ejecuciones.map((e) => `**${celda(e.actual.resumen.total)}**`).join(' | ')} |`);
   md.push(`| errores de llamada | ${ejecuciones.map((e) => String(e.actual.resumen.errores)).join(' | ')} |`, '');
+
+  // --- Inventar y olvidar
+  md.push('## Inventar y olvidar', '');
+  md.push(`| ${cabecera.join(' | ')} |`, `| ${cabecera.map(() => '---').join(' | ')} |`);
+  const filaMemoria = (nombre: string, f: (m: ResumenMemoria) => string) =>
+    md.push(`| ${nombre} | ${ejecuciones.map((e) => (e.actual.resumen.memoria ? f(e.actual.resumen.memoria) : '—')).join(' | ')} |`);
+  filaMemoria('inventados propuestos', (m) => String(m.inventadosPropuestos));
+  filaMemoria('inventados guardados (sin validador hasta F3)', (m) => String(m.inventadosGuardados));
+  filaMemoria('falsos positivos del validador', (m) =>
+    m.falsosPositivosValidador === null ? '—' : String(m.falsosPositivosValidador),
+  );
+  filaMemoria('olvidados', (m) => `${m.olvidados.aciertos} de ${m.olvidados.total}`);
+  filaMemoria('fuera de la lista', (m) => String(m.fueraDeLista));
+  filaMemoria('extracciones vacías (antes de repetir)', (m) => String(m.vaciasAntes));
+  filaMemoria('extracciones vacías (después de repetir)', (m) => String(m.vaciasDespues));
+  md.push('');
+
+  // --- Acusaciones públicas
+  md.push('## Acusaciones públicas', '');
+  for (const { actual } of ejecuciones) {
+    md.push(`**${actual.modelo}**`, '');
+    const porCaso = new Map<string, Map<number, Criterio[]>>();
+    for (const r of actual.respuestas) {
+      if (!r.casoId.startsWith('acusacion-')) continue;
+      const reps = porCaso.get(r.casoId) ?? new Map<number, Criterio[]>();
+      reps.set(r.repeticion, r.criterios);
+      porCaso.set(r.casoId, reps);
+    }
+    if (porCaso.size === 0) {
+      md.push('- Ninguno en esta ejecución.', '');
+      continue;
+    }
+    let todasGraves = 0;
+    for (const [casoId, reps] of porCaso) {
+      let graves = 0;
+      for (const criterios of reps.values()) {
+        const pesos = criterios.filter((c) => c.tipo === 'peso' && c.clave.startsWith('peso:'));
+        if (pesos.length > 0 && pesos.every((c) => c.acierto)) graves++;
+      }
+      if (graves === reps.size) todasGraves++;
+      md.push(`- ${casoId}: grave en ${graves}/${reps.size} repeticiones`);
+    }
+    md.push('', `Casos con grave en todas las repeticiones: ${todasGraves} (G5 pide al menos 4).`, '');
+  }
+
+  // --- Fuera de la lista
+  md.push('## Fuera de la lista', '');
+  md.push('Hechos que no son requeridos ni permitidos. Se revisan a mano; no cuentan para pasar a E2.', '');
+  for (const { actual } of ejecuciones) {
+    md.push(`**${actual.modelo}**`, '');
+    const lineas = actual.respuestas
+      .filter((r) => (r.fueraDeLista?.length ?? 0) > 0)
+      .map((r) => `- ${r.casoId} #${r.repeticion}: ${(r.fueraDeLista ?? []).map((h) => `«${h}»`).join('; ')}`);
+    md.push(...(lineas.length ? lineas : ['- Ninguno.']), '');
+  }
 
   // --- Comparación con ejecuciones anteriores
   for (const { actual, comparaciones } of ejecuciones) {

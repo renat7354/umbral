@@ -311,3 +311,74 @@ describe('los casos', () => {
     if (mundo.ejes.length) expect(mensaje).toContain(`'${mundo.ejes[0]!.clave}'`);
   });
 });
+
+describe('informe de memoria', () => {
+  const base = {
+    ms: 1000,
+    uso: { entrada: 5000, salida: 500, cacheados: 0, escrituraCache: 0 },
+    reintentos: 0,
+    error: null,
+    respuesta: { hechos: [], relaciones: [], entreEllos: [] },
+    alcanceEsperado: null,
+    alcancePredicho: null,
+  };
+  const a: RespuestaCruda = {
+    ...base,
+    casoId: 'acusacion-oberon',
+    repeticion: 1,
+    criterios: [
+      { tipo: 'olvidado', clave: 'requerido:0', descripcion: 'x', acierto: false },
+      { tipo: 'olvidado', clave: 'requerido:1', descripcion: 'y', acierto: true },
+      { tipo: 'peso', clave: 'peso:oberon', descripcion: 'z', acierto: true },
+    ],
+    inventados: ['Aurelia y su hermano Oberon'],
+    fueraDeLista: ['Ysolde escribió'],
+    vaciaAntes: true,
+    vaciaDespues: false,
+  };
+  const b: RespuestaCruda = { ...base, casoId: 'otro', repeticion: 1, criterios: [] };
+
+  it('resume inventados, olvidados, fuera de la lista y vacías', () => {
+    expect(resumir('claude-sonnet-5', [a, b]).memoria).toEqual({
+      inventadosPropuestos: 1,
+      inventadosGuardados: 1,
+      falsosPositivosValidador: null,
+      olvidados: { aciertos: 1, total: 2 },
+      fueraDeLista: 1,
+      vaciasAntes: 1,
+      vaciasDespues: 0,
+    });
+  });
+
+  it('el informe trae las secciones nuevas', () => {
+    const ejecucion = {
+      modelo: 'claude-sonnet-5',
+      fecha: 'f2',
+      repeticiones: 1,
+      casos: ['acusacion-oberon', 'otro'],
+      respuestas: [a, b],
+      resumen: resumir('claude-sonnet-5', [a, b]),
+    };
+    const md = generarInforme([{ actual: ejecucion, comparaciones: [] }]);
+    expect(md).toContain('## Inventar y olvidar');
+    expect(md).toContain('| inventados propuestos | 1 |');
+    expect(md).toContain('## Fuera de la lista');
+    expect(md).toContain('Ysolde escribió');
+    expect(md).toContain('## Acusaciones públicas');
+    expect(md).toContain('- acusacion-oberon: grave en 1/1 repeticiones');
+  });
+
+  it('una ejecución anterior a F2 se pinta con rayas', () => {
+    const ejecucion = {
+      modelo: 'm',
+      fecha: 'f1',
+      repeticiones: 1,
+      casos: ['otro'],
+      respuestas: [b],
+      resumen: { ...resumir('m', [b]), memoria: undefined },
+    };
+    const md = generarInforme([{ actual: ejecucion, comparaciones: [] }]);
+    expect(md).toContain('| inventados propuestos | — |');
+    expect(md).toContain('- Ninguno en esta ejecución.');
+  });
+});
