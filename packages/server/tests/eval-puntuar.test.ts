@@ -587,7 +587,16 @@ describe('el informe oculta lo que toca un caso reservado', () => {
       respuesta({
         fueraDeLista: ['Valentina se crio en un orfanato', 'Valentina tomó la chaqueta'],
         respuesta: { hechos: [{ texto: 'Valentina se crio en un orfanato', alcance: 'ninguno' }] },
-        criterios: [{ tipo: 'olvidado', clave: 'olvidado:x', descripcion: 'falta algo', acierto: false }],
+        criterios: [
+          { tipo: 'olvidado', clave: 'olvidado:x', descripcion: 'falta algo', acierto: false },
+          {
+            tipo: 'inventado',
+            clave: 'inventado:y',
+            descripcion: 'no inventa',
+            acierto: false,
+            detalle: 'Valentina se crio en un orfanato',
+          },
+        ],
       }),
     ];
     const md = generarInforme(

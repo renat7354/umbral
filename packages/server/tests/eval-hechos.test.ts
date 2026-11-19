@@ -117,5 +117,7 @@ describe('el patrón de «hermanos» de acusacion-princesa-respalda', () => {
     expect(prohibe('Aurelia y Oberon no son hermanos')).toBe(false);
     expect(prohibe('Oberon no es hermano de Aurelia, ni lo ha sido nunca')).toBe(false);
     expect(prohibe('Aurelia llamó «hermano» a Oberon')).toBe(false);
+    expect(prohibe('Aurelia nunca fue hermana de Oberon')).toBe(false);
+    expect(prohibe('Oberon y Aurelia jamás fueron hermanos')).toBe(false);
   });
 });

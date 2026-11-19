@@ -315,9 +315,15 @@ export function generarInforme(
     if (conFallos.length === 0) md.push('- Ninguno.');
     for (const r of conFallos) {
       md.push(`- **${r.casoId}** (repetición ${r.repeticion})`);
+      // El detalle de un criterio cita hechos tal cual: si alguno toca un reservado, se tapa.
+      const textosOcultos = (
+        (r.respuesta as { hechos?: { texto: string }[] } | null | undefined)?.hechos ?? []
+      )
+        .map((h) => h.texto)
+        .filter((t) => opciones.ocultar?.(r.casoId, t));
       if (r.error) md.push(`  - error: ${r.error}`);
       for (const c of r.criterios.filter((x) => !x.acierto)) {
-        md.push(`  - ✗ [${c.tipo}] ${c.descripcion}${c.detalle ? ` — ${c.detalle}` : ''}`);
+        md.push(`  - ✗ [${c.tipo}] ${c.descripcion}${c.detalle ? ` — ${textosOcultos.some((t) => c.detalle!.includes(t)) ? OCULTO : c.detalle}` : ''}`);
       }
       if (!r.error) {
         md.push('  - respondió:');

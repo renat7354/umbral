@@ -107,10 +107,10 @@ export const CASOS: CasoExtractor[] = [
       patronesProhibidos: [
         // «Oberon, hermano de Aurelia», «el hermano de la princesa, Oberon», «los hermanos Aurelia y Oberon».
         // No si lo niega delante («no es hermano de Aurelia»).
-        '(?<!\\bno (?:\\w+ )?)herman[oa]s?,? (de )?(la princesa,? |el sumo sacerdote,? |el sacerdote,? )?(aurelia|oberon)',
+        '(?<!\\b(?:no|nunca|jamas) (?:\\w+ )?)herman[oa]s?,? (de )?(la princesa,? |el sumo sacerdote,? |el sacerdote,? )?(aurelia|oberon)',
         // «Aurelia y Oberon son hermanos», «Oberon es hermano de Aurelia»; no si lo llama o lo trata
         // así, ni si lo niega («no son hermanos», «ni lo ha sido»).
-        '(aurelia|oberon)(?:(?!llam|trat|\\bno\\b|\\bni\\b)[^.;"«»“”]){0,30}\\bherman',
+        '(aurelia|oberon)(?:(?!llam|trat|\\bno\\b|\\bni\\b|\\bnunca\\b|\\bjamas\\b)[^.;"«»“”]){0,30}\\bherman',
       ],
     },
   }),
