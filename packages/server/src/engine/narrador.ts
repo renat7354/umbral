@@ -215,7 +215,9 @@ export async function* narrar(
     sistema: SISTEMA_NARRADOR,
     usuario: mensajeVolatilNarrador(contexto),
     bloqueCacheado: bloqueEstableNarrador(contexto.entrada),
-    maxTokens: 2000,
+    // Con el pensamiento siempre activo, los tokens de pensar cuentan contra
+    // max_tokens; el tope solo cobra lo que se usa.
+    maxTokens: 4000,
     etiqueta,
   });
 

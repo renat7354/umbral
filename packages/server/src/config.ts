@@ -77,7 +77,7 @@ export function cargarConfig(): Config {
   return {
     proveedorModelo,
     anthropicApiKey: clave,
-    modeloNarrador: texto('MODELO_NARRADOR', 'claude-opus-5'),
+    modeloNarrador: texto('MODELO_NARRADOR', 'claude-opus-5-5'),
     modeloDirector: texto('MODELO_DIRECTOR', 'claude-sonnet-5'),
     modeloRapido: texto('MODELO_RAPIDO', 'claude-haiku-5-5'),
     proveedorEmbeddings: texto('PROVEEDOR_EMBEDDINGS', 'ninguno') as Config['proveedorEmbeddings'],

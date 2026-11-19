@@ -78,4 +78,9 @@ describe('cargarConfig', () => {
     vi.stubEnv('MODELO_RAPIDO', '');
     expect(cargarConfig().modeloRapido).toBe('claude-haiku-5-5');
   });
+
+  it('el narrador usa Opus 5.5 por defecto', () => {
+    vi.stubEnv('MODELO_NARRADOR', '');
+    expect(cargarConfig().modeloNarrador).toBe('claude-opus-5-5');
+  });
 });
