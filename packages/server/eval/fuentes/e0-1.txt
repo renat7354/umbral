@@ -1,0 +1,126 @@
+historia hist_5ed1b36e4ec34140 (el-ultimo-tren)
+
+=== > Miro a mi alrededor y busco a alguien que parezca saber dónde estamos
+ 34s 330p listo=true
+
+Te giras en el asiento. Las filas de atrás están tan vacías como las de delante: lana gastada, reposabrazos de madera oscurecidos por el uso, una bufanda olvidada en el respaldo de la última fila. Nadie más. Solo el hombre que avanza por el pasillo.
+
+Es alto, de hombros estrechos, con un uniforme azul que alguna vez fue nuevo y ahora está planchado con un cuidado que roza la terquedad. Lleva una gorra de visera, una pinza de taladrar billetes colgada del cinturón y, bajo el brazo, un cuaderno de tapas de piel tan sobado que los cantos se han vuelto claros. Camina sin sujetarse a nada. El vaivén del vagón no le mueve ni un pelo.
+
+Se detiene a tu altura. Te mira de arriba abajo, y sus ojos se quedan en tu cara un segundo más de lo que exige el trámite. Luego abre el cuaderno.
+
+—Buenas noches. Billete, por favor.
+
+Su voz es baja y pausada, la de alguien acostumbrado a que lo escuchen sin tener que alzarla. Espera con la mano extendida, la palma hacia arriba, sin impaciencia.
+
+El billete sigue en tu bolsillo, doblado en cuatro. Por la ventana sigue pasando aquella oscuridad sin forma, y el traqueteo no ha variado en ningún momento: ni un frenazo, ni una curva, ni el silbido de una estación acercándose.
+
+—Si le inquieta la velocidad, puede estar tranquila —añade, sin levantar la vista del cuaderno—. Es la normal. El tren no efectúa paradas. Cualquier consulta relativa al trayecto deberá dirigirla por escrito, aunque me temo que la respuesta suele demorarse.
+
+Pasa una página con el pulgar humedecido. Hay columnas, nombres en letra apretada, fechas que desde aquí no alcanzas a leer.
+
+—Lo mismo le digo respecto a la hora —continúa—. Aquí no tiene mucho sentido preguntarla. Los relojes de los pasajeros tienden a discrepar.
+
+Por fin levanta la vista. La mano sigue ahí, abierta, a medio palmo de ti.
+
+—Su billete, señora. Y su nombre, para el registro.
+
+=== > Le pregunto a la persona más cercana adónde va este tren
+ 33s 407p listo=true
+
+Le preguntas adónde va este tren.
+
+Orso no se mueve. La mano sigue abierta a medio palmo de ti, la gorra en su sitio, el cuaderno contra el antebrazo. Solo el pulgar, que estaba a punto de pasar otra página, se queda quieto sobre el papel, apoyado en el borde. Ahí se queda un momento. Después baja la vista hacia las columnas, como si la respuesta pudiera estar escrita en alguna de ellas y solo hubiera que encontrar la línea.
+
+—El destino —dice al fin— no figura en el billete. Ni en el suyo ni en el de nadie. Me temo que no es una irregularidad atribuible a usted.
+
+Lo dice con la misma voz con que antes ha hablado de la velocidad: sin prisa, sin énfasis, el tono de quien explica que el vagón restaurante cierra a cierta hora. Alisa la página con el canto de la mano, aunque no tiene ninguna arruga.
+
+—Lo que sí puedo asegurarle es lo que le he dicho. El tren no para. No ha parado desde que yo tengo constancia, y mi constancia es —da un golpecito al cuaderno con dos dedos— bastante completa. Conviene que lo tenga presente desde el principio. Hay pasajeros que se pasan los primeros días pegados a la ventana esperando un andén. Es comprensible, pero no es aconsejable. Cansa la vista y no conduce a nada.
+
+Un tramo de la oscuridad de fuera se aclara un instante, un gris sucio que podría ser niebla o podría ser nada, y vuelve a cerrarse. Orso no mira hacia allí. El traqueteo sigue con su compás exacto, el mismo que tenías metido en la nuca al despertar.
+
+—Hay literas en el doce y en el trece, por turnos. Comida en el siete, a cualquier hora; Teodor no le hará preguntas si usted no se las hace a él. La enfermería está en el seis. —Enumera los vagones como quien recita las salidas de emergencia de un teatro—. Todo funciona con normalidad. Le sorprendería lo poco que tarda uno en acostumbrarse.
+
+Hay algo en esa última frase que suena gastado, como una moneda que ha pasado por demasiadas manos. Pero su cara no cambia. Saca un lápiz del bolsillo interior de la chaqueta, le mira la punta, lo apoya en el primer renglón libre de la página.
+
+Te mira por encima del cuaderno. El lápiz espera sobre el papel, sin tocarlo.
+
+—Ahora, si es tan amable. Para que conste.
+
+=== > Le enseño el reloj de bolsillo que llevo y le pido que me diga si lo reconoce
+ 46s 370p listo=true
+
+Sacas el reloj del bolsillo del abrigo y se lo pones delante, sobre la palma abierta. La cadena cuelga entre tus dedos y se balancea con el traqueteo.
+
+Orso no lo coge. Tampoco retira la mano que tenía tendida; la baja despacio, hasta dejarla apoyada sobre el cuaderno, encima del renglón vacío. El lápiz se queda entre sus dedos a un dedo del papel. Se inclina lo justo para ver la esfera bajo la luz amarilla, con la espalda recta, sin acercar la cara más de lo necesario, como quien examina un bulto sospechoso en un andén.
+
+La tapa es de plata gastada, con una muesca en el borde. Las agujas marcan las doce menos seis, y el segundero avanza.
+
+—No —dice—. No me consta.
+
+No lo dice con pesar ni con curiosidad. Pasa dos páginas hacia atrás, recorre una columna con la punta del lápiz, como si los objetos también pudieran figurar en el registro y fuera su obligación comprobarlo. En una de esas páginas hay un nombre rodeado a lápiz, con una marca pequeña en el margen. El lápiz pasa por encima sin detenerse, y él vuelve a la página en blanco.
+
+—Tampoco me correspondería reconocerlo. Yo registro pasajeros, no sus pertenencias. —Mira la esfera otra vez, el segundero que sigue avanzando—. Pero ya se lo he dicho, señora. Los relojes de los pasajeros discrepan. El suyo dirá una hora. El de la señora del cuatro dirá otra. El del doctor, una tercera, y él jurará que la suya es la buena.
+
+Hace una pausa. No mira el suyo, si es que lleva alguno. En la muñeca, bajo el puño del uniforme, no se ve nada.
+
+—Le aconsejaría no darle demasiada importancia a lo que marque. Ni compararlo. Las discusiones sobre la hora son, con diferencia, la causa más frecuente de altercados en este tren.
+
+El tren sigue a la misma velocidad. Nadie ha entrado en el vagón y la bufanda sigue en el respaldo de la última fila.
+
+Orso endereza la espalda. Con dos dedos, sin rozarte la piel, empuja suavemente la cadena hasta que el reloj vuelve a quedar entero en tu palma.
+
+—Guárdelo, haga el favor —dice—. Antes de que alguien le pregunte la hora.
+
+=== > Me levanto y camino hacia el vagón siguiente
+ 31s 187p listo=true
+
+Te levantas. El reloj vuelve al bolsillo del abrigo, todavía templado por tu mano.
+
+Orso no te corta el paso. Gira el cuerpo lo justo para dejarte sitio en el pasillo, con el cuaderno contra el pecho. Cuando ya le has dado la espalda, oyes el lápiz: por fin toca el papel. Un trazo corto, luego otro, y el golpecito seco de la punta al cerrar algo parecido a un punto.
+
+—Buenas noches, señora —dice a tu espalda, en el mismo tono de antes.
+
+La puerta del fondo cede con un tirón. En el fuelle entre vagones el aire entra frío por las juntas y el suelo se mueve bajo los pies con un ritmo distinto. Luego, el cuatro: la misma luz amarilla, la misma lana gastada. Está vacío, pero no del todo. Sobre un asiento hay un ovillo con dos agujas clavadas y una vuelta a medio tejer. En el de enfrente, una baraja boca abajo junto a una taza con un dedo de café frío. Nadie ha corrido las cortinas.
+
+Detrás de ti la puerta vuelve a abrirse. Son pasos sin prisa, que ya conoces.
+
+=== > Me siento junto a la ventana e intento ver el paisaje
+ 45s 193p listo=true
+
+Te sientas junto a la ventana, al lado de la taza fría. El cristal está helado y lo primero que devuelve es la luz amarilla del vagón. Acercas la cara. Al principio no hay nada más que la misma oscuridad que pasa. Luego, muy abajo, aparece una línea pálida que podría ser una valla o una orilla y que se deshace antes de tener nombre. En el reflejo, por encima de tu hombro, el ovillo sigue en su asiento con las agujas clavadas.
+
+Orso no se sienta. Se queda de pie dos filas atrás, junto a la baraja, y abre el cuaderno. No va a la página en blanco. Vuelve atrás, a la del nombre rodeado. El lápiz escribe algo en el margen, muy corto, y se detiene. Orso lo mira un rato, sin tacharlo.
+
+—La señora del ovillo volverá —dice, sin levantar la vista—. Siempre vuelve a por la taza.
+
+Cierra el cuaderno con el índice dentro, marcando el sitio. Por primera vez desde que lo conoces, mira hacia el cristal, aunque no a lo que hay detrás, sino a ti en él.
+
+—¿Qué ve usted ahí fuera, si no es indiscreción?
+
+=== > Le digo en voz baja que creo que no deberíamos estar aquí
+ 54s 471p listo=true
+
+Las tres horas siguientes se te van en el cuatro, entre la ventana y una taza de café que nadie viene a recoger. Orso sale dos veces a hacer su recorrido y las dos vuelve al mismo sitio, de pie junto a la baraja, con el cuaderno bajo el brazo. La señora del ovillo no aparece. Las agujas siguen clavadas en la misma vuelta.
+
+Fuera, la línea pálida no ha regresado. Solo queda la oscuridad que pasa y, encima, el vagón reflejado: la luz amarilla, los asientos vacíos, la silueta azul del uniforme dos filas atrás.
+
+Se lo dices en voz baja, casi al cristal: que crees que no deberíais estar aquí.
+
+El traqueteo sigue con su compás. Orso no contesta enseguida. No da un paso, no abre el cuaderno, no baja la vista hacia las columnas, como ha hecho cada vez que una pregunta le venía grande. Se queda exactamente como estaba. Solo el índice, el que guarda la página dentro del cuaderno, aprieta. Lo ves en el reflejo: la tapa de piel se hunde un poco bajo la presión y la esquina, ya clara de tanto uso, se dobla hacia dentro.
+
+—«Aquí» —repite al cabo, en el mismo tono pausado de siempre—. Es una palabra que en este tren admite varias lecturas, señora.
+
+Ahora sí, se mueve. Da un paso hacia la fila de delante y apoya la mano libre en el respaldo del asiento del ovillo, sin tocar las agujas. No se sienta. Mira tu cara en el cristal con la misma atención que antes ha dedicado a la esfera de tu reloj, como si buscara en ella una muesca, un defecto de fabricación, algo que no consta.
+
+—Le diré lo que les digo a todos. —Hace una pausa breve—. Que usted tiene billete. Que su nombre figura ya en el registro. Y que una persona con billete y con nombre en el registro está, a todos los efectos, donde le corresponde.
+
+Lo ha dicho entero, frase por frase, sin tropezar. Pero no aparta la vista del reflejo y la mano no se le despega del respaldo.
+
+—Hay quien lo dice en el nueve, ¿sabe? Que no deberíamos estar aquí. Lo dicen a voces y lo escriben en las paredes. —La comisura de la boca se le mueve, sin llegar a nada—. Usted lo ha dicho en voz baja. No es lo mismo.
+
+Levanta el cuaderno un palmo, todavía cerrado y todavía con el dedo dentro, y por un momento parece que va a abrirlo por esa página. No lo hace. Lo vuelve a bajar contra el pecho, despacio, como quien guarda una carta que aún no toca enviar.
+
+—Permítame una pregunta, y no la tome como una indiscreción —dice—. Esa idea, señora, ¿se le ha ocurrido a usted sola, o se la ha dicho alguien a bordo?
+

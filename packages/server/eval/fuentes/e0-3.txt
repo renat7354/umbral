@@ -1,0 +1,138 @@
+historia hist_2e0694ec3a89481d (el-ultimo-tren)
+
+=== > Busco si alguien en el vagón necesita ayuda médica
+ 36s 398p listo=true
+
+Te levantas y el suelo se mueve contigo, un balanceo corto y constante que las piernas aprenden antes que la cabeza. Recorres el pasillo fila por fila, como recorrerías un box de urgencias con la luz apagada: miras bajo los asientos, en los huecos junto a la ventana, en el portaequipajes. Lana gastada, un reposabrazos con la madera pulida por muchos codos, una colilla aplastada contra el rodapié. Nadie. Ni un abrigo olvidado, ni una mancha de sangre, ni un zapato suelto. El vagón está ordenado como una sala que alguien limpió y se fue.
+
+Las filas de atrás, las que no veías, también están vacías.
+
+El hombre que venía por el pasillo se ha detenido a tres asientos de ti. Uniforme gris de botonadura completa, gorra con la visera brillante de tanto tocarla, un cuaderno de tapas de piel sujeto contra el pecho como se sujeta un misal. Te mira la bata. Luego las manos, que todavía tienes medio extendidas sobre el respaldo de un asiento. Tiene la pluma destapada y la punta suspendida sobre la página, y la deja ahí, quieta, un segundo más de lo que tarda nadie en escribir nada.
+
+—Buenas noches —dice—. Orso Vainbrecht, revisor. Le ruego que no se alarme: en este vagón no hay ningún herido. Lo habría hecho constar.
+
+Habla despacio, con las frases enteras, como si cada una llevara sello.
+
+—Los pasajeros recién incorporados suelen tener preguntas. Dónde se detiene el tren, quién lo conduce, cuánto falta. —Abre el cuaderno, pasa dos hojas, no lee nada—. Me temo que no estoy en disposición de facilitar esa información. El tren no se detiene. Es una de las condiciones del trayecto, y le aconsejaría no tomárselo como algo personal.
+
+Por la ventana, la oscuridad sigue pasando sin forma, sin una sola luz al fondo. El traqueteo no ha cambiado de ritmo en ningún momento.
+
+—Hay otras preguntas —añade, bajando un poco la voz, sin que se le altere la cara— que a bordo se consideran de mala educación. Cómo ha subido usted, por ejemplo. Le ahorro el mal trago: nadie lo sabe, y nadie lo pregunta.
+
+Lo dice como quien informa de que el vagón restaurante cierra a las diez.
+
+Sus ojos bajan a tu bolsillo, donde asoma el borde del papel doblado en cuatro. Tiende la mano, la palma hacia arriba, enguantada, perfectamente paciente.
+
+—Su billete, si es tan amable.
+
+=== > Atiendo al pasajero que tose y le pregunto cuánto lleva así
+ 37s 380p listo=true
+
+La tos llega de la cuarta fila, junto a la ventana. Seca, de pecho, con ese final arrastrado que conoces de mil madrugadas: alguien que lleva días así y ha dejado de taparse la boca.
+
+Dejas la mano del revisor en el aire y vas hacia allí. Te inclinas sobre el asiento como te inclinarías sobre una camilla.
+
+—¿Cuánto tiempo lleva con esa tos?
+
+El asiento está vacío. Es el mismo que revisaste hace un minuto: lana verde gastada en los bordes, el reposabrazos pulido, la ventana negra. No hay nadie. Y sin embargo la tos vuelve, más baja, a la altura de tu cintura, tan cerca que casi notas el aire desplazado.
+
+Orso no se ha movido. Sigue a tres asientos, con la mano enguantada todavía tendida hacia el sitio donde estabas tú. No gira la cabeza hacia la cuarta fila. Mira la palma vacía de su guante como si el billete pudiera aparecer en ella por cuenta propia, y luego, despacio, la retira y la apoya sobre la tapa del cuaderno.
+
+—Le agradecería que me entregara primero el billete —dice—. Es un trámite breve. Después podrá dedicarse a lo que considere oportuno.
+
+La tos se apaga. El traqueteo ocupa su sitio, idéntico, sin un solo cambio de ritmo.
+
+Orso abre el cuaderno. Pasa una hoja, otra. Su dedo recorre una columna de nombres escritos con la misma letra apretada y se detiene al final, donde no hay nada escrito. Lo deja ahí.
+
+—En este vagón —dice, sin levantar los ojos de la página— constan cero pasajeros además de usted. Eso es lo que figura. —Hace una pausa que no termina de cerrarse—. No le digo que no haya oído lo que ha oído. Le digo lo que figura.
+
+Cierra el cuaderno con cuidado, para que no haga ruido.
+
+—Ocurre con cierta frecuencia los primeros días. Hay pasajeros que oyen cosas. Hay otros que no oyen nada y eso también les preocupa. —Por primera vez, sus ojos van a la cuarta fila y se quedan en la ventana un segundo de más—. Yo no he oído ninguna tos, doctor.
+
+Vuelve a mirarte. La gorra, la visera brillante, la cara sin una arruga fuera de sitio.
+
+—Dígame una cosa, si no es indiscreción. ¿La oía usted ya antes de despertarse?
+
+=== > Pregunto al revisor cuál es la próxima parada
+ 31s 359p listo=true
+
+La pregunta se queda entre los dos un momento, sostenida por el traqueteo.
+
+Orso no se mueve. No abre el cuaderno ni mira la ventana. Solo la mano izquierda, la que sujeta las tapas contra el pecho, se cierra un poco más sobre el lomo, y el cuero cruje con un ruido pequeño y seco, como una bisagra que nadie engrasa.
+
+—La próxima parada —repite, despacio, igual que repetiría el nombre de un pasajero para asegurarse de haberlo oído bien.
+
+Luego niega con la cabeza, una sola vez.
+
+—No hay próxima parada, doctor. Tampoco hubo una anterior. —Habla sin prisa, sin subir el tono, una frase colocada detrás de otra—. En este registro no figura ninguna. Ni una estación, ni un apeadero, ni una detención técnica. Lo he consultado más veces de las que me convendría reconocer, y siempre dice lo mismo.
+
+Golpea dos veces la tapa con el índice enguantado, sin abrirla.
+
+—Comprendo que a usted, por su oficio, le cueste. En un hospital todo tiene un final previsto: el alta, el traslado, lo otro. Aquí no se contempla. El tren sigue. La gente come, duerme por turnos, juega a las cartas en el siete. Nadie hace sonar ninguna alarma, porque no hay a quién avisar.
+
+Lo dice como un dato del horario, con la misma voz con la que ha dicho todo lo demás.
+
+Por la ventana pasa la oscuridad, entera, sin una luz. En la cuarta fila la lana verde sigue hundida justo donde la dejó tu mano. La tos no ha vuelto.
+
+Orso da medio paso hacia ti, solo medio, lo justo para que el pasillo se estreche. Destapa la pluma con el pulgar. Esta vez no la deja suspendida: la apoya en el borde del cuaderno, lista.
+
+—Me temo que ya he sido paciente —dice, más bajo—. El billete, por favor. No le pido que entienda nada. Le pido el papel que lleva en el bolsillo izquierdo.
+
+Extiende la mano otra vez, la palma hacia arriba. No tiembla. El guante tiene una costura descosida en el dedo anular, y por ahí asoma un hilo gris que se mueve con el balanceo del vagón.
+
+Espera.
+
+=== > Insisto: le digo que tengo que volver al hospital
+ 51s 447p listo=true
+
+Se lo dices: que tienes que volver al hospital.
+
+Orso tapa la pluma. Lo hace con cuidado, encajando el capuchón hasta oír el clic, y la guarda en el bolsillo interior del uniforme. Luego baja la mano tendida, despacio, y da un paso atrás. Deshace el medio paso de antes y añade otro, y el pasillo vuelve a ensancharse entre vosotros. Lo tienes ahora a cuatro asientos, con el cuaderno otra vez contra el pecho.
+
+—Ya —dice.
+
+Se queda mirando un punto en el suelo, a medio camino entre sus botas y tus zapatos, donde la madera está más gastada.
+
+—Todos tienen que volver a algún sitio los primeros días, doctor. Una cocina con el fuego encendido. Un niño en la escuela. Una guardia a medias. —Pronuncia lo último con la misma voz que lo demás, sin subrayarlo—. No le voy a decir que lo suyo es menos urgente. Le voy a decir por qué no va a servir de nada.
+
+Mira la ventana. La oscuridad pasa entera, sin bordes.
+
+—Lo que el tren deja atrás no se queda esperando. —Hace una pausa, corta, administrativa—. No arde ni se hunde, no le pasa nada que se pueda contar. Deja de haber estado. El hospital del que me habla, si estaba detrás de nosotros, ya no está en ninguna parte. Y la gente que lo recordaba tampoco tiene ya muy claro qué recordaba.
+
+Se ajusta la gorra con dos dedos. La visera brilla un instante bajo la luz amarilla.
+
+—Por eso nadie hace sonar la alarma. No es que aquí seamos especialmente tranquilos. Es que no queda adónde bajar. Hay quien dice que en la hora lenta, cuando el tren casi se para, uno podría saltar. —Niega una vez con la cabeza—. No consta que nadie lo haya hecho y haya vuelto para decir qué había fuera. No consta nada.
+
+En la cuarta fila, la lana verde sigue hundida donde la dejaste. El traqueteo no ha cambiado. No lo ha hecho en ningún momento desde que despertaste.
+
+Orso abre el cuaderno, pasa una hoja y lo vuelve a cerrar sin haber leído.
+
+—Le dejo el billete por esta noche. Constará como pendiente. —Se gira hacia la puerta del fondo y se detiene con la mano en el pomo, de espaldas—. En el vagón siete dan de cenar a cualquier hora. Teodor no le preguntará nada que usted no quiera contestar, y eso, a bordo, es más de lo que parece.
+
+Abre. Entra el estrépito del enganche entre vagones, el aire frío con olor a hierro, y Orso se queda un momento en el umbral sin terminar de salir.
+
+—Coma algo, doctor. Los primeros días la gente se olvida.
+
+=== > Me quedo callado escuchando las conversaciones de alrededor
+ 33s 174p listo=true
+
+Esperas voces. Una conversación al otro lado de un respaldo, una tos, alguien que pide fuego. No llega ninguna.
+
+Orso sigue un instante en el umbral, de espaldas. Pasa el pulgar por el canto del cuaderno, a la altura de una página concreta, sin abrirlo. Murmura algo que el estrépito del enganche casi se come: «Esta noche no». Luego sale, y la puerta se cierra tras él con un golpe seco y bien ajustado.
+
+El vagón se queda con lo que tenía antes de que él entrara: la luz amarilla, la lana verde todavía hundida en la cuarta fila y el traqueteo, idéntico, sin un solo cambio de ritmo. Nadie habla porque no hay nadie, y aun así el silencio tiene la forma de una sala donde alguien acaba de callarse.
+
+Cuatro puertas más allá, el aire cambia de golpe. Huele a cebolla dorándose en manteca, a pan caliente, a café recocido. Al fondo del vagón siete una sartén chisporrotea, un cuchillo golpea la tabla a toda prisa, y alguien silba una canción desafinada.
+
+=== > Me acerco a quien habló del primer vagón y le pido que me cuente más
+ 25s 199p listo=true
+
+Recorres el pasillo buscando la cara que te habló del primer vagón. Miras los respaldos, el hueco de la cuarta fila, el umbral por donde salió Orso. No hay nadie. Nadie lo nombró, además. Orso habló de paradas que no existen, de un hospital que ha dejado de haber estado, del vagón siete. Del primero, ni una palabra.
+
+La lana verde de la cuarta fila ha recuperado su forma. La tos no vuelve. El traqueteo sigue a su ritmo, el mismo desde que abriste los ojos, y nadie va a venir a hacer sonar ninguna alarma por ti.
+
+El frío del enganche se ha quedado en el vagón y se te mete por debajo de la bata, a la altura de los riñones. El estómago se te encoge de golpe, con ese vacío de final de guardia que ya ni se nota hasta que se nota.
+
+Llega otra vez el olor: cebolla en manteca, pan, café recocido. La puerta del fondo no ha terminado de encajar y la corriente la mueve un dedo arriba y abajo. Por la rendija, entre golpe y golpe del cuchillo, alguien sigue silbando la misma canción desafinada, y vuelve a empezarla por el principio.
+

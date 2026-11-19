@@ -1,0 +1,154 @@
+historia hist_017b7fb5a4034d23 (la-septima-invocacion)
+
+=== > Pregunto con calma dónde estoy y quién me ha traído
+ 37s 433p listo=true
+
+Tu pregunta cae en la sala como una piedra en agua quieta. No la has gritado, y quizá por eso se oye tan bien.
+
+El hombre enorme gira la cabeza hacia ti. No da un paso ni cambia de postura. Te mira un segundo más de lo que mira a nadie, como quien apunta una cifra en una libreta, y vuelve los ojos a la galería.
+
+La de la corona junta las manos delante del pecho.
+
+—Estáis en Aster —dice—, en el palacio de Vellanora, bajo la Torre Vieja. Soy Aurelia Vantrel, regente en nombre de mi padre, el rey Aldric. —Toma aire, y se nota que el resto lo ha ensayado—. Os ha traído el Círculo de Llamada, por decisión de la Corona y con la bendición de la Iglesia. Lo firmé yo. Al este de nuestras fronteras avanza algo que llamamos la Marea, y no sabemos detenerla solos. Sé que no es excusa. Mañana, con luz y con comida, os lo explicaremos todo. Os doy mi palabra.
+
+—Escena de la bienvenida —murmura a tu espalda el hombre del traje, todavía de rodillas, casi con alegría—. Ahora viene lo de que somos héroes. Perdón. Perdón, ya me callo.
+
+La mujer del pijama azul no le hace caso. Le levanta el párpado con el pulgar, mira, lo suelta, y pasa al siguiente sin quitar la vista de la corona.
+
+La del bastón ha empezado a moverse. Cruza la última línea azul, que Aurelia no ha pisado, y el golpe de la contera contra la piedra es el único ruido en toda la sala. Alguien en la galería contiene el aliento. Ella no se detiene hasta tenerte a un brazo de distancia.
+
+De cerca es más joven de lo que parecía y más vieja de lo que debería: la piel fina como papel en las sienes, unas manos de cuarenta años agarradas a un bastón de ochenta. Huele a tinta y a ese mismo cable quemado. Te estudia la cara despacio, rasgo por rasgo, la frente, la boca, la línea de la mandíbula, con la concentración de quien compara un retrato con el modelo y no termina de saber cuál está mal.
+
+—Ysolde Marr —dice—. Lo abrí yo. Ella lo firmó; yo lo abrí.
+
+Aurelia hace un gesto mínimo, una mano que se levanta hacia la archimaga y no llega a tocarla.
+
+Arriba, en algún punto de la galería, suena un chasquido metálico breve, como una tapa que se cierra, y nadie más parece oírlo. Ysolde sigue sin parpadear.
+
+—Preguntas bien. Sin gritar. —Inclina la cabeza—. ¿A qué te dedicabas, allí de donde vienes?
+
+=== > Me niego a arrodillarme y pido hablar con quien manda
+ 37s 416p listo=true
+
+No te has arrodillado. Te das cuenta de que nadie te lo había pedido en voz alta solo cuando oyes tu propia frase rebotar en la piedra: que quieres hablar con quien manda.
+
+El hombre del traje sigue de rodillas, a medio levantarse, y se queda así, congelado, mirándote como si te hubieras saltado una página del guion.
+
+Aurelia baja los ojos al borde de las líneas azules. Las mira un instante, y luego las pisa. El bajo de la capa se arrastra por los surcos que todavía brillan y la luz se apaga bajo la tela. En la galería alguien murmura algo que no llega a ser palabra.
+
+—Soy yo —dice, ya a dos pasos de ti. Lo dice sin corona en la voz—. No debería serlo. Mi padre vive, y el título es suyo. Pero las órdenes de este último año llevan mi firma, y esta también. Si buscas a alguien a quien pedirle cuentas, no tienes que subir a buscarlo.
+
+Detrás de ti, el hombre enorme se ha movido. No le has oído llegar. Está a tu izquierda, un hombro por detrás del tuyo, con los brazos sueltos y los pies plantados como si el suelo pudiera inclinarse. No mira a Aurelia. Mira la galería, de un extremo a otro, despacio.
+
+—Buena pregunta —dice, con un acento que no es el tuyo y que la Llamada no ha conseguido borrar del todo—. Me ahorra hacerla a mí.
+
+La mujer del pijama azul ha terminado con el último de los caídos. Se pone en pie, se limpia las rodillas con dos palmadas y se coloca junto a él sin decir nada, de cara a la corona.
+
+Ysolde no ha cambiado de sitio. Sigue a un brazo de distancia, con el peso sobre el bastón. Cuando hablas, sus ojos dejan tu mandíbula y suben a los tuyos, y ahí se quedan. Saca de la manga un cuaderno de tapas rojas, lo abre con el pulgar y escribe algo corto sin mirar la página.
+
+Aurelia se humedece los labios.
+
+—Lo que tenga que deciros, os lo diré a la cara, no desde ahí arriba. —Señala con la barbilla una puerta baja al fondo de la sala, donde la piedra se oscurece—. Pero antes la Iglesia querrá leeros. Es una placa, se apoya la mano. No duele. —Duda—. Esta noche no tiene por qué ser.
+
+Te tiende la mano abierta, la palma hacia arriba, como quien ofrece ayuda para cruzar algo.
+
+—¿Vienes conmigo? Te enseño el camino.
+
+=== > Observo a los otros invocados y busco al que parezca más asustado
+ 69s 357p listo=true
+
+Tus ojos no van a la mano. Van a los otros.
+
+El círculo ya casi no brilla. Quedan dos hombres que no se han levantado del todo: un chico flaco con sudadera, sentado con las rodillas contra el pecho, y otro que solo mira el techo. Pero el que te detiene es el del traje.
+
+Se ha puesto en pie por fin. Se ajusta la corbata con dos tirones rápidos, demasiado rápidos, y sonríe hacia la galería como si alguien allí arriba fuera a hacerle una foto. Tiene la camisa pegada a la espalda. Le tiembla la mano izquierda, y la mete en el bolsillo del pantalón para que deje de hacerlo.
+
+Entonces nota que le estás mirando.
+
+La sonrisa no se le cae; se le queda puesta, sola, sin nada debajo. Da un paso atrás, luego otro, hasta quedar medio oculto detrás del hombro de la mujer del pijama, y se palpa la chaqueta otra vez buscando un móvil que no está.
+
+Ella no se ha movido. Tiene los brazos cruzados con fuerza y los dedos de una mano clavados en el codo contrario. Sus ojos van de la corona a la galería, de la galería a la puerta del fondo, y vuelven. Cuenta salidas como antes contaba pupilas.
+
+El hombre enorme ha seguido tu mirada. Ha visto lo mismo que tú. Recorta el medio paso que os separaba y ahora su hombro casi roza el tuyo; huele a lluvia y a jabón barato, a otra ciudad.
+
+Ysolde ha dejado de escribir. El lápiz se ha quedado quieto sobre la página. Te mira a ti, no a los demás, como si lo que acabas de hacer fuera lo único de toda la sala que mereciera anotarse y todavía no supiera en qué columna ponerlo.
+
+La mano de Aurelia sigue ahí, abierta entre vosotros. No la retira. Solo los dedos se le curvan un poco, como si el aire de la sala pesara.
+
+El hombre enorme habla sin girar la cabeza, en voz baja, solo para ti.
+
+—El del traje —dice—. Esa sonrisa la he visto antes. No en gente que estuviera bien. ¿Qué hacemos con él?
+
+=== > Le ofrezco mi ayuda al que tiembla y le pregunto su nombre
+ 36s 340p listo=true
+
+Cruzas los tres pasos que os separan y le tiendes la mano al del traje. Le preguntas cómo se llama. Lo dices igual que lo dirías en un pasillo cualquiera, sin bajar la voz y sin subirla.
+
+Él mira la mano como si fuera otra de esas cosas de la sala que no sabe interpretar. Luego saca la suya del bolsillo. Sigue temblando. Te la estrecha de todos modos, demasiado fuerte y demasiado rato, con la palma húmeda.
+
+—Ishikawa. Haruto. Ishikawa Haruto, perdón, aquí sería al revés, ¿no? Haruto. —Suelta una risa corta, por la nariz—. Disculpe. Es que en las novelas esta parte va distinta. Uno se despierta, sale una ventana flotante con sus estadísticas y una diosa le pide perdón por haberlo atropellado con un camión. —Se le escapa un *maji de* entre dientes—. Y aquí solo hay piedra. Y usted. Perdone. Ya me callo.
+
+No se calla. Tampoco te suelta la mano. La sonrisa se le ha quedado más pequeña, y por primera vez parece suya.
+
+Marcus llega a vuestro lado sin prisa. No mira a Haruto, porque mirarlo sería convertirlo en un asunto. Se coloca de espaldas a la galería, de forma que su espalda ancha tapa a Haruto de los ojos de arriba, y se queda ahí como quien se apoya en una pared.
+
+—Marcus —dice. Nada más.
+
+La mujer del pijama descruza los brazos el tiempo justo de rozarle el hombro a Haruto con dos dedos, como quien comprueba que algo está en su sitio, y los vuelve a cruzar.
+
+Ysolde no se ha movido. El cuaderno sigue abierto en su mano, pero ya no lo mira: te mira a ti, sin parpadear. Junto a ella, Aurelia sigue con la mano tendida hacia el hueco donde estabas tú. Al cabo de un momento la baja hasta la altura de la cintura, sin cerrarla del todo, y espera.
+
+Haruto por fin te suelta la mano. Se la seca en el pantalón y se inclina un poco, por costumbre.
+
+—¿Y usted? —pregunta—. ¿Cómo se llama usted?
+
+=== > Pido que me enseñen la biblioteca antes de aceptar nada
+ 53s 388p listo=true
+
+Lo dices en voz alta, para que llegue también al borde del círculo: antes de aceptar nada, quieres ver la biblioteca. Los libros, los registros, lo que haya escrito de las otras veces.
+
+Haruto parpadea. Esperaba un nombre y le ha llegado otra cosa, y por un momento no sabe dónde poner las manos.
+
+Aurelia sí lo ha oído. Da un paso atrás, uno solo, y el talón vuelve a quedar sobre la línea azul que había cruzado por ti. Se recoge la capa con la mano libre.
+
+—La biblioteca de palacio es tuya cuando quieras —dice, y la frase sale entera, de corte—. Los archivos de las invocaciones son otra cosa. Los custodia la Iglesia, no la Corona. Yo no puedo abrirte esas puertas esta noche. —Duda—. Ni prometerte cuándo.
+
+La mujer del pijama suelta el aire por la nariz, corto. Marcus no se mueve, pero deja de mirar la galería y mira a Aurelia.
+
+Es Ysolde quien recorta la distancia. El bastón golpea la piedra una vez y ya está a tu lado, tan cerca que ves la tinta seca en el borde de sus uñas. Se le escapa una risa breve, ronca, que no viene de ningún sitio cortesano.
+
+—Libros. Lo primero que pide. Ni comida ni cama ni volver a casa. —Cierra el cuaderno contra el pecho—. Yo tengo llave de casi todo lo que no es de la Iglesia. Y de algo que sí.
+
+—Ysolde. —Aurelia no sube la voz. La baja.
+
+—Lo sé. —La archimaga no se gira hacia ella. Sigue mirándote a ti—. Pero tiene razón en no firmar a ciegas. Alguien en esta sala debería no hacerlo.
+
+Arriba, en la galería, empieza a moverse la gente: túnicas blancas que bajan hacia la escalera estrecha y una placa de piedra negra que pasa de mano en mano, envuelta en paño.
+
+Aurelia mira hacia ellos y luego hacia ti. Se le ha borrado la ceremonia de la cara, y solo queda el cansancio.
+
+—La Lectura primero —dice—. No es mía la norma, pero no puedo saltármela delante de todos. Después, lo que pidas, lo hablamos.
+
+Ysolde inclina la cabeza hacia la escalera, por donde ya bajan los de blanco.
+
+—Primero la piedra. Luego mis libros. —Te ofrece el brazo libre, el que no carga el bastón—. ¿Bajas conmigo, o los esperas aquí?
+
+=== > Leo lo que pueda sobre las invocaciones anteriores
+ 42s 203p listo=true
+
+Preguntas qué hay que puedas leer ya, ahora, antes de la piedra.
+
+Ysolde no contesta. Abre el cuaderno rojo y te lo pone delante, tan cerca que tienes que echar la cabeza atrás. La página está llena de trazos apretados, ganchos y puntos que no te dicen nada. La Llamada te ha dado la lengua, no la letra.
+
+—Ya. No sabes —dice, sin burla—. Te lo leo. —Pasa el dedo por una línea—. "Primera invocación: todos en Hierro." La segunda, igual. La tercera, igual. Las estatuas de la plaza empezaron así. Eso no está en los archivos de la Iglesia. Lo saqué de las cuentas del Gremio: les pagaron lo mismo que a cualquier Hierro.
+
+Aurelia ya no está a tu lado. Ha ido hacia la escalera, al encuentro de las túnicas blancas, y se ha plantado entre ellas y vosotros sin volverse.
+
+Ysolde cierra el cuaderno de un golpe. Mira la espalda de la regente, luego a ti, y baja la voz.
+
+—Eso se cuenta en un pasillo. Lo demás, no. Mañana, en mi torre. Puerta roja.
+
+Al pie de la escalera, un sacerdote desenvuelve la placa negra y levanta los ojos hacia el círculo.
+
+—El que habló primero —dice—. Por aquí.
+

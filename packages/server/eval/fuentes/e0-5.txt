@@ -1,0 +1,132 @@
+historia hist_cb3bd39947434130 (el-ultimo-tren)
+
+=== > Enciendo la grabadora y pregunto a quien tengo enfrente cómo se llama
+ 31s 349p listo=true
+
+El piloto rojo de la grabadora se enciende con un chasquido pequeño, ridículo en mitad del traqueteo. Tu pregunta queda suspendida entre los dos asientos.
+
+El hombre se ha detenido a un paso. Uniforme azul oscuro, gastado en los codos, abotonado hasta el cuello con una exactitud que parece costarle algo cada mañana. Bajo el brazo lleva un cuaderno de tapas de piel, sujeto contra las costillas como quien protege una costilla rota. Tendrá sesenta años, o cuarenta muy mal llevados.
+
+No se mueve. Sus ojos bajan a la grabadora y se quedan ahí un segundo más de lo que tocaría, fijos en la lucecita roja. Luego suben a tu cara, y la expresión que traen es exactamente la misma que antes.
+
+—Vainbrecht —dice—. Orso Vainbrecht. Revisor de este convoy, para servirla.
+
+Lo dice despacio, vocalizando, casi hacia el micrófono. Como si supiera que va a constar en alguna parte y quisiera que constara bien.
+
+Por la ventana sigue pasando aquella oscuridad sin bordes. El tren no frena, no ha frenado desde que abriste los ojos, y el hombre no la mira ni una vez. Abre el cuaderno sobre el antebrazo, pasa unas páginas con el pulgar sin leerlas y lo vuelve a cerrar.
+
+—Le ruego que me disculpe la brusquedad, pero necesito ver su billete. Es el procedimiento. —Una pausa breve, de trámite—. Si es usted tan amable.
+
+Tiende la mano. Lleva guantes de algodón blanco, y en la punta del índice derecho el algodón está gris de tanto pasar hojas.
+
+El billete sigue en tu bolsillo, doblado en cuatro, con la tinta corrida.
+
+—Le advierto, por si no se lo han indicado al embarcar —añade, en el mismo tono con que se avisa de que el vagón restaurante cierra a las once—, que este tren no efectúa paradas. De modo que conviene tener la documentación en regla desde el principio. Ahorra disgustos.
+
+No sonríe al decirlo. Tampoco parece una amenaza. Lo dice como quien recita el horario de algo que lleva demasiado tiempo funcionando igual.
+
+La mano enguantada sigue extendida hacia ti, quieta en el aire, esperando.
+
+=== > Le pregunto cuánto tiempo lleva en el tren
+ 26s 359p listo=true
+
+La mano enguantada baja antes de que termines la frase. No de golpe: se repliega despacio, como quien retira algo de una mesa ajena, y va a apoyarse sobre el cuaderno de piel. Orso da un paso atrás. Uno solo, medido, y el pasillo entre los dos se ensancha lo justo para que quepa otra persona.
+
+El piloto rojo sigue encendido. Esta vez no lo mira.
+
+—Me temo que esa no es una cuestión que competa al servicio —dice. La voz le ha bajado medio tono, sin perder una sola consonante—. El tiempo de permanencia a bordo no consta en el registro. Nunca ha constado.
+
+Abre el cuaderno. Pasa una hoja, luego otra, con el índice gris. No busca nada; las páginas que deja atrás están llenas de una letra pequeña y apretada, columnas y más columnas, y en el margen de una ves una cifra tachada tantas veces que el papel se ha vuelto transparente. Cierra el cuaderno.
+
+—Lo que sí consta —continúa, y aquí la frase vuelve a encontrar su carril— es si el pasajero lleva o no la documentación en regla. Eso es lo que me corresponde a mí. Lo demás… —Se detiene. Ajusta el guante de la mano izquierda, tirando del puño hasta que el algodón queda liso sobre la muñeca—. Lo demás no conviene.
+
+Detrás de él, en el cristal de la puerta del fondo, el reflejo del vagón tiembla con el traqueteo. Ni un frenazo, ni una curva. El tren sigue a la misma velocidad que cuando abriste los ojos, y Orso habla por encima de ese ruido como se habla por encima de la lluvia: sin prisa, sin levantar la voz, sin darle importancia.
+
+—Anotaré su billete como pendiente de presentación —dice—. No es una sanción. Es un trámite. Pasaré de nuevo en la próxima ronda, y para entonces confío en que lo tendrá usted a mano.
+
+Saca un lápiz del bolsillo del pecho. La punta está afilada hasta casi desaparecer. Abre el cuaderno por una página en blanco, la sostiene contra el antebrazo y espera, con el lápiz a un centímetro del papel.
+
+—Su nombre, por favor. Completo. Para el registro.
+
+=== > Busco en mi bolso alguna pista de cómo llegué aquí
+ 37s 318p listo=true
+
+Tu mano va al costado, al sitio donde siempre está la correa, y se cierra sobre nada.
+
+No hay bolso. Ni en el asiento, ni debajo, ni en el portaequipajes de rejilla que corre sobre tu cabeza, vacío de punta a punta. El asiento de enfrente tiene la lana aplastada en el centro, como si alguien se hubiera levantado hace un momento, pero tampoco hay nada ahí. Te quedan los bolsillos: el billete doblado en cuatro, con la tinta corrida. Y en la mano, la grabadora, el piloto rojo encendido todavía, registrando el traqueteo y tu respiración.
+
+Eso es todo lo que el tren te ha dejado traer.
+
+Orso no dice nada. El lápiz sigue a un centímetro del papel, exactamente donde estaba, y la punta no tiembla aunque el vagón tiemble entero a su alrededor. Te mira buscar con la paciencia de quien ha visto a mucha gente palparse los costados exactamente así, en ese mismo orden: el hombro, el asiento, la rejilla, los bolsillos. No se inclina a mirar. No ofrece ayuda. Espera.
+
+Por la ventana sigue pasando la oscuridad, a la misma velocidad. Nadie ha tirado de ningún freno. En algún vagón lejano, amortiguado por las puertas, se oye un golpe de loza contra loza y luego una risa breve. Alguien está cenando.
+
+Orso baja la vista al cuaderno un instante. El pulgar enguantado aparta una hoja hacia atrás, una que tiene una esquina doblada, la única doblada de todo el cuaderno, y la alisa contra la tapa sin leerla, como quien empuja un cajón para que acabe de cerrar. Luego vuelve a la página en blanco.
+
+—Tómese el tiempo que necesite —dice, y escribe algo en el margen superior, la fecha o el número del vagón, con letra diminuta. Deja debajo una línea vacía, limpia, del ancho exacto de un nombre—. Aquí nadie tiene prisa.
+
+El lápiz vuelve a quedarse quieto sobre la línea.
+
+=== > Enseño la foto de una de las desaparecidas y pregunto si alguien la ha visto
+ 45s 363p listo=true
+
+Tu mano va al bolsillo de atrás, al sitio donde llevas siempre la foto, la de la carpeta, la que has enseñado en tres comisarías y una docena de portales. Los dedos encuentran papel y tiran de él.
+
+Es el billete. Doblado en cuatro, con la tinta corrida. Debajo no hay nada más.
+
+La pregunta, en cambio, ya ha salido. Queda en el aire entre los dos, con la palabra *desaparecida* en medio, y la grabadora la recoge entera.
+
+Orso no contesta enseguida. Tarda un segundo, quizá dos. El pulgar enguantado, que descansaba sobre el canto del cuaderno, se desliza hacia atrás por las hojas hasta tropezar con la esquina doblada y se queda ahí, apoyado, sin abrirla. No mira la página. Te mira a ti, o al billete que tienes en la mano, y entonces cierra el cuaderno con las dos manos, despacio, hasta que las tapas de piel se juntan sin ruido.
+
+—Veo que ha encontrado usted el billete —dice—. Celebro que sea así.
+
+Da un paso hacia el pasillo. Luego otro. Ya no está frente a tu asiento, sino a la altura de la fila siguiente, medio vuelto hacia la puerta del fondo, con el cuaderno otra vez contra las costillas.
+
+—En cuanto a su consulta, me temo que el servicio no lleva constancia de esa clase de asuntos. Si alguien ha extraviado a un familiar, lo propio es dirigirse al doctor Bosc, en el seis. —Ajusta el puño del guante izquierdo. Ya lo había ajustado antes—. Yo me ocupo de la documentación. Y la suya, como le decía, sigue pendiente.
+
+No te pide el billete. Lo tienes en la mano, desplegado a medias, y él no lo coge.
+
+Al otro lado de la ventana la oscuridad sigue pasando, igual de rápida, igual de lisa. Lejos, en el restaurante, alguien vuelve a reírse y alguien más deja caer una cuchara. Nadie corre por ningún pasillo. Nadie ha tirado de ningún freno.
+
+Orso apoya la mano en el tirador de la puerta y se detiene sin abrirla.
+
+—El siete sirve a cualquier hora —dice, sin volverse del todo—. Le sentará bien comer algo, señora. La primera noche siempre se hace larga.
+
+=== > Sigo a quien reaccionó a la foto
+ 36s 213p listo=true
+
+Orso oye tus pasos detrás y no se vuelve. Abre la puerta, la cruza y la suelta antes de que llegues. Tienes que pararla con la palma.
+
+Entre un vagón y otro no hay pasillo, solo una plataforma de chapa que se mueve en dos mitades, cada una a su aire. El ruido aquí no se oye: entra por las suelas. Por las juntas del fuelle de lona se cuela un aire helado que no huele a nada, ni a campo ni a lluvia ni a humo. El hueco entre las dos chapas se abre y se cierra con cada sacudida, y debajo pasan las traviesas, tan rápidas que no se distingue ninguna.
+
+Orso cruza sin mirar al suelo. Lleva el cuaderno apretado contra el pecho con los dos brazos.
+
+—Le ruego que no se detenga en los enganches —dice al aire, no a ti—. Está en el reglamento.
+
+Empuja la puerta siguiente. Un vagón de pasaje, medio a oscuras: un hombre duerme con el sombrero sobre la cara y no se despierta. Orso lo recorre entero sin aflojar el paso. Al llegar al fondo se aparta a un lado, pegado a la ventanilla, y señala con el lápiz la puerta de cristal esmerilado. Detrás hay una luz blanca y quieta.
+
+—El seis.
+
+=== > Le digo que sé que miente y que no voy a dejarlo estar
+ 54s 371p listo=true
+
+Cuatro horas se van en esa misma franja de pasillo. Orso no se ha movido de delante del cristal esmerilado: ha revisado dos veces tu billete pendiente, ha consultado el cuaderno, ha dicho que el doctor estaba ocupado, que el doctor no recibía sin anotación previa, que la anotación previa requería un trámite que él tenía que completar. Detrás del cristal la luz blanca no ha cambiado de intensidad en todo ese rato, y no se ha oído ni una voz.
+
+Tu frase cae en mitad de eso. La grabadora la recoge entera, como todo lo demás.
+
+Orso deja el lápiz quieto, a medio trazo. Luego da un paso atrás, uno solo, y el talón le choca contra el marco de la puerta. No mira hacia abajo. La mano libre busca el tirador del seis por detrás de la cadera y lo encuentra a la segunda.
+
+—Me temo —dice, y la voz le ha bajado tanto que el traqueteo casi se la come— que eso constituye una imputación. Contra un funcionario del servicio. En el ejercicio de sus funciones.
+
+Guarda el lápiz en el bolsillo del pecho. Falla la primera vez: la punta le raya la tela del uniforme y deja una línea gris junto al botón. A la segunda entra.
+
+—Consta en el reglamento que el pasajero puede presentar queja por escrito. —Las palabras salen en orden, cada una en su sitio, más despacio de lo necesario—. Por escrito, señora. No a voces en un pasillo.
+
+No has levantado la voz. Él tampoco lo comprueba.
+
+A su espalda, clavado con una chincheta en el tablero junto a la puerta, hay un aviso escrito a máquina, el papel amarillento y una sola letra al pie a modo de firma. Los ojos de Orso van hasta él un instante, se quedan en la inicial y vuelven. El pulgar, sobre el canto del cuaderno, aprieta la esquina doblada hasta aplastarla del todo.
+
+Gira el tirador. La puerta del seis se abre hacia dentro y la luz blanca le cae en media cara.
+
+—El doctor la recibirá ahora —dice. Sujeta la puerta con el brazo estirado, todo lo lejos de ti que le permite el brazo—. Pase usted. Yo tengo una ronda que completar.
+
