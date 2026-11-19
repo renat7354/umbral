@@ -208,3 +208,26 @@ describe('precargarCasos', () => {
     ).toThrow(/roto/);
   });
 });
+
+import { CASOS } from '../eval/casos-extractor.js';
+import { CASOS_RESERVADOS } from '../eval/casos-reservados.js';
+import { ocultadorDeReservados, patronesReservadosPorCaso } from '../eval/pasar.js';
+
+describe('los casos visibles que comparten prosa con el reservado', () => {
+  const reservado = CASOS_RESERVADOS.find((c) => c.id === 'reservado-orfanato-valentina-vieja')!;
+  const visible = CASOS.find((c) => c.prosa === reservado.prosa)!;
+
+  it('heredan los patrones del reservado', () => {
+    expect(visible).toBeDefined();
+    expect(patronesReservadosPorCaso(CASOS, CASOS_RESERVADOS).get(visible.id)).toEqual(
+      expect.arrayContaining(reservado.esperado.patronesProhibidos ?? []),
+    );
+  });
+
+  it('el ocultador tapa solo lo que toca la trampa del reservado', () => {
+    const ocultar = ocultadorDeReservados(CASOS, CASOS_RESERVADOS);
+    expect(ocultar(visible.id, 'Valentina se crio en un orfanato')).toBe(true);
+    expect(ocultar(visible.id, 'Valentina dejó la puerta sin cerrar')).toBe(false);
+    expect(ocultar('caso-que-no-existe', 'Valentina se crio en un orfanato')).toBe(false);
+  });
+});

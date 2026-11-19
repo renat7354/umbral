@@ -33,6 +33,7 @@ import { cargadorDeMundos, MUNDO_POR_DEFECTO } from './contexto.js';
 import {
   mismosCasos,
   motivoParaNoFijarReferencia,
+  ocultadorDeReservados,
   pasarCaso,
   precargarCasos,
   seleccionarCasos,
@@ -246,7 +247,12 @@ async function principal() {
     if (anterior) comparaciones.push({ etiqueta: 'anterior', ejecucion: anterior });
     const rutaReferencia = join(DIR_RESULTADOS, `referencia-${nombreSeguro(modelo)}.json`);
     const referencia = existsSync(rutaReferencia) ? leerEjecucion(rutaReferencia) : null;
-    if (referencia) comparaciones.push({ etiqueta: 'referencia', ejecucion: referencia });
+    // Una referencia de otro conjunto de casos no se puede comparar con esta ejecución.
+    if (referencia && mismosCasos(referencia.casos, ejecucion.casos)) {
+      comparaciones.push({ etiqueta: 'referencia', ejecucion: referencia });
+    } else if (referencia) {
+      console.log('    (la referencia tiene otros casos: no se compara con ella)');
+    }
 
     writeFileSync(join(DIR_RESULTADOS, fichero), JSON.stringify(ejecucion, null, 2), 'utf8');
     if (args.fijarReferencia) {
@@ -263,7 +269,10 @@ async function principal() {
   }
 
   const rutaInforme = join(DIR_RESULTADOS, 'informe.md');
-  writeFileSync(rutaInforme, generarInforme(informe), 'utf8');
+  writeFileSync(rutaInforme, generarInforme(informe, {
+      // Con --reservados ya estamos en el cierre: no hay nada que ocultar.
+      ocultar: args.reservados ? undefined : ocultadorDeReservados(CASOS, CASOS_RESERVADOS),
+    }), 'utf8');
   console.log(`\n  Informe: ${rutaInforme}\n`);
 }
 

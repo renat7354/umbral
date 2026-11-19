@@ -11,7 +11,7 @@ import { CASOS_RESERVADOS } from '../eval/casos-reservados.js';
 import { PROSAS_E0 } from '../eval/prosas-e0.js';
 import { cargadorDeMundos, contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR } from '../eval/contexto.js';
 import { coincideProhibido, cumpleClaves, normalizar } from '../eval/hechos.js';
-import { generarInforme, resumir, type RespuestaCruda } from '../eval/informe.js';
+import { generarInforme, OCULTO, resumir, type RespuestaCruda } from '../eval/informe.js';
 import { costeUsd, precioDe } from '../src/llm/precios.js';
 import {
   alcancePredicho,
@@ -573,5 +573,29 @@ describe('informe de memoria', () => {
     const md = generarInforme([{ actual: ejecucion, comparaciones: [] }]);
     expect(md).toContain('| inventados propuestos | — |');
     expect(md).toContain('- Ninguno en esta ejecución.');
+  });
+});
+
+describe('el informe oculta lo que toca un caso reservado', () => {
+  const respuesta = (extra: Partial<RespuestaCruda>): RespuestaCruda => ({
+    casoId: 'visible', repeticion: 1, ms: 1, uso: null, reintentos: 0, error: null,
+    respuesta: { hechos: [] }, alcanceEsperado: null, alcancePredicho: null, criterios: [], ...extra,
+  });
+
+  it('en «Fuera de la lista» y en «Fallos»', () => {
+    const respuestas = [
+      respuesta({
+        fueraDeLista: ['Valentina se crio en un orfanato', 'Valentina tomó la chaqueta'],
+        respuesta: { hechos: [{ texto: 'Valentina se crio en un orfanato', alcance: 'ninguno' }] },
+        criterios: [{ tipo: 'olvidado', clave: 'olvidado:x', descripcion: 'falta algo', acierto: false }],
+      }),
+    ];
+    const md = generarInforme(
+      [{ actual: { modelo: 'm', fecha: 'f', repeticiones: 1, casos: ['visible'], respuestas, resumen: resumir('m', respuestas) }, comparaciones: [] }],
+      { ocultar: (_caso, texto) => texto.includes('orfanato') },
+    );
+    expect(md).not.toContain('orfanato');
+    expect(md).toContain(OCULTO);
+    expect(md).toContain('Valentina tomó la chaqueta');
   });
 });

@@ -141,7 +141,15 @@ function variacion(actual: Recuento | undefined, previo: Recuento | undefined): 
   return `${d > 0 ? '▲ sube' : '▼ baja'} ${d > 0 ? '+' : ''}${d.toFixed(0)}`;
 }
 
-function resumenRespuesta(respuesta: unknown): string {
+/** Lo que se pinta en lugar de un hecho que toca la trampa de un caso reservado. */
+export const OCULTO = '(oculto: toca un caso reservado)';
+
+export interface OpcionesInforme {
+  /** true si ese texto de ese caso no debe salir en el informe (ver `ocultadorDeReservados`). */
+  ocultar?: (casoId: string, texto: string) => boolean;
+}
+
+function resumenRespuesta(respuesta: unknown, mostrar: (texto: string) => string = (t) => t): string {
   if (!respuesta || typeof respuesta !== 'object') return '(sin respuesta)';
   const r = respuesta as {
     hechos?: { texto: string; alcance: string }[];
@@ -149,7 +157,7 @@ function resumenRespuesta(respuesta: unknown): string {
     entreEllos?: { deId: string; aId: string; direccion: string; naturaleza: string }[];
   };
   const lineas: string[] = [];
-  for (const h of r.hechos ?? []) lineas.push(`    - hecho [${h.alcance}] ${h.texto}`);
+  for (const h of r.hechos ?? []) lineas.push(`    - hecho [${h.alcance}] ${mostrar(h.texto)}`);
   for (const x of r.relaciones ?? [])
     lineas.push(`    - relación ${x.personajeId} ${x.direccion}/${x.peso} «${x.naturaleza}»`);
   for (const x of r.entreEllos ?? [])
@@ -164,7 +172,9 @@ export interface Comparacion {
 
 export function generarInforme(
   ejecuciones: { actual: Ejecucion; comparaciones: Comparacion[] }[],
+  opciones: OpcionesInforme = {},
 ): string {
+  const mostrar = (casoId: string, texto: string) => (opciones.ocultar?.(casoId, texto) ? OCULTO : texto);
   const md: string[] = [];
   md.push('# Banco del extractor', '');
   md.push(
@@ -237,7 +247,7 @@ export function generarInforme(
     md.push(`**${actual.modelo}**`, '');
     const lineas = actual.respuestas
       .filter((r) => (r.fueraDeLista?.length ?? 0) > 0)
-      .map((r) => `- ${r.casoId} #${r.repeticion}: ${(r.fueraDeLista ?? []).map((h) => `«${h}»`).join('; ')}`);
+      .map((r) => `- ${r.casoId} #${r.repeticion}: ${(r.fueraDeLista ?? []).map((h) => `«${mostrar(r.casoId, h)}»`).join('; ')}`);
     md.push(...(lineas.length ? lineas : ['- Ninguno.']), '');
   }
 
@@ -311,7 +321,7 @@ export function generarInforme(
       }
       if (!r.error) {
         md.push('  - respondió:');
-        md.push(resumenRespuesta(r.respuesta));
+        md.push(resumenRespuesta(r.respuesta, (t) => mostrar(r.casoId, t)));
       }
     }
     md.push('');

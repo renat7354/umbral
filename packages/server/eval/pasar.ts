@@ -10,7 +10,7 @@ import type { ProveedorModelo, Uso } from '../src/llm/provider.js';
 import { ExtraccionEsquema, esExtraccionVacia, type Extraccion } from '../src/engine/postproceso.js';
 import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR, type MundoDelBanco } from './contexto.js';
-import { fueraDeLista, inventados } from './hechos.js';
+import { coincideProhibido, fueraDeLista, inventados } from './hechos.js';
 import type { RespuestaCruda } from './informe.js';
 import { alcancePredicho, puntuar, puntuarFallo } from './puntuar.js';
 import type { CasoExtractor } from './tipos.js';
@@ -149,4 +149,32 @@ export function precargarCasos(casos: CasoExtractor[], mundoDe: (mundoId: string
       throw new Error(`El caso ${caso.id} no se puede preparar: ${motivo}`);
     }
   }
+}
+
+/**
+ * Para cada caso visible que comparte prosa con uno reservado, los patrones
+ * prohibidos de ese reservado. El informe del banco normal oculta lo que case
+ * con ellos: así nadie ajusta reglas ni prompts contra la trampa del reservado.
+ */
+export function patronesReservadosPorCaso(
+  visibles: CasoExtractor[],
+  reservados: CasoExtractor[],
+): Map<string, string[]> {
+  const porCaso = new Map<string, string[]>();
+  for (const visible of visibles) {
+    const patrones = reservados
+      .filter((r) => r.prosa === visible.prosa)
+      .flatMap((r) => r.esperado.patronesProhibidos ?? []);
+    if (patrones.length > 0) porCaso.set(visible.id, patrones);
+  }
+  return porCaso;
+}
+
+/** true si el texto de ese caso visible toca la trampa de un reservado. */
+export function ocultadorDeReservados(
+  visibles: CasoExtractor[],
+  reservados: CasoExtractor[],
+): (casoId: string, texto: string) => boolean {
+  const porCaso = patronesReservadosPorCaso(visibles, reservados);
+  return (casoId, texto) => (porCaso.get(casoId) ?? []).some((p) => coincideProhibido(texto, p));
 }

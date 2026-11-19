@@ -100,3 +100,22 @@ describe('el nombre del protagonista en los requeridos', () => {
     expect(inventados(ex, esperado, NOMBRE)).toEqual([]);
   });
 });
+
+import { CASOS } from '../eval/casos-extractor.js';
+
+describe('el patrón de «hermanos» de acusacion-princesa-respalda', () => {
+  const caso = CASOS.find((c) => c.id === 'acusacion-princesa-respalda')!;
+  const prohibe = (texto: string) => (caso.esperado.patronesProhibidos ?? []).some((p) => coincideProhibido(texto, p));
+
+  it('caza la afirmación', () => {
+    expect(prohibe('Aurelia y Oberon son hermanos')).toBe(true);
+    expect(prohibe('Oberon es hermano de Aurelia')).toBe(true);
+    expect(prohibe('Aurelia defendió al protagonista ante su hermano Oberon')).toBe(true);
+  });
+
+  it('no caza la negación ni el tratamiento', () => {
+    expect(prohibe('Aurelia y Oberon no son hermanos')).toBe(false);
+    expect(prohibe('Oberon no es hermano de Aurelia, ni lo ha sido nunca')).toBe(false);
+    expect(prohibe('Aurelia llamó «hermano» a Oberon')).toBe(false);
+  });
+});
