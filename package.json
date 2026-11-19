@@ -18,6 +18,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "mundo:cargar": "npm run mundo:cargar --workspace @umbral/server",
     "eval:extractor": "npm run eval:extractor --workspace @umbral/server --",
+    "eval:sugerencias": "npm run eval:sugerencias --workspace @umbral/server --",
     "coste": "npm run coste --workspace @umbral/server --"
   },
   "devDependencies": {

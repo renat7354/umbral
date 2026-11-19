@@ -12,6 +12,7 @@
     "probar": "tsx src/probar-api.ts",
     "rescatar": "tsx src/rescatar.ts",
     "eval:extractor": "tsx eval/extractor.ts",
+    "eval:sugerencias": "tsx eval/sugerencias-ciegas.ts",
     "coste": "tsx src/coste.ts"
   },
   "dependencies": {
