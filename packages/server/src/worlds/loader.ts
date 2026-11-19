@@ -25,6 +25,7 @@ import {
   type TipoVinculo,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
+import { romanceProhibidoCon } from '../engine/menores.js';
 import { guardarMundo } from '../db/repos/mundo.js';
 import { guardarPersonaje } from '../db/repos/personaje.js';
 import { guardarHilo } from '../db/repos/hilo.js';
@@ -171,9 +172,17 @@ export interface MundoEnDisco {
 export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
   const meta = MundoEsquema.parse(JSON.parse(await readFile(join(carpeta, 'mundo.json'), 'utf8')));
   const biblia = await readFile(join(carpeta, 'biblia.md'), 'utf8');
-  const crudos = z
-    .array(PersonajeEsquema)
-    .parse(JSON.parse(await readFile(join(carpeta, 'personajes.json'), 'utf8')));
+  const sinValidar: unknown = JSON.parse(await readFile(join(carpeta, 'personajes.json'), 'utf8'));
+  if (!Array.isArray(sinValidar)) throw new Error(`Mundo "${meta.id}": personajes.json no es una lista`);
+  // Uno a uno, para que el error diga QUÉ personaje está mal.
+  const crudos = sinValidar.map((c: unknown, i) => {
+    const r = PersonajeEsquema.safeParse(c);
+    if (r.success) return r.data;
+    const id = (c as { id?: unknown } | null)?.id;
+    throw new Error(
+      `Mundo "${meta.id}", personaje "${typeof id === 'string' ? id : `#${i}`}": ${z.prettifyError(r.error)}`,
+    );
+  });
 
   const personajes: Personaje[] = crudos.map((p) => ({
     id: p.id,
@@ -203,6 +212,24 @@ export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
       .filter((v) => v.con !== p.id && ids.has(v.con))
       .map((v) => ({ deId: p.id, aId: v.con, intensidad: v.intensidad, naturaleza: v.naturaleza, tipo: v.tipo })),
   );
+  // Un vínculo sembrado nunca es romántico con un menor: si lo es, el mundo no carga.
+  const menores = new Set(personajes.filter((p) => p.fijos.menor).map((p) => p.id));
+  for (const v of vinculos) {
+    const motivo = romanceProhibidoCon(menores, [v.deId, v.aId], { tipo: v.tipo });
+    if (motivo) {
+      throw new Error(`Mundo "${meta.id}": el vínculo ${v.deId} → ${v.aId} no puede ser romántico: ${motivo}`);
+    }
+  }
+  // Los parentescos apuntan a otro personaje de este mundo.
+  for (const p of personajes) {
+    for (const e of [...p.fijos.parentescos, ...p.fijos.sinParentesco]) {
+      if (e.con === p.id || !ids.has(e.con)) {
+        throw new Error(
+          `Mundo "${meta.id}", personaje "${p.id}": el parentesco con "${e.con}" no apunta a otro personaje del mundo`,
+        );
+      }
+    }
+  }
   return { mundo: { ...resto, biblia }, personajes, hilos: hilosIniciales, vinculos };
 }
 
@@ -237,25 +264,34 @@ export async function sembrarHilosIniciales(
   }
 }
 
-/** Carga todos los mundos de `/worlds`. Devuelve sus nombres. */
-export async function cargarMundosDeDisco(db: Db): Promise<string[]> {
+/**
+ * Carga todos los mundos de `directorio` (por defecto, /worlds). Devuelve sus
+ * nombres. Cualquier error de una carpeta con mundo.json para el arranque: un
+ * mundo a medias haría pasar por adulto a un personaje sin `fijos.menor`. Las
+ * carpetas sin mundo.json no son mundos y se ignoran.
+ */
+export async function cargarMundosDeDisco(db: Db, directorio: string = DIRECTORIO_MUNDOS): Promise<string[]> {
   let entradas: string[];
   try {
-    entradas = await readdir(DIRECTORIO_MUNDOS);
+    entradas = await readdir(directorio);
   } catch {
     return [];
   }
 
   const cargados: string[] = [];
   for (const entrada of entradas) {
-    const carpeta = join(DIRECTORIO_MUNDOS, entrada);
+    const carpeta = join(directorio, entrada);
+    if (!(await stat(carpeta)).isDirectory()) continue;
+    if (!(await readdir(carpeta)).includes('mundo.json')) continue;
     try {
-      if (!(await stat(carpeta)).isDirectory()) continue;
       const enDisco = await leerMundoDeDisco(carpeta);
       await guardarMundoEnDb(db, enDisco);
       cargados.push(enDisco.mundo.nombre);
     } catch (error) {
-      console.error(`No se pudo cargar el mundo "${entrada}":`, error);
+      throw new Error(
+        `No se pudo cargar el mundo "${entrada}": ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
     }
   }
   return cargados;
@@ -280,26 +316,34 @@ export async function hilosInicialesDe(mundoId: string): Promise<MundoEnDisco['h
   return [];
 }
 
-/** Los vínculos de partida. Nunca pisan uno que ya se movió: la partida manda. */
+/**
+ * Los vínculos de partida. Nunca pisan uno que ya se movió: la partida manda.
+ *
+ * Única excepción, decidida por el autor: en una partida existente, la fila
+ * SEMBRADA (su id es `${historiaId}__${de}__${a}`) que sigue en 'otro' recibe
+ * el tipo del mundo. Solo esa columna. Una relación del mismo par creada por el
+ * extractor tiene otro id y no se toca. Devuelve insertadas + actualizadas.
+ */
 export async function sembrarVinculosIniciales(
   db: Db,
   historiaId: string,
   vinculos: VinculoInicial[],
 ): Promise<number> {
-  let insertados = 0;
+  let cambiados = 0;
   for (const v of vinculos) {
     // El envoltorio de Db no expone las filas afectadas: RETURNING las cuenta.
     const { rows } = await db.query(
       `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad, nota_reciente,
                              ultimo_cambio, ultima_direccion, observada, tipo)
        VALUES ($1, $2, $3, $4, $5, $6, '', NULL, NULL, false, $7)
-       ON CONFLICT (historia_id, de_id, a_id) DO NOTHING
+       ON CONFLICT (historia_id, de_id, a_id) DO UPDATE SET tipo = EXCLUDED.tipo
+         WHERE relacion.tipo = 'otro' AND relacion.id = EXCLUDED.id AND EXCLUDED.tipo <> 'otro'
        RETURNING id`,
       [`${historiaId}__${v.deId}__${v.aId}`, historiaId, v.deId, v.aId, v.naturaleza, v.intensidad, v.tipo],
     );
-    insertados += rows.length;
+    cambiados += rows.length;
   }
-  return insertados;
+  return cambiados;
 }
 
 /** Los vínculos iniciales de un mundo, leídos de disco. */
@@ -321,7 +365,10 @@ export async function vinculosInicialesDe(mundoId: string): Promise<VinculoInici
   return [];
 }
 
-/** Las partidas creadas antes de que existieran los vínculos también los reciben. */
+/**
+ * Las partidas creadas antes de que existieran los vínculos también los reciben,
+ * y sus vínculos sembrados en 'otro', el tipo del mundo.
+ */
 export async function sembrarVinculosEnPartidasExistentes(db: Db): Promise<number> {
   const { rows } = await db.query<{ id: string; mundo_id: string }>(
     `SELECT id, mundo_id FROM historia`,

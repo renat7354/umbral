@@ -4,9 +4,21 @@
  * quitar su regla, la guardia tiene un agujero.
  */
 
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { JUGADOR, MULTITUD } from '@umbral/shared';
-import type { Db } from '../src/db/client.js';
+import { JUGADOR, MULTITUD, type TipoVinculo } from '@umbral/shared';
+import { crearDbDePrueba, type Db } from '../src/db/client.js';
+import { migrar } from '../src/db/migrate.js';
+import { guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
+import {
+  DIRECTORIO_MUNDOS,
+  cargarMundosDeDisco,
+  leerMundoDeDisco,
+  sembrarVinculosIniciales,
+  type VinculoInicial,
+} from '../src/worlds/loader.js';
 import { guardarPersonaje } from '../src/db/repos/personaje.js';
 import { guardarMundo } from '../src/db/repos/mundo.js';
 import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
@@ -81,5 +93,114 @@ describe('esMenor', () => {
     await guardarMundo(db, { ...mundoDePrueba(), id: 'otro-mundo' });
     await guardarPersonaje(db, { ...personajeDePrueba('forastero', 'Forastero'), mundoId: 'otro-mundo' });
     expect(await esMenor(db, HISTORIA_ID, 'forastero')).toBe(true);
+  });
+});
+
+/** Un mundo en disco con el mundo.json del tren y el elenco dado: <raiz>/mundo/. */
+async function mundoTemporal(personajes: unknown[]): Promise<{ raiz: string; carpeta: string }> {
+  const raiz = await mkdtemp(join(tmpdir(), 'umbral-menores-'));
+  const carpeta = join(raiz, 'mundo');
+  await mkdir(carpeta);
+  const tren = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
+  await writeFile(join(carpeta, 'mundo.json'), await readFile(join(tren, 'mundo.json'), 'utf8'));
+  await writeFile(join(carpeta, 'biblia.md'), '');
+  await writeFile(join(carpeta, 'personajes.json'), JSON.stringify(personajes));
+  return { raiz, carpeta };
+}
+
+const adulto = (id: string, extra: Record<string, unknown> = {}) =>
+  ({ id, nombre: id, resena: 'x', fijos: { menor: false }, ...extra });
+const menor = (id: string, extra: Record<string, unknown> = {}) =>
+  ({ id, nombre: id, resena: 'x', fijos: { menor: true }, ...extra });
+
+describe('el cargador', () => {
+  it('un personaje sin fijos.menor no carga, y el error lo nombra', async () => {
+    const { carpeta } = await mundoTemporal([adulto('a'), { id: 'b', nombre: 'B', resena: 'y', fijos: { edad: 30 } }]);
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/personaje "b"/);
+  });
+
+  it('cargarMundosDeDisco lanza si un mundo falla', async () => {
+    const { raiz } = await mundoTemporal([{ id: 'a', nombre: 'A', resena: 'x' }]);
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    await expect(cargarMundosDeDisco(db, raiz)).rejects.toThrow(/No se pudo cargar el mundo "mundo"/);
+    await db.cerrar();
+  });
+
+  it('una carpeta sin mundo.json se ignora y los mundos buenos cargan', async () => {
+    const { raiz } = await mundoTemporal([adulto('a')]);
+    await mkdir(join(raiz, 'notas'));
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    expect(await cargarMundosDeDisco(db, raiz)).toEqual(['El último tren']);
+    await db.cerrar();
+  });
+
+  it('un vínculo sembrado romántico que implica a un menor no carga', async () => {
+    const { carpeta } = await mundoTemporal([
+      adulto('a', { vinculos: [{ con: 'b', intensidad: 60, naturaleza: 'le cubre', tipo: 'romantico' }] }),
+      menor('b'),
+    ]);
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/a → b/);
+  });
+
+  it('un vínculo sembrado romántico entre adultos carga', async () => {
+    const { carpeta } = await mundoTemporal([
+      adulto('a', { vinculos: [{ con: 'b', intensidad: 60, naturaleza: 'le cubre', tipo: 'romantico' }] }),
+      adulto('b'),
+    ]);
+    expect((await leerMundoDeDisco(carpeta)).vinculos[0]?.tipo).toBe('romantico');
+  });
+
+  it('un parentesco con alguien que no es del mundo no carga', async () => {
+    const { carpeta } = await mundoTemporal([
+      adulto('a', { fijos: { menor: false, parentescos: [{ con: 'nadie', relacion: 'hermano' }] } }),
+    ]);
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/"nadie"/);
+  });
+});
+
+describe('el tipo de los vínculos sembrados en partidas existentes', () => {
+  const vinculo = (tipo: TipoVinculo): VinculoInicial =>
+    ({ deId: 'kaede', aId: 'orso', intensidad: 30, naturaleza: 'recelo', tipo });
+
+  it('rellena el tipo del mundo donde la fila sembrada sigue en otro, sin tocar nada más', async () => {
+    const { db, historiaId } = await sembrar();
+    await sembrarVinculosIniciales(db, historiaId, [vinculo('otro')]); // sembrada antes de que hubiera tipo
+    const rel = (await obtenerRelacion(db, historiaId, 'kaede', 'orso'))!;
+    await guardarRelacion(db, { ...rel, intensidad: 55, naturaleza: 'se miden' });
+
+    expect(await sembrarVinculosIniciales(db, historiaId, [vinculo('rivalidad')])).toBe(1);
+    expect(await obtenerRelacion(db, historiaId, 'kaede', 'orso'))
+      .toEqual({ ...rel, intensidad: 55, naturaleza: 'se miden', tipo: 'rivalidad' });
+    await db.cerrar();
+  });
+
+  it('no toca un tipo distinto de otro', async () => {
+    const { db, historiaId } = await sembrar();
+    await sembrarVinculosIniciales(db, historiaId, [vinculo('amistad')]);
+    expect(await sembrarVinculosIniciales(db, historiaId, [vinculo('rivalidad')])).toBe(0);
+    expect((await obtenerRelacion(db, historiaId, 'kaede', 'orso'))?.tipo).toBe('amistad');
+    await db.cerrar();
+  });
+
+  it('no toca una relación del mismo par creada por el extractor, aunque valga otro', async () => {
+    const { db, historiaId } = await sembrar();
+    await guardarRelacion(db, {
+      id: 'rel-extractor', historiaId, deId: 'kaede', aId: 'orso', tipo: 'otro', naturaleza: 'molesta',
+      intensidad: 45, notaReciente: '', ultimoCambio: 1, ultimaDireccion: 'baja', observada: true, porRumor: false,
+    });
+    expect(await sembrarVinculosIniciales(db, historiaId, [vinculo('rivalidad')])).toBe(0);
+    const rel = await obtenerRelacion(db, historiaId, 'kaede', 'orso');
+    expect(rel?.id).toBe('rel-extractor');
+    expect(rel?.tipo).toBe('otro');
+    await db.cerrar();
+  });
+
+  it('sembrar dos veces lo mismo no cuenta como cambio', async () => {
+    const { db, historiaId } = await sembrar();
+    expect(await sembrarVinculosIniciales(db, historiaId, [vinculo('rivalidad')])).toBe(1);
+    expect(await sembrarVinculosIniciales(db, historiaId, [vinculo('rivalidad')])).toBe(0);
+    await db.cerrar();
   });
 });
