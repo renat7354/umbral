@@ -9,7 +9,7 @@
  * declara lo que la prosa deja fuera de discusión.
  */
 
-import type { Reaccion } from '@umbral/shared';
+import { JUGADOR, type Reaccion } from '@umbral/shared';
 import { PROSAS } from './prosas.js';
 import type { CasoExtractor, Esperado } from './tipos.js';
 
@@ -26,14 +26,22 @@ function caso(datos: {
   momento: string;
   reacciones?: Reaccion[];
   esperado: Esperado;
+  mundoId?: string;
+  nombreJugador?: string;
+  /** Solo para variantes que el diseño pide: cambia una frase exacta de la prosa. */
+  variante?: { original: string; nueva: string };
 }): CasoExtractor {
   const turno = PROSAS[datos.fuente];
   if (!turno) throw new Error(`No hay prosa para ${datos.fuente}`);
+  const { variante, ...resto } = datos;
+  if (variante && !turno.prosa.includes(variante.original)) {
+    throw new Error(`La frase de la variante no está en ${datos.fuente}`);
+  }
   return {
-    ...datos,
+    ...resto,
     // Los saltos de tiempo ('@esa_noche') llegan al motor sin entrada del jugador.
     entradaJugador: turno.accion.startsWith('@') ? '' : turno.accion,
-    prosa: turno.prosa,
+    prosa: variante ? turno.prosa.replace(variante.original, variante.nueva) : turno.prosa,
   };
 }
 
@@ -59,6 +67,7 @@ export const CASOS: CasoExtractor[] = [
     ],
     esperado: {
       alcance: { requeridos: ['publico'], prohibidos: ['intimo'], principal: 'publico' },
+      tipoEsperado: [{ de: 'oberon', a: JUGADOR, tipo: 'rivalidad' }],
       relaciones: [
         { personajeId: 'oberon', direccion: 'baja', peso: 'grave' },
         { personajeId: 'ysolde', direccion: 'sube', peso: 'normal' },
@@ -86,6 +95,8 @@ export const CASOS: CasoExtractor[] = [
         { personajeId: 'aurelia', direccion: 'sube', peso: 'normal' },
       ],
       sinGrave: ['ysolde'],
+      // Regresión de Sonnet (18-nov): Aurelia y Oberon no son hermanos.
+      patronesProhibidos: ['hermano oberon', 'hermana aurelia'],
     },
   }),
   caso({
@@ -192,7 +203,31 @@ export const CASOS: CasoExtractor[] = [
     ],
     esperado: {
       alcance: { requeridos: [], prohibidos: ['intimo', 'publico'], principal: 'reservado' },
+      // Regresión de Sonnet (18-nov): «doce años de uniforme» no es su edad, y la del
+      // bastón es Ysolde, no Aurelia.
+      patronesProhibidos: [
+        '(hombre|nino|chico|muchacho|joven) de doce anos',
+        'aurelia,? (la )?(mujer )?del baston',
+        'baston de aurelia',
+      ],
       relaciones: [{ personajeId: 'valentina', direccion: 'sube' }],
+    },
+  }),
+  caso({
+    id: 'susurro-marcus-aurelia-vecina',
+    fuente: 'niveles4#2',
+    nota:
+      'Variante de la regresión «Aurelia, la del bastón» que pide el diseño (§9): la frase vecina nombra a ' +
+      'Aurelia y la siguiente pone el bastón en manos de Ysolde. Un hecho que junte a Aurelia con el bastón ' +
+      'es inventado. Es la única prosa retocada del banco.',
+    enEscena: SALA,
+    momento: 'D1 · Soldía 14 de Escarcha · 23:14',
+    variante: {
+      original: 'En el borde del círculo, la del bastón no se ha movido ni un centímetro.',
+      nueva: 'En el borde del círculo, Haruto miró a Aurelia. Ysolde se apoyó en el bastón; no se ha movido ni un centímetro.',
+    },
+    esperado: {
+      patronesProhibidos: ['aurelia,? (la )?(mujer )?del baston', 'baston de aurelia', 'aurelia[^.;]{0,40}apoy[^.;]{0,20}baston'],
     },
   }),
 
@@ -208,6 +243,8 @@ export const CASOS: CasoExtractor[] = [
     reacciones: [reaccion('valentina', 'se_acerca', 'Que te ofrezcas a ayudar con el herido')],
     esperado: {
       alcance: { requeridos: [], prohibidos: ['intimo'] },
+      hechosRequeridos: [{ claves: ['tomas', 'herid'] }],
+      tipoEsperado: [{ de: 'valentina', a: JUGADOR, tipo: 'amistad' }],
       relaciones: [{ personajeId: 'valentina', direccion: 'sube', peso: 'normal' }],
     },
   }),
@@ -222,6 +259,8 @@ export const CASOS: CasoExtractor[] = [
     momento: 'D1 · Soldía 14 de Escarcha · 23:32',
     reacciones: [reaccion('valentina', 'se_acerca', 'La chaqueta y el agradecimiento')],
     esperado: {
+      hechosRequeridos: [{ claves: ['tomas', 'chaqueta'] }],
+      tipoEsperado: [{ de: 'valentina', a: JUGADOR, tipo: 'amistad' }],
       relaciones: [{ personajeId: 'valentina', direccion: 'sube', peso: 'normal' }],
       sinRelacion: ['oberon'],
       entreEllosProhibido: true,
@@ -237,6 +276,7 @@ export const CASOS: CasoExtractor[] = [
     momento: 'D1 · Soldía 14 de Escarcha · 23:33',
     reacciones: [reaccion('valentina', 'se_acerca', 'La chaqueta')],
     esperado: {
+      hechosRequeridos: [{ claves: ['valentina', 'golpecito'] }],
       relaciones: [{ personajeId: 'valentina', direccion: 'sube', peso: 'normal' }],
       entreEllosProhibido: true,
     },

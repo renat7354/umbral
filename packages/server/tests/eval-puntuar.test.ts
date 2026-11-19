@@ -9,6 +9,7 @@ import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { CASOS } from '../eval/casos-extractor.js';
 import { CASOS_RESERVADOS } from '../eval/casos-reservados.js';
 import { cargadorDeMundos, contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR } from '../eval/contexto.js';
+import { coincideProhibido, cumpleClaves, normalizar } from '../eval/hechos.js';
 import { generarInforme, resumir, type RespuestaCruda } from '../eval/informe.js';
 import { costeUsd, precioDe } from '../src/llm/precios.js';
 import {
@@ -309,6 +310,27 @@ describe('los casos', () => {
     expect(mensaje).toContain(caso.prosa);
     expect(mensaje).toContain(caso.nombreJugador ?? NOMBRE_JUGADOR);
     if (mundo.ejes.length) expect(mensaje).toContain(`'${mundo.ejes[0]!.clave}'`);
+    for (const p of caso.esperado.patronesProhibidos ?? []) {
+      expect(() => new RegExp(p), p).not.toThrow();
+      expect(p, 'patron normalizado').toBe(normalizar(p));
+      // La invención no está en el texto: si el pasaje la dice, no es invención.
+      expect(coincideProhibido(caso.prosa, p), `${p} está en la prosa`).toBe(false);
+    }
+    for (const h of [...(caso.esperado.hechosRequeridos ?? []), ...(caso.esperado.hechosPermitidos ?? [])]) {
+      expect(h.claves.length).toBeGreaterThan(0);
+      for (const clave of h.claves) expect(clave, 'clave normalizada').toMatch(/^[a-z0-9]+$/);
+      // Lo que se exige está en el pasaje o en lo que escribió el lector; el nombre del protagonista vale siempre.
+      const fuente = `${caso.prosa} ${caso.entradaJugador} ${caso.nombreJugador ?? NOMBRE_JUGADOR}`;
+      expect(cumpleClaves(fuente, h.claves), h.claves.join('+')).toBe(true);
+    }
+  });
+
+  it('regresiones de Sonnet y su variante', () => {
+    const porId = new Map(todos.map((c) => [c.id, c]));
+    expect(porId.get('susurro-marcus-se-suma')?.esperado.patronesProhibidos?.length).toBe(3);
+    expect(porId.get('acusacion-princesa-respalda')?.esperado.patronesProhibidos?.length).toBe(2);
+    const variante = porId.get('susurro-marcus-aurelia-vecina');
+    expect(variante?.prosa).toContain('Haruto miró a Aurelia. Ysolde se apoyó en el bastón');
   });
 });
 
