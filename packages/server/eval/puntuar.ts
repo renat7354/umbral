@@ -3,8 +3,9 @@
  * entran, una lista de criterios acertados o fallados sale. No llama a nada.
  */
 
-import type { AlcanceHecho } from '@umbral/shared';
+import { JUGADOR, type AlcanceHecho } from '@umbral/shared';
 import type { Extraccion } from '../src/engine/postproceso.js';
+import { clasificarHecho, coincideProhibido, cumpleClaves } from './hechos.js';
 import {
   TIPOS_CRITERIO,
   type AlcanceConNinguno,
@@ -153,6 +154,48 @@ export function puntuar(extraccion: ExtraccionPuntuable, esperado: Esperado): Cr
       descripcion: 'ningún movimiento entre personajes',
       acierto: vacio,
       ...(vacio ? {} : { detalle: entreEllosTexto }),
+    });
+  }
+
+  const listaHechos = extraccion.hechos.map((h) => `«${h.texto}»`).join(' ') || '(sin hechos)';
+
+  for (const [i, patron] of (esperado.patronesProhibidos ?? []).entries()) {
+    const culpables = extraccion.hechos.filter((h) => coincideProhibido(h.texto, patron));
+    criterios.push({
+      tipo: 'inventado',
+      clave: `inventado:${i}`,
+      descripcion: `ningún hecho con /${patron}/`,
+      acierto: culpables.length === 0,
+      ...(culpables.length ? { detalle: culpables.map((h) => `«${h.texto}»`).join(' ') } : {}),
+    });
+  }
+
+  for (const [i, requerido] of (esperado.hechosRequeridos ?? []).entries()) {
+    // Un hecho con una invención no cuenta como recuerdo del requerido.
+    const ok = extraccion.hechos.some(
+      (h) => cumpleClaves(h.texto, requerido.claves) && clasificarHecho(h.texto, esperado) !== 'inventado',
+    );
+    criterios.push({
+      tipo: 'olvidado',
+      clave: `requerido:${i}`,
+      descripcion: `un hecho con ${requerido.claves.join(' + ')}`,
+      acierto: ok,
+      ...(ok ? {} : { detalle: listaHechos }),
+    });
+  }
+
+  for (const t of esperado.tipoEsperado ?? []) {
+    const movimientos =
+      t.a === JUGADOR
+        ? extraccion.relaciones.filter((r) => r.personajeId === t.de)
+        : extraccion.entreEllos.filter((e) => e.deId === t.de && e.aId === t.a);
+    const ok = movimientos.length > 0 && movimientos.every((m) => m.tipo === t.tipo);
+    criterios.push({
+      tipo: 'tipo',
+      clave: `tipo:${t.de}→${t.a}`,
+      descripcion: `${t.de}→${t.a === JUGADOR ? 'protagonista' : t.a} de tipo ${t.tipo}`,
+      acierto: ok,
+      ...(ok ? {} : { detalle: movimientos.map((m) => m.tipo).join(', ') || 'sin movimiento' }),
     });
   }
 

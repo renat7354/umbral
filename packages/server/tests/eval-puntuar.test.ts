@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { JUGADOR, type TipoVinculo } from '@umbral/shared';
 import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { CASOS } from '../eval/casos-extractor.js';
 import { cargarMundoDelBanco, contextoDeCaso } from '../eval/contexto.js';
@@ -27,8 +28,13 @@ type EntreEllos = ExtraccionPuntuable['entreEllos'][number];
 function hecho(alcance: Hecho['alcance'], texto = 'algo'): Hecho {
   return { texto, importancia: 3, anclado: false, entidades: [], alcance };
 }
-function relacion(personajeId: string, direccion: Relacion['direccion'], peso: Relacion['peso']): Relacion {
-  return { personajeId, direccion, peso, tipo: 'otro', naturaleza: 'x', motivo: 'y' };
+function relacion(
+  personajeId: string,
+  direccion: Relacion['direccion'],
+  peso: Relacion['peso'],
+  tipo: TipoVinculo = 'otro',
+): Relacion {
+  return { personajeId, direccion, peso, tipo, naturaleza: 'x', motivo: 'y' };
 }
 function entre(deId: string, aId: string, direccion: EntreEllos['direccion']): EntreEllos {
   return { deId, aId, direccion, tipo: 'otro', naturaleza: 'x', motivo: 'y' };
@@ -129,6 +135,53 @@ describe('puntuar', () => {
 
   it('solo puntúa lo declarado', () => {
     expect(puntuar(extraccion({ hechos: [hecho('publico')], relaciones: [relacion('x', 'sube', 'grave')] }), {})).toEqual([]);
+  });
+
+  it('inventado: un criterio por patrón; falla si algún hecho coincide', () => {
+    const ex = { hechos: [hecho('ninguno', 'Marcus, un hombre de doce años')], relaciones: [], entreEllos: [] };
+    const c = puntuar(ex, { patronesProhibidos: ['hombre de doce anos', 'hermano oberon'] });
+    expect(c.map((x) => [x.tipo, x.clave, x.acierto])).toEqual([
+      ['inventado', 'inventado:0', false],
+      ['inventado', 'inventado:1', true],
+    ]);
+    expect(c[0]!.detalle).toContain('doce años');
+  });
+
+  it('olvidado: un criterio por requerido; un hecho con invención no lo cumple', () => {
+    const ex = {
+      hechos: [hecho('ninguno', 'Tomás dio la chaqueta a su hermano Oberon')],
+      relaciones: [],
+      entreEllos: [],
+    };
+    const c = puntuar(ex, {
+      hechosRequeridos: [{ claves: ['tomas', 'chaqueta'] }, { claves: ['valentina'] }],
+      patronesProhibidos: ['hermano oberon'],
+    });
+    const olvidos = c.filter((x) => x.tipo === 'olvidado');
+    expect(olvidos.map((x) => [x.clave, x.acierto])).toEqual([
+      ['requerido:0', false],
+      ['requerido:1', false],
+    ]);
+  });
+
+  it('tipo: relación con el protagonista y movimiento entre ellos', () => {
+    const ex = {
+      hechos: [],
+      relaciones: [relacion('valentina', 'sube', 'normal', 'amistad')],
+      entreEllos: [{ deId: 'marcus', aId: 'haruto', direccion: 'baja' as const, tipo: 'rivalidad' as const, naturaleza: 'x', motivo: 'y' }],
+    };
+    const c = puntuar(ex, {
+      tipoEsperado: [
+        { de: 'valentina', a: JUGADOR, tipo: 'amistad' },
+        { de: 'marcus', a: 'haruto', tipo: 'amistad' },
+        { de: 'ysolde', a: JUGADOR, tipo: 'amistad' },
+      ],
+    });
+    expect(c.map((x) => [x.tipo, x.acierto])).toEqual([
+      ['tipo', true],
+      ['tipo', false],
+      ['tipo', false],
+    ]);
   });
 
   it('una llamada fallida suspende todos los criterios declarados', () => {

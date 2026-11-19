@@ -6,9 +6,30 @@
  * puntos de alcance.
  */
 
-import type { AlcanceHecho, Reaccion } from '@umbral/shared';
+import type { AlcanceHecho, Reaccion, TipoVinculo } from '@umbral/shared';
 
 export type AlcanceConNinguno = AlcanceHecho | 'ninguno';
+
+/**
+ * Un hecho que el caso espera, dicho con palabras clave: coincide si cada clave
+ * es el principio de alguna palabra del hecho, ya normalizado (minúsculas, sin
+ * tildes; la ñ queda como n). Así «acus» vale para «acusó» y «acusación».
+ * Cada clave es una sola palabra de letras y números, sin tildes.
+ */
+export interface HechoEsperado {
+  claves: string[];
+}
+
+/**
+ * La clase de vínculo que debe llevar un movimiento. `a` es `JUGADOR`
+ * ('__jugador__') para las relaciones con el protagonista; si no, el id del
+ * otro personaje (un movimiento entre ellos).
+ */
+export interface TipoEsperado {
+  de: string;
+  a: string;
+  tipo: TipoVinculo;
+}
 
 export interface RelacionEsperada {
   personajeId: string;
@@ -48,10 +69,27 @@ export interface Esperado {
   entreEllos?: EntreEllosEsperado[];
   /** No debe haber ningún movimiento entre personajes. */
   entreEllosProhibido?: boolean;
+  /** Hechos que tienen que estar. Si falta alguno, cuenta como olvidado. */
+  hechosRequeridos?: HechoEsperado[];
+  /** Hechos verdaderos que pueden estar. Lo que no es requerido ni permitido va a «fuera de la lista». */
+  hechosPermitidos?: HechoEsperado[];
+  /**
+   * Expresiones regulares sobre el texto normalizado del hecho (minúsculas,
+   * sin tildes). Un hecho que coincide con una es un inventado.
+   */
+  patronesProhibidos?: string[];
+  /** El `tipo` que deben llevar ciertos movimientos de relación. */
+  tipoEsperado?: TipoEsperado[];
 }
 
 export interface CasoExtractor {
   id: string;
+  /** El mundo del caso. Por defecto `la-septima-invocacion`. */
+  mundoId?: string;
+  /** El nombre del protagonista en ese turno. Por defecto `NOMBRE_JUGADOR` (Tomás Arrieta). */
+  nombreJugador?: string;
+  /** Del conjunto reservado: no se ejecuta salvo con `--reservados`. */
+  reservado?: boolean;
   /** Qué pone a prueba y por qué las etiquetas son las que son. */
   nota: string;
   /** De qué partida y turno sale la prosa: '<fichero>#<turno>'. */
@@ -73,7 +111,10 @@ export type TipoCriterio =
   | 'direccion'
   | 'relacion-presente'
   | 'relacion-ausente'
-  | 'entre-ellos';
+  | 'entre-ellos'
+  | 'inventado'
+  | 'olvidado'
+  | 'tipo';
 
 export const TIPOS_CRITERIO: TipoCriterio[] = [
   'alcance',
@@ -82,6 +123,9 @@ export const TIPOS_CRITERIO: TipoCriterio[] = [
   'relacion-presente',
   'relacion-ausente',
   'entre-ellos',
+  'inventado',
+  'olvidado',
+  'tipo',
 ];
 
 export interface Criterio {
