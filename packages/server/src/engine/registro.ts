@@ -12,7 +12,9 @@
  * devuelva también las subidas, los objetos y las relaciones.
  */
 
-import { JUGADOR } from '@umbral/shared';
+import { JUGADOR, type TipoVinculo } from '@umbral/shared';
+import type { Db } from '../db/client.js';
+import { romanceProhibido } from './menores.js';
 import { nuevoId } from '../util/id.js';
 import { registrarCambio } from '../db/repos/efecto.js';
 import { guardarHecho } from '../db/repos/memoria.js';
@@ -136,6 +138,36 @@ async function aplicarEsfuerzos(
 /** Más de tres vínculos movidos por turno ya no es una escena, es un culebrón. */
 export const MAX_ENTRE_ELLOS = 3;
 
+/**
+ * El tipo que queda tras un cambio. 'otro' es «no sé»: no borra un tipo que ya
+ * se conocía. Cualquier otro valor sustituye al anterior.
+ */
+export function tipoResultante(propuesto: TipoVinculo, actual: TipoVinculo | undefined): TipoVinculo {
+  return propuesto === 'otro' ? (actual ?? 'otro') : propuesto;
+}
+
+/**
+ * La guardia de menores. Si falla o rechaza, la escritura se salta: nunca se
+ * permite por un error tragado.
+ */
+async function rechazoDeMenores(
+  db: Db,
+  historiaId: string,
+  ids: string[],
+  tipo: TipoVinculo,
+  texto: string,
+  que: string,
+): Promise<boolean> {
+  try {
+    const prohibido = await romanceProhibido(db, historiaId, ids, { tipo, texto });
+    if (!prohibido) return false;
+    console.error(`  guardia de menores: no se guarda ${que}: ${prohibido}`);
+  } catch (e) {
+    console.error(`  guardia de menores: falló al comprobar ${que}; no se guarda:`, e);
+  }
+  return true;
+}
+
 /** Entre dos presentes, nunca con el jugador. El jugador lo ha visto: queda observado. */
 async function aplicarEntreEllos(
   o: OpcionesPostproceso,
@@ -156,6 +188,10 @@ async function aplicarEntreEllos(
     yaMovido.add(par);
 
     const actual = await obtenerRelacion(db, historiaId, r.deId, r.aId);
+    const tipo = tipoResultante(r.tipo, actual?.tipo);
+    if (await rechazoDeMenores(db, historiaId, [r.deId, r.aId], tipo, r.naturaleza, `el vínculo ${r.deId}→${r.aId}`)) {
+      continue;
+    }
     const id = actual?.id ?? nuevoId('rel');
     const desde = actual?.intensidad ?? RELACION_DESCONOCIDO;
     await registrarCambio(db, turnoId, 'relacion', [id]);
@@ -164,7 +200,7 @@ async function aplicarEntreEllos(
       historiaId,
       deId: r.deId,
       aId: r.aId,
-      tipo: actual?.tipo ?? 'otro',
+      tipo,
       naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
       intensidad: acotar100(desde + cambioRelacion(desde, r.direccion)),
       notaReciente: r.motivo,
@@ -194,6 +230,12 @@ async function aplicarRelaciones(
     yaMovida.add(r.personajeId);
 
     const actual = await obtenerRelacion(db, historiaId, r.personajeId, JUGADOR);
+    const tipo = tipoResultante(r.tipo, actual?.tipo);
+    if (
+      await rechazoDeMenores(db, historiaId, [r.personajeId, JUGADOR], tipo, r.naturaleza, `la relación ${r.personajeId}→protagonista`)
+    ) {
+      continue;
+    }
     const id = actual?.id ?? nuevoId('rel');
     const desde = actual?.intensidad ?? RELACION_DESCONOCIDO;
 
@@ -203,7 +245,7 @@ async function aplicarRelaciones(
       historiaId,
       deId: r.personajeId,
       aId: JUGADOR,
-      tipo: actual?.tipo ?? 'otro',
+      tipo,
       naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
       intensidad: acotar100(desde + cambioRelacion(desde, r.direccion, r.peso)),
       notaReciente: r.motivo,

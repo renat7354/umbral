@@ -14,6 +14,7 @@ import { z } from 'zod';
 import {
   JUGADOR,
   MULTITUD,
+  TIPOS_VINCULO,
   type DecisionDirector,
   type Eco,
   type EntradaDirector,
@@ -105,6 +106,8 @@ export const ExtraccionEsquema = z.object({
         direccion: z.enum(['sube', 'baja']),
         /** 'grave' cuenta doble: humillar en público, salvar una vida, traicionar. */
         peso: z.enum(['normal', 'grave']),
+        /** La clase de vínculo. Obligatorio: el motor rechaza 'romantico' con un menor. */
+        tipo: z.enum(TIPOS_VINCULO),
         naturaleza: z.string(),
         motivo: z.string().min(1),
       }),
@@ -117,6 +120,8 @@ export const ExtraccionEsquema = z.object({
         deId: z.string().min(1),
         aId: z.string().min(1),
         direccion: z.enum(['sube', 'baja']),
+        /** La clase de vínculo. Obligatorio: el motor rechaza 'romantico' con un menor. */
+        tipo: z.enum(TIPOS_VINCULO),
         naturaleza: z.string().min(1),
         motivo: z.string().min(1),
       }),

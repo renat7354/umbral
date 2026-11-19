@@ -7,8 +7,12 @@
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { JUGADOR, MULTITUD, type TipoVinculo } from '@umbral/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JUGADOR, MULTITUD, TIPOS_VINCULO, decisionDeEmergencia, type TipoVinculo } from '@umbral/shared';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
+import { ExtraccionEsquema } from '../src/engine/postproceso.js';
+import { bloqueEstableExtractor } from '../src/engine/prompts/extractor.js';
 import { crearDbDePrueba, type Db } from '../src/db/client.js';
 import { migrar, rellenarProtagonistaMenor } from '../src/db/migrate.js';
 import { crearHistoria, obtenerHistoria } from '../src/db/repos/historia.js';
@@ -252,5 +256,97 @@ describe('si el protagonista es menor, en las partidas existentes', () => {
     expect(await prepararArranque(db)).toHaveLength(3);
     expect(await menorDe(db, 'ua')).toBe(true);
     await db.cerrar();
+  });
+});
+
+const fichaNeutra = {
+  titulo: '', afiliacion: '', estado: 'entero', talentos: [], atributos: [], habilidades: [],
+  objetos: [], dinero: 100, relacionContigo: { intensidad: 50, naturaleza: 'cordial' },
+};
+
+describe('el muro de tipo en lo que escribe el extractor', () => {
+  let db: Db;
+  let proveedor: ProveedorSimulado;
+  beforeEach(async () => {
+    ({ db } = await sembrar());
+    proveedor = new ProveedorSimulado({ alGenerarFicha: () => fichaNeutra });
+    await abrirHistoria(db, HISTORIA_ID, 'Despiertas.');
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await db.cerrar();
+  });
+
+  async function turno(extra: Record<string, unknown>) {
+    proveedor.encolarJson(decisionDeEmergencia(['kaede', 'orso']));
+    proveedor.encolarTexto('Kaede y Orso se miran sin decir nada.');
+    proveedor.encolarJson({ hechos: [], estados: [], siguientePasoDelHilo: null, ...extra });
+    return jugarTurnoCompleto({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: 'Espero.' });
+  }
+  const hacerMenor = (id: string, nombre: string) =>
+    guardarPersonaje(db, { ...personajeDePrueba(id, nombre), fijos: fijosDePrueba(true) });
+  const entre = (tipo: string) => ({
+    entreEllos: [{ deId: 'orso', aId: 'kaede', direccion: 'sube', tipo, naturaleza: 'se cubren las espaldas', motivo: 'la defendió' }],
+  });
+
+  it('un vínculo romantico entre dos menores se rechaza aunque la naturaleza sea neutra, y queda en el log', async () => {
+    await hacerMenor('kaede', 'Kaede');
+    await hacerMenor('orso', 'Orso');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await turno(entre('romantico'));
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede')).toBeNull();
+    expect(log.mock.calls.some((c) => String(c[0]).includes('guardia de menores'))).toBe(true);
+  });
+
+  it('una amistad entre menores se guarda', async () => {
+    await hacerMenor('kaede', 'Kaede');
+    await hacerMenor('orso', 'Orso');
+    await turno(entre('amistad'));
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede'))?.tipo).toBe('amistad');
+  });
+
+  it('un vínculo romantico entre dos adultos se guarda', async () => {
+    await turno(entre('romantico'));
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede'))?.tipo).toBe('romantico');
+  });
+
+  it.each([true, null])(
+    'una relación romantica de un adulto con el protagonista se rechaza si protagonistaMenor es %s',
+    async (valor) => {
+      await db.query(`UPDATE historia SET protagonista_menor = $2 WHERE id = $1`, [HISTORIA_ID, valor]);
+      await turno({
+        relaciones: [{ personajeId: 'kaede', direccion: 'sube', peso: 'normal', tipo: 'romantico', naturaleza: 'te mira distinto', motivo: 'la salvaste' }],
+      });
+      // La ficha crea la relación contigo; el extractor no la pudo cambiar.
+      const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
+      expect(rel?.tipo).toBe('otro');
+      expect(rel?.naturaleza).toBe('cordial');
+    },
+  );
+
+  it("'otro' no borra un tipo conocido, y un tipo nuevo lo sustituye", async () => {
+    await guardarRelacion(db, {
+      id: 'rel-ok', historiaId: HISTORIA_ID, deId: 'orso', aId: 'kaede', tipo: 'rivalidad', naturaleza: 'recelo',
+      intensidad: 40, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: true, porRumor: false,
+    });
+    await turno(entre('otro'));
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede'))?.tipo).toBe('rivalidad');
+    await turno(entre('amistad'));
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede'))?.tipo).toBe('amistad');
+  });
+
+  it('el esquema del extractor exige tipo', () => {
+    const sinTipo = {
+      hechos: [], estados: [], siguientePasoDelHilo: null,
+      entreEllos: [{ deId: 'a', aId: 'b', direccion: 'sube', naturaleza: 'x', motivo: 'y' }],
+    };
+    expect(ExtraccionEsquema.safeParse(sinTipo).success).toBe(false);
+  });
+
+  it('el prompt del extractor explica los seis tipos y ya no prohíbe el romance en bloque', () => {
+    const p = bloqueEstableExtractor();
+    for (const t of TIPOS_VINCULO) expect(p).toContain(`'${t}'`);
+    expect(p).toContain('nunca puede implicar a un menor');
+    expect(p).not.toContain('nunca atracción ni romance');
   });
 });

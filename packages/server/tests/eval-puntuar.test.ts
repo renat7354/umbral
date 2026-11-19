@@ -28,10 +28,10 @@ function hecho(alcance: Hecho['alcance'], texto = 'algo'): Hecho {
   return { texto, importancia: 3, anclado: false, entidades: [], alcance };
 }
 function relacion(personajeId: string, direccion: Relacion['direccion'], peso: Relacion['peso']): Relacion {
-  return { personajeId, direccion, peso, naturaleza: 'x', motivo: 'y' };
+  return { personajeId, direccion, peso, tipo: 'otro', naturaleza: 'x', motivo: 'y' };
 }
 function entre(deId: string, aId: string, direccion: EntreEllos['direccion']): EntreEllos {
-  return { deId, aId, direccion, naturaleza: 'x', motivo: 'y' };
+  return { deId, aId, direccion, tipo: 'otro', naturaleza: 'x', motivo: 'y' };
 }
 function extraccion(parcial: Partial<ExtraccionPuntuable>): ExtraccionPuntuable {
   return { hechos: [], relaciones: [], entreEllos: [], ...parcial };

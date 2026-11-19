@@ -151,10 +151,15 @@ en el dinero.
   cambiado por algo que pasó entre ellos en la escena: uno defendió al otro,
   lo dejó en evidencia, lo ignoró cuando importaba. Nunca el protagonista (eso
   va en relaciones). Dirigido: 'deId' es quien siente, 'aId' hacia quién. Como
-  mucho tres, y casi siempre ninguno: solo si la prosa lo enseña. Mide
-  cercanía u hostilidad, nunca atracción ni romance. La
-  naturaleza describe lo que se ve, nunca un secreto que la escena no haya
-  enseñado.
+  mucho tres, y casi siempre ninguno: solo si la prosa lo enseña. La
+  naturaleza describe cercanía u hostilidad. Si la relación es romántica, se
+  marca con tipo: 'romantico'; nunca puede implicar a un menor. La naturaleza
+  describe lo que se ve, nunca un secreto que la escena no haya enseñado.
+- **tipo**, en cada cambio de relaciones y de entreEllos: la clase de vínculo.
+  'amistad' (afecto o compañerismo), 'rivalidad' (competencia u oposición),
+  'familia' (parentesco), 'profesional' (trabajo, mando, servicio o clase),
+  'romantico' (atracción o pareja) u 'otro' (ninguna de las anteriores, o no
+  está claro). Ante la duda, 'otro': no borra el tipo que ya tenía la relación.
 - **objetos**: algo que alguien gana o pierde y que importa. No los bolígrafos.
 - **dinero**: solo si cambia de manos de forma explícita. Cifra con signo.
 - **conocido**: a quién ha visto el protagonista actuar, fallar, entrenar o

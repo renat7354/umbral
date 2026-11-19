@@ -101,7 +101,7 @@ describe('el registro durante un turno', () => {
   it('la relación se mueve con la fórmula y guarda dirección y motivo', async () => {
     await turno({
       relaciones: [
-        { personajeId: 'kaede', direccion: 'sube', peso: 'normal', naturaleza: 'te respeta', motivo: 'no la dejaste sola' },
+        { personajeId: 'kaede', direccion: 'sube', peso: 'normal', tipo: 'otro', naturaleza: 'te respeta', motivo: 'no la dejaste sola' },
       ],
     });
     const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
@@ -118,7 +118,7 @@ describe('el registro durante un turno', () => {
   it('un momento grave mueve la relación el doble', async () => {
     await turno({
       relaciones: [
-        { personajeId: 'kaede', direccion: 'baja', peso: 'grave', naturaleza: 'humillada', motivo: 'la acusaste delante de todos' },
+        { personajeId: 'kaede', direccion: 'baja', peso: 'grave', tipo: 'otro', naturaleza: 'humillada', motivo: 'la acusaste delante de todos' },
       ],
     });
     const rel = await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR);
@@ -168,7 +168,7 @@ describe('el registro durante un turno', () => {
 
     const t = await turno({
       esfuerzos: [{ personajeId: JUGADOR, clave: 'cuerpo', motivo: 'empujaste' }],
-      relaciones: [{ personajeId: 'kaede', direccion: 'baja', peso: 'normal', naturaleza: 'molesta', motivo: 'la empujaste' }],
+      relaciones: [{ personajeId: 'kaede', direccion: 'baja', peso: 'normal', tipo: 'otro', naturaleza: 'molesta', motivo: 'la empujaste' }],
       objetos: [{ poseedorId: JUGADOR, nombre: 'Llave', descripcion: '', cantidad: 1, accion: 'gana' }],
       dinero: [{ personajeId: JUGADOR, cambio: -30, motivo: 'pagaste' }],
       conocido: [{ personajeId: 'kaede', motivo: 'la viste' }],
@@ -184,7 +184,7 @@ describe('el registro durante un turno', () => {
 describe('vínculos entre personajes en escena', () => {
   it('lo que pasa entre dos presentes mueve su vínculo y queda observado', async () => {
     await turno({
-      entreEllos: [{ deId: 'orso', aId: 'kaede', direccion: 'sube', naturaleza: 'la respeta', motivo: 'le cubrió la espalda' }],
+      entreEllos: [{ deId: 'orso', aId: 'kaede', direccion: 'sube', tipo: 'otro', naturaleza: 'la respeta', motivo: 'le cubrió la espalda' }],
     }, ['kaede', 'orso']);
     const rel = await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede');
     expect(rel).toMatchObject({ intensidad: 54, observada: true, ultimaDireccion: 'sube', notaReciente: 'le cubrió la espalda' });
@@ -193,11 +193,11 @@ describe('vínculos entre personajes en escena', () => {
   it('ignora ausentes, al jugador, a uno mismo y lo que pasa de tres', async () => {
     await turno({
       entreEllos: [
-        { deId: 'orso', aId: 'mira', direccion: 'baja', naturaleza: 'x', motivo: 'x' },
-        { deId: 'orso', aId: JUGADOR, direccion: 'baja', naturaleza: 'x', motivo: 'x' },
-        { deId: 'orso', aId: 'orso', direccion: 'baja', naturaleza: 'x', motivo: 'x' },
-        { deId: 'kaede', aId: 'orso', direccion: 'sube', naturaleza: 'a', motivo: 'a' },
-        { deId: 'kaede', aId: 'orso', direccion: 'baja', naturaleza: 'b', motivo: 'b' },
+        { deId: 'orso', aId: 'mira', direccion: 'baja', tipo: 'otro', naturaleza: 'x', motivo: 'x' },
+        { deId: 'orso', aId: JUGADOR, direccion: 'baja', tipo: 'otro', naturaleza: 'x', motivo: 'x' },
+        { deId: 'orso', aId: 'orso', direccion: 'baja', tipo: 'otro', naturaleza: 'x', motivo: 'x' },
+        { deId: 'kaede', aId: 'orso', direccion: 'sube', tipo: 'otro', naturaleza: 'a', motivo: 'a' },
+        { deId: 'kaede', aId: 'orso', direccion: 'baja', tipo: 'otro', naturaleza: 'b', motivo: 'b' },
       ],
     }, ['kaede', 'orso']);
     expect(await obtenerRelacion(db, HISTORIA_ID, 'orso', 'mira')).toBeNull();
@@ -206,7 +206,7 @@ describe('vínculos entre personajes en escena', () => {
 
   it('rebobinar deshace el vínculo', async () => {
     const t = await turno({
-      entreEllos: [{ deId: 'orso', aId: 'kaede', direccion: 'baja', naturaleza: 'molesto', motivo: 'le quitó el sitio' }],
+      entreEllos: [{ deId: 'orso', aId: 'kaede', direccion: 'baja', tipo: 'otro', naturaleza: 'molesto', motivo: 'le quitó el sitio' }],
     }, ['kaede', 'orso']);
     await rebobinar(db, HISTORIA_ID, t.id);
     expect(await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede')).toBeNull();
@@ -239,7 +239,7 @@ describe('relaciones nacidas de un rumor', () => {
 
     // En escena, Orso se mueve contigo: ya es trato, y la ficha lo enseña.
     await turno({
-      relaciones: [{ personajeId: 'orso', direccion: 'sube', peso: 'normal', naturaleza: 'curioso', motivo: 'le aguantaste la puerta' }],
+      relaciones: [{ personajeId: 'orso', direccion: 'sube', peso: 'normal', tipo: 'otro', naturaleza: 'curioso', motivo: 'le aguantaste la puerta' }],
     }, ['kaede', 'orso']);
     expect((await obtenerRelacion(db, HISTORIA_ID, 'orso', JUGADOR))!.porRumor).toBe(false);
     const despues = (await montarRegistro(db, HISTORIA_ID, JUGADOR))!;
