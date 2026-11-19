@@ -107,6 +107,41 @@ export interface Rasgo {
   turnoGrieta: number | null;
 }
 
+/** Los parentescos que pueden declarar los datos del mundo, en forma canónica. */
+export const PARENTESCOS = [
+  'hermano', 'padre', 'madre', 'hijo', 'conyuge', 'primo', 'tio', 'abuelo', 'sobrino', 'cunado',
+] as const;
+export type Parentesco = (typeof PARENTESCOS)[number];
+
+/**
+ * Lo que el mundo fija de un personaje y ningún modelo puede cambiar.
+ *
+ * Es la única fuente de la edad, la marca de menor, los alias y los
+ * parentescos de quien no es el protagonista. Del protagonista, la marca sale
+ * de `Historia.protagonistaMenor`.
+ */
+export interface FijosPersonaje {
+  /** Obligatorio en el mundo. Si falta en la base, cuenta como menor. */
+  menor: boolean;
+  /** Null si el texto no da una edad exacta ("treinta y tantos"). */
+  edad: number | null;
+  /** Epítetos que el texto del mundo usa por el nombre ("el exmilitar"). */
+  alias: string[];
+  /** Rasgos físicos que lo identifican ("el bastón"). No son alias. */
+  rasgos: string[];
+  /**
+   * `con` es el id de otro personaje del mismo mundo. `secreto: true` si el
+   * dato sale del expediente: entonces solo lo usa el código, nunca un prompt,
+   * y nunca viaja al jugador ni al Narrador.
+   */
+  parentescos: { con: string; relacion: Parentesco; secreto: boolean }[];
+  /** Personajes con los que el texto deja claro que no hay parentesco. */
+  sinParentesco: { con: string; secreto: boolean }[];
+}
+
+/** Si el protagonista de un mundo es menor; con 'libre', se pregunta al crear la partida. */
+export type ProtagonistaMenorDelMundo = 'si' | 'no' | 'libre';
+
 export interface Personaje {
   id: string;
   mundoId: string;

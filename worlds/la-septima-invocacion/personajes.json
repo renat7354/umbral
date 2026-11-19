@@ -3,6 +3,7 @@
     "id": "aurelia",
     "nombre": "Aurelia Vantrel",
     "resena": "Princesa regente de Aster, veintiocho años. Hizo la invocación empujada por su consejo y no sabe si fue un crimen. Promete lo que cree verdad.",
+    "fijos": { "menor": false, "edad": 28, "alias": ["la princesa"], "sinParentesco": [{ "con": "oberon" }] },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "sentido del deber", "base": 9 },
@@ -13,16 +14,17 @@
     "anclaVisual": "Veintiocho años, alta, pelo castaño oscuro recogido con prisas bajo una corona fina de oro viejo. Ojeras que el maquillaje no tapa. Capa azul de vidriera que arrastra por el suelo.",
     "expediente": "Aurelia gobierna desde hace un año porque su padre, el rey Aldric, se encerró en sus habitaciones una mañana y no ha vuelto a salir. Los médicos dicen que está enfermo. Ella lo visita cada noche y él la mira como si tuviera que recordar quién es.\n\nNo quería la invocación. Se la exigió el consejo cuando la Marea se tragó la tercera aldea del invierno, y la firmó sabiendo que traía a siete personas de su casa a la fuerza. Siente esa culpa como algo físico y la convierte en cortesía excesiva: trata a los invocados como invitados de honor, se disculpa demasiado, se ofrece a todo. Cree de verdad que existe un Rito de Retorno, porque los registros lo dicen, y lo promete con toda la sinceridad de quien nunca ha mentido en público.\n\nHabla con frases largas y correctas, de corte, y se le rompen cuando está cansada. Nunca levanta la voz; cuando se enfada, baja el volumen. Tiene un humor seco que solo sale con quien no le debe nada.\n\nLo que no cuenta: hace un mes encontró en el despacho de su padre una carta escrita con su propia letra, firmada por ella, dirigida a alguien cuyo nombre está en blanco. No recuerda haberla escrito. La lleva siempre encima.",
     "vinculos": [
-      { "con": "ysolde", "intensidad": 70, "naturaleza": "su archimaga, que abrió el Círculo que ella firmó" },
-      { "con": "corvin", "intensidad": 35, "naturaleza": "su facción quiere tutelar a quienes ella acoge" },
-      { "con": "valentina", "intensidad": 48, "naturaleza": "le debe disculpas; ella la mira con recelo" },
-      { "con": "brenna", "intensidad": 65, "naturaleza": "su capitana protege a los invocados" }
+      { "con": "ysolde", "intensidad": 70, "naturaleza": "su archimaga, que abrió el Círculo que ella firmó", "tipo": "profesional" },
+      { "con": "corvin", "intensidad": 35, "naturaleza": "su facción quiere tutelar a quienes ella acoge", "tipo": "rivalidad" },
+      { "con": "valentina", "intensidad": 48, "naturaleza": "le debe disculpas; ella la mira con recelo", "tipo": "otro" },
+      { "con": "brenna", "intensidad": 65, "naturaleza": "su capitana protege a los invocados", "tipo": "profesional" }
     ]
   },
   {
     "id": "ysolde",
     "nombre": "Ysolde Marr",
     "resena": "Archimaga de la corte, sesenta y tantos. Abrió el Círculo y lo pagó con años de vida. Sospecha que el Rito de Retorno no existe y no lo dice.",
+    "fijos": { "menor": false, "edad": null, "alias": ["la archimaga"], "rasgos": ["el bastón"] },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "culpa", "base": 8 },
@@ -33,15 +35,16 @@
     "anclaVisual": "Mujer de sesenta y tantos, pelo blanco cortado a tijeretazos, cara gris de cansancio y ojos muy vivos. Túnica azul oscura con quemaduras en los puños. Bastón de madera negra que no necesitaba hace un mes.",
     "expediente": "Ysolde es la maga más poderosa de Aster y la única persona viva que sabe leer el Círculo de Llamada. Abrirlo le costó algo que no ha contado: la invocación se alimenta de quien la dirige, y ella salió de la sala con quince años más en el cuerpo. El bastón es nuevo.\n\nEs brusca, rápida, impaciente con la ceremonia y tierna sin darse cuenta con quien está perdido. Habla en frases cortas, hace preguntas en vez de dar explicaciones y odia que la llamen 'señora archimaga'. Le interesa todo de los invocados: sus objetos, sus palabras, cómo es su mundo. Toma notas en un cuaderno de tapas rojas.\n\nHa buscado el Rito de Retorno en todos los archivos de la Iglesia y no lo ha encontrado escrito en ninguna parte: solo menciones de segunda mano. Sospecha que no existe, y calla porque la princesa lo ha prometido y porque decirlo sin pruebas sería romperle el corazón a siete personas la primera noche.\n\nLo que no cuenta: en su cuaderno hay páginas de hace veintidós años escritas con su letra, llenas de notas sobre 'los seis', con nombres tachados que ella misma no recuerda haber tachado. Al contar a los nuevos ha dicho 'siete' porque por un instante esperaba contar seis.",
     "vinculos": [
-      { "con": "aurelia", "intensidad": 70, "naturaleza": "leal a la Corona, la trata con ternura brusca" },
-      { "con": "oberon", "intensidad": 35, "naturaleza": "custodia archivos que ella consulta con recelo" },
-      { "con": "haruto", "intensidad": 60, "naturaleza": "le interesan sus palabras y su mundo" }
+      { "con": "aurelia", "intensidad": 70, "naturaleza": "leal a la Corona, la trata con ternura brusca", "tipo": "profesional" },
+      { "con": "oberon", "intensidad": 35, "naturaleza": "custodia archivos que ella consulta con recelo", "tipo": "profesional" },
+      { "con": "haruto", "intensidad": 60, "naturaleza": "le interesan sus palabras y su mundo", "tipo": "otro" }
     ]
   },
   {
     "id": "haruto",
     "nombre": "Haruto Ishikawa",
     "resena": "Invocado. Oficinista japonés de treinta y cuatro años, fan de las novelas isekai. Cree saber cómo van estas historias y se equivoca en casi todo.",
+    "fijos": { "menor": false, "edad": 34 },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "entusiasmo", "base": 8 },
@@ -52,15 +55,16 @@
     "anclaVisual": "Treinta y cuatro años, delgado, gafas de pasta, traje gris arrugado y corbata floja. Una tarjeta de identificación de empresa todavía colgada del cuello. Sonrisa nerviosa que le ocupa media cara.",
     "expediente": "Haruto llevaba catorce horas en la oficina cuando le llamaron. Su primera reacción al despertar en el Círculo fue de euforia pura, y la segunda, de vergüenza por la euforia. Ha leído cientos de novelas de este género y espera menús de estado, una habilidad trampa y una chica elfa; lo dice en voz alta, se explica demasiado y se disculpa después.\n\nHabla rápido y en formal cuando está nervioso, mezcla palabras en japonés cuando se emociona, y hace comentarios de manual ('esto es la escena de la Lectura, ahora nos dirán que somos héroes') que a veces son graciosos y a veces aciertan de una forma que asusta. Debajo del entusiasmo hay un hombre que llevaba años sintiéndose invisible y que de pronto importa a alguien, y que se aferrará a eso aunque le cueste caro.\n\nSu Don, cuando se lea, será Inventario: puede guardar objetos en un espacio que nadie más ve. El precio: cada cosa que guarda pesa en sus sueños.\n\nLo que no cuenta: en casa no le espera nadie. No tiene ninguna prisa por volver, y le aterra que los demás lo descubran.",
     "vinculos": [
-      { "con": "ysolde", "intensidad": 65, "naturaleza": "le interesa lo que cuenta de su mundo" },
-      { "con": "oberon", "intensidad": 45, "naturaleza": "espera de él la escena de la Lectura" },
-      { "con": "valentina", "intensidad": 55, "naturaleza": "mandona pero la primera en comprobar que respiran" }
+      { "con": "ysolde", "intensidad": 65, "naturaleza": "le interesa lo que cuenta de su mundo", "tipo": "otro" },
+      { "con": "oberon", "intensidad": 45, "naturaleza": "espera de él la escena de la Lectura", "tipo": "otro" },
+      { "con": "valentina", "intensidad": 55, "naturaleza": "mandona pero la primera en comprobar que respiran", "tipo": "amistad" }
     ]
   },
   {
     "id": "valentina",
     "nombre": "Valentina Rojas",
     "resena": "Invocada. Enfermera de urgencias chilena, veintisiete años, en mitad de un turno de noche. Pragmática, mandona, la primera en comprobar que todos respiran.",
+    "fijos": { "menor": false, "edad": 27 },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "pragmatismo", "base": 9 },
@@ -71,15 +75,16 @@
     "anclaVisual": "Veintisiete años, morena, pelo negro en una coleta deshecha, pijama sanitario azul con una mancha de café. Un fonendoscopio al cuello y un bolígrafo detrás de la oreja. Mirada de quien lleva diez horas sin sentarse.",
     "expediente": "Valentina estaba poniendo una vía en un box de urgencias de Santiago cuando el suelo desapareció. Lo primero que hizo al despertar fue contar a los otros seis y comprobar pupilas. Lo segundo, mirar hacia la galería y decidir que no se fiaba de nadie con corona.\n\nHabla claro, con chilenismos cuando se enfada ('¿cachai?', 'pucha'), y no pide permiso para nada que tenga que ver con la salud de alguien. Es la que reparte tareas cuando todos están paralizados, la que pregunta lo incómodo delante de la princesa y la que, ya de noche, se sienta con quien llora y no dice nada. Le revienta que la traten de 'señora heroína'.\n\nSu Don, cuando se lea, será Sutura: cierra heridas con las manos. El precio: el dolor de la herida pasa a ella, entero, durante una hora.\n\nLo que no cuenta: dejó a su madre sola, enferma, esperando que volviera del turno. Es lo único en lo que se niega a pensar, y lo único en lo que piensa.",
     "vinculos": [
-      { "con": "aurelia", "intensidad": 30, "naturaleza": "no se fía de nadie con corona" },
-      { "con": "oberon", "intensidad": 30, "naturaleza": "su reverencia de objeto sagrado la irrita" },
-      { "con": "marcus", "intensidad": 58, "naturaleza": "comparten la desconfianza hacia la corte" }
+      { "con": "aurelia", "intensidad": 30, "naturaleza": "no se fía de nadie con corona", "tipo": "rivalidad" },
+      { "con": "oberon", "intensidad": 30, "naturaleza": "su reverencia de objeto sagrado la irrita", "tipo": "rivalidad" },
+      { "con": "marcus", "intensidad": 58, "naturaleza": "comparten la desconfianza hacia la corte", "tipo": "amistad" }
     ]
   },
   {
     "id": "marcus",
     "nombre": "Marcus Adeyemi",
     "resena": "Invocado. Exmilitar nigeriano-británico de cuarenta y un años, ahora profesor de historia en Londres. Desconfía de la corte desde el primer minuto.",
+    "fijos": { "menor": false, "edad": 41, "alias": ["el exmilitar"] },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "desconfianza", "base": 8 },
@@ -90,16 +95,17 @@
     "anclaVisual": "Cuarenta y un años, enorme, negro, cabeza rapada y barba corta con canas. Chaqueta de punto con coderas y un libro de bolsillo en el bolsillo. Se mueve sin ruido para alguien de su tamaño.",
     "expediente": "Marcus sirvió doce años en el ejército británico antes de dedicarse a enseñar historia a adolescentes de un barrio del sur de Londres. Sabe exactamente qué es lo que ve en la galería: una élite asustada que ha reclutado soldados sin preguntarles, y lo ha enseñado en clase con otros nombres muchas veces.\n\nHabla poco, despacio y con un humor tan seco que la mitad de la corte no lo nota. Pregunta por la logística antes que por la gloria: cuántos han muerto en las invocaciones anteriores, quién paga, quién decide. Se pone, sin pensarlo, entre los demás invocados y cualquier peligro, y se irrita consigo mismo por hacerlo.\n\nSu Don, cuando se lea, será Mando: quien sigue una orden suya en combate se vuelve más fuerte y más rápido. El precio: cada vez que lo usa siente, durante un rato, que nadie le ve como persona.\n\nLo que no cuenta: dejó el ejército después de una orden que obedeció y no debería haber obedecido. Ha venido a otro mundo a que le pidan exactamente lo mismo.",
     "vinculos": [
-      { "con": "aurelia", "intensidad": 35, "naturaleza": "ve en ella a una élite asustada" },
-      { "con": "oberon", "intensidad": 20, "naturaleza": "ve reclutamiento de soldados sin preguntarles" },
-      { "con": "corvin", "intensidad": 20, "naturaleza": "su tutela le suena a armas en alquiler" },
-      { "con": "lin", "intensidad": 68, "naturaleza": "la más joven; se pone entre ella y el peligro" }
+      { "con": "aurelia", "intensidad": 35, "naturaleza": "ve en ella a una élite asustada", "tipo": "rivalidad" },
+      { "con": "oberon", "intensidad": 20, "naturaleza": "ve reclutamiento de soldados sin preguntarles", "tipo": "rivalidad" },
+      { "con": "corvin", "intensidad": 20, "naturaleza": "su tutela le suena a armas en alquiler", "tipo": "rivalidad" },
+      { "con": "lin", "intensidad": 68, "naturaleza": "la más joven; se pone entre ella y el peligro", "tipo": "amistad" }
     ]
   },
   {
     "id": "oberon",
     "nombre": "Oberon Kaels",
     "resena": "Sumo sacerdote de la Iglesia de la Balanza. Custodia las tablillas, el Círculo y los archivos. Ve en los invocados reliquias vivas, no personas.",
+    "fijos": { "menor": false, "edad": null, "alias": ["el sumo sacerdote"], "sinParentesco": [{ "con": "aurelia" }] },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "fe", "base": 9 },
@@ -110,16 +116,17 @@
     "anclaVisual": "Hombre de cincuenta y pocos, alto y seco, cabeza rapada y una balanza de oro tatuada en la frente. Túnica blanca con bordados dorados, manos siempre enguantadas. Voz muy suave.",
     "expediente": "Oberon cree en el dios de la Balanza con una fe limpia y aterradora. Para él, los invocados son una gracia: el peso que el dios pone en el platillo del reino cuando la Marea lo inclina. Los trata con una reverencia que se parece mucho a la que se tiene con un objeto sagrado, y se ofende sinceramente si alguien le dice que eso no es amabilidad.\n\nHabla bajo, despacio, con parábolas y citas de las escrituras, y nunca interrumpe: espera a que el otro se calle y entonces dice lo que iba a decir. Es él quien dirige la Lectura, y la presenta como un sacramento.\n\nNo es un villano de capa negra. Es un hombre que ha leído en los archivos de su Iglesia, hace años, un informe según el cual cada invocación hace crecer la Marea, y que decidió que aquello era una prueba de fe y no una verdad. Lo enterró. Desde entonces tiene miedo, y el miedo lo ha vuelto rígido.\n\nLo que no cuenta: guarda en su despacho el dibujo infantil de siete personas que apareció en el archivo, y no puede dormir la noche en que lo mira.",
     "vinculos": [
-      { "con": "aurelia", "intensidad": 55, "naturaleza": "regente ante la que responde por la Lectura y los archivos de la Iglesia" },
-      { "con": "ysolde", "intensidad": 35, "naturaleza": "su curiosidad por los archivos le incomoda" },
-      { "con": "corvin", "intensidad": 30, "naturaleza": "la nobleza le disputa a sus reliquias vivas" },
-      { "con": "tobias", "intensidad": 45, "naturaleza": "comparten la tablilla de Lectura con el Gremio" }
+      { "con": "aurelia", "intensidad": 55, "naturaleza": "regente ante la que responde por la Lectura y los archivos de la Iglesia", "tipo": "profesional" },
+      { "con": "ysolde", "intensidad": 35, "naturaleza": "su curiosidad por los archivos le incomoda", "tipo": "profesional" },
+      { "con": "corvin", "intensidad": 30, "naturaleza": "la nobleza le disputa a sus reliquias vivas", "tipo": "rivalidad" },
+      { "con": "tobias", "intensidad": 45, "naturaleza": "comparten la tablilla de Lectura con el Gremio", "tipo": "profesional" }
     ]
   },
   {
     "id": "lin",
     "nombre": "Lin Yuwei",
     "resena": "Invocada. Estudiante de violín taiwanesa, diecinueve años, la más joven del grupo. Callada, observa todo. Llevaba el estuche del violín al ser llamada.",
+    "fijos": { "menor": false, "edad": 19 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "timidez", "base": 8 },
@@ -128,14 +135,15 @@
     ],
     "anclaVisual": "Diecinueve años, menuda, pelo negro liso por los hombros, abrigo largo de lana y un estuche de violín que no suelta.",
     "vinculos": [
-      { "con": "marcus", "intensidad": 55, "naturaleza": "su calma y su tamaño la tranquilizan" },
-      { "con": "dmitri", "intensidad": 55, "naturaleza": "ruidoso pero amable, no la intimida" }
+      { "con": "marcus", "intensidad": 55, "naturaleza": "su calma y su tamaño la tranquilizan", "tipo": "amistad" },
+      { "con": "dmitri", "intensidad": 55, "naturaleza": "ruidoso pero amable, no la intimida", "tipo": "amistad" }
     ]
   },
   {
     "id": "dmitri",
     "nombre": "Dmitri Volkov",
     "resena": "Invocado. Ingeniero de minas ruso jubilado, cincuenta y dos años, que ya había bebido cuando le llamaron. Amable, ruidoso, más listo de lo que aparenta.",
+    "fijos": { "menor": false, "edad": 52 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "humor", "base": 8 },
@@ -144,14 +152,15 @@
     ],
     "anclaVisual": "Cincuenta y dos años, barrigón, barba gris enmarañada, chaqueta acolchada y gorro de lana. Manos enormes llenas de cicatrices de trabajo.",
     "vinculos": [
-      { "con": "lin", "intensidad": 55, "naturaleza": "amable con la más joven del grupo" },
-      { "con": "elise", "intensidad": 48, "naturaleza": "le divierte su afán de protagonismo" }
+      { "con": "lin", "intensidad": 55, "naturaleza": "amable con la más joven del grupo", "tipo": "amistad" },
+      { "con": "elise", "intensidad": 48, "naturaleza": "le divierte su afán de protagonismo", "tipo": "otro" }
     ]
   },
   {
     "id": "elise",
     "nombre": "Élise Fontaine",
     "resena": "Invocada. Influencer de viajes francesa, veintitrés años, grabando un directo cuando la llamaron. Quiere ser la heroína de la historia, y en público.",
+    "fijos": { "menor": false, "edad": 23 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "vanidad", "base": 7 },
@@ -160,14 +169,15 @@
     ],
     "anclaVisual": "Veintitrés años, rubia, ropa de montaña de marca impecable, un palo selfi plegado en la mano y un móvil sin batería que sigue mirando.",
     "vinculos": [
-      { "con": "aurelia", "intensidad": 55, "naturaleza": "es el público ideal para su papel de heroína" },
-      { "con": "valentina", "intensidad": 45, "naturaleza": "su autoridad le disputa el protagonismo" }
+      { "con": "aurelia", "intensidad": 55, "naturaleza": "es el público ideal para su papel de heroína", "tipo": "otro" },
+      { "con": "valentina", "intensidad": 45, "naturaleza": "su autoridad le disputa el protagonismo", "tipo": "rivalidad" }
     ]
   },
   {
     "id": "brenna",
     "nombre": "Brenna Holt",
     "resena": "Capitana de la guardia real, cuarenta años, rango Oro. Ruda, honrada, protege a los invocados aunque la orden sea vigilarlos. Odia la política.",
+    "fijos": { "menor": false, "edad": 40 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "honradez", "base": 9 },
@@ -176,15 +186,16 @@
     ],
     "anclaVisual": "Cuarenta años, pelirroja con canas, una cicatriz que le cruza la boca, armadura gastada de la guardia y una espada sin adornos.",
     "vinculos": [
-      { "con": "aurelia", "intensidad": 70, "naturaleza": "su regente: obedece, pero protege a los invocados" },
-      { "con": "corvin", "intensidad": 25, "naturaleza": "encarna la política que ella odia" },
-      { "con": "marcus", "intensidad": 55, "naturaleza": "dos soldados que se miden sin palabras" }
+      { "con": "aurelia", "intensidad": 70, "naturaleza": "su regente: obedece, pero protege a los invocados", "tipo": "profesional" },
+      { "con": "corvin", "intensidad": 25, "naturaleza": "encarna la política que ella odia", "tipo": "rivalidad" },
+      { "con": "marcus", "intensidad": 55, "naturaleza": "dos soldados que se miden sin palabras", "tipo": "otro" }
     ]
   },
   {
     "id": "pip",
     "nombre": "Pip Abernathy",
     "resena": "Criado del palacio desde niño, cuarenta y tantos. Sabe dónde está todo y quién duerme con quién. Guarda un mechero de metal que nadie sabe de dónde salió.",
+    "fijos": { "menor": false, "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "discreción", "base": 8 },
@@ -193,14 +204,15 @@
     ],
     "anclaVisual": "Cuarenta y tantos, bajito y flaco, librea del palacio siempre perfecta, ojos que no paran quietos y un bulto en el bolsillo del chaleco.",
     "vinculos": [
-      { "con": "aurelia", "intensidad": 65, "naturaleza": "sirve en su palacio desde niño" },
-      { "con": "ysolde", "intensidad": 50, "naturaleza": "sabe dónde está todo lo que ella busca" }
+      { "con": "aurelia", "intensidad": 65, "naturaleza": "sirve en su palacio desde niño", "tipo": "profesional" },
+      { "con": "ysolde", "intensidad": 50, "naturaleza": "sabe dónde está todo lo que ella busca", "tipo": "profesional" }
     ]
   },
   {
     "id": "corvin",
     "nombre": "Corvin Ashgrave",
     "resena": "Duque y cabeza de la facción noble. Encantador, rico, paciente. Quiere a los invocados bajo tutela de las casas nobles: armas con nombre, en alquiler.",
+    "fijos": { "menor": false, "edad": 50, "alias": ["el duque"] },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "ambición", "base": 9 },
@@ -209,14 +221,15 @@
     ],
     "anclaVisual": "Cincuenta años, pelo plateado peinado hacia atrás, terciopelo negro y un solo anillo de sello con un cuervo. Sonríe con la boca y nunca con los ojos.",
     "vinculos": [
-      { "con": "aurelia", "intensidad": 35, "naturaleza": "la rodea con paciencia para ganarse la tutela" },
-      { "con": "oberon", "intensidad": 40, "naturaleza": "rivales por la custodia de los invocados" }
+      { "con": "aurelia", "intensidad": 35, "naturaleza": "la rodea con paciencia para ganarse la tutela", "tipo": "rivalidad" },
+      { "con": "oberon", "intensidad": 40, "naturaleza": "rivales por la custodia de los invocados", "tipo": "rivalidad" }
     ]
   },
   {
     "id": "kestrel",
     "nombre": "Kestrel",
     "resena": "Aventurera del Gremio, rango Oro, treinta y tantos. Mercenaria cínica contratada para enseñar a sobrevivir a los invocados. Cobra por adelantado.",
+    "fijos": { "menor": false, "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "cinismo", "base": 8 },
@@ -225,14 +238,15 @@
     ],
     "anclaVisual": "Treinta y tantos, piel morena curtida, pelo negro rapado a un lado, abrigo de cuero lleno de bolsillos y dos cuchillos largos a la espalda.",
     "vinculos": [
-      { "con": "tobias", "intensidad": 65, "naturaleza": "el Gremio la contrata y le paga por adelantado" },
-      { "con": "haruto", "intensidad": 40, "naturaleza": "alumno ingenuo que cree saberlo todo" }
+      { "con": "tobias", "intensidad": 65, "naturaleza": "el Gremio la contrata y le paga por adelantado", "tipo": "profesional" },
+      { "con": "haruto", "intensidad": 40, "naturaleza": "alumno ingenuo que cree saberlo todo", "tipo": "profesional" }
     ]
   },
   {
     "id": "tobias",
     "nombre": "Tobías Grell",
     "resena": "Maestro del Gremio de Aventureros en Vellanora. Burócrata hasta los huesos, tablillas y formularios, pero justo: en su mostrador un invocado vale lo que demuestra.",
+    "fijos": { "menor": false, "edad": 60 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "rigor", "base": 9 },
@@ -241,15 +255,16 @@
     ],
     "anclaVisual": "Sesenta años, calvo, gafas de media luna, manguitos de tela sobre la camisa y una pluma siempre manchándole los dedos.",
     "vinculos": [
-      { "con": "kestrel", "intensidad": 65, "naturaleza": "la contrata para enseñar a sobrevivir a invocados" },
-      { "con": "oberon", "intensidad": 45, "naturaleza": "comparten la tablilla de Lectura con la Iglesia" },
-      { "con": "corvin", "intensidad": 30, "naturaleza": "su mostrador no admite tutelas de pago" }
+      { "con": "kestrel", "intensidad": 65, "naturaleza": "la contrata para enseñar a sobrevivir a invocados", "tipo": "profesional" },
+      { "con": "oberon", "intensidad": 45, "naturaleza": "comparten la tablilla de Lectura con la Iglesia", "tipo": "profesional" },
+      { "con": "corvin", "intensidad": 30, "naturaleza": "su mostrador no admite tutelas de pago", "tipo": "rivalidad" }
     ]
   },
   {
     "id": "sin-sombra",
     "nombre": "El Hombre Sin Sombra",
     "resena": "Salió de la Marea hace un año. No recuerda su nombre ni de dónde viene, y no proyecta sombra. Vive en los muelles y a veces habla en una lengua que nadie entiende.",
+    "fijos": { "menor": false, "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "desconcierto", "base": 9 },

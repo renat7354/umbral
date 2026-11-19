@@ -152,6 +152,7 @@
     },
     "guiaDeEscala": "Un pasajero recién despierto está en F-E en casi todo. La tripulación lleva años: C-B en lo suyo. Lo que lleva décadas en el tren roza la A. Nadie conocido llega a S."
   },
+  "protagonista": { "menor": "libre" },
   "ecos": {
     "titulo": "Lo que se dice en el tren",
     "medios": ["conversaciones del vagón", "una nota en el asiento", "lo que cuentan en la enfermería"]

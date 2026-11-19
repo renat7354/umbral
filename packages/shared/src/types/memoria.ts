@@ -74,6 +74,14 @@ export interface Hilo {
   ultimoAvance: number;
 }
 
+/**
+ * La clase de un vínculo. Es el muro de la guardia de menores: 'romantico' con
+ * un menor implicado se rechaza en código (engine/menores.ts). El CHECK de
+ * `relacion.tipo` en schema.sql repite esta lista, y una prueba lo comprueba.
+ */
+export const TIPOS_VINCULO = ['amistad', 'rivalidad', 'familia', 'profesional', 'romantico', 'otro'] as const;
+export type TipoVinculo = (typeof TIPOS_VINCULO)[number];
+
 /** El vínculo entre dos personajes, o entre un personaje y el jugador. */
 export interface Relacion {
   id: string;

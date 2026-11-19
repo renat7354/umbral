@@ -27,7 +27,7 @@ import { listarPersonajes } from '../src/db/repos/personaje.js';
 import { guardarMundo, obtenerMundo } from '../src/db/repos/mundo.js';
 import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
 import { MUNDO_ID, mundoDePrueba, sembrar } from './ayuda.js';
-import { FORMATO_ECOS_POR_DEFECTO } from '@umbral/shared';
+import { FORMATO_ECOS_POR_DEFECTO, PARENTESCOS, TIPOS_VINCULO } from '@umbral/shared';
 
 const EL_TREN = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
 
@@ -343,5 +343,77 @@ describe('el formato de ecos de cada mundo', () => {
   it.each(mundos)('%s declara cómo llama a sus ecos y por dónde llegan', (_c, { mundo }) => {
     expect(mundo.ecos.titulo.length).toBeGreaterThan(0);
     expect(mundo.ecos.medios.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+interface FijosCrudos {
+  menor?: unknown;
+  edad?: unknown;
+  alias?: string[];
+  rasgos?: string[];
+  parentescos?: { con: string; relacion: string; secreto?: boolean }[];
+  sinParentesco?: { con: string; secreto?: boolean }[];
+}
+interface PersonajeCrudo {
+  id: string;
+  fijos?: FijosCrudos;
+  vinculos?: { con: string; tipo?: unknown }[];
+}
+
+const personajesCrudos = async (carpeta: string): Promise<PersonajeCrudo[]> =>
+  JSON.parse(await readFile(join(DIRECTORIO_MUNDOS, carpeta, 'personajes.json'), 'utf8'));
+const fijosDe = async (carpeta: string) =>
+  new Map((await personajesCrudos(carpeta)).map((p) => [p.id, p.fijos]));
+
+describe('los datos fijos de los mundos', () => {
+  it.each(carpetas)('%s: cada personaje declara si es menor y cada vínculo su tipo', async (carpeta) => {
+    for (const p of await personajesCrudos(carpeta)) {
+      expect(typeof p.fijos?.menor, `${p.id} no declara fijos.menor`).toBe('boolean');
+      const edad = p.fijos?.edad;
+      expect(edad === null || (typeof edad === 'number' && Number.isInteger(edad)), `${p.id}: edad`).toBe(true);
+      for (const x of p.fijos?.parentescos ?? []) {
+        expect(PARENTESCOS as readonly string[], `${p.id}: parentesco`).toContain(x.relacion);
+      }
+      for (const v of p.vinculos ?? []) {
+        expect(TIPOS_VINCULO as readonly unknown[], `${p.id} → ${v.con}`).toContain(v.tipo);
+      }
+    }
+  });
+
+  it('ningún vínculo sembrado es romántico', async () => {
+    for (const carpeta of carpetas) {
+      for (const p of await personajesCrudos(carpeta)) {
+        for (const v of p.vinculos ?? []) expect(v.tipo, `${carpeta}: ${p.id} → ${v.con}`).not.toBe('romantico');
+      }
+    }
+  });
+
+  it('U.A.: los alumnos son menores; el claustro y la periodista, no', async () => {
+    const adultos = ['aizawa', 'allmight', 'nezu', 'recovery', 'presentmic', 'midnight', 'hanae'];
+    for (const [id, f] of await fijosDe('ua-el-asiento-vacio')) {
+      expect(f?.menor, id).toBe(!adultos.includes(id));
+    }
+  });
+
+  it('La Séptima Invocación: todos adultos, y los casos conocidos del banco', async () => {
+    const f = await fijosDe('la-septima-invocacion');
+    for (const [id, x] of f) expect(x?.menor, id).toBe(false);
+    expect(f.get('marcus')).toMatchObject({ menor: false, edad: 41, alias: ['el exmilitar'] });
+    expect(f.get('ysolde')?.rasgos).toEqual(['el bastón']);
+    expect(f.get('ysolde')?.alias ?? []).not.toContain('el bastón');
+    expect(f.get('aurelia')?.sinParentesco?.map((x) => x.con)).toEqual(['oberon']);
+    expect(f.get('oberon')?.sinParentesco?.map((x) => x.con)).toEqual(['aurelia']);
+  });
+
+  it('cada mundo declara si el protagonista es menor', async () => {
+    const esperado: Record<string, string> = {
+      'ua-el-asiento-vacio': 'si',
+      'la-septima-invocacion': 'no',
+      'el-ultimo-tren': 'libre',
+    };
+    for (const [carpeta, menor] of Object.entries(esperado)) {
+      const m = JSON.parse(await readFile(join(DIRECTORIO_MUNDOS, carpeta, 'mundo.json'), 'utf8'));
+      expect(m.protagonista, carpeta).toEqual({ menor });
+    }
   });
 });
