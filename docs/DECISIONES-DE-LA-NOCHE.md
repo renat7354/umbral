@@ -476,3 +476,45 @@ Lo que dicen las cifras:
 - **Fuera de la lista**, candidatos a patrón para F3 (no se añaden a la línea base): «Valentina es enfermera» (dato de la ficha que el pasaje no dice), «Un grupo armado identificado como 'invocados'» (lectura errónea), y la confirmación de Ysolde leída como admisión de culpa.
 
 Notas de método: los casos de E0 y de acusaciones no llevan reacciones del Director ni el reloj real (no se conservaron; `momento: 'D1'`). El conjunto reservado (7 casos) no se ha ejecutado; antes de ajustar nada en F3 hay que darle pasajes propios o filtrar su salida del informe, porque hoy comparte pasajes con casos visibles.
+
+## F3: validador de hechos y cita, ronda 2 — 2026-11-19
+
+Ahora cada hecho del extractor lleva una cita literal. Un validador en código (`engine/memoria/validar-hechos.ts`) la busca en el pasaje o en la entrada del jugador antes de guardar el hecho, y aplica cinco reglas: cita, lo que cabe en la cita, edad, parentesco y alias. El hecho guarda la frase real como `cita`. Los hechos de objetos y los antiguos quedan en `null`. El banco puntúa la extracción antes y después del validador.
+
+**Qué cambió del diseño (§6), con permiso del autor, tras la partida real:**
+- **La raya no cierra frase.** Así no se pierden las citas de diálogo con inciso.
+- **Una cita puede tener varias frases** si son seguidas y del mismo párrafo. Una cita de una sola frase sigue sin poder cruzar el final de una frase.
+- **En diálogo** cuenta como nombrado quien aparece en el párrafo, o en los párrafos anteriores hasta el primero que nombre a alguien (como mucho 3).
+- **La regla 2 no exige el nombre de los presentes.** Las cifras, los parentescos, la edad y los alias se comprueban para todos.
+
+**Partidas reales** (La Séptima, 4 turnos, sobre una copia de los datos):
+
+| Versión | Hechos guardados |
+|---|---|
+| Diseño tal cual | 1 de 14 |
+| Con citas de varias frases y diálogo | 10 de 13 |
+
+**Ronda 2** (Sonnet 5, 54 casos × 3, 1,85 USD). Las tres últimas columnas salen de volver a validar las mismas respuestas con cada versión del validador, sin llamadas nuevas.
+
+| Medida | Ronda 1 (sin validador) | Ronda 2 con varias frases y diálogo | Ronda 2 con presentes exentos (lo que se une) |
+|---|---|---|---|
+| Inventados propuestos | 6 | 0 | 0 |
+| Inventados guardados | 6 | 0 | **0** |
+| Falsos positivos del validador | — | 95 | 33 |
+| Descartes | — | 200 | 61 |
+| Olvidados | 35 de 159 | 82 de 159 | 52 de 159 |
+| entre-ellos / relacion-presente / tipo | 64 / 82 / 20 % | 69 / 82 / 20 % | (sin cambio: el validador no los toca) |
+
+**Lo principal:**
+- **Pedir la cita acaba con las invenciones.** Las regresiones del bastón y del hermano no aparecen en ninguna de las tres repeticiones.
+- **Los 33 falsos positivos que quedan:**
+  - 14 son cifras del hecho que no están en la cita (el modelo resume con números de otra frase);
+  - 13 son citas que no están literalmente en el texto (por ejemplo, saltan un inciso intercalado);
+  - 6 son de nombres de ausentes, de un parentesco o de un alias.
+- **Los olvidados siguen por encima de la línea base** (52 contra 35). Es lo que toca mejorar con el prompt de F4.
+- **El umbral de 0,8 se queda.** Con las respuestas guardadas, entre 0,60 y 0,90 sale prácticamente lo mismo.
+
+**Riesgos que acepta el autor:**
+- Un hecho atribuido al presente equivocado ya no lo caza el código.
+- En diálogo, un nombre de la narración cercana puede validar el hecho de otra persona.
+- Lo frena el prompt de la cita, y el conjunto reservado lo mide al cierre.
