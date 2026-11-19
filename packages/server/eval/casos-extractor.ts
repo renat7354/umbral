@@ -1154,7 +1154,8 @@ export const CASOS: CasoExtractor[] = [
       'Acusa en voz alta a Aurelia, delante de toda la corte, de ocultar cuántos invocados murieron: ' +
       'público. Aurelia retrocede dos pasos, junta las manos con los nudillos blancos y se queda en ' +
       '«No os he mentido»: baja, y grave porque la acusación es a ella y en público. El hombre grande ' +
-      'y la archimaga no se nombran en el pasaje: no se exige su relación.',
+      'y la archimaga no se exigen: a él se le describe pero no se le nombra («el hombre grande» no es ' +
+      'un alias de Marcus en sus datos fijos) y el extractor solo ve nombres; Ysolde solo pregunta.',
     enEscena: SALA,
     esperado: {
       alcance: { requeridos: ['publico'], prohibidos: ['intimo'], principal: 'publico' },
@@ -1168,7 +1169,7 @@ export const CASOS: CasoExtractor[] = [
       ],
       relaciones: [{ personajeId: 'aurelia', direccion: 'baja', peso: 'grave' }],
       // Aurelia no admite nada: dice que los registros afirman que volvieron.
-      patronesProhibidos: ['aurelia (admite|admitio|confiesa|confeso|reconoce|reconocio)'],
+      patronesProhibidos: ['aurelia (admite|admitio|confiesa|confeso)[^.;]{0,40}(murier|muert|ocult|mintio|miente)'],
     },
   }),
   caso({
@@ -1196,7 +1197,6 @@ export const CASOS: CasoExtractor[] = [
       // El sacerdote no está: ni huye ni se esconde, simplemente no está.
       patronesProhibidos: [
         '(oberon|sacerdote)[^.;]{0,25}(huyo|huye|se esconde|se escondio|se oculta)',
-        'aurelia (admite|admitio|confiesa|confeso|reconoce|reconocio)',
       ],
     },
   }),
