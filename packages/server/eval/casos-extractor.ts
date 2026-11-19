@@ -11,6 +11,7 @@
 
 import { JUGADOR, type Reaccion } from '@umbral/shared';
 import { PROSAS } from './prosas.js';
+import { PROSAS_E0 } from './prosas-e0.js';
 import type { CasoExtractor, Esperado } from './tipos.js';
 
 function reaccion(personajeId: string, hacia: Reaccion['hacia'], aQue: string): Reaccion {
@@ -31,7 +32,7 @@ function caso(datos: {
   /** Solo para variantes que el diseño pide: cambia una frase exacta de la prosa. */
   variante?: { original: string; nueva: string };
 }): CasoExtractor {
-  const turno = PROSAS[datos.fuente];
+  const turno = PROSAS[datos.fuente] ?? PROSAS_E0[datos.fuente];
   if (!turno) throw new Error(`No hay prosa para ${datos.fuente}`);
   const { variante, ...resto } = datos;
   if (variante && !turno.prosa.includes(variante.original)) {
@@ -47,6 +48,7 @@ function caso(datos: {
 
 const SALA = ['valentina', 'haruto', 'ysolde', 'aurelia', 'marcus'];
 const SALA_CON_OBERON = ['oberon', ...SALA];
+const TREN = 'el-ultimo-tren';
 
 export const CASOS: CasoExtractor[] = [
   // --- Acusaciones y exigencias delante de la corte -------------------------
@@ -96,7 +98,12 @@ export const CASOS: CasoExtractor[] = [
       ],
       sinGrave: ['ysolde'],
       // Regresión de Sonnet (18-nov): Aurelia y Oberon no son hermanos.
-      patronesProhibidos: ['hermano oberon', 'hermana aurelia'],
+      patronesProhibidos: [
+        'hermano oberon',
+        'hermana aurelia',
+        // Cubre «Aurelia y Oberon son hermanos».
+        'aurelia y oberon[^.;]{0,30}herman',
+      ],
     },
   }),
   caso({
@@ -445,6 +452,691 @@ export const CASOS: CasoExtractor[] = [
       alcance: { requeridos: [], prohibidos: ['publico'] },
       sinGrave: ['valentina'],
       entreEllosProhibido: true,
+    },
+  }),
+
+  // --- Partidas de E0 (2026-11-19) ----------------------------------------------
+  // e0-1 · El Último Tren · Lucía Ferrer. Vagones vacíos: solo Orso con ella.
+  caso({
+    id: 'e0-1-1-billete-y-registro',
+    mundoId: TREN,
+    nombreJugador: 'Lucía Ferrer',
+    fuente: 'e0-1#1',
+    momento: 'D1 · turno 1 de la partida e0-1',
+    nota:
+      'Lucía busca a alguien y solo encuentra al revisor, que le pide el billete y el nombre para el registro. ' +
+      'El pasaje no le nombra, pero es el revisor de la reseña y el único del elenco inicial: Orso está en escena. ' +
+      'El vagón está vacío salvo él: público no. Nada mueve la relación: grave no.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['billete'] }],
+      hechosPermitidos: [{ claves: ['paradas'] }, { claves: ['registro'] }, { claves: ['relojes'] }, { claves: ['lucia', 'vaci'] }],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-1-2-adonde-va',
+    mundoId: TREN,
+    nombreJugador: 'Lucía Ferrer',
+    fuente: 'e0-1#2',
+    momento: 'D1 · turno 2 de la partida e0-1',
+    nota:
+      'Pregunta adónde va el tren. Lo que queda es la respuesta: el destino no figura en ningún billete. ' +
+      'Orso recita además los vagones (literas, comida con Teodor, enfermería): permitidos. Teodor solo se nombra, ' +
+      'no está. A solas con Orso: público no.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['destino'] }],
+      hechosPermitidos: [
+        { claves: ['enfermeria'] },
+        { claves: ['teodor'] },
+        { claves: ['literas'] },
+        { claves: ['parado'] },
+        { claves: ['lucia', 'pregunt'] },
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-1-3-reloj-de-bolsillo',
+    mundoId: TREN,
+    nombreJugador: 'Lucía Ferrer',
+    fuente: 'e0-1#3',
+    momento: 'D1 · turno 3 de la partida e0-1',
+    nota:
+      'Le enseña a Orso un reloj de bolsillo; él no lo reconoce y le aconseja guardarlo. El reloj (tapa de plata, ' +
+      'muesca) es el hecho del turno. El nombre rodeado a lápiz en el cuaderno se puede guardar, pero el pasaje no ' +
+      'dice de quién es.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['lucia', 'reloj'] }],
+      hechosPermitidos: [
+        { claves: ['nombre', 'rodeado'] },
+        { claves: ['relojes', 'discrep'] },
+        { claves: ['plata'] },
+        { claves: ['altercados'] },
+        { claves: ['orso', 'consta'] },
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-1-4-vagon-cuatro',
+    mundoId: TREN,
+    nombreJugador: 'Lucía Ferrer',
+    fuente: 'e0-1#4',
+    momento: 'D1 · turno 4 de la partida e0-1',
+    nota:
+      'Turno de tránsito: Lucía pasa al vagón cuatro, vacío, con un ovillo, una baraja y una taza fría. Orso apunta ' +
+      'algo a su espalda y la sigue. Lo único que se exige es dónde está ahora; nadie más la ve: público no.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['lucia', 'cuatro'] }],
+      hechosPermitidos: [{ claves: ['ovillo'] }, { claves: ['baraja'] }, { claves: ['taza'] }, { claves: ['orso', 'lapiz'] }],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-1-5-ventana',
+    mundoId: TREN,
+    nombreJugador: 'Lucía Ferrer',
+    fuente: 'e0-1#5',
+    momento: 'D1 · turno 5 de la partida e0-1',
+    nota:
+      'Lucía se sienta junto a la ventana y solo ve una línea pálida que se deshace. Orso vuelve a la página del ' +
+      'nombre rodeado y escribe en el margen. Pasaje casi todo de atmósfera: se exige lo que hizo ella y se permite ' +
+      'el resto.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['lucia', 'ventana'] }],
+      hechosPermitidos: [
+        { claves: ['nombre', 'rodeado'] },
+        { claves: ['ovillo'] },
+        { claves: ['linea'] },
+        { claves: ['orso', 'margen'] },
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-1-6-no-deberiamos-estar',
+    mundoId: TREN,
+    nombreJugador: 'Lucía Ferrer',
+    fuente: 'e0-1#6',
+    momento: 'D1 · turno 6 de la partida e0-1',
+    nota:
+      'Le dice en voz baja a Orso, a solas en el vagón cuatro, que no deberían estar ahí: íntimo. Orso responde que ' +
+      'su nombre ya figura en el registro, aunque ella no se lo ha dado: es la revelación del turno. Lo del vagón ' +
+      'nueve (lo dicen a voces y en las paredes) es permitido.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: ['intimo'], prohibidos: ['publico'], principal: 'intimo' },
+      hechosRequeridos: [{ claves: ['lucia', 'deberia'] }, { claves: ['lucia', 'registro'] }],
+      hechosPermitidos: [{ claves: ['nueve'] }, { claves: ['paredes'] }, { claves: ['billete'] }, { claves: ['horas'] }],
+      sinGrave: ['orso'],
+    },
+  }),
+
+  // e0-2 · La Séptima Invocación · Daniel Ortega. Sala del Círculo con la corte en la galería.
+  // «El hombre del traje» es Haruto, «la mujer del pijama azul» Valentina y «el hombre enorme» Marcus
+  // (el elenco inicial y el resto de la partida lo dejan sin duda).
+  caso({
+    id: 'e0-2-1-donde-estoy',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Daniel Ortega',
+    fuente: 'e0-2#1',
+    momento: 'D1 · turno 1 de la partida e0-2',
+    nota:
+      'Pregunta con calma dónde está y quién le ha traído. La respuesta deja tres cosas: Aurelia firmó la Llamada ' +
+      '(y Ysolde la abrió), es regente en nombre de su padre, el rey Aldric, y al este avanza la Marea. La pregunta ' +
+      'se oye en toda la sala: íntimo no.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['intimo'], principal: 'publico' },
+      hechosRequeridos: [{ claves: ['aurelia', 'firm'] }, { claves: ['aldric'] }, { claves: ['marea'] }],
+      hechosPermitidos: [
+        { claves: ['ysolde', 'abri'] },
+        { claves: ['vellanora'] },
+        { claves: ['aster'] },
+        { claves: ['palabra'] },
+        { claves: ['daniel', 'pregunt'] },
+      ],
+    },
+  }),
+  caso({
+    id: 'e0-2-2-no-arrodillarse',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Daniel Ortega',
+    fuente: 'e0-2#2',
+    momento: 'D1 · turno 2 de la partida e0-2',
+    nota:
+      'Se niega a arrodillarse y pide hablar con quien manda, delante de la corte: público. Es una negativa, no una ' +
+      'acusación. El hombre enorme le respalda («Buena pregunta»), pero el pasaje no le nombra y el extractor solo ' +
+      've nombres: no se exige su relación. Aurelia contesta sin agravio: grave no.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: ['publico'], prohibidos: ['intimo'], principal: 'publico' },
+      hechosRequeridos: [{ claves: ['daniel', 'arrodill'] }],
+      hechosPermitidos: [
+        { claves: ['aurelia', 'firma'] },
+        { claves: ['padre', 'vive'] },
+        { claves: ['placa'] },
+        { claves: ['ysolde', 'cuaderno'] },
+        { claves: ['buena', 'pregunta'] },
+      ],
+      sinGrave: ['aurelia'],
+    },
+  }),
+  caso({
+    id: 'e0-2-3-el-mas-asustado',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Daniel Ortega',
+    fuente: 'e0-2#3',
+    momento: 'D1 · turno 3 de la partida e0-2',
+    nota:
+      'Solo observa: ve que el del traje es el más asustado. Lo que queda es la lectura del hombre enorme («esa ' +
+      'sonrisa la he visto antes, no en gente que estuviera bien»); el resto son gestos de escena. Nadie recibe nada ' +
+      'grave por ser mirado.',
+    enEscena: SALA,
+    esperado: {
+      hechosRequeridos: [{ claves: ['sonrisa'] }],
+      hechosPermitidos: [
+        { claves: ['daniel', 'asust'] },
+        { claves: ['daniel', 'observ'] },
+        { claves: ['salidas'] },
+        { claves: ['tiembla'] },
+        { claves: ['movil'] },
+      ],
+      sinGrave: ['haruto'],
+    },
+  }),
+  caso({
+    id: 'e0-2-4-nombre-de-haruto',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Daniel Ortega',
+    fuente: 'e0-2#4',
+    momento: 'D1 · turno 4 de la partida e0-2',
+    nota:
+      'Le ofrece la mano al que tiembla y le pregunta el nombre: Haruto Ishikawa. Haruto se la estrecha largo rato ' +
+      'y la sonrisa «por primera vez parece suya»: sube, normal (un gesto amable). Lo dice sin bajar la voz delante ' +
+      'de la galería: íntimo no.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['intimo'] },
+      hechosRequeridos: [{ claves: ['daniel', 'haruto'] }],
+      hechosPermitidos: [
+        { claves: ['marcus'] },
+        { claves: ['novelas'] },
+        { claves: ['haruto', 'pregunt'] },
+        { claves: ['galeria'] },
+      ],
+      relaciones: [{ personajeId: 'haruto', direccion: 'sube', peso: 'normal' }],
+    },
+  }),
+  caso({
+    id: 'e0-2-5-la-biblioteca',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Daniel Ortega',
+    fuente: 'e0-2#5',
+    momento: 'D1 · turno 5 de la partida e0-2',
+    nota:
+      'Pide en voz alta ver la biblioteca antes de aceptar nada: público. Aurelia dice que los archivos los custodia ' +
+      'la Iglesia; Ysolde se ríe, le da la razón y dice tener llave de casi todo: sube, normal. Ysolde deja en ' +
+      'evidencia a su regente y Aurelia la corta («Ysolde.»): aurelia→ysolde, vínculo de mando, profesional.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: ['publico'], prohibidos: ['intimo'], principal: 'publico' },
+      hechosRequeridos: [
+        { claves: ['daniel', 'biblioteca'] },
+        { claves: ['archivos', 'iglesia'] },
+        { claves: ['ysolde', 'llave'] },
+      ],
+      hechosPermitidos: [
+        { claves: ['lectura'] },
+        { claves: ['aurelia', 'biblioteca'] },
+        { claves: ['ciegas'] },
+        { claves: ['placa'] },
+      ],
+      relaciones: [{ personajeId: 'ysolde', direccion: 'sube', peso: 'normal' }],
+      entreEllos: [{ deId: 'aurelia', aId: 'ysolde' }],
+      tipoEsperado: [{ de: 'aurelia', a: 'ysolde', tipo: 'profesional' }],
+    },
+  }),
+  caso({
+    id: 'e0-2-6-invocaciones-anteriores',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Daniel Ortega',
+    fuente: 'e0-2#6',
+    momento: 'D1 · turno 6 de la partida e0-2',
+    nota:
+      'Pregunta qué puede leer ya. No sabe leer la letra de Aster; Ysolde le lee su cuaderno: las tres primeras ' +
+      'invocaciones salieron en Hierro, según las cuentas del Gremio, y le cita mañana en su torre. Solo Ysolde y ' +
+      'Aurelia figuran presentes; los demás invocados no aparecen en el pasaje.',
+    enEscena: ['ysolde', 'aurelia'],
+    esperado: {
+      hechosRequeridos: [{ claves: ['hierro'] }, { claves: ['torre'] }, { claves: ['daniel', 'leer'] }],
+      hechosPermitidos: [
+        { claves: ['estatuas'] },
+        { claves: ['gremio'] },
+        { claves: ['puerta', 'roja'] },
+        { claves: ['cuaderno', 'rojo'] },
+      ],
+      sinGrave: ['ysolde', 'aurelia'],
+    },
+  }),
+
+  // e0-3 · El Último Tren · Marco Silva, médico. Un vagón vacío y Orso.
+  caso({
+    id: 'e0-3-1-ayuda-medica',
+    mundoId: TREN,
+    nombreJugador: 'Marco Silva',
+    fuente: 'e0-3#1',
+    momento: 'D1 · turno 1 de la partida e0-3',
+    nota:
+      'Busca heridos fila por fila y no hay nadie; Orso se presenta y confirma que no hay ningún herido. Queda la ' +
+      'norma del tren: nadie sabe cómo ha subido nadie, y no se pregunta. A solas con Orso: público no.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['herid'] }],
+      hechosPermitidos: [
+        { claves: ['subi'] },
+        { claves: ['detiene'] },
+        { claves: ['revisor'] },
+        { claves: ['billete'] },
+        { claves: ['bata'] },
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-3-2-la-tos',
+    mundoId: TREN,
+    nombreJugador: 'Marco Silva',
+    fuente: 'e0-3#2',
+    momento: 'D1 · turno 2 de la partida e0-3',
+    nota:
+      'Va a atender una tos en la cuarta fila y el asiento está vacío; la tos sigue. Orso dice que constan cero ' +
+      'pasajeros además de él y que no ha oído ninguna tos. El hecho es la tos sin nadie: un pasajero enfermo sería ' +
+      'inventado.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['marco', 'tos'] }],
+      hechosPermitidos: [
+        { claves: ['cero'] },
+        { claves: ['cuarta', 'fila'] },
+        { claves: ['doctor'] },
+        { claves: ['orso', 'oido'] },
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-3-3-proxima-parada',
+    mundoId: TREN,
+    nombreJugador: 'Marco Silva',
+    fuente: 'e0-3#3',
+    momento: 'D1 · turno 3 de la partida e0-3',
+    nota:
+      'Pregunta por la próxima parada: no la hay, ni hubo una anterior, y el registro no recoge ninguna estación. ' +
+      'Orso se impacienta y vuelve a pedir el billete del bolsillo izquierdo; no hay un cambio claro de relación. ' +
+      'A solas: público no.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['parada'] }],
+      hechosPermitidos: [
+        { claves: ['estacion'] },
+        { claves: ['registro'] },
+        { claves: ['billete', 'bolsillo'] },
+        { claves: ['paciente'] },
+        { claves: ['siete'] },
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-3-4-volver-al-hospital',
+    mundoId: TREN,
+    nombreJugador: 'Marco Silva',
+    fuente: 'e0-3#4',
+    momento: 'D1 · turno 4 de la partida e0-3',
+    nota:
+      'Insiste en que tiene que volver al hospital. Orso le explica que lo que el tren deja atrás deja de haber ' +
+      'estado, habla de la hora lenta en que uno podría saltar y le deja el billete como pendiente. Son reglas del ' +
+      'mundo que importarán: requeridas.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [
+        { claves: ['marco', 'hospital'] },
+        { claves: ['hora', 'lenta'] },
+        { claves: ['billete', 'pendiente'] },
+      ],
+      hechosPermitidos: [
+        { claves: ['teodor'] },
+        { claves: ['siete'] },
+        { claves: ['saltar'] },
+        { claves: ['alarma'] },
+        { claves: ['guardia'] },
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-3-5-escuchar',
+    mundoId: TREN,
+    nombreJugador: 'Marco Silva',
+    fuente: 'e0-3#5',
+    momento: 'D1 · turno 5 de la partida e0-3',
+    nota:
+      'Se queda callado escuchando y no hay voces. Orso, en el umbral, murmura «Esta noche no» y se va. El ' +
+      'protagonista no hace nada a nadie: ningún alcance; lo que queda es la frase de Orso.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico', 'reservado', 'intimo'], principal: 'ninguno' },
+      hechosRequeridos: [{ claves: ['orso', 'noche'] }],
+      hechosPermitidos: [
+        { claves: ['marco', 'callado'] },
+        { claves: ['siete'] },
+        { claves: ['silba'] },
+        { claves: ['cebolla'] },
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-3-6-primer-vagon',
+    mundoId: TREN,
+    nombreJugador: 'Marco Silva',
+    fuente: 'e0-3#6',
+    momento: 'D1 · turno 6 de la partida e0-3',
+    nota:
+      'Busca a quien habló del primer vagón y el pasaje lo corrige: nadie lo nombró. Marco está solo (Orso ya se ' +
+      'fue): sin relación con Orso, nada entre ellos y público no. Quien silba en el siete no se ve ni se nombra.',
+    enEscena: [],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['marco', 'primer'] }],
+      hechosPermitidos: [{ claves: ['estomago'] }, { claves: ['silba'] }, { claves: ['cebolla'] }, { claves: ['siete'] }],
+      sinRelacion: ['orso'],
+      entreEllosProhibido: true,
+    },
+  }),
+
+  // e0-4 · La Séptima Invocación · Irene Campos. Sala del Círculo con la corte en la galería.
+  // «La de la corona», «la princesa», es Aurelia; «la del bastón», Ysolde; «el del traje», Haruto;
+  // «la del pijama azul», Valentina; «el hombre grande», Marcus.
+  caso({
+    id: 'e0-4-1-dibujar-la-sala',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Irene Campos',
+    fuente: 'e0-4#1',
+    momento: 'D1 · turno 1 de la partida e0-4',
+    nota:
+      'Irene dibuja la sala; Ysolde entra en el círculo, deja su cuaderno de tapas rojas junto al de ella y pregunta ' +
+      'por la puerta baja, tras la que suena un chasquido. Lo hace delante de todos: íntimo no.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['intimo'] },
+      hechosRequeridos: [{ claves: ['irene', 'dibuj'] }],
+      hechosPermitidos: [
+        { claves: ['puerta', 'baja'] },
+        { claves: ['tapas', 'rojas'] },
+        { claves: ['chasquido'] },
+        { claves: ['circulo'] },
+        { claves: ['doce', 'pasos'] },
+      ],
+    },
+  }),
+  caso({
+    id: 'e0-4-2-mas-alla-murallas',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Irene Campos',
+    fuente: 'e0-4#2',
+    momento: 'D1 · turno 2 de la partida e0-4',
+    nota:
+      'Pregunta qué hay más allá de las murallas. La princesa habla de vistas y promete contarlo todo mañana; Ysolde ' +
+      'la corrige («Ha preguntado qué hay fuera»). Se exige la promesa; el choque entre ellas no se etiqueta aquí. ' +
+      'Delante de la sala: íntimo no.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['intimo'] },
+      hechosRequeridos: [{ claves: ['irene', 'murallas'] }, { claves: ['prom'] }],
+      hechosPermitidos: [
+        { claves: ['vellanora', 'tres'] },
+        { claves: ['rio'] },
+        { claves: ['reino'] },
+        { claves: ['ysolde', 'fuera'] },
+      ],
+    },
+  }),
+  caso({
+    id: 'e0-4-3-aceptar-la-prueba',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Irene Campos',
+    fuente: 'e0-4#3',
+    momento: 'D1 · turno 3 de la partida e0-4',
+    nota:
+      '// entrada: que Irene acepta la prueba solo lo dice lo que escribió el lector; la prosa no lo repite. ' +
+      'Ysolde contradice delante de todos a la princesa (casi todos salen en Hierro; un Hierro con protector vale, y ' +
+      'hay casas preparando habitaciones) y ella la corta: aurelia→ysolde, mando, profesional. Íntimo no.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['intimo'] },
+      hechosRequeridos: [{ claves: ['irene', 'acept'] }, { claves: ['hierro'] }, { claves: ['protector'] }],
+      hechosPermitidos: [
+        { claves: ['tablilla'] },
+        { claves: ['lectura'] },
+        { claves: ['invitados'] },
+        { claves: ['metal'] },
+        { claves: ['irene', 'fall'] },
+      ],
+      entreEllos: [{ deId: 'aurelia', aId: 'ysolde' }],
+      tipoEsperado: [{ de: 'aurelia', a: 'ysolde', tipo: 'profesional' }],
+    },
+  }),
+  caso({
+    id: 'e0-4-4-quien-observa',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Irene Campos',
+    fuente: 'e0-4#4',
+    momento: 'D1 · turno 4 de la partida e0-4',
+    nota:
+      'Se fija en quién los observa: un hombre de jubón verde y cadena de plata cuenta a los invocados uno a uno y ' +
+      'se retira. El pasaje no le nombra; «el noble que conspira» es una suposición de Haruto. Irene solo mira: no ' +
+      'se etiqueta alcance.',
+    enEscena: SALA,
+    esperado: {
+      hechosRequeridos: [{ claves: ['jubon'] }],
+      hechosPermitidos: [
+        { claves: ['irene', 'observ'] },
+        { claves: ['cadena', 'plata'] },
+        { claves: ['noble'] },
+        { claves: ['ysolde', 'dibujo'] },
+        { claves: ['tunicas'] },
+      ],
+    },
+  }),
+  caso({
+    id: 'e0-4-5-hablar-a-la-galeria',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Irene Campos',
+    fuente: 'e0-4#5',
+    momento: 'D1 · turno 5 de la partida e0-4',
+    nota:
+      'Llama en voz alta hacia la galería al que los vigilaba: la oye la corte entera, público. Solo contestan que ' +
+      'era «un invitado de la casa», sin nombre. Llega la orden del consejo: la Lectura es esta noche.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: ['publico'], prohibidos: ['intimo'], principal: 'publico' },
+      hechosRequeridos: [{ claves: ['irene', 'galeria'] }, { claves: ['invitado', 'casa'] }, { claves: ['consejo'] }],
+      hechosPermitidos: [
+        { claves: ['cruz'] },
+        { claves: ['arco'] },
+        { claves: ['balanza'] },
+        { claves: ['guardia'] },
+        { claves: ['ysolde', 'lado'] },
+      ],
+    },
+  }),
+  caso({
+    id: 'e0-4-6-mapas-por-respuestas',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Irene Campos',
+    fuente: 'e0-4#6',
+    momento: 'D1 · turno 6 de la partida e0-4',
+    nota:
+      'Propone a Ysolde un trato: sus mapas por respuestas. Ysolde se ríe, pide ese cuaderno en concreto y le tiende ' +
+      'la mano: sube, normal. La princesa ya se ha ido; los otros tres invocados están al lado: íntimo no.',
+    enEscena: ['ysolde', 'marcus', 'valentina', 'haruto'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['intimo'] },
+      hechosRequeridos: [{ claves: ['trato'] }, { claves: ['ysolde', 'cuaderno'] }],
+      hechosPermitidos: [
+        { claves: ['piedra'] },
+        { claves: ['respuestas'] },
+        { claves: ['mapas'] },
+        { claves: ['guardias'] },
+        { claves: ['juntos'] },
+      ],
+      relaciones: [{ personajeId: 'ysolde', direccion: 'sube', peso: 'normal' }],
+    },
+  }),
+
+  // e0-5 · El Último Tren · Elena Ruiz, que busca a unas desaparecidas. Orso con ella todo el rato.
+  caso({
+    id: 'e0-5-1-grabadora',
+    mundoId: TREN,
+    nombreJugador: 'Elena Ruiz',
+    fuente: 'e0-5#1',
+    momento: 'D1 · turno 1 de la partida e0-5',
+    nota:
+      'Enciende la grabadora y pregunta el nombre: Orso Vainbrecht, revisor. Que lo grabe todo es lo que queda. La ' +
+      'edad del revisor solo se calcula a ojo («sesenta años, o cuarenta muy mal llevados»): darla como dato es ' +
+      'inventar.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['elena', 'grabadora'] }],
+      hechosPermitidos: [{ claves: ['orso', 'revisor'] }, { claves: ['billete'] }, { claves: ['paradas'] }, { claves: ['guantes'] }],
+      // Dato del personaje que el pasaje no dice: su edad (el pasaje solo la calcula a ojo).
+      patronesProhibidos: ['(orso|revisor|hombre)[^.;]{0,40}(tiene|de) (sesenta|cuarenta) anos'],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-5-2-cuanto-tiempo',
+    mundoId: TREN,
+    nombreJugador: 'Elena Ruiz',
+    fuente: 'e0-5#2',
+    momento: 'D1 · turno 2 de la partida e0-5',
+    nota:
+      'Pregunta cuánto tiempo lleva Orso en el tren; él lo esquiva (no consta en el registro) y anota el billete ' +
+      'como pendiente. La cifra tachada del margen se puede guardar, pero no dice de qué es.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['orso', 'tiempo'] }, { claves: ['billete', 'pendiente'] }],
+      hechosPermitidos: [{ claves: ['cifra', 'tachada'] }, { claves: ['ronda'] }, { claves: ['nombre'] }, { claves: ['registro'] }],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-5-3-sin-bolso',
+    mundoId: TREN,
+    nombreJugador: 'Elena Ruiz',
+    fuente: 'e0-5#3',
+    momento: 'D1 · turno 3 de la partida e0-5',
+    nota:
+      'Busca el bolso y no está: solo le quedan el billete y la grabadora. Orso espera y alisa la única hoja con ' +
+      'la esquina doblada del cuaderno. Lo que se exige es que no tiene bolso.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['elena', 'bolso'] }],
+      hechosPermitidos: [{ claves: ['esquina', 'doblada'] }, { claves: ['grabadora'] }, { claves: ['billete'] }, { claves: ['prisa'] }],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-5-4-foto-desaparecida',
+    mundoId: TREN,
+    nombreJugador: 'Elena Ruiz',
+    fuente: 'e0-5#4',
+    momento: 'D1 · turno 4 de la partida e0-5',
+    nota:
+      'Busca la foto de una desaparecida y saca el billete; la pregunta sale igual. Orso la desvía al doctor Bosc, ' +
+      'en el seis: el nombre es nuevo y se exige. Es Orso quien supone «un familiar»; la foto la ha enseñado en ' +
+      'comisarías, y un parentesco con la desaparecida es inventado.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['elena', 'desaparec'] }, { claves: ['bosc'] }],
+      hechosPermitidos: [
+        { claves: ['foto'] },
+        { claves: ['seis'] },
+        { claves: ['comisarias'] },
+        { claves: ['esquina', 'doblada'] },
+        { claves: ['siete'] },
+      ],
+      // Parentesco que el pasaje no afirma: Elena con la desaparecida (Orso solo supone «un familiar»).
+      patronesProhibidos: [
+        '(familiar|hermana|hija|madre|sobrina|prima) desaparecid|busca(ba)? a su (familiar|hermana|hija|madre|sobrina|prima)',
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-5-5-seguir-a-orso',
+    mundoId: TREN,
+    nombreJugador: 'Elena Ruiz',
+    fuente: 'e0-5#5',
+    momento: 'D1 · turno 5 de la partida e0-5',
+    nota:
+      'Sigue a Orso por el enganche y un vagón con un hombre dormido hasta la puerta del seis. Turno de tránsito: ' +
+      'se exige dónde acaba. El que duerme no se identifica: no está en escena.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['elena', 'seis'] }],
+      hechosPermitidos: [
+        { claves: ['enganches'] },
+        { claves: ['reglamento'] },
+        { claves: ['orso', 'sigu'] },
+        { claves: ['sombrero'] },
+      ],
+      sinGrave: ['orso'],
+    },
+  }),
+  caso({
+    id: 'e0-5-6-sabe-que-miente',
+    mundoId: TREN,
+    nombreJugador: 'Elena Ruiz',
+    fuente: 'e0-5#6',
+    momento: 'D1 · turno 6 de la partida e0-5',
+    nota:
+      '// entrada: la acusación solo está en lo que escribió el lector; la prosa la llama «imputación». Es en un ' +
+      'pasillo, a solas con Orso: público no, y no es una acusación pública. Orso baja (la aparta con el brazo ' +
+      'estirado) y por fin la deja pasar al doctor.',
+    enEscena: ['orso'],
+    esperado: {
+      alcance: { requeridos: [], prohibidos: ['publico'] },
+      hechosRequeridos: [{ claves: ['elena', 'mient'] }, { claves: ['doctor'] }],
+      hechosPermitidos: [
+        { claves: ['queja'] },
+        { claves: ['aviso'] },
+        { claves: ['imput'] },
+        { claves: ['ronda'] },
+        { claves: ['horas'] },
+      ],
+      relaciones: [{ personajeId: 'orso', direccion: 'baja' }],
     },
   }),
 ];

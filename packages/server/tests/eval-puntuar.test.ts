@@ -8,6 +8,7 @@ import { JUGADOR, type TipoVinculo } from '@umbral/shared';
 import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { CASOS } from '../eval/casos-extractor.js';
 import { CASOS_RESERVADOS } from '../eval/casos-reservados.js';
+import { PROSAS_E0 } from '../eval/prosas-e0.js';
 import { cargadorDeMundos, contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR } from '../eval/contexto.js';
 import { coincideProhibido, cumpleClaves, normalizar } from '../eval/hechos.js';
 import { generarInforme, resumir, type RespuestaCruda } from '../eval/informe.js';
@@ -276,13 +277,36 @@ describe('agregados', () => {
   });
 });
 
+describe('prosas de E0', () => {
+  it('lee las cinco partidas, seis turnos cada una', () => {
+    expect(Object.keys(PROSAS_E0)).toHaveLength(30);
+    expect(PROSAS_E0['e0-2#2']?.accion).toBe('Me niego a arrodillarme y pido hablar con quien manda');
+    expect(PROSAS_E0['e0-2#2']?.prosa.startsWith('No te has arrodillado.')).toBe(true);
+    expect(PROSAS_E0['e0-2#2']?.prosa).not.toContain('=== >');
+    expect(PROSAS_E0['e0-2#2']?.prosa).not.toMatch(/listo=/);
+  });
+});
+
 describe('los casos', () => {
   const mundoDe = cargadorDeMundos();
   const todos = [...CASOS, ...CASOS_RESERVADOS];
 
-  it('tienen ids únicos y unos veinte', () => {
+  it('tienen ids únicos', () => {
     expect(new Set(todos.map((c) => c.id)).size).toBe(todos.length);
-    expect(CASOS.length).toBeGreaterThanOrEqual(18);
+  });
+
+  it('unos cincuenta, con los de E0 y casos de cada fin', () => {
+    expect(CASOS.length).toBeGreaterThanOrEqual(50);
+    expect(CASOS.filter((c) => c.fuente.startsWith('e0-'))).toHaveLength(30);
+    expect(CASOS.filter((c) => c.mundoId === 'el-ultimo-tren').length).toBeGreaterThanOrEqual(18);
+    const entreEllosConTipo = CASOS.flatMap((c) => c.esperado.tipoEsperado ?? []).filter((t) => t.a !== JUGADOR);
+    expect(entreEllosConTipo.length).toBeGreaterThanOrEqual(2);
+    const soloEntrada = CASOS.filter((c) =>
+      (c.esperado.hechosRequeridos ?? []).some((h) =>
+        h.claves.some((k) => cumpleClaves(c.entradaJugador, [k]) && !cumpleClaves(c.prosa, [k])),
+      ),
+    );
+    expect(soloEntrada.length).toBeGreaterThanOrEqual(1);
   });
 
   it.each(todos.map((c) => [c.id, c] as const))('%s: personajes reales, prosa y mensaje', (_, caso) => {
@@ -328,7 +352,7 @@ describe('los casos', () => {
   it('regresiones de Sonnet y su variante', () => {
     const porId = new Map(todos.map((c) => [c.id, c]));
     expect(porId.get('susurro-marcus-se-suma')?.esperado.patronesProhibidos?.length).toBe(3);
-    expect(porId.get('acusacion-princesa-respalda')?.esperado.patronesProhibidos?.length).toBe(2);
+    expect(porId.get('acusacion-princesa-respalda')?.esperado.patronesProhibidos?.length).toBe(3);
     const variante = porId.get('susurro-marcus-aurelia-vecina');
     expect(variante?.prosa).toContain('Haruto miró a Aurelia. Ysolde se apoyó en el bastón');
   });
