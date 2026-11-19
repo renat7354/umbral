@@ -152,6 +152,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       turnoActualId: null,
       relojMinuto: 0,
     clima: '',
+      protagonistaMenor: null,
       creadaEn: new Date().toISOString(),
     });
     // La escena de apertura se llama "Apertura" y no como el mundo: el nombre

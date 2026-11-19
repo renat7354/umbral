@@ -3,7 +3,7 @@
 import type { DecisionDirector } from './director.js';
 import type { Hecho, Hilo } from './memoria.js';
 import type { Escena, Historia, Turno } from './historia.js';
-import type { EstiloVisual, Personaje, Rasgo } from './mundo.js';
+import type { EstiloVisual, Personaje, ProtagonistaMenorDelMundo, Rasgo } from './mundo.js';
 
 /** Lo que muestra la biblioteca de portada. */
 export interface MundoResumen {
@@ -13,6 +13,8 @@ export interface MundoResumen {
   tono: string;
   estiloVisual: EstiloVisual;
   ejemploJugador: { nombre: string; descripcion: string };
+  /** Con 'libre', el formulario pregunta si el personaje es mayor de edad. */
+  protagonista: { menor: ProtagonistaMenorDelMundo };
   totalPersonajes: number;
   historiasAbiertas: number;
 }

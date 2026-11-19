@@ -3,6 +3,7 @@
 import {
   FORMATO_ECOS_POR_DEFECTO,
   SISTEMA_POR_DEFECTO,
+  type FijosPersonaje,
   type Historia,
   type Mundo,
   type Personaje,
@@ -41,7 +42,13 @@ export function mundoDePrueba(): Mundo {
     },
     sistema: SISTEMA_POR_DEFECTO,
     ecos: FORMATO_ECOS_POR_DEFECTO,
+    protagonista: { menor: 'no' },
   };
+}
+
+/** Datos fijos de prueba: adulto salvo que se pida otra cosa. */
+export function fijosDePrueba(menor = false): FijosPersonaje {
+  return { menor, edad: null, alias: [], rasgos: [], parentescos: [], sinParentesco: [] };
 }
 
 export function personajeDePrueba(
@@ -60,6 +67,7 @@ export function personajeDePrueba(
       { nombre: 'arrogancia', base: 7, actual: 7, estado: 'estable', nota: null, turnoGrieta: null },
     ],
     anclaVisual: null,
+    fijos: fijosDePrueba(),
   };
 }
 
@@ -73,6 +81,7 @@ export function historiaDePrueba(): Historia {
     turnoActualId: null,
     relojMinuto: 0,
     clima: '',
+    protagonistaMenor: false,
     creadaEn: new Date().toISOString(),
   };
 }

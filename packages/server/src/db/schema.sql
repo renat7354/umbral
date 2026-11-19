@@ -417,3 +417,12 @@ ALTER TABLE turno ADD COLUMN IF NOT EXISTS memoria text
 -- packages/shared/src/types/memoria.ts; una prueba lo comprueba.
 ALTER TABLE relacion ADD COLUMN IF NOT EXISTS tipo text NOT NULL DEFAULT 'otro'
   CHECK (tipo IN ('amistad', 'rivalidad', 'familia', 'profesional', 'romantico', 'otro'));
+
+-- E1: lo que el mundo fija de cada personaje (edad, menor, alias,
+-- parentescos). Nulo en las filas anteriores: el repositorio lo lee como menor.
+ALTER TABLE personaje ADD COLUMN IF NOT EXISTS fijos jsonb;
+-- E1: si el protagonista es menor en este mundo ('si', 'no', 'libre').
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS protagonista jsonb;
+-- E1: si el protagonista de la partida es menor. Nulo cuenta como menor; el
+-- arranque lo rellena en las partidas existentes (rellenarProtagonistaMenor).
+ALTER TABLE historia ADD COLUMN IF NOT EXISTS protagonista_menor boolean;

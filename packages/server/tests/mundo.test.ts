@@ -23,10 +23,11 @@ import {
   type MundoEnDisco,
 } from '../src/worlds/loader.js';
 import { guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
-import { listarPersonajes } from '../src/db/repos/personaje.js';
-import { guardarMundo, obtenerMundo } from '../src/db/repos/mundo.js';
+import { listarPersonajes, obtenerPersonaje } from '../src/db/repos/personaje.js';
+import { guardarMundo, listarMundos, obtenerMundo } from '../src/db/repos/mundo.js';
+import { crearHistoria, obtenerHistoria } from '../src/db/repos/historia.js';
 import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
-import { MUNDO_ID, mundoDePrueba, sembrar } from './ayuda.js';
+import { HISTORIA_ID, MUNDO_ID, historiaDePrueba, mundoDePrueba, sembrar } from './ayuda.js';
 import { FORMATO_ECOS_POR_DEFECTO, PARENTESCOS, TIPOS_VINCULO } from '@umbral/shared';
 
 const EL_TREN = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
@@ -279,23 +280,23 @@ describe('vínculos entre personajes', () => {
   it('lee los vínculos de personajes.json y descarta los que apuntan a nadie', async () => {
     const carpeta = await carpetaDeMundoDePrueba({
       personajes: [
-        { id: 'a', nombre: 'A', resena: 'x', vinculos: [
-          { con: 'b', intensidad: 30, naturaleza: 'le debe el puesto' },
-          { con: 'nadie', intensidad: 80, naturaleza: 'x' },
-          { con: 'a', intensidad: 80, naturaleza: 'a sí mismo' },
+        { id: 'a', nombre: 'A', resena: 'x', fijos: { menor: false }, vinculos: [
+          { con: 'b', intensidad: 30, naturaleza: 'le debe el puesto', tipo: 'profesional' },
+          { con: 'nadie', intensidad: 80, naturaleza: 'x', tipo: 'otro' },
+          { con: 'a', intensidad: 80, naturaleza: 'a sí mismo', tipo: 'otro' },
         ] },
-        { id: 'b', nombre: 'B', resena: 'y' },
+        { id: 'b', nombre: 'B', resena: 'y', fijos: { menor: false } },
       ],
     });
     const enDisco = await leerMundoDeDisco(carpeta);
     expect(enDisco.vinculos).toEqual([
-      { deId: 'a', aId: 'b', intensidad: 30, naturaleza: 'le debe el puesto' },
+      { deId: 'a', aId: 'b', intensidad: 30, naturaleza: 'le debe el puesto', tipo: 'profesional' },
     ]);
   });
 
   it('sembrar no pisa un vínculo que ya se movió en la partida', async () => {
     const { db, historiaId } = await sembrar();
-    const vinculos = [{ deId: 'kaede', aId: 'orso', intensidad: 30, naturaleza: 'recelo' }];
+    const vinculos = [{ deId: 'kaede', aId: 'orso', intensidad: 30, naturaleza: 'recelo', tipo: 'rivalidad' as const }];
     expect(await sembrarVinculosIniciales(db, historiaId, vinculos)).toBe(1);
     const rel = (await obtenerRelacion(db, historiaId, 'kaede', 'orso'))!;
     await guardarRelacion(db, { ...rel, intensidad: 55 });
@@ -415,5 +416,57 @@ describe('los datos fijos de los mundos', () => {
       const m = JSON.parse(await readFile(join(DIRECTORIO_MUNDOS, carpeta, 'mundo.json'), 'utf8'));
       expect(m.protagonista, carpeta).toEqual({ menor });
     }
+  });
+});
+
+describe('los datos fijos en el cargador y en la base', () => {
+  it('los mundos reales cargan con fijos.menor en todos los personajes y su protagonista', () => {
+    for (const [carpeta, { mundo, personajes }] of mundos) {
+      for (const p of personajes) expect(typeof p.fijos.menor, `${carpeta}/${p.id}`).toBe('boolean');
+      expect(['si', 'no', 'libre'], carpeta).toContain(mundo.protagonista.menor);
+    }
+  });
+
+  it('los vínculos leídos de disco traen su tipo', () => {
+    const tren = mundos.find(([c]) => c === 'el-ultimo-tren')![1];
+    expect(tren.vinculos.find((v) => v.deId === 'orso' && v.aId === 'nuno')?.tipo).toBe('rivalidad');
+  });
+
+  it('fijos y protagonista se guardan y se vuelven a leer', async () => {
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    await guardarMundoEnDb(db, await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, 'la-septima-invocacion')));
+    const marcus = (await listarPersonajes(db, 'la-septima-invocacion')).find((p) => p.id === 'marcus');
+    expect(marcus?.fijos).toEqual({
+      menor: false, edad: 41, alias: ['el exmilitar'], rasgos: [], parentescos: [], sinParentesco: [],
+    });
+    expect((await obtenerMundo(db, 'la-septima-invocacion'))?.protagonista).toEqual({ menor: 'no' });
+    expect((await listarMundos(db)).find((m) => m.id === 'la-septima-invocacion')?.protagonista)
+      .toEqual({ menor: 'no' });
+    await db.cerrar();
+  });
+
+  it('un personaje sin fijos en la base cuenta como menor', async () => {
+    const { db } = await sembrar();
+    await db.query(`UPDATE personaje SET fijos = NULL WHERE id = 'kaede'`);
+    expect((await obtenerPersonaje(db, 'kaede'))?.fijos).toEqual({
+      menor: true, edad: null, alias: [], rasgos: [], parentescos: [], sinParentesco: [],
+    });
+    await db.cerrar();
+  });
+
+  it('un mundo sin protagonista en la base se lee como libre', async () => {
+    const { db } = await sembrar();
+    await db.query(`UPDATE mundo SET protagonista = NULL WHERE id = $1`, [MUNDO_ID]);
+    expect((await obtenerMundo(db, MUNDO_ID))?.protagonista).toEqual({ menor: 'libre' });
+    await db.cerrar();
+  });
+
+  it('la historia guarda si el protagonista es menor, null incluido', async () => {
+    const { db } = await sembrar();
+    expect((await obtenerHistoria(db, HISTORIA_ID))?.protagonistaMenor).toBe(false);
+    await crearHistoria(db, { ...historiaDePrueba(), id: 'otra', protagonistaMenor: null });
+    expect((await obtenerHistoria(db, 'otra'))?.protagonistaMenor).toBeNull();
+    await db.cerrar();
   });
 });

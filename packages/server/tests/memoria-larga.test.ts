@@ -48,6 +48,7 @@ beforeEach(async () => {
     turnoActualId: null,
     relojMinuto: 0,
     clima: '',
+    protagonistaMenor: false,
     creadaEn: new Date().toISOString(),
   });
 

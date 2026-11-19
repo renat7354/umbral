@@ -15,7 +15,15 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { FORMATO_ECOS_POR_DEFECTO, SISTEMA_POR_DEFECTO, type Mundo, type Personaje } from '@umbral/shared';
+import {
+  FORMATO_ECOS_POR_DEFECTO,
+  PARENTESCOS,
+  SISTEMA_POR_DEFECTO,
+  TIPOS_VINCULO,
+  type Mundo,
+  type Personaje,
+  type TipoVinculo,
+} from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { guardarMundo } from '../db/repos/mundo.js';
 import { guardarPersonaje } from '../db/repos/personaje.js';
@@ -33,6 +41,22 @@ const VinculoEsquema = z.object({
   con: z.string().min(1),
   intensidad: z.number().int().min(0).max(100),
   naturaleza: z.string().min(1),
+  /** Obligatorio: lo escribe el autor del mundo. */
+  tipo: z.enum(TIPOS_VINCULO),
+});
+
+/** `menor` es obligatorio: sin él el mundo no carga. El resto tiene defecto. */
+const FijosEsquema = z.object({
+  menor: z.boolean(),
+  edad: z.number().int().min(0).nullable().default(null),
+  alias: z.array(z.string().min(1)).default([]),
+  rasgos: z.array(z.string().min(1)).default([]),
+  parentescos: z
+    .array(z.object({ con: z.string().min(1), relacion: z.enum(PARENTESCOS), secreto: z.boolean().default(false) }))
+    .default([]),
+  sinParentesco: z
+    .array(z.object({ con: z.string().min(1), secreto: z.boolean().default(false) }))
+    .default([]),
 });
 
 const PersonajeEsquema = z.object({
@@ -43,6 +67,7 @@ const PersonajeEsquema = z.object({
   situacion: z.enum(['dormido', 'despierto', 'retirado']).default('dormido'),
   rasgos: z.array(RasgoEsquema).default([]),
   anclaVisual: z.string().nullable().optional(),
+  fijos: FijosEsquema,
   vinculos: z.array(VinculoEsquema).default([]),
 });
 
@@ -125,6 +150,7 @@ const MundoEsquema = z.object({
   ecos: z
     .object({ titulo: z.string().min(1), medios: z.array(z.string().min(1)).min(1) })
     .default(FORMATO_ECOS_POR_DEFECTO),
+  protagonista: z.object({ menor: z.enum(['si', 'no', 'libre']) }).default({ menor: 'libre' }),
 });
 
 export interface VinculoInicial {
@@ -132,6 +158,7 @@ export interface VinculoInicial {
   aId: string;
   intensidad: number;
   naturaleza: string;
+  tipo: TipoVinculo;
 }
 
 export interface MundoEnDisco {
@@ -166,6 +193,7 @@ export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
       turnoGrieta: null,
     })),
     anclaVisual: p.anclaVisual ?? null,
+    fijos: p.fijos,
   }));
 
   const { hilosIniciales, ...resto } = meta;
@@ -173,7 +201,7 @@ export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
   const vinculos: VinculoInicial[] = crudos.flatMap((p) =>
     p.vinculos
       .filter((v) => v.con !== p.id && ids.has(v.con))
-      .map((v) => ({ deId: p.id, aId: v.con, intensidad: v.intensidad, naturaleza: v.naturaleza })),
+      .map((v) => ({ deId: p.id, aId: v.con, intensidad: v.intensidad, naturaleza: v.naturaleza, tipo: v.tipo })),
   );
   return { mundo: { ...resto, biblia }, personajes, hilos: hilosIniciales, vinculos };
 }
@@ -263,11 +291,11 @@ export async function sembrarVinculosIniciales(
     // El envoltorio de Db no expone las filas afectadas: RETURNING las cuenta.
     const { rows } = await db.query(
       `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad, nota_reciente,
-                             ultimo_cambio, ultima_direccion, observada)
-       VALUES ($1, $2, $3, $4, $5, $6, '', NULL, NULL, false)
+                             ultimo_cambio, ultima_direccion, observada, tipo)
+       VALUES ($1, $2, $3, $4, $5, $6, '', NULL, NULL, false, $7)
        ON CONFLICT (historia_id, de_id, a_id) DO NOTHING
        RETURNING id`,
-      [`${historiaId}__${v.deId}__${v.aId}`, historiaId, v.deId, v.aId, v.naturaleza, v.intensidad],
+      [`${historiaId}__${v.deId}__${v.aId}`, historiaId, v.deId, v.aId, v.naturaleza, v.intensidad, v.tipo],
     );
     insertados += rows.length;
   }

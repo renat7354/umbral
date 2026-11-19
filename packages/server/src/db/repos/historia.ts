@@ -11,6 +11,7 @@ interface FilaHistoria {
   turno_actual_id: string | null;
   reloj_minuto: string | number;
   clima: string;
+  protagonista_menor: boolean | null;
   creada_en: Date | string;
 }
 
@@ -24,6 +25,7 @@ function aHistoria(fila: FilaHistoria): Historia {
     turnoActualId: fila.turno_actual_id,
     relojMinuto: Number(fila.reloj_minuto),
     clima: fila.clima ?? '',
+    protagonistaMenor: fila.protagonista_menor ?? null,
     creadaEn: new Date(fila.creada_en).toISOString(),
   };
 }
@@ -31,8 +33,8 @@ function aHistoria(fila: FilaHistoria): Historia {
 export async function crearHistoria(db: Db, historia: Historia): Promise<void> {
   await db.query(
     `INSERT INTO historia (id, mundo_id, titulo, nombre_jugador, descripcion_jugador,
-                           turno_actual_id, reloj_minuto, clima)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                           turno_actual_id, reloj_minuto, clima, protagonista_menor)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       historia.id,
       historia.mundoId,
@@ -42,6 +44,7 @@ export async function crearHistoria(db: Db, historia: Historia): Promise<void> {
       historia.turnoActualId,
       historia.relojMinuto,
       historia.clima,
+      historia.protagonistaMenor,
     ],
   );
 }

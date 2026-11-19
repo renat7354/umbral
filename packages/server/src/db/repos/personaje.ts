@@ -1,4 +1,4 @@
-import type { EstadoPersonaje, Personaje, Rasgo, SituacionPersonaje } from '@umbral/shared';
+import type { EstadoPersonaje, FijosPersonaje, Personaje, Rasgo, SituacionPersonaje } from '@umbral/shared';
 import type { Db } from '../client.js';
 
 interface FilaPersonaje {
@@ -10,6 +10,12 @@ interface FilaPersonaje {
   situacion: SituacionPersonaje;
   rasgos: Rasgo[];
   ancla_visual: string | null;
+  fijos: FijosPersonaje | null;
+}
+
+/** Sin datos fijos en la base cuenta como menor. Nunca `menor: false` por defecto. */
+function fijosDesconocidos(): FijosPersonaje {
+  return { menor: true, edad: null, alias: [], rasgos: [], parentescos: [], sinParentesco: [] };
 }
 
 function aPersonaje(fila: FilaPersonaje): Personaje {
@@ -22,21 +28,23 @@ function aPersonaje(fila: FilaPersonaje): Personaje {
     situacion: fila.situacion,
     rasgos: fila.rasgos ?? [],
     anclaVisual: fila.ancla_visual,
+    fijos: fila.fijos ?? fijosDesconocidos(),
   };
 }
 
 export async function guardarPersonaje(db: Db, p: Personaje): Promise<void> {
   await db.query(
     `INSERT INTO personaje (id, mundo_id, nombre, resena, expediente, situacion,
-                            rasgos, ancla_visual)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                            rasgos, ancla_visual, fijos)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        resena = EXCLUDED.resena,
        expediente = EXCLUDED.expediente,
        situacion = EXCLUDED.situacion,
        rasgos = EXCLUDED.rasgos,
-       ancla_visual = EXCLUDED.ancla_visual`,
+       ancla_visual = EXCLUDED.ancla_visual,
+       fijos = EXCLUDED.fijos`,
     [
       p.id,
       p.mundoId,
@@ -46,6 +54,7 @@ export async function guardarPersonaje(db: Db, p: Personaje): Promise<void> {
       p.situacion,
       JSON.stringify(p.rasgos),
       p.anclaVisual,
+      JSON.stringify(p.fijos),
     ],
   );
 }

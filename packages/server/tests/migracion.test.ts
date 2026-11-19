@@ -24,6 +24,9 @@ const POSTERIORES: [string, string][] = [
   ['efecto_turno', 'valor_nuevo'],
   ['turno', 'memoria'],
   ['relacion', 'tipo'],
+  ['personaje', 'fijos'],
+  ['mundo', 'protagonista'],
+  ['historia', 'protagonista_menor'],
 ];
 
 async function columnaExiste(

@@ -67,6 +67,8 @@ export interface Mundo {
   sistema: SistemaMundo;
   /** Cómo se llaman y por dónde llegan los rumores sobre el jugador. */
   ecos: FormatoEcos;
+  /** Si el protagonista es menor en este mundo. Un mundo sin declaración es 'libre'. */
+  protagonista: { menor: ProtagonistaMenorDelMundo };
 }
 
 /**
@@ -154,6 +156,8 @@ export interface Personaje {
   rasgos: Rasgo[];
   /** Ancla visual para que su cara no cambie entre ilustraciones (fase 4). */
   anclaVisual: string | null;
+  /** Lo que el mundo fija y ningún modelo cambia. Ver `FijosPersonaje`. */
+  fijos: FijosPersonaje;
 }
 
 /**

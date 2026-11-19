@@ -21,6 +21,12 @@ export interface Historia {
   relojMinuto: number;
   /** "despejado", "lluvia fina". Lo cambia el Director; nunca es aleatorio. */
   clima: string;
+  /**
+   * Si el protagonista es menor. Sale del mundo, o de la pregunta del
+   * formulario si el mundo es 'libre'; una vez fijado no cambia. Null cuenta
+   * como menor.
+   */
+  protagonistaMenor: boolean | null;
   creadaEn: string;
 }
 

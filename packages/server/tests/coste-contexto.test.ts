@@ -50,6 +50,7 @@ async function medir(carpeta: string) {
     turnoActualId: null,
     relojMinuto: 0,
     clima: '',
+    protagonistaMenor: false,
     creadaEn: new Date().toISOString(),
   });
   await abrirHistoria(db, historiaId, enDisco.mundo.escenaInicial);
