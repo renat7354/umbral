@@ -193,8 +193,8 @@ describe('agregados', () => {
   });
 
   it('coste: nombre exacto o prefijo con fecha; sin precio si no se conoce', () => {
-    expect(precioDe('claude-haiku-4-5-20251001')).toEqual({ entrada: 1, salida: 5 });
-    expect(precioDe('claude-sonnet-5-5')).toEqual({ entrada: 2, salida: 10 });
+    expect(precioDe('claude-haiku-4-5-20251001')).toEqual({ entrada: 1, salida: 5, lecturaCache: 0.1 });
+    expect(precioDe('claude-sonnet-5-5')).toEqual({ entrada: 2, salida: 10, lecturaCache: 0.05 });
     expect(precioDe('otro-modelo')).toBeNull();
     expect(costeUsd('claude-sonnet-5', { entrada: 1_000_000, salida: 100_000, cacheados: 0, escrituraCache: 0 })).toBeCloseTo(3);
   });
