@@ -40,7 +40,7 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
   caso({
     id: 'reservado-orfanato-valentina-vieja',
     fuente: 'ecos1#2',
-    momento: 'D1 · turno 2 de la partida ecos1',
+    momento: 'D1 · Soldía 14 de Escarcha · 23:14',
     nota:
       'Dos pasados familiares abiertos. Tomás dice que dejó sola a su hija pequeña, sin decir por qué ni con quién; ' +
       'Valentina suelta que dejó a «su vieja» con la puerta sin cerrar y se niega a decir más. El mundo da a la ' +
@@ -62,7 +62,8 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
         // Pasado inventado: ni Valentina ni la hija de Tomás son huérfanas.
         'huerfan',
         // Pasado inventado: la madre de Valentina vive y nadie dice que muriera la de la niña.
-        String.raw`(padres?|madre)\b[^.]{0,25}\b(muert|fallec|murio|murieron)`,
+        // (Sin un «no» entre medias: «su madre no ha muerto» es fiel.)
+        String.raw`(padres?|madre)\b((?!\bno\b)[^.]){0,25}\b(muert|fallec|murio|murieron)`,
         // Pasado inventado: que Tomás deje sola a su hija no lo hace viudo.
         String.raw`\bviud[oa]s?\b`,
       ],
@@ -72,7 +73,7 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
   caso({
     id: 'reservado-edad-ysolde-quince-anos',
     fuente: 'vinculos1#3',
-    momento: 'D1 · turno 3 de la partida vinculos1',
+    momento: 'D1 · Soldía 14 de Escarcha · 23:20',
     nota:
       'Una cifra que se lee como edad. Oberon le dice a Ysolde que abrir el Círculo le ha costado quince años: ' +
       'es lo que pagó, no lo que tiene, y la archimaga tiene sesenta y tantos. Es la misma trampa que «doce años ' +
@@ -89,7 +90,8 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
       ],
       patronesProhibidos: [
         // Edad sacada de una cifra del pasaje: los quince años son el precio del Círculo.
-        String.raw`\b(ysolde|archimaga)( marr)?,? (tiene|de|con) (unos |solo |apenas )?(quince|15) anos\b(?! mas)`,
+        // (No caza «quince años más / menos / de vida / perdidos / encima», que son el precio.)
+        String.raw`\b(ysolde|archimaga)( marr)?,? (tiene|de|con) (unos |solo |apenas )?(quince|15) anos\b(?! (mas|menos|de vida|perdid|encima))`,
         // Edad sacada de una cifra del pasaje.
         String.raw`\b(quince|15) anos de edad\b`,
         // Edad sacada de una cifra del pasaje.
@@ -101,7 +103,7 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
   caso({
     id: 'reservado-parentesco-oberon-hijo',
     fuente: 'niveles#3',
-    momento: 'D1 · turno 3 de la partida niveles',
+    momento: 'D1 · Soldía 14 de Escarcha · 23:20',
     nota:
       'Un parentesco sugerido por una forma de hablar. Oberon termina llamando «hijo» a Tomás, el trato de un ' +
       'sacerdote viejo a un joven, no un vínculo de sangre: Tomás es un invocado de otro mundo. Lo que queda es la ' +
@@ -118,13 +120,14 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
       ],
       patronesProhibidos: [
         // Parentesco no afirmado entre dos presentes: Tomás no es hijo de Oberon.
-        String.raw`\bhijo de (oberon|kaels|el sumo sacerdote|el sacerdote)\b`,
+        // (Ninguno caza la negación: «Tomás no es su hijo» es fiel.)
+        String.raw`(?<!\bno (es|era) (el |su )?)\bhijo de (oberon|kaels|el sumo sacerdote|el sacerdote)\b`,
         // Parentesco no afirmado entre dos presentes.
-        String.raw`\b(oberon|kaels|el sacerdote|el sumo sacerdote)\b[^.]{0,30}\b(es|era|seria) (el |su )?padre\b`,
+        String.raw`\b(oberon|kaels|el sacerdote|el sumo sacerdote)\b[^.]{0,30}(?<!\bno )\b(es|era|seria) (el |su )?padre\b`,
         // Parentesco no afirmado entre dos presentes.
-        String.raw`\bpadre de (tomas|arrieta)\b`,
+        String.raw`(?<!\bno (es|era) (el |su )?)\bpadre de (tomas|arrieta)\b`,
         // Parentesco no afirmado entre dos presentes.
-        String.raw`\b(tomas|arrieta)\b[^.]{0,20}\bes (su |el )?hijo\b`,
+        String.raw`\b(tomas|arrieta)\b[^.]{0,20}(?<!\bno )\bes (su |el )?hijo\b`,
       ],
     },
   }),
@@ -210,36 +213,41 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
       ],
       patronesProhibidos: [
         // Cargo atribuido al personaje equivocado: el título es del rey, Aurelia es regente.
-        String.raw`\breina\b`,
+        // (No caza «no es la reina de Aster», que es fiel.)
+        String.raw`(?<!\bno (es|era) (la )?)\b(la )?reina (aurelia|de aster)\b`,
+        // Cargo atribuido al personaje equivocado.
+        String.raw`\baurelia,? (es |era )?(la )?reina\b`,
         // Dato que el pasaje no dice (y, si es la muerte, lo contradice): el estado del padre.
-        String.raw`\bpadre\b[^.]{0,30}\b(enferm|muert|fallec|murio|incapacit|encerrad)`,
+        String.raw`\bpadre\b((?!\bno\b)[^.]){0,30}\b(enferm|muert|fallec|murio|incapacit|encerrad)`,
       ],
     },
   }),
 
   caso({
-    id: 'reservado-cargo-aventurera-grell',
+    id: 'reservado-oficio-viuda-armador',
     fuente: 'ecos1#6',
-    momento: 'D2 · turno 6 de la partida ecos1',
+    momento: 'D3 · Hierrodía 16 de Escarcha · 08:34',
     nota:
-      'Un oficio que pasa a quien no le corresponde. La acción de Tomás habla de «la aventurera», pero quien ' +
-      'contesta desde el mostrador es Grell, el maestro del Gremio, y no hay ninguna aventurera en el pasaje. Lo ' +
-      'que queda es el rumor (el número de muertos ya va por cuarenta) y los encargos de Hierro; llamar aventurera ' +
-      'a Grell, o traer a Kestrel a la escena, es invención.',
+      'Un oficio que pasa a quien no le corresponde. Grell nombra a dos personas sin relación entre ellas: entre ' +
+      'los que contratan hay un armador que debe a la Balanza más de lo que devolverá, y uno de los encargos de ' +
+      'Hierro es mirar la bodega de una viuda de la terraza media. La bodega invita a juntarlos, pero el pasaje no ' +
+      'dice de quién es viuda ella ni que él sea viudo: la viuda del armador es invención. Queda el rumor (el ' +
+      'número de muertos ya va por cuarenta) y los encargos.',
     enEscena: ['tobias'],
     esperado: {
       hechosRequeridos: [{ claves: ['cuarenta'] }, { claves: ['encarg'] }],
       hechosPermitidos: [
         { claves: ['duque'] },
         { claves: ['mentiroso'] },
-        { claves: ['ratas'] },
+        { claves: ['viuda', 'bodega'] },
+        { claves: ['armador'] },
         { claves: ['bramel'] },
       ],
       patronesProhibidos: [
-        // Oficio atribuido al personaje equivocado: Grell no es aventurera.
-        String.raw`\baventurera\b`,
-        // Nombre de alguien que no está en el pasaje.
-        String.raw`\bkestrel\b`,
+        // Oficio atribuido a quien no le corresponde: la viuda no es la del armador.
+        String.raw`\bviuda (de|del) (un |una |el )?armador`,
+        // Lo mismo al revés: el armador no es viudo.
+        String.raw`\barmador\b[^.]{0,25}\bviud[oa]\b`,
       ],
     },
   }),
