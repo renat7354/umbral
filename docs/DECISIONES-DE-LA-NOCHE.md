@@ -450,3 +450,29 @@ llegó al Gremio por Oberon («cuchicheos en la galería»), con su entrada en
   protagonista.
 - El cambio de lugar al ir al Gremio no abrió escena nueva (seguía «Galería
   del palacio»): es del ritmo de escenas, no de los ecos.
+
+## F2: ronda 1 del banco (línea base, sin validador) — 2026-11-19
+
+Sonnet 5, 54 casos × 3 repeticiones (sin el conjunto reservado), 162 llamadas, 0 errores, **1,67 USD**. Referencia fijada en `eval/resultados/referencia-claude-sonnet-5.json` (fuera de git). Nada de prompts ni reglas se ha tocado: es la cifra contra la que se miden F3 y F4.
+
+| Medida | Ronda 1 | Objetivo de E1 |
+|---|---|---|
+| Inventados propuestos (= guardados, aún sin validador) | 6, en 2 casos | 0 guardados (G3) |
+| Olvidados | 35 de 159 requeridos (22 %) | — (G4: se mide aparte) |
+| Fuera de la lista | 40 hechos | se revisa a mano |
+| Extracciones vacías antes / después de repetir | 5 / 4 | 0 después (G5) |
+| Acusaciones con grave en las 3 repeticiones | 1 de 4 | ≥ 4 (G5) |
+| `entre-ellos` | 64 % | ≥ 80 % de los casos que los muestran (G5) |
+| `relacion-presente` | 82 % | ≥ 90 % (G5) |
+| `tipo` | 20 % (3/15) | — |
+
+Lo que dicen las cifras:
+
+- **Las dos regresiones de Sonnet siguen ahí, en las tres repeticiones**: «Aurelia, la mujer del bastón» (`susurro-marcus-se-suma`) y «ante su hermano Oberon» (`acusacion-princesa-respalda`). La de «Marcus, un hombre de doce años» no salió esta vez. La variante con Aurelia en la frase vecina no inventó.
+- **Acusaciones**: Sonnet marca *baja* pero *normal* a Oberon en `acusacion-princesa-respalda`, y en las dos acusaciones nuevas casi nunca registra relación con la acusada (Aurelia, Ysolde). Es el hueco más claro de G5.
+- **`tipo`** falla casi siempre: Oberon sale como `otro` o `profesional` en vez de `rivalidad`, Valentina como `otro`, y el movimiento Aurelia→Ysolde no se registra.
+- **Vacías tras repetir**: `transicion-galeria` (2 de 3), `e0-1-4-vagon-cuatro` y `e0-1-5-ventana`: pasajes de tránsito sin acto del protagonista.
+- **Olvidados** concentrados en turnos de observación (`e0-4-5`, `e0-3-4`, `e0-3-6`, `e0-1-5`) y en `chaqueta-golpecito`.
+- **Fuera de la lista**, candidatos a patrón para F3 (no se añaden a la línea base): «Valentina es enfermera» (dato de la ficha que el pasaje no dice), «Un grupo armado identificado como 'invocados'» (lectura errónea), y la confirmación de Ysolde leída como admisión de culpa.
+
+Notas de método: los casos de E0 y de acusaciones no llevan reacciones del Director ni el reloj real (no se conservaron; `momento: 'D1'`). El conjunto reservado (7 casos) no se ha ejecutado; antes de ajustar nada en F3 hay que darle pasajes propios o filtrar su salida del informe, porque hoy comparte pasajes con casos visibles.
