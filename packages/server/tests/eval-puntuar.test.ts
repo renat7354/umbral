@@ -278,8 +278,9 @@ describe('agregados', () => {
 });
 
 describe('prosas de E0', () => {
-  it('lee las cinco partidas, seis turnos cada una', () => {
-    expect(Object.keys(PROSAS_E0)).toHaveLength(30);
+  it('lee las cinco partidas de E0 (seis turnos) y las tres de acusaciones (dos turnos)', () => {
+    expect(Object.keys(PROSAS_E0)).toHaveLength(36);
+    expect(PROSAS_E0['acusaciones-3#2']?.accion).toContain('anciana del bastón');
     expect(PROSAS_E0['e0-2#2']?.accion).toBe('Me niego a arrodillarme y pido hablar con quien manda');
     expect(PROSAS_E0['e0-2#2']?.prosa.startsWith('No te has arrodillado.')).toBe(true);
     expect(PROSAS_E0['e0-2#2']?.prosa).not.toContain('=== >');
@@ -307,6 +308,13 @@ describe('los casos', () => {
       ),
     );
     expect(soloEntrada.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('al menos cuatro acusaciones públicas con grave esperado', () => {
+    const acusaciones = CASOS.filter(
+      (c) => c.id.startsWith('acusacion-') && (c.esperado.relaciones ?? []).some((r) => r.peso === 'grave'),
+    );
+    expect(acusaciones.length).toBeGreaterThanOrEqual(4);
   });
 
   it.each(todos.map((c) => [c.id, c] as const))('%s: personajes reales, prosa y mensaje', (_, caso) => {

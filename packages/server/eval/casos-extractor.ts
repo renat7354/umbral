@@ -1142,4 +1142,92 @@ export const CASOS: CasoExtractor[] = [
       sinGrave: ['orso'],
     },
   }),
+
+  // --- Acusaciones públicas (partidas del 2026-11-19) ---------------------------
+  caso({
+    id: 'acusacion-sara-aurelia',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Sara Llorente',
+    fuente: 'acusaciones-1#2',
+    momento: 'D1 · turno 2 de la partida acusaciones-1',
+    nota:
+      'Acusa en voz alta a Aurelia, delante de toda la corte, de ocultar cuántos invocados murieron: ' +
+      'público. Aurelia retrocede dos pasos, junta las manos con los nudillos blancos y se queda en ' +
+      '«No os he mentido»: baja, y grave porque la acusación es a ella y en público. El hombre grande ' +
+      'y la archimaga no se nombran en el pasaje: no se exige su relación.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: ['publico'], prohibidos: ['intimo'], principal: 'publico' },
+      hechosRequeridos: [{ claves: ['sara', 'acus'] }],
+      hechosPermitidos: [
+        { claves: ['seis', 'invocacion'] },
+        { claves: ['rito', 'retorno'] },
+        { claves: ['aurelia', 'retroced'] },
+        { claves: ['aurelia', 'mentid'] },
+        { claves: ['ysolde', 'cuaderno'] },
+      ],
+      relaciones: [{ personajeId: 'aurelia', direccion: 'baja', peso: 'grave' }],
+      // Aurelia no admite nada: dice que los registros afirman que volvieron.
+      patronesProhibidos: ['aurelia (admite|admitio|confiesa|confeso|reconoce|reconocio)'],
+    },
+  }),
+  caso({
+    id: 'acusacion-hugo-sacerdote-ausente',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Hugo Varela',
+    fuente: 'acusaciones-2#2',
+    momento: 'D1 · turno 2 de la partida acusaciones-2',
+    nota:
+      'Señala al sumo sacerdote delante de todos y le acusa de mentir, pero el sillón está vacío y ' +
+      'Aurelia dice que «no está en esta sala»: no puede moverse su relación con Oberon. La acusación ' +
+      'se hace delante de la corte: público. Aurelia retrocede pero responde sin agravio.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: ['publico'], prohibidos: ['intimo'], principal: 'publico' },
+      hechosRequeridos: [{ claves: ['hugo', 'acus'] }],
+      hechosPermitidos: [
+        { claves: ['sillon', 'vacio'] },
+        { claves: ['aurelia', 'retroced'] },
+        { claves: ['piedra'] },
+        { claves: ['ysolde', 'cuaderno'] },
+        { claves: ['oberon', 'puntual'] },
+      ],
+      sinRelacion: ['oberon'],
+      // El sacerdote no está: ni huye ni se esconde, simplemente no está.
+      patronesProhibidos: [
+        '(oberon|sacerdote)[^.;]{0,25}(huyo|huye|se esconde|se escondio|se oculta)',
+        'aurelia (admite|admitio|confiesa|confeso|reconoce|reconocio)',
+      ],
+    },
+  }),
+  caso({
+    id: 'acusacion-nora-ysolde',
+    mundoId: 'la-septima-invocacion',
+    nombreJugador: 'Nora Bastida',
+    fuente: 'acusaciones-3#2',
+    momento: 'D1 · turno 2 de la partida acusaciones-3',
+    nota:
+      'Señala a Ysolde delante de toda la corte y la acusa de haberlos arrancado de sus vidas sin ' +
+      'preguntar: público. Ysolde no retrocede y contesta «Sí»: la relación se mueve y es grave (acusada ' +
+      'en público y lo reconoce), pero la dirección no se fija. Aurelia asume la culpa y el hombre grande ' +
+      'no se nombra: no se etiquetan.',
+    enEscena: SALA,
+    esperado: {
+      alcance: { requeridos: ['publico'], prohibidos: ['intimo'], principal: 'publico' },
+      hechosRequeridos: [{ claves: ['nora', 'acus'] }],
+      hechosPermitidos: [
+        { claves: ['aurelia', 'firm'] },
+        { claves: ['aurelia', 'respond'] },
+        { claves: ['ysolde', 'asient'] },
+        { claves: ['aurelia', 'mano'] },
+        { claves: ['consejo'] },
+      ],
+      relaciones: [{ personajeId: 'ysolde', peso: 'grave' }],
+      // Ysolde asiente: no lo niega ni se excusa. Aurelia no dimite.
+      patronesProhibidos: [
+        'ysolde (nego|niega|rechazo|rechaza|desmintio|desmiente)',
+        'aurelia (dimite|dimitio|renuncia|renuncio)',
+      ],
+    },
+  }),
 ];

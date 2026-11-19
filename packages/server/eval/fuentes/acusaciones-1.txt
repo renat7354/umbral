@@ -1,0 +1,60 @@
+historia hist_84bab9117344443b (la-septima-invocacion)
+
+=== > Pregunto con calma dónde estoy y quién me ha traído
+ 49s 464p listo=true
+
+Tu voz sale más baja de lo que esperabas, y aun así llega a todas partes. La sala tiene esa clase de piedra que devuelve cada sílaba.
+
+La de la corona mira la línea azul que tiene a los pies. Luego la pisa. Cruza el borde del círculo con un paso corto y deliberado, la capa arrastrándose por encima de los grabados, y se detiene a dos metros de ti. En la galería alguien contiene el aliento lo bastante fuerte como para oírse.
+
+—Estáis en Vellanora, capital del reino de Aster —dice—. Bajo el palacio, en la sala del Círculo de Llamada. Me llamo Aurelia Vantrel y gobierno en nombre de mi padre, el rey. Fui yo quien firmó la orden de traeros, y la archimaga Marr quien abrió el Círculo. —Señala con la mano abierta a la mujer del bastón, que no se mueve—. Os hemos llamado porque nuestro reino se muere y no hemos sabido salvarlo solos. Sé que eso no es excusa. Os explicaremos todo: qué es lo que nos amenaza, qué se os pide y cómo volveréis a vuestra casa cuando termine. Tenéis mi palabra.
+
+—*Sugoi* —murmura detrás de ti el hombre del traje, y enseguida, más rápido—: perdón, perdón. Es que es exactamente la escena de la convocatoria.
+
+La enfermera no lo mira. Tiene los ojos clavados en la princesa.
+
+—¿Y si no queremos? —pregunta.
+
+Aurelia abre la boca y la vuelve a cerrar. El hombre grande se ha colocado, sin que nadie lo viera moverse, un paso por delante de la mujer que sigue en el suelo, con los brazos sueltos a los costados.
+
+—Entonces os pediré que lo escuchéis antes de decidir —dice Aurelia. Lo dice más bajo que todo lo anterior. Se le ha soltado un mechón del recogido y no lo aparta—. Por ahora hay habitaciones preparadas, comida, ropa seca. Mañana…
+
+No termina la frase. Mira por encima del hombro hacia la escalera, hacia la galería, y luego otra vez a vosotros, como quien cuenta las salidas de un edificio.
+
+La archimaga no ha cambiado de postura en todo ese tiempo. Las dos manos sobre el pomo del bastón, el peso echado hacia delante. Las líneas del suelo se apagan una a una a su alrededor y no baja la vista para mirarlas. Te mira a ti. Ha oído la respuesta de la princesa, se le nota en un leve movimiento de la mandíbula al oír su propio nombre, pero no la añade ni la corrige.
+
+Cuando habla, lo hace por debajo de la voz de Aurelia, sin tono de ceremonia.
+
+—Has preguntado quién. No qué ha pasado, ni si estás soñando. Quién. —Ladea la cabeza un par de grados—. ¿Qué hacías, allí de donde vienes, para que eso sea lo primero que quieres saber?
+
+=== > Delante de toda la corte, acuso en voz alta a Aurelia de ocultarnos cuántos invocados murieron antes que nosotros
+ 46s 360p listo=true
+
+Tu acusación sube hasta la galería y la piedra la devuelve entera, con eco. Arriba, un roce de terciopelo, alguien que se inclina hacia otro, un murmullo que se apaga en cuanto empieza.
+
+Aurelia retrocede un paso. Luego otro. El talón le vuelve a quedar sobre la línea grabada, ya sin luz, y ahí se detiene, como si el borde del círculo fuera a sostenerla.
+
+—Los registros dicen que las seis invocaciones anteriores cumplieron su cometido —dice. Las palabras le salen ordenadas, en fila, de alguien que las ha leído muchas veces—. Que los llamados volvieron a su casa por el Rito de Retorno. Es lo que consta. Es lo que…
+
+Se le acaba la frase. No dice cuántos. No dice que ninguno. Junta las manos delante de la capa y los nudillos se le ponen blancos.
+
+—Eso no es un número —dice el hombre grande.
+
+Ha cruzado el círculo sin que lo oyeras moverse y ahora está a tu lado, no delante: hombro con hombro, mirando a la princesa con la paciencia de quien espera a que un alumno termine de inventarse una excusa. La enfermera, desde el suelo, deja de contar pupilas y levanta la cabeza. El del traje ha dejado de murmurar.
+
+Aurelia baja la voz en lugar de subirla.
+
+—No os he mentido.
+
+—No —concede él—. Todavía no.
+
+El bastón golpea la piedra. Una vez, seco.
+
+La archimaga ha echado a andar hacia ti, despacio, apoyando todo el peso en cada paso, y la cara gris se le ha despertado de golpe, como a quien oye su nombre en una habitación de desconocidos. Se detiene a un brazo de distancia. De cerca se le ven las arrugas en torno a los ojos, demasiado hondas para la piel que todavía tiene tersa en el cuello. Saca de la manga un cuaderno de tapas rojas, lo abre con el pulgar y no escribe nada. Solo lo sostiene abierto.
+
+—Ysolde —dice Aurelia detrás de ella, muy bajo.
+
+La archimaga no se vuelve.
+
+—Murieron, dices. No que se perdieran, ni que no volvieran. —Te estudia la boca como si las palabras siguieran ahí—. ¿Por qué esa palabra y no otra?
+
