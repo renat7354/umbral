@@ -50,6 +50,39 @@ export async function migrar(db: Db): Promise<void> {
 }
 
 /**
+ * Rellena `historia.protagonista_menor` donde sigue en null, desde lo que
+ * declara su mundo: 'si' → true, 'no' → false. Corre en cada arranque DESPUÉS
+ * de cargar los mundos (`migrar` corre antes y aún no los tiene). Es
+ * idempotente sin `aplicarUnaVez`: solo toca filas en null.
+ *
+ * El último tren es 'libre' y tenía una sola partida, la de Teo Marén: el
+ * autor decidió el 2026-11-18 que es adulto. Cualquier otra partida de un
+ * mundo 'libre' sin valor se queda en null, que cuenta como menor.
+ *
+ * Devuelve cuántas partidas ha rellenado.
+ */
+export async function rellenarProtagonistaMenor(db: Db): Promise<number> {
+  const { rows: porMundo } = await db.query<{ id: string }>(
+    `UPDATE historia h
+        SET protagonista_menor = (m.protagonista->>'menor' = 'si')
+       FROM mundo m
+      WHERE h.mundo_id = m.id
+        AND h.protagonista_menor IS NULL
+        AND m.protagonista->>'menor' IN ('si', 'no')
+      RETURNING h.id`,
+  );
+  const { rows: teo } = await db.query<{ id: string }>(
+    `UPDATE historia
+        SET protagonista_menor = false
+      WHERE protagonista_menor IS NULL
+        AND mundo_id = 'el-ultimo-tren'
+        AND nombre_jugador = 'Teo Marén'
+      RETURNING id`,
+  );
+  return porMundo.length + teo.length;
+}
+
+/**
  * Corre `sql` solo si la migración `nombre` no consta como aplicada.
  * Devuelve si la ha aplicado ahora.
  */

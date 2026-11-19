@@ -5,6 +5,8 @@ import { registrarRutas } from './rutas.js';
 import { avisoDeProveedor, type Config } from './config.js';
 import { cargarMundosDeDisco, sembrarVinculosEnPartidasExistentes } from './worlds/loader.js';
 import { BaseDeDatosOcupada } from './db/cerrojo.js';
+import type { Db } from './db/client.js';
+import { rellenarProtagonistaMenor } from './db/migrate.js';
 
 export async function crearServidor(configParcial?: Partial<Config>) {
   const ctx = await crearContexto(configParcial);
@@ -52,18 +54,35 @@ export async function crearServidor(configParcial?: Partial<Config>) {
   return { app, ctx };
 }
 
+/**
+ * Lo que hace el arranque con la base ya migrada. Cargar los mundos va
+ * primero y, si un mundo falla, el servidor no arranca. Sembrar los vínculos
+ * (con su tipo) y rellenar si el protagonista es menor son extras: si fallan,
+ * queda en el log y el servidor arranca igual; un null cuenta como menor, que
+ * es el lado seguro. Devuelve los nombres de los mundos cargados.
+ */
+export async function prepararArranque(db: Db): Promise<string[]> {
+  const cargados = await cargarMundosDeDisco(db);
+  try {
+    await sembrarVinculosEnPartidasExistentes(db);
+  } catch (err) {
+    console.error('No se pudieron sembrar los vínculos en partidas existentes:', err);
+  }
+  try {
+    const rellenadas = await rellenarProtagonistaMenor(db);
+    if (rellenadas > 0) console.log(`  Partidas con la edad del protagonista rellenada: ${rellenadas}`);
+  } catch (err) {
+    console.error('No se pudo rellenar si el protagonista es menor:', err);
+  }
+  return cargados;
+}
+
 async function arrancar() {
   const { app, ctx } = await crearServidor();
 
   // Los mundos de /worlds se cargan en cada arranque: así editar un mundo a
   // mano y reiniciar es todo el ciclo de trabajo de contenido que hace falta.
-  const cargados = await cargarMundosDeDisco(ctx.db);
-  try {
-    await sembrarVinculosEnPartidasExistentes(ctx.db);
-  } catch (err) {
-    // Sembrar vínculos es un extra: si falla, el servidor debe arrancar igual.
-    console.error('No se pudieron sembrar los vínculos en partidas existentes:', err);
-  }
+  const cargados = await prepararArranque(ctx.db);
 
   await app.listen({ port: ctx.config.puerto, host: '0.0.0.0' });
 

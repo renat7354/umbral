@@ -10,7 +10,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JUGADOR, MULTITUD, type TipoVinculo } from '@umbral/shared';
 import { crearDbDePrueba, type Db } from '../src/db/client.js';
-import { migrar } from '../src/db/migrate.js';
+import { migrar, rellenarProtagonistaMenor } from '../src/db/migrate.js';
+import { crearHistoria, obtenerHistoria } from '../src/db/repos/historia.js';
+import { prepararArranque } from '../src/index.js';
 import { guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
 import {
   DIRECTORIO_MUNDOS,
@@ -21,7 +23,7 @@ import {
 } from '../src/worlds/loader.js';
 import { guardarPersonaje } from '../src/db/repos/personaje.js';
 import { guardarMundo } from '../src/db/repos/mundo.js';
-import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
+import { HISTORIA_ID, fijosDePrueba, historiaDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
 import { esMenor, romanceProhibido, romanceProhibidoCon } from '../src/engine/menores.js';
 
 describe('romanceProhibidoCon, el núcleo puro', () => {
@@ -201,6 +203,54 @@ describe('el tipo de los vínculos sembrados en partidas existentes', () => {
     const { db, historiaId } = await sembrar();
     expect(await sembrarVinculosIniciales(db, historiaId, [vinculo('rivalidad')])).toBe(1);
     expect(await sembrarVinculosIniciales(db, historiaId, [vinculo('rivalidad')])).toBe(0);
+    await db.cerrar();
+  });
+});
+
+describe('si el protagonista es menor, en las partidas existentes', () => {
+  async function conPartidas(): Promise<Db> {
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    await cargarMundosDeDisco(db);
+    const partida = (id: string, mundoId: string, nombreJugador: string) =>
+      crearHistoria(db, { ...historiaDePrueba(), id, mundoId, nombreJugador, protagonistaMenor: null });
+    await partida('ua', 'ua-el-asiento-vacio', 'Rin Sakaki');
+    await partida('isekai', 'la-septima-invocacion', 'Tomás Arrieta');
+    await partida('teo', 'el-ultimo-tren', 'Teo Marén');
+    await partida('otra-del-tren', 'el-ultimo-tren', 'Ingrid Sala');
+    return db;
+  }
+  const menorDe = async (db: Db, id: string) => (await obtenerHistoria(db, id))?.protagonistaMenor;
+
+  it('rellena desde el mundo, deja adulto a Teo Marén y en null otra partida libre', async () => {
+    const db = await conPartidas();
+    expect(await rellenarProtagonistaMenor(db)).toBe(3);
+    expect(await menorDe(db, 'ua')).toBe(true);
+    expect(await menorDe(db, 'isekai')).toBe(false);
+    expect(await menorDe(db, 'teo')).toBe(false);
+    expect(await menorDe(db, 'otra-del-tren')).toBeNull();
+    expect(await esMenor(db, 'otra-del-tren', JUGADOR)).toBe(true);
+    await db.cerrar();
+  });
+
+  it('es idempotente y nunca pisa un valor ya fijado', async () => {
+    const db = await conPartidas();
+    await db.query(`UPDATE historia SET protagonista_menor = false WHERE id = 'ua'`);
+    await rellenarProtagonistaMenor(db);
+    expect(await rellenarProtagonistaMenor(db)).toBe(0);
+    expect(await menorDe(db, 'ua')).toBe(false);
+    await db.cerrar();
+  });
+
+  it('prepararArranque carga los mundos y rellena', async () => {
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    await cargarMundosDeDisco(db); // el mundo tiene que existir para crear la partida
+    await crearHistoria(db, {
+      ...historiaDePrueba(), id: 'ua', mundoId: 'ua-el-asiento-vacio', protagonistaMenor: null,
+    });
+    expect(await prepararArranque(db)).toHaveLength(3);
+    expect(await menorDe(db, 'ua')).toBe(true);
     await db.cerrar();
   });
 });
