@@ -15,14 +15,17 @@ import type { Db } from '../db/client.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerPersonaje } from '../db/repos/personaje.js';
 
-/** El protagonista, de la historia; el resto, de `fijos.menor`. Sin dato: menor. */
+/**
+ * El protagonista, de la historia; el resto, de `fijos.menor`. Sin dato, sin
+ * historia o con un personaje de otro mundo: menor.
+ */
 export async function esMenor(db: Db, historiaId: string, id: string): Promise<boolean> {
-  if (id === JUGADOR) {
-    const historia = await obtenerHistoria(db, historiaId);
-    return historia?.protagonistaMenor !== false;
-  }
+  const historia = await obtenerHistoria(db, historiaId);
+  if (!historia) return true;
+  if (id === JUGADOR) return historia.protagonistaMenor !== false;
   const personaje = await obtenerPersonaje(db, id);
-  return personaje?.fijos.menor !== false;
+  if (!personaje || personaje.mundoId !== historia.mundoId) return true;
+  return personaje.fijos.menor !== false;
 }
 
 /** Lo que se va a escribir y puede tener carácter romántico. */

@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JUGADOR, MULTITUD } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
 import { guardarPersonaje } from '../src/db/repos/personaje.js';
-import { HISTORIA_ID, fijosDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
+import { guardarMundo } from '../src/db/repos/mundo.js';
+import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
 import { esMenor, romanceProhibido, romanceProhibidoCon } from '../src/engine/menores.js';
 
 describe('romanceProhibidoCon, el núcleo puro', () => {
@@ -17,6 +18,10 @@ describe('romanceProhibidoCon, el núcleo puro', () => {
   it('rechaza tipo romantico con un menor aunque la naturaleza no diga nada romántico', () => {
     expect(romanceProhibidoCon(menores, ['adulto', 'nino'], { tipo: 'romantico', texto: 'se cubren las espaldas' }))
       .toMatch(/nino/);
+  });
+
+  it('rechaza con el menor en primera posicion', () => {
+    expect(romanceProhibidoCon(menores, ['nino', 'adulto'], { tipo: 'romantico' })).toMatch(/nino/);
   });
 
   it('deja pasar romantico entre adultos', () => {
@@ -59,6 +64,22 @@ describe('esMenor', () => {
   it('romanceProhibido rechaza romantico de un adulto con un protagonista menor', async () => {
     await db.query(`UPDATE historia SET protagonista_menor = true WHERE id = $1`, [HISTORIA_ID]);
     expect(await romanceProhibido(db, HISTORIA_ID, ['kaede', JUGADOR], { tipo: 'romantico' })).toMatch(JUGADOR);
+    expect(await romanceProhibido(db, HISTORIA_ID, [JUGADOR, 'kaede'], { tipo: 'romantico' })).toMatch(JUGADOR);
     expect(await romanceProhibido(db, HISTORIA_ID, ['kaede', 'orso'], { tipo: 'romantico' })).toBeNull();
+  });
+
+  it('una historia inexistente cuenta como menor para el protagonista', async () => {
+    expect(await esMenor(db, 'no-existe', JUGADOR)).toBe(true);
+  });
+
+  it('un personaje con fijos NULL en la base cuenta como menor', async () => {
+    await db.query(`UPDATE personaje SET fijos = NULL WHERE id = 'kaede'`);
+    expect(await esMenor(db, HISTORIA_ID, 'kaede')).toBe(true);
+  });
+
+  it('un personaje adulto de otro mundo cuenta como desconocido', async () => {
+    await guardarMundo(db, { ...mundoDePrueba(), id: 'otro-mundo' });
+    await guardarPersonaje(db, { ...personajeDePrueba('forastero', 'Forastero'), mundoId: 'otro-mundo' });
+    expect(await esMenor(db, HISTORIA_ID, 'forastero')).toBe(true);
   });
 });
