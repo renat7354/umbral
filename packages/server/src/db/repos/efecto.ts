@@ -94,15 +94,26 @@ async function ponerFilaEn(
   }
 
   const columnas = await columnasDe(db, tabla);
-  const asignaciones = columnas
+  /*
+   * Solo las columnas que trae la instantánea. Una tomada antes de que
+   * existiera una columna no la tiene: así esa columna toma su DEFAULT si la
+   * fila se vuelve a crear (relacion.tipo = 'otro') y conserva su valor si la
+   * fila existe (historia.protagonista_menor, personaje.fijos). `to_jsonb`
+   * incluye las columnas que valen null, así que un null guardado se sigue
+   * restaurando como null.
+   */
+  const presentes = columnas.filter((c) => Object.hasOwn(objetivo, c));
+  const lista = presentes.join(', ');
+  const asignaciones = presentes
     .filter((c) => !claves.includes(c))
     .map((c) => `${c} = EXCLUDED.${c}`)
     .join(', ');
+  const alChocar = asignaciones ? `DO UPDATE SET ${asignaciones}` : 'DO NOTHING';
 
   await db.query(
-    `INSERT INTO ${tabla}
-     SELECT * FROM jsonb_populate_record(NULL::${tabla}, $1::jsonb)
-     ON CONFLICT (${claves.join(', ')}) DO UPDATE SET ${asignaciones}`,
+    `INSERT INTO ${tabla} (${lista})
+     SELECT ${lista} FROM jsonb_populate_record(NULL::${tabla}, $1::jsonb)
+     ON CONFLICT (${claves.join(', ')}) ${alChocar}`,
     [JSON.stringify(objetivo)],
   );
 }

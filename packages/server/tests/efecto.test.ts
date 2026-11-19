@@ -9,10 +9,29 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
-import { contarEfectos, deshacerEfectos, registrarCambio } from '../src/db/repos/efecto.js';
+import {
+  contarEfectos,
+  deshacerEfectos,
+  rehacerEfectos,
+  registrarCambio,
+  sellarEfectos,
+} from '../src/db/repos/efecto.js';
 import { guardarHecho, listarHechos } from '../src/db/repos/memoria.js';
-import { guardarEstado, listarPersonajes, obtenerEstado } from '../src/db/repos/personaje.js';
-import { guardarHilo, listarHilos, obtenerHilo } from '../src/db/repos/hilo.js';
+import {
+  despertar,
+  guardarEstado,
+  listarPersonajes,
+  obtenerEstado,
+  obtenerPersonaje,
+} from '../src/db/repos/personaje.js';
+import {
+  guardarHilo,
+  guardarRelacion,
+  listarHilos,
+  obtenerHilo,
+  obtenerRelacion,
+} from '../src/db/repos/hilo.js';
+import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
 import { guardarTurno } from '../src/db/repos/turno.js';
 
 let db: Db;
@@ -315,5 +334,60 @@ describe('las tablas del registro', () => {
       await expect(registrarCambio(db, TURNO_RAIZ, tabla, claves)).resolves.not.toThrow();
     }
     await db.cerrar();
+  });
+});
+
+describe('instantáneas anteriores a una columna nueva', () => {
+  /** Simula una instantánea tomada antes de que existiera la columna. */
+  const quitar = (columna: string, campo: 'valor_anterior' | 'valor_nuevo') =>
+    db.query(`UPDATE efecto_turno SET ${campo} = ${campo} - $2 WHERE turno_id = $1`, [TURNO, columna]);
+
+  it('deshacer y rehacer la creación de una relación sin tipo no falla y la deja en otro', async () => {
+    await registrarCambio(db, TURNO, 'relacion', ['rel-nueva']);
+    await guardarRelacion(db, {
+      id: 'rel-nueva', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso', tipo: 'rivalidad',
+      naturaleza: 'recelo', intensidad: 40, notaReciente: '', ultimoCambio: null,
+      ultimaDireccion: null, observada: false, porRumor: false,
+    });
+    await sellarEfectos(db, TURNO);
+    await quitar('tipo', 'valor_nuevo');
+
+    await deshacerEfectos(db, TURNO);
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso')).toBeNull();
+    await rehacerEfectos(db, TURNO);
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso'))?.tipo).toBe('otro');
+  });
+
+  it('deshacer con una historia sin protagonista_menor en la instantánea conserva el valor actual', async () => {
+    await db.query(`UPDATE historia SET protagonista_menor = false WHERE id = $1`, [HISTORIA_ID]);
+    await registrarCambio(db, TURNO, 'historia', [HISTORIA_ID]);
+    await fijarReloj(db, HISTORIA_ID, 90, 'lluvia fina');
+    await quitar('protagonista_menor', 'valor_anterior');
+
+    await deshacerEfectos(db, TURNO);
+    const h = await obtenerHistoria(db, HISTORIA_ID);
+    expect(h?.relojMinuto).toBe(0);
+    expect(h?.protagonistaMenor).toBe(false);
+  });
+
+  it('deshacer con un personaje sin fijos en la instantánea conserva sus fijos', async () => {
+    await registrarCambio(db, TURNO, 'personaje', ['mira']);
+    await despertar(db, 'mira', 'Expediente nuevo de Mira.');
+    await quitar('fijos', 'valor_anterior');
+
+    await deshacerEfectos(db, TURNO);
+    const mira = await obtenerPersonaje(db, 'mira');
+    expect(mira?.situacion).toBe('dormido');
+    expect(mira?.fijos.menor).toBe(false);
+  });
+
+  // Esta ya pasa hoy: protege que el cambio no deje de restaurar los null guardados.
+  it('una instantánea nueva con un null explícito sigue restaurando null', async () => {
+    await db.query(`UPDATE historia SET protagonista_menor = NULL WHERE id = $1`, [HISTORIA_ID]);
+    await registrarCambio(db, TURNO, 'historia', [HISTORIA_ID]);
+    await db.query(`UPDATE historia SET protagonista_menor = true WHERE id = $1`, [HISTORIA_ID]);
+
+    await deshacerEfectos(db, TURNO);
+    expect((await obtenerHistoria(db, HISTORIA_ID))?.protagonistaMenor).toBeNull();
   });
 });
