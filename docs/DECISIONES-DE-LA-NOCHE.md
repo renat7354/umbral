@@ -453,7 +453,7 @@ llegó al Gremio por Oberon («cuchicheos en la galería»), con su entrada en
 
 ## F2: ronda 1 del banco (línea base, sin validador) — 2026-11-19
 
-Sonnet 5, 54 casos × 3 repeticiones (sin el conjunto reservado), 162 llamadas, 0 errores, **1,67 USD**. Referencia fijada en `eval/resultados/referencia-claude-sonnet-5.json` (fuera de git). Nada de prompts ni reglas se ha tocado: es la cifra contra la que se miden F3 y F4.
+Sonnet 5, 54 casos × 3 repeticiones (sin el conjunto reservado), 162 llamadas, 0 errores, **1,67 USD**. Referencia fijada en `eval/resultados/referencia-claude-sonnet-5.json` (versionada). Nada de prompts ni reglas se ha tocado: es la cifra contra la que se miden F3 y F4.
 
 | Medida | Ronda 1 | Objetivo de E1 |
 |---|---|---|
