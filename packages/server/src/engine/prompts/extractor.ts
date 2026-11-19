@@ -159,7 +159,8 @@ en el dinero.
   'amistad' (afecto o compañerismo), 'rivalidad' (competencia u oposición),
   'familia' (parentesco), 'profesional' (trabajo, mando, servicio o clase),
   'romantico' (atracción o pareja) u 'otro' (ninguna de las anteriores, o no
-  está claro). Ante la duda, 'otro': no borra el tipo que ya tenía la relación.
+  está claro). 'romantico' nunca con un menor, el protagonista incluido. Ante
+  la duda, 'otro': no borra el tipo que ya tenía la relación.
 - **objetos**: algo que alguien gana o pierde y que importa. No los bolígrafos.
 - **dinero**: solo si cambia de manos de forma explícita. Cifra con signo.
 - **conocido**: a quién ha visto el protagonista actuar, fallar, entrenar o

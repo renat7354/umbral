@@ -29,6 +29,7 @@ import { guardarPersonaje } from '../src/db/repos/personaje.js';
 import { guardarMundo } from '../src/db/repos/mundo.js';
 import { HISTORIA_ID, fijosDePrueba, historiaDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
 import { esMenor, romanceProhibido, romanceProhibidoCon } from '../src/engine/menores.js';
+import * as menoresModulo from '../src/engine/menores.js';
 
 describe('romanceProhibidoCon, el núcleo puro', () => {
   const menores = new Set(['nino']);
@@ -333,6 +334,37 @@ describe('el muro de tipo en lo que escribe el extractor', () => {
     expect((await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede'))?.tipo).toBe('rivalidad');
     await turno(entre('amistad'));
     expect((await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede'))?.tipo).toBe('amistad');
+  });
+
+  it("un romantico ya guardado no se salva con tipo 'otro' si uno de los dos pasa a menor", async () => {
+    await guardarRelacion(db, {
+      id: 'rel-rom', historiaId: HISTORIA_ID, deId: 'orso', aId: 'kaede', tipo: 'romantico', naturaleza: 'se buscan',
+      intensidad: 60, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: true, porRumor: false,
+    });
+    await hacerMenor('kaede', 'Kaede');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await turno(entre('otro'));
+    const rel = await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede');
+    expect(rel?.tipo).toBe('romantico');
+    expect(rel?.intensidad).toBe(60);
+    expect(rel?.naturaleza).toBe('se buscan');
+    expect(log.mock.calls.some((c) => String(c[0]).includes('guardia de menores'))).toBe(true);
+  });
+
+  it('un vínculo romantico de un adulto hacia un menor se rechaza', async () => {
+    await hacerMenor('kaede', 'Kaede');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await turno(entre('romantico'));
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede')).toBeNull();
+    expect(log.mock.calls.some((c) => String(c[0]).includes('guardia de menores'))).toBe(true);
+  });
+
+  it('si la guardia lanza, la escritura se salta y queda en el log', async () => {
+    vi.spyOn(menoresModulo, 'romanceProhibido').mockRejectedValue(new Error('fallo simulado'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await turno(entre('amistad'));
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede')).toBeNull();
+    expect(log.mock.calls.some((c) => String(c[0]).includes('guardia de menores'))).toBe(true);
   });
 
   it('el esquema del extractor exige tipo', () => {
