@@ -610,6 +610,23 @@ describe('el informe oculta lo que toca un caso reservado', () => {
   });
 });
 
+describe('el informe oculta el detalle de un descarte que copia una cita reservada', () => {
+  it('oculta la entrada si lo reservado está en el detalle y no en el texto', () => {
+    const respuestas: RespuestaCruda[] = [{
+      casoId: 'visible', repeticion: 1, ms: 1, uso: null, reintentos: 0, error: null,
+      respuesta: { hechos: [] }, alcanceEsperado: null, alcancePredicho: null, criterios: [],
+      descartes: [{ texto: 'Valentina creció lejos', regla: 1, detalle: 'la cita «Valentina se crio en un orfanato» no está en el texto', verdadero: false }],
+    }];
+    const md = generarInforme(
+      [{ actual: { modelo: 'm', fecha: 'f', repeticiones: 1, casos: ['visible'], respuestas, resumen: resumir('m', respuestas) }, comparaciones: [] }],
+      { ocultar: (_caso, texto) => texto.includes('orfanato') },
+    );
+    expect(md).not.toContain('orfanato');
+    expect(md).not.toContain('Valentina creció lejos');
+    expect(md).toContain(OCULTO);
+  });
+});
+
 describe('resumirMemoria con validador', () => {
   const base = { repeticion: 1, ms: 1, uso: null, reintentos: 0, error: null, respuesta: null, alcanceEsperado: null, alcancePredicho: null, criterios: [] };
 

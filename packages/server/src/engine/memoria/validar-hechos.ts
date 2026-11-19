@@ -78,9 +78,12 @@ export function normalizar(texto: string): string {
 
 /**
  * Fin de frase, detectado antes de normalizar: punto, cierre de interrogación
- * o exclamación, puntos suspensivos, raya de diálogo o salto de línea.
+ * o exclamación, puntos suspensivos o salto de línea. La raya de diálogo (— y ―)
+ * NO cierra frase: el inciso de atribución («—No puedo —respondió Oberon.»)
+ * nombra a quien habla y debe poder citarse entero; el salto de línea ya separa
+ * los turnos de diálogo, y el punto sigue cerrando «…miró a Aurelia. Ysolde…».
  */
-const FIN_DE_FRASE = /[.!?…—―\n]+/;
+const FIN_DE_FRASE = /[.!?…\n]+/;
 
 interface Frase {
   texto: string;
@@ -251,13 +254,25 @@ function empiezaEn(ps: readonly string[], i: number, forma: readonly string[]): 
 }
 
 /**
+ * Las formas del protagonista. Si su nombre de pila solo coincide con una forma
+ * de un personaje del reparto, esa forma suelta se quita (el nombre completo
+ * sigue valiendo): el personaje del reparto no queda exento de las reglas 2 a 4.
+ */
+function formasDelProtagonista(contexto: ContextoValidacion): string[][] {
+  const formas = formasDe(contexto.protagonista.nombre, []);
+  const delReparto = new Set<string>();
+  for (const p of contexto.reparto.values()) for (const f of formasDe(p.nombre, p.alias)) delReparto.add(f.join(' '));
+  return formas.filter((f, i) => i === 0 || !delReparto.has(f.join(' ')));
+}
+
+/**
  * Quién aparece en una lista de palabras, con el protagonista como `JUGADOR`.
  * En cada posición gana la forma más larga, y las menciones no se solapan.
  */
 function menciones(ps: readonly string[], contexto: ContextoValidacion): Mencion[] {
   const candidatos: Mencion[] = [];
   const todos: [string, string[][]][] = [
-    [contexto.protagonista.id, formasDe(contexto.protagonista.nombre, [])],
+    [contexto.protagonista.id, formasDelProtagonista(contexto)],
     ...[...contexto.reparto].map(([id, p]): [string, string[][]] => [id, formasDe(p.nombre, p.alias)]),
   ];
   for (let i = 0; i < ps.length; i++) {

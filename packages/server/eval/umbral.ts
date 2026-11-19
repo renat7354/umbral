@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { CASOS } from './casos-extractor.js';
 import { cargadorDeMundos } from './contexto.js';
 import type { Ejecucion } from './informe.js';
-import { barrerUmbrales } from './pasar.js';
+import { barrerUmbrales, contarBarridas } from './pasar.js';
 
 const ruta = process.argv[2];
 if (!ruta) {
@@ -20,13 +20,15 @@ if (!ruta) {
   process.exit(1);
 }
 const ejecucion = JSON.parse(readFileSync(ruta, 'utf8')) as Ejecucion;
+const casoDe = (id: string) => CASOS.find((c) => c.id === id);
+const { barridas, saltadas } = contarBarridas(ejecucion.respuestas, casoDe);
 const filas = barrerUmbrales(
   ejecucion.respuestas,
-  (id) => CASOS.find((c) => c.id === id),
+  casoDe,
   cargadorDeMundos(),
   [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95],
 );
-console.log(`\n  ${ejecucion.modelo} · ${ejecucion.fecha} · ${ejecucion.respuestas.length} respuestas\n`);
+console.log(`\n  ${ejecucion.modelo} · ${ejecucion.fecha} · ${ejecucion.respuestas.length} respuestas (${barridas} barridas, ${saltadas} saltadas: con error o sin caso, p. ej. reservados)\n`);
 console.log('  | umbral | inventados guardados | falsos positivos | descartes |');
 console.log('  | --- | --- | --- | --- |');
 for (const f of filas) {

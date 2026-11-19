@@ -293,7 +293,7 @@ export function generarInforme(
           `- ${r.casoId} #${r.repeticion}: ` +
           (r.descartes ?? [])
             .map((d) =>
-              opciones.ocultar?.(r.casoId, d.texto)
+              opciones.ocultar?.(r.casoId, d.texto) || opciones.ocultar?.(r.casoId, d.detalle)
                 ? OCULTO
                 : `${d.verdadero ? '⚠ ' : ''}«${d.texto}» (regla ${d.regla}: ${d.detalle})`,
             )

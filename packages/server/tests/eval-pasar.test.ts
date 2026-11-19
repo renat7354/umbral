@@ -6,6 +6,7 @@ import { EXTRACCION_VACIA } from '../src/engine/postproceso.js';
 import { cargadorDeMundos, cargarMundoDelBanco } from '../eval/contexto.js';
 import {
   barrerUmbrales,
+  contarBarridas,
   validarRespuesta,
   mismosCasos,
   motivoParaNoFijarReferencia,
@@ -248,6 +249,39 @@ describe('el validador en el banco', () => {
     expect(r.inventadosGuardados).toEqual([]);
     expect(r.descartes?.filter((d) => d.verdadero)).toHaveLength(1);
     expect(r.criteriosAntes?.length).toBe(r.criterios.length);
+  });
+
+  it('un fallo del validador no aborta la pasada: no guarda nada y lo marca con la regla 0', async () => {
+    class RepartoRoto extends Map<string, never> {
+      override [Symbol.iterator](): never {
+        throw new Error('reparto roto');
+      }
+    }
+    const roto = { ...mundo, reparto: new RepartoRoto() } as unknown as typeof mundo;
+    const errores: unknown[][] = [];
+    const original = console.error;
+    console.error = (...a: unknown[]) => void errores.push(a);
+    try {
+      const r = await pasarCaso(proveedorFalso([valor]), caso, roto, 1);
+      expect(r.error).toBeNull();
+      expect(r.criterios.length).toBeGreaterThan(0);
+      expect(r.descartes?.map((d) => [d.regla, d.detalle])).toEqual([
+        [0, 'el validador falló: reparto roto'],
+        [0, 'el validador falló: reparto roto'],
+        [0, 'el validador falló: reparto roto'],
+      ]);
+      expect(r.inventadosGuardados).toEqual([]);
+      expect(errores.length).toBeGreaterThan(0);
+    } finally {
+      console.error = original;
+    }
+  });
+
+  it('contarBarridas cuenta las respuestas barridas y las saltadas', async () => {
+    const r = await pasarCaso(proveedorFalso([valor]), caso, mundo, 1);
+    const fallida = { ...r, error: 'boom', respuesta: null };
+    const huerfana = { ...r, casoId: 'no-existe' };
+    expect(contarBarridas([r, fallida, huerfana], (id) => (id === caso.id ? caso : undefined))).toEqual({ barridas: 1, saltadas: 2 });
   });
 
   it('barrerUmbrales recalcula sin llamar a nadie', async () => {

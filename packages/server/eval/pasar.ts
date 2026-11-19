@@ -89,7 +89,7 @@ export async function pasarCaso(
       vaciaDespues: false,
     };
   }
-  const { guardada, descartes } = validarRespuesta(caso, mundo, valor);
+  const { guardada, descartes } = validarSinRomper(caso, mundo, valor, nombreJugador);
   return {
     casoId: caso.id,
     repeticion,
@@ -110,6 +110,34 @@ export async function pasarCaso(
     fueraDeLista: fueraDeLista(guardada, caso.esperado, nombreJugador),
     descartes,
   };
+}
+
+/**
+ * Como `hechosValidados` del post-proceso: si el validador lanza, no se guarda
+ * nada y se registra un descarte de regla 0 por hecho propuesto, para que el
+ * informe lo distinga de un descarte normal. No aborta una pasada de pago.
+ */
+function validarSinRomper(
+  caso: CasoExtractor,
+  mundo: MundoDelBanco,
+  valor: Extraccion,
+  nombreJugador: string,
+): { guardada: Extraccion; descartes: DescarteCrudo[] } {
+  try {
+    return validarRespuesta(caso, mundo, valor);
+  } catch (e) {
+    const mensaje = e instanceof Error ? e.message : String(e);
+    console.error(`  El validador falló en «${caso.id}»: ${mensaje}`);
+    return {
+      guardada: { ...valor, hechos: [] },
+      descartes: valor.hechos.map((h) => ({
+        texto: h.texto,
+        regla: 0,
+        detalle: `el validador falló: ${mensaje}`,
+        verdadero: clasificarHecho(h.texto, caso.esperado, nombreJugador) === 'verdadero',
+      })),
+    };
+  }
 }
 
 /**
@@ -139,6 +167,15 @@ export function validarRespuesta(
       verdadero: clasificarHecho(propuesta.texto, caso.esperado, nombreJugador) === 'verdadero',
     })),
   };
+}
+
+/** Cuántas respuestas entran en el barrido y cuántas se saltan (con error, sin respuesta o sin caso: p. ej. un reservado). */
+export function contarBarridas(
+  respuestas: RespuestaCruda[],
+  casoDe: (casoId: string) => CasoExtractor | undefined,
+): { barridas: number; saltadas: number } {
+  const barridas = respuestas.filter((r) => r.error === null && r.respuesta && casoDe(r.casoId)).length;
+  return { barridas, saltadas: respuestas.length - barridas };
 }
 
 export interface FilaUmbral {

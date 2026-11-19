@@ -85,6 +85,18 @@ describe('regla 1: la cita', () => {
     expect(veredicto(propuesta('Aurelia se apoyó en el bastón', 'Aurelia se apoyó en el bastón', ['aurelia']), prosa)).toEqual({ aceptado: false, regla: 2 });
   });
 
+  it('la raya de diálogo no cierra frase: un inciso de atribución se cita entero', () => {
+    const p1 = '—No puedo —respondió Oberon.';
+    expect(veredicto(propuesta('Oberon se negó', '—No puedo —respondió Oberon.', ['oberon']), p1)).toEqual({
+      aceptado: true,
+      cita: 'No puedo —respondió Oberon',
+    });
+    const p2 = '—Ven conmigo —dijo Aurelia—, tu hermano te espera en el puerto.';
+    expect(
+      veredicto(propuesta('Aurelia le dijo que su hermano lo esperaba en el puerto', 'Ven conmigo —dijo Aurelia—, tu hermano te espera en el puerto', ['aurelia']), p2).aceptado,
+    ).toBe(true);
+  });
+
   it('una cita exacta que cruza dos frases pasa por el rescate', () => {
     const prosa = 'Marcus calla. Valentina se ríe de la broma del cocinero.';
     // Tal cual estaría en el texto si se ignorase el punto; como no cabe en una frase, puntúa 3/5.
@@ -240,5 +252,17 @@ describe('un hecho limpio', () => {
   it('un nombre que empieza por artículo solo cuenta entero: «el» no es El Afinador', () => {
     const prosa = 'Sabel mira cómo llega un tren nuevo.';
     expect(veredicto(propuesta('El tren llegó y Sabel miró', 'Sabel mira cómo llega un tren nuevo', []), prosa).aceptado).toBe(true);
+  });
+});
+
+describe('el nombre de pila del protagonista y el reparto', () => {
+  it('si un personaje del reparto comparte el nombre de pila del protagonista, no queda exento', () => {
+    const ctx: ContextoValidacion = {
+      fuentes: { prosa: 'Marcus deja el rifle sobre la mesa del cuartel.', entradaJugador: '' },
+      reparto: REPARTO,
+      protagonista: { id: JUGADOR, nombre: 'Marcus Vidal' },
+    };
+    const r = validarHechos([propuesta('Marcus dejó el rifle', 'deja el rifle sobre la mesa del cuartel', ['marcus'])], ctx);
+    expect(r.descartes[0]?.motivo.regla).toBe(2);
   });
 });
