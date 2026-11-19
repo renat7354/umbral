@@ -8,7 +8,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { JUGADOR } from '@umbral/shared';
+import { JUGADOR, fijosPublicos } from '@umbral/shared';
 import type { Contexto } from './contexto.js';
 import type { EventoMotor } from './engine/turno.js';
 import { avisoDeProveedor } from './config.js';
@@ -107,7 +107,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
 
   app.get('/api/mundos/:id/personajes', async (peticion) => {
     const { id } = peticion.params as { id: string };
-    return listarPersonajes(ctx.db, id);
+    return (await listarPersonajes(ctx.db, id)).map((p) => ({ ...p, fijos: fijosPublicos(p.fijos) }));
   });
 
   app.get('/api/historias', async () => listarHistorias(ctx.db));
@@ -132,6 +132,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
         titulo: z.string().optional(),
         nombreJugador: z.string().min(1),
         descripcionJugador: z.string().min(1),
+        protagonistaAdulto: z.boolean().optional(),
       })
       .safeParse(peticion.body);
 
@@ -141,6 +142,14 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
 
     const mundo = await obtenerMundo(ctx.db, cuerpo.data.mundoId);
     if (!mundo) return respuesta.code(404).send({ error: 'Ese mundo no existe' });
+
+    // El mundo pone el límite; si lo deja libre, decide la pregunta del formulario.
+    let protagonistaMenor: boolean;
+    if (mundo.protagonista.menor === 'si') protagonistaMenor = true;
+    else if (mundo.protagonista.menor === 'no') protagonistaMenor = false;
+    else if (cuerpo.data.protagonistaAdulto === undefined) {
+      return respuesta.code(400).send({ error: 'Falta saber si tu personaje es mayor de edad' });
+    } else protagonistaMenor = !cuerpo.data.protagonistaAdulto;
 
     const id = nuevoId('hist');
     await crearHistoria(ctx.db, {
@@ -152,7 +161,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       turnoActualId: null,
       relojMinuto: 0,
     clima: '',
-      protagonistaMenor: null,
+      protagonistaMenor,
       creadaEn: new Date().toISOString(),
     });
     // La escena de apertura se llama "Apertura" y no como el mundo: el nombre

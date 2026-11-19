@@ -153,6 +153,9 @@ function Empezar({
   const [descripcion, setDescripcion] = useState('');
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Solo se pregunta si el mundo no lo fija. En U.A. no hay pregunta: el mundo manda.
+  const preguntaEdad = mundo.protagonista.menor === 'libre';
+  const [adulto, setAdulto] = useState<boolean | null>(null);
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -163,6 +166,7 @@ function Empezar({
         mundoId: mundo.id,
         nombreJugador: nombre.trim(),
         descripcionJugador: descripcion.trim(),
+        ...(preguntaEdad && adulto !== null ? { protagonistaAdulto: adulto } : {}),
       });
       alCrear(id);
     } catch {
@@ -205,10 +209,22 @@ function Empezar({
             />
           </div>
 
+          {preguntaEdad ? (
+            <fieldset className="campo">
+              <legend>¿Tu personaje es mayor de edad?</legend>
+              <label>
+                <input type="radio" name="adulto" checked={adulto === true} onChange={() => setAdulto(true)} /> Sí
+              </label>
+              <label>
+                <input type="radio" name="adulto" checked={adulto === false} onChange={() => setAdulto(false)} /> No
+              </label>
+            </fieldset>
+          ) : null}
+
           <button
             type="submit"
             className="boton-solido"
-            disabled={creando || !nombre.trim() || !descripcion.trim()}
+            disabled={creando || !nombre.trim() || !descripcion.trim() || (preguntaEdad && adulto === null)}
           >
             {creando ? 'Abriendo…' : 'Empezar'}
           </button>

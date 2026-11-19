@@ -4,7 +4,7 @@
  * Vive aparte de las rutas para que las rutas sean HTTP y nada más.
  */
 
-import { JUGADOR, type FichaPersonaje, type HistoriaCompleta, type PersonajeEnEscena } from '@umbral/shared';
+import { JUGADOR, fijosPublicos, type FichaPersonaje, type HistoriaCompleta, type PersonajeEnEscena } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
@@ -219,7 +219,7 @@ export async function montarFichaPersonaje(
     // pantalla lo dejaba viajando por la red, a la vista de cualquiera que
     // abriera las herramientas del navegador y listo para que un cambio
     // posterior de interfaz lo volviera a pintar sin que nadie se diera cuenta.
-    personaje: { ...personaje, rasgos, expediente: null },
+    personaje: { ...personaje, rasgos, expediente: null, fijos: fijosPublicos(personaje.fijos) },
     rasgos,
     loQueSabes: sabidos,
     arco: sucesos.map((s) => ({

@@ -1,4 +1,5 @@
 import type {
+  CrearHistoriaPeticion,
   FichaPersonaje,
   HistoriaCompleta,
   HistoriaResumen,
@@ -102,12 +103,8 @@ export const api = {
 
   historia: (id: string) => pedir<HistoriaCompleta>(`/api/historias/${id}`),
 
-  crearHistoria: (datos: {
-    mundoId: string;
-    titulo?: string;
-    nombreJugador: string;
-    descripcionJugador: string;
-  }) => pedir<{ id: string }>('/api/historias', { method: 'POST', body: JSON.stringify(datos) }),
+  crearHistoria: (datos: CrearHistoriaPeticion) =>
+    pedir<{ id: string }>('/api/historias', { method: 'POST', body: JSON.stringify(datos) }),
 
   borrarHistoria: (id: string) =>
     pedir<{ ok: true }>(`/api/historias/${id}`, { method: 'DELETE' }),

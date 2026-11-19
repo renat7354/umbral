@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import type { EcoVisible, HistoriaCompleta, MundoResumen } from '@umbral/shared';
+import type { EcoVisible, FijosPersonaje, HistoriaCompleta, MundoResumen } from '@umbral/shared';
 import { guardarEco } from '../src/db/repos/eco.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
 import { crearServidor } from '../src/index.js';
@@ -55,6 +55,7 @@ async function crearHistoriaDePrueba(): Promise<string> {
       mundoId: 'el-ultimo-tren',
       nombreJugador: 'Nadie',
       descripcionJugador: 'Un pasajero con un billete sin destino.',
+      protagonistaAdulto: true,
     },
   });
   return (respuesta.json() as { id: string }).id;
@@ -725,5 +726,73 @@ describe('coste', () => {
     const r = await app.inject({ method: 'GET', url: '/api/coste?ultimosTurnos=30', headers: auth() });
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ alcance: { ultimosTurnos: 30 }, porPaso: expect.any(Array) });
+  });
+});
+
+describe('la edad del protagonista', () => {
+  const crear = (mundoId: string, extra: Record<string, unknown> = {}) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/historias',
+      headers: auth(),
+      payload: { mundoId, nombreJugador: 'Nadie', descripcionJugador: 'Alguien que acaba de llegar.', ...extra },
+    });
+  const menorDe = async (id: string) =>
+    ((await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })).json() as HistoriaCompleta)
+      .historia.protagonistaMenor;
+  const idDe = (r: { json: () => unknown }) => (r.json() as { id: string }).id;
+
+  it('GET /api/mundos dice qué fija cada mundo', async () => {
+    const mundos = (await app.inject({ method: 'GET', url: '/api/mundos', headers: auth() })).json() as MundoResumen[];
+    const de = (id: string) => mundos.find((m) => m.id === id)?.protagonista;
+    expect(de('ua-el-asiento-vacio')).toEqual({ menor: 'si' });
+    expect(de('la-septima-invocacion')).toEqual({ menor: 'no' });
+    expect(de('el-ultimo-tren')).toEqual({ menor: 'libre' });
+  });
+
+  it('U.A. fija al protagonista como menor aunque se envíe protagonistaAdulto', async () => {
+    const r = await crear('ua-el-asiento-vacio', { protagonistaAdulto: true });
+    expect(r.statusCode).toBe(201);
+    expect(await menorDe(idDe(r))).toBe(true);
+  });
+
+  it('La Séptima Invocación lo fija como adulto', async () => {
+    const r = await crear('la-septima-invocacion', { protagonistaAdulto: false });
+    expect(await menorDe(idDe(r))).toBe(false);
+  });
+
+  it('en un mundo libre, sin respuesta no se crea la partida', async () => {
+    expect((await crear('el-ultimo-tren')).statusCode).toBe(400);
+  });
+
+  it('en un mundo libre, decide la respuesta del formulario', async () => {
+    expect(await menorDe(idDe(await crear('el-ultimo-tren', { protagonistaAdulto: true })))).toBe(false);
+    expect(await menorDe(idDe(await crear('el-ultimo-tren', { protagonistaAdulto: false })))).toBe(true);
+  });
+
+  it('ni la ficha ni la lista de personajes llevan los parentescos secretos', async () => {
+    const id = await crearHistoriaDePrueba();
+    const conSecretos: FijosPersonaje = {
+      menor: false, edad: null, alias: [], rasgos: [],
+      parentescos: [
+        { con: 'mira', relacion: 'hermano', secreto: true },
+        { con: 'bosc', relacion: 'primo', secreto: false },
+      ],
+      sinParentesco: [{ con: 'sabel', secreto: true }],
+    };
+    await ctx.db.query(`UPDATE personaje SET fijos = $1 WHERE id = 'orso'`, [JSON.stringify(conSecretos)]);
+
+    const ficha = (await app.inject({
+      method: 'GET', url: `/api/historias/${id}/personajes/orso`, headers: auth(),
+    })).json() as { personaje: { fijos: FijosPersonaje } };
+    expect(ficha.personaje.fijos.parentescos).toEqual([{ con: 'bosc', relacion: 'primo', secreto: false }]);
+    expect(ficha.personaje.fijos.sinParentesco).toEqual([]);
+
+    const lista = (await app.inject({
+      method: 'GET', url: '/api/mundos/el-ultimo-tren/personajes', headers: auth(),
+    })).json() as { id: string; fijos: FijosPersonaje }[];
+    expect(JSON.stringify(lista.find((p) => p.id === 'orso')?.fijos)).not.toContain('"secreto":true');
+
+    await cargarMundosDeDisco(ctx.db); // devuelve a Orso sus datos del mundo
   });
 });

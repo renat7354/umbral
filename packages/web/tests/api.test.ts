@@ -126,3 +126,16 @@ describe('cuando el servidor sí contesta', () => {
     await expect(api.historias()).resolves.toEqual([{ id: 'hist_1' }]);
   });
 });
+
+describe('crear una historia', () => {
+  it('manda la respuesta a «¿Tu personaje es mayor de edad?»', async () => {
+    const simulado = fetchQueResponde(201, { id: 'h1' });
+    vi.stubGlobal('fetch', simulado);
+    await api.crearHistoria({
+      mundoId: 'el-ultimo-tren', nombreJugador: 'Ingrid', descripcionJugador: 'Un abrigo que no es suyo.',
+      protagonistaAdulto: true,
+    });
+    const [, init] = simulado.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ protagonistaAdulto: true });
+  });
+});

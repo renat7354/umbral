@@ -141,6 +141,18 @@ export interface FijosPersonaje {
   sinParentesco: { con: string; secreto: boolean }[];
 }
 
+/**
+ * Los fijos sin las entradas secretas. Es lo único que puede salir del
+ * servidor hacia el jugador: lo que no se manda no se puede pintar por error.
+ */
+export function fijosPublicos(fijos: FijosPersonaje): FijosPersonaje {
+  return {
+    ...fijos,
+    parentescos: fijos.parentescos.filter((p) => !p.secreto),
+    sinParentesco: fijos.sinParentesco.filter((p) => !p.secreto),
+  };
+}
+
 /** Si el protagonista de un mundo es menor; con 'libre', se pregunta al crear la partida. */
 export type ProtagonistaMenorDelMundo = 'si' | 'no' | 'libre';
 

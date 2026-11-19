@@ -39,6 +39,11 @@ export interface CrearHistoriaPeticion {
   titulo?: string;
   nombreJugador: string;
   descripcionJugador: string;
+  /**
+   * La respuesta a «¿Tu personaje es mayor de edad?». Solo cuenta si el mundo
+   * es 'libre'; en los demás manda el mundo. El servidor la invierte.
+   */
+  protagonistaAdulto?: boolean;
 }
 
 /** Un personaje tal y como lo pinta el panel de escena. */
