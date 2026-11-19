@@ -329,6 +329,17 @@ function parentescosUnidos(ps: readonly string[], ms: readonly Mencion[]): Palab
   return out;
 }
 
+const COPULAS = new Set(['es', 'era', 'fue', 'son', 'eran', 'fueron']);
+const DETERMINANTES = new Set(['el', 'la', 'los', 'las', 'un', 'una']);
+
+/** Lo que hay entre una mención y la palabra de parentesco: nada, o «es» / «es la». */
+function predicaParentesco(ps: readonly string[], desde: number, hasta: number): boolean {
+  const medio = ps.slice(desde, hasta);
+  if (medio.length === 0) return true;
+  if (!COPULAS.has(medio[0]!)) return false;
+  return medio.length === 1 || (medio.length === 2 && DETERMINANTES.has(medio[1]!));
+}
+
 function contradiceParentesco(a: string, b: string, canon: Parentesco, contexto: ContextoValidacion): string | null {
   const fa = contexto.reparto.get(a);
   const fb = contexto.reparto.get(b);
@@ -407,16 +418,20 @@ function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto 
     for (const k of parentescosUnidos(ps, ms)) {
       let a: string | undefined;
       let b: string | undefined;
+      let previas: Mencion[] = [];
       const tras = mencionTras(k.pos + 1, ps, ms);
       const otro = tras && k.plural && ps[tras.fin] === 'y' ? ms.find((m) => m.inicio === tras.fin + 1) : undefined;
       if (tras && otro) {
         a = tras.id; // «los hermanos Aurelia y Oberon»
         b = otro.id;
       } else {
-        a = ms.filter((m) => m.fin <= k.pos && m.id !== tras?.id).pop()?.id;
+        previas = ms.filter((m) => m.fin <= k.pos && m.id !== tras?.id);
+        // Con posesivo, vale la mención anterior más cercana; sin él, solo la que lo predica.
+        a = (POSESIVOS.has(ps[k.pos - 1] ?? '') ? previas : previas.filter((m) => predicaParentesco(ps, m.fin, k.pos))).pop()?.id;
         b = tras?.id;
       }
-      if (!a || !b) {
+      // Si había una mención anterior que no predica el parentesco, el otro lado es un tercero sin nombre.
+      if ((!a || !b) && !(tras && !a && previas.length > 0)) {
         const conocido = a ?? b;
         const otras = p.entidades.filter((e) => e !== conocido && e !== contexto.protagonista.id && contexto.reparto.has(e));
         if (conocido && otras.length === 1) {

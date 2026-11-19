@@ -63,6 +63,13 @@ describe('regla 1: la cita', () => {
     expect(rescatarCita('Marcus cerró la puerta del taller', { prosa, entradaJugador: '' })).toBeNull();
   });
 
+  it('entre una ventana justa y otra con palabras de más gana la justa', () => {
+    const prosa = 'Marcus cerró de golpe la puerta del taller. Marcus cerró la puerta del taller.';
+    const r = rescatarCita('Marcus cerró la puerta del taller', { prosa, entradaJugador: '' });
+    expect(r?.puntuacion).toBe(1);
+    expect(r?.texto).toBe('Marcus cerró la puerta del taller');
+  });
+
   it('empate de ventanas: gana la más corta', () => {
     const prosa = 'Marcus dejó el arma junto a la puerta.';
     const r = rescatarCita('Marcus dejó el rifle', { prosa, entradaJugador: '' }, 0.7);
@@ -187,6 +194,16 @@ describe('regla 4: el parentesco', () => {
     expect(r.descartes[0]?.motivo.regla).toBe(4);
     // El detalle no nombra el parentesco secreto.
     expect(r.descartes[0]?.motivo.detalle).not.toContain('primo');
+  });
+
+  it('el hermano de Aurelia es un tercero sin nombre: aceptado', () => {
+    const prosa = 'Oberon habló con el hermano de Aurelia en la plaza.';
+    expect(veredicto(propuesta('Oberon habló con el hermano de Aurelia', 'Oberon habló con el hermano de Aurelia en la plaza', ['oberon', 'aurelia']), prosa).aceptado).toBe(true);
+  });
+
+  it('«es la hermana de»: predica el parentesco, descartado', () => {
+    const prosa = 'Aurelia es la hermana de Oberon, dicen en la corte.';
+    expect(veredicto(propuesta('Aurelia es la hermana de Oberon', 'Aurelia es la hermana de Oberon dicen en la corte', ['aurelia', 'oberon']), prosa)).toEqual({ aceptado: false, regla: 4 });
   });
 
   it('un parentesco nuevo afirmado en la cita: aceptado', () => {
