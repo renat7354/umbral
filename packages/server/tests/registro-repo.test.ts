@@ -112,6 +112,7 @@ describe('la relación de alguien contigo', () => {
       historiaId: HISTORIA_ID,
       deId: 'kaede',
       aId: JUGADOR,
+      tipo: 'otro',
       naturaleza: 'te vigila',
       intensidad: 12,
       notaReciente: '',

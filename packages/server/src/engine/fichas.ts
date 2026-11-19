@@ -205,6 +205,7 @@ export async function asegurarFicha(o: OpcionesFicha): Promise<boolean> {
       historiaId,
       deId: personajeId,
       aId: JUGADOR,
+      tipo: 'otro',
       naturaleza: valor.relacionContigo?.naturaleza ?? 'desconocido',
       intensidad: acotar100(valor.relacionContigo?.intensidad ?? RELACION_DESCONOCIDO),
       notaReciente: '',

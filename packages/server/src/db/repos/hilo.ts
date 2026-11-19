@@ -1,5 +1,5 @@
 import { JUGADOR } from '@umbral/shared';
-import type { Hilo, Relacion, SucesoFormativo } from '@umbral/shared';
+import type { Hilo, Relacion, SucesoFormativo, TipoVinculo } from '@umbral/shared';
 import type { Db } from '../client.js';
 
 // --- Hilos ----------------------------------------------------------------
@@ -134,6 +134,7 @@ interface FilaRelacion {
   ultima_direccion: 'sube' | 'baja' | null;
   observada: boolean;
   por_rumor: boolean;
+  tipo: TipoVinculo;
 }
 
 function aRelacion(f: FilaRelacion): Relacion {
@@ -149,14 +150,15 @@ function aRelacion(f: FilaRelacion): Relacion {
     ultimaDireccion: f.ultima_direccion ?? null,
     observada: f.observada ?? false,
     porRumor: f.por_rumor ?? false,
+    tipo: f.tipo ?? 'otro',
   };
 }
 
 export async function guardarRelacion(db: Db, r: Relacion): Promise<void> {
   await db.query(
     `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, intensidad, nota_reciente,
-                           ultimo_cambio, ultima_direccion, observada, por_rumor)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                           ultimo_cambio, ultima_direccion, observada, por_rumor, tipo)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      ON CONFLICT (historia_id, de_id, a_id) DO UPDATE SET
        naturaleza = EXCLUDED.naturaleza,
        intensidad = EXCLUDED.intensidad,
@@ -164,9 +166,10 @@ export async function guardarRelacion(db: Db, r: Relacion): Promise<void> {
        ultimo_cambio = EXCLUDED.ultimo_cambio,
        ultima_direccion = EXCLUDED.ultima_direccion,
        observada = EXCLUDED.observada,
-       por_rumor = EXCLUDED.por_rumor`,
+       por_rumor = EXCLUDED.por_rumor,
+       tipo = EXCLUDED.tipo`,
     [r.id, r.historiaId, r.deId, r.aId, r.naturaleza, r.intensidad, r.notaReciente,
-     r.ultimoCambio, r.ultimaDireccion, r.observada, r.porRumor],
+     r.ultimoCambio, r.ultimaDireccion, r.observada, r.porRumor, r.tipo],
   );
 }
 

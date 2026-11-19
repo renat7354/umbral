@@ -23,6 +23,7 @@ const POSTERIORES: [string, string][] = [
   ['mundo', 'ejemplo_jugador'],
   ['efecto_turno', 'valor_nuevo'],
   ['turno', 'memoria'],
+  ['relacion', 'tipo'],
 ];
 
 async function columnaExiste(

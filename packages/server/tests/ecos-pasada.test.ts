@@ -68,7 +68,7 @@ async function vinculoCercano() {
   }
   await guardarRelacion(db, {
     id: 'rel-ko', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso', naturaleza: 'amistad',
-    intensidad: 70, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false,
+    intensidad: 70, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false, tipo: 'otro',
   });
 }
 
@@ -207,7 +207,7 @@ describe('lo íntimo con relaciones reales', () => {
     }
     const rel = (id: string, deId: string, aId: string, intensidad: number) => guardarRelacion(db, {
       id, historiaId: HISTORIA_ID, deId, aId, naturaleza: 'x', intensidad, notaReciente: '',
-      ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false,
+      ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false, tipo: 'otro',
     });
     await rel('r-vj', 'valentina', JUGADOR, 62);
     await rel('r-bj', 'brenna', JUGADOR, 30);
@@ -364,7 +364,7 @@ describe('la llegada de los ecos', () => {
     await turnoActual();
     await guardarRelacion(db, {
       id: 'rel-mj', historiaId: HISTORIA_ID, deId: 'mira', aId: JUGADOR, naturaleza: 'aliada',
-      intensidad: 60, notaReciente: 'Te cubrió', ultimoCambio: 1, ultimaDireccion: 'sube', observada: true, porRumor: false,
+      intensidad: 60, notaReciente: 'Te cubrió', ultimoCambio: 1, ultimaDireccion: 'sube', observada: true, porRumor: false, tipo: 'otro',
     });
     await guardarEco(db, ecoBase);
     await aplicarEcosLlegados(db, HISTORIA_ID, 't-actual', 2, 600);

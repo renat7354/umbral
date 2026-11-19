@@ -334,6 +334,7 @@ export async function postprocesar(
             historiaId,
             deId: r.deId,
             aId: r.aId,
+            tipo: actual?.tipo ?? 'otro',
             naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
             intensidad,
             notaReciente: r.motivo,

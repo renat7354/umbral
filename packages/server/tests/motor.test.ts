@@ -796,6 +796,7 @@ describe('el Narrador y el registro', () => {
       historiaId: HISTORIA_ID,
       deId: 'kaede',
       aId: 'orso',
+      tipo: 'otro',
       naturaleza: 'le debe una',
       intensidad: 30,
       notaReciente: '',

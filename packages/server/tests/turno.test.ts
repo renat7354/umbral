@@ -306,6 +306,7 @@ describe('un turno completo', () => {
       historiaId: HISTORIA_ID,
       deId: 'kaede',
       aId: 'orso',
+      tipo: 'otro',
       naturaleza: 'aliados',
       intensidad: 50,
       notaReciente: 'vieja',

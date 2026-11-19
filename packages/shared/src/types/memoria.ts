@@ -89,6 +89,11 @@ export interface Relacion {
   deId: string;
   /** Id de personaje, o la constante `JUGADOR`. */
   aId: string;
+  /**
+   * Qué clase de vínculo es. Lo dice el modelo, o el mundo en los sembrados.
+   * El motor rechaza 'romantico' si hay un menor implicado (engine/menores.ts).
+   */
+  tipo: TipoVinculo;
   /** "rivalidad respetuosa", "deuda no saldada", "afecto que ninguno admite" */
   naturaleza: string;
   /** 0-100: cuánto te aprecia o pesa este vínculo. */

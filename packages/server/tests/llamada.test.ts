@@ -8,7 +8,7 @@ import { ConRegistro } from '../src/llm/con-registro.js';
 import { ConReintentos, ErrorDeModelo, USO_CERO, type ProveedorModelo } from '../src/llm/index.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { listarLlamadas } from '../src/db/repos/llamada.js';
-import { DecisionDirector, JUGADOR } from '@umbral/shared';
+import { DecisionDirector, JUGADOR, TIPOS_VINCULO } from '@umbral/shared';
 import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { pasadaDeEcos } from '../src/engine/ecos/pasada.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
@@ -186,7 +186,7 @@ describe('ningún sitio del motor registra paso otro', () => {
     }
     await guardarRelacion(db, {
       id: 'rel-ko', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso', naturaleza: 'amistad',
-      intensidad: 70, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false,
+      intensidad: 70, notaReciente: '', ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false, tipo: 'otro',
     });
     await pasadaDeEcos(
       {
@@ -209,5 +209,29 @@ describe('ningún sitio del motor registra paso otro', () => {
     // Rebobinar no borra filas: el gasto ya está hecho.
     await rebobinar(db, HISTORIA_ID, turno.id);
     expect(await listarLlamadas(db)).toHaveLength(filas.length);
+  });
+});
+
+describe('relacion.tipo', () => {
+  const insertarRelacion = (id: string, tipo: string | null) =>
+    tipo === null
+      ? db.query(
+          `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza) VALUES ($1, $2, 'kaede', $1, 'x')`,
+          [id, HISTORIA_ID],
+        )
+      : db.query(
+          `INSERT INTO relacion (id, historia_id, de_id, a_id, naturaleza, tipo) VALUES ($1, $2, 'kaede', $1, 'x', $3)`,
+          [id, HISTORIA_ID, tipo],
+        );
+
+  it('el CHECK de tipo acepta exactamente TIPOS_VINCULO', async () => {
+    for (const tipo of TIPOS_VINCULO) await insertarRelacion(`r-${tipo}`, tipo);
+    await expect(insertarRelacion('r-inventado', 'amoroso')).rejects.toThrow();
+  });
+
+  it('una relación insertada sin tipo vale otro', async () => {
+    await insertarRelacion('r-sin', null);
+    const { rows } = await db.query<{ tipo: string }>(`SELECT tipo FROM relacion WHERE id = 'r-sin'`);
+    expect(rows[0]?.tipo).toBe('otro');
   });
 });

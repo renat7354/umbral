@@ -140,6 +140,7 @@ function vinculo(deId: string, aId: string, intensidad: number, naturaleza: stri
     historiaId: HISTORIA_ID,
     deId,
     aId,
+    tipo: 'otro' as const,
     naturaleza,
     intensidad,
     notaReciente: '',

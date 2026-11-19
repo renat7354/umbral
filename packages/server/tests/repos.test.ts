@@ -23,6 +23,7 @@ import {
   guardarRelacion,
   listarHilos,
   listarVinculosEntre,
+  obtenerRelacion,
   subirUrgenciaDeIgnorados,
 } from '../src/db/repos/hilo.js';
 import { JUGADOR, type Eco } from '@umbral/shared';
@@ -252,12 +253,12 @@ describe('vínculos entre personajes', () => {
     await guardarRelacion(db, {
       id: 'rel_a', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso',
       naturaleza: 'le debe una', intensidad: 62, notaReciente: '',
-      ultimoCambio: null, ultimaDireccion: null, observada: true, porRumor: false,
+      ultimoCambio: null, ultimaDireccion: null, observada: true, porRumor: false, tipo: 'otro',
     });
     await guardarRelacion(db, {
       id: 'rel_b', historiaId: HISTORIA_ID, deId: 'kaede', aId: JUGADOR,
       naturaleza: 'cordial', intensidad: 50, notaReciente: '',
-      ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false,
+      ultimoCambio: null, ultimaDireccion: null, observada: false, porRumor: false, tipo: 'otro',
     });
     const vinculos = await listarVinculosEntre(db, HISTORIA_ID, ['kaede']);
     expect(vinculos).toHaveLength(1);
@@ -391,5 +392,19 @@ describe('repositorio de ecos', () => {
     await hechoDeEco();
     await guardarEco(db, eco('e1', 'orso'));
     await expect(guardarEco(db, eco('e2', 'orso'))).rejects.toThrow();
+  });
+});
+
+describe('el tipo de una relación', () => {
+  it('se guarda, se lee y un tipo nuevo sustituye al anterior', async () => {
+    const base = {
+      id: 'rel-t', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso', naturaleza: 'recelo',
+      intensidad: 40, notaReciente: '', ultimoCambio: null, ultimaDireccion: null,
+      observada: false, porRumor: false,
+    };
+    await guardarRelacion(db, { ...base, tipo: 'rivalidad' });
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso'))?.tipo).toBe('rivalidad');
+    await guardarRelacion(db, { ...base, tipo: 'amistad' });
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', 'orso'))?.tipo).toBe('amistad');
   });
 });

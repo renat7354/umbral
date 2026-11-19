@@ -73,6 +73,7 @@ export async function aplicarEcosLlegados(
       historiaId,
       deId: eco.hacia,
       aId: JUGADOR,
+      tipo: actual?.tipo ?? 'otro',
       naturaleza: actual?.naturaleza ?? 'desconocido',
       intensidad: acotar100(desde + medioPasoRelacion(desde, eco.reaccion)),
       notaReciente: actual?.notaReciente ?? '',

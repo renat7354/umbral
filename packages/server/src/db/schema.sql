@@ -411,3 +411,9 @@ CREATE INDEX IF NOT EXISTS idx_llamada_turno  ON llamada_modelo(turno_id);
 -- Si el post-proceso guardó la memoria del turno. Null = sin terminar.
 ALTER TABLE turno ADD COLUMN IF NOT EXISTS memoria text
   CHECK (memoria IS NULL OR memoria IN ('ok', 'perdida'));
+
+-- E1: la clase de cada vínculo. Es el muro de la guardia de menores: el motor
+-- rechaza 'romantico' con un menor implicado. Repite TIPOS_VINCULO de
+-- packages/shared/src/types/memoria.ts; una prueba lo comprueba.
+ALTER TABLE relacion ADD COLUMN IF NOT EXISTS tipo text NOT NULL DEFAULT 'otro'
+  CHECK (tipo IN ('amistad', 'rivalidad', 'familia', 'profesional', 'romantico', 'otro'));
