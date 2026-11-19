@@ -268,6 +268,7 @@ export async function postprocesar(
       fuentes: { prosa, entradaJugador: opciones.entrada.entradaJugador ?? '' },
       reparto,
       protagonista: { id: JUGADOR, nombre: opciones.entrada.historia.nombreJugador },
+      presentes: enEscena,
     },
     turnoId,
   );

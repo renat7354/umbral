@@ -156,6 +156,7 @@ export function validarRespuesta(
     fuentes: { prosa: caso.prosa, entradaJugador: caso.entradaJugador },
     reparto: mundo.reparto,
     protagonista: { id: JUGADOR, nombre: nombreJugador },
+    presentes: caso.enEscena,
     umbral,
   });
   return {

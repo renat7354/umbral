@@ -27,16 +27,16 @@ const REPARTO = new Map<string, PersonajeDelReparto>([
   ['afinador', fijos('El Afinador')],
 ]);
 
-function contexto(prosa: string, entradaJugador = ''): ContextoValidacion {
-  return { fuentes: { prosa, entradaJugador }, reparto: REPARTO, protagonista: { id: JUGADOR, nombre: 'Tomás Arrieta' } };
+function contexto(prosa: string, entradaJugador = '', presentes: readonly string[] = []): ContextoValidacion {
+  return { fuentes: { prosa, entradaJugador }, reparto: REPARTO, protagonista: { id: JUGADOR, nombre: 'Tomás Arrieta' }, presentes };
 }
 
 function propuesta(texto: string, cita: string, entidades: string[] = []): PropuestaHecho {
   return { texto, cita, entidades };
 }
 
-function veredicto(p: PropuestaHecho, prosa: string, entradaJugador = '') {
-  const r = validarHechos([p], contexto(prosa, entradaJugador));
+function veredicto(p: PropuestaHecho, prosa: string, entradaJugador = '', presentes: readonly string[] = []) {
+  const r = validarHechos([p], contexto(prosa, entradaJugador, presentes));
   return r.aceptados.length === 1 ? { aceptado: true as const, cita: r.aceptados[0]!.cita } : { aceptado: false as const, regla: r.descartes[0]!.motivo.regla };
 }
 
@@ -162,6 +162,30 @@ describe('regla 2: el hecho cabe en su cita', () => {
   });
 });
 
+describe('enmienda: los presentes en escena no tienen que nombrarse en la cita', () => {
+  const prosa = 'Le tiendes la chaqueta. Afuera llueve.';
+  const hecho = propuesta('Tomás le dio su chaqueta a Valentina', 'Le tiendes la chaqueta.', ['valentina', JUGADOR]);
+
+  it('un hecho sobre una presente cuya cita no la nombra: aceptado', () => {
+    expect(veredicto(hecho, prosa, '', ['valentina']).aceptado).toBe(true);
+  });
+
+  it('el mismo hecho con Valentina ausente: descartado por la regla 2', () => {
+    expect(veredicto(hecho, prosa, '', [])).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('una cifra del hecho de un presente que no está en la cita sigue descartada por la regla 2', () => {
+    const conCifra = propuesta('Tomás le dio dos chaquetas a Valentina', 'Le tiendes la chaqueta.', ['valentina', JUGADOR]);
+    expect(veredicto(conCifra, prosa, '', ['valentina'])).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('un alias cruzado entre presentes sigue descartado por la regla 5', () => {
+    const p2 = 'Aurelia se apoya en el bastón.';
+    const cruzado = propuesta('la archimaga se apoyó en el bastón', 'Aurelia se apoya en el bastón', ['aurelia']);
+    expect(veredicto(cruzado, p2, '', ['aurelia', 'ysolde'])).toEqual({ aceptado: false, regla: 5 });
+  });
+});
+
 describe('numerosEnTexto', () => {
   it('compuestos y apocopados, por valor', () => {
     expect(numerosEnTexto('treinta y uno, veintiún y veintiuno')).toEqual([31, 21, 21]);
@@ -259,6 +283,7 @@ describe('el nombre de pila del protagonista y el reparto', () => {
       fuentes: { prosa: 'Marcus deja el rifle sobre la mesa del cuartel.', entradaJugador: '' },
       reparto: REPARTO,
       protagonista: { id: JUGADOR, nombre: 'Marcus Vidal' },
+      presentes: [],
     };
     const r = validarHechos([propuesta('Marcus dejó el rifle', 'deja el rifle sobre la mesa del cuartel', ['marcus'])], ctx);
     expect(r.descartes[0]?.motivo.regla).toBe(2);

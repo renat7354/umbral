@@ -32,6 +32,12 @@ export interface ContextoValidacion {
   /** Todo el reparto del mundo, no solo los presentes: así se reconoce también a los ausentes. */
   reparto: ReadonlyMap<string, PersonajeDelReparto>;
   protagonista: { id: string; nombre: string };
+  /**
+   * Los ids de quien está en escena. En la comprobación de nombres de la regla 2
+   * quedan exentos, como el protagonista: la prosa los nombra con pronombres o en
+   * diálogo sin nombre. Los ausentes siguen teniendo que aparecer en la cita.
+   */
+  presentes: readonly string[];
   /** El umbral del rescate. Por defecto, `UMBRAL_CITA`. */
   umbral?: number;
 }
@@ -566,6 +572,7 @@ function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto 
   for (const id of nombradosEnElDialogo(rescate, contexto)) enCita.add(id);
   for (const m of msHecho) {
     if (m.id === contexto.protagonista.id) continue; // la prosa va en segunda persona
+    if (contexto.presentes.includes(m.id)) continue; // quien está en escena no hace falta que se nombre
     if (!enCita.has(m.id)) return { motivo: { regla: 2, detalle: `nombra a ${nombreDe(m.id, contexto)} y la cita no` } };
   }
   const numerosCita = new Set(numerosEnPalabras(rescate.comunes).map((n) => n.valor));
