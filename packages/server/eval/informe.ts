@@ -61,7 +61,7 @@ export interface ResumenMemoria {
   /** Hechos descartados por el validador; null sin validador. */
   descartesValidador?: number | null;
   /** Requeridos que faltan / requeridos declarados, contando cada repetición que respondió. */
-  olvidados: Recuento;
+  olvidados: RecuentoOlvidados;
   fueraDeLista: number;
   vaciasAntes: number;
   vaciasDespues: number;
@@ -84,6 +84,18 @@ export interface Ejecucion {
   };
 }
 
+/** Requeridos que faltan y requeridos declarados, contando cada repetición que respondió. */
+export interface RecuentoOlvidados {
+  faltan: number;
+  total: number;
+}
+
+/** El recuento de olvidados, también de las ejecuciones guardadas antes de F4 (`{ aciertos, total }`). */
+export function olvidadosDe(m: ResumenMemoria): RecuentoOlvidados {
+  const o = m.olvidados as RecuentoOlvidados & { aciertos?: number };
+  return { faltan: o.faltan ?? o.aciertos ?? 0, total: o.total };
+}
+
 export function resumirMemoria(respuestas: RespuestaCruda[]): ResumenMemoria {
   let inventadosPropuestos = 0;
   let inventadosGuardados = 0;
@@ -93,7 +105,7 @@ export function resumirMemoria(respuestas: RespuestaCruda[]): ResumenMemoria {
   let fuera = 0;
   let vaciasAntes = 0;
   let vaciasDespues = 0;
-  const olvidados: Recuento = { aciertos: 0, total: 0 };
+  const olvidados: RecuentoOlvidados = { faltan: 0, total: 0 };
   for (const r of respuestas) {
     // Una llamada fallida ya sale en «errores de llamada»: no olvidó ni inventó nada.
     if (r.error !== null) continue;
@@ -110,7 +122,7 @@ export function resumirMemoria(respuestas: RespuestaCruda[]): ResumenMemoria {
     for (const c of r.criterios) {
       if (c.tipo !== 'olvidado') continue;
       olvidados.total++;
-      if (!c.acierto) olvidados.aciertos++;
+      if (!c.acierto) olvidados.faltan++;
     }
   }
   return {
@@ -233,7 +245,10 @@ export function generarInforme(
   filaMemoria('descartes del validador', (m) =>
     m.descartesValidador === null || m.descartesValidador === undefined ? '—' : String(m.descartesValidador),
   );
-  filaMemoria('olvidados', (m) => `${m.olvidados.aciertos} de ${m.olvidados.total}`);
+  filaMemoria('olvidados', (m) => {
+    const o = olvidadosDe(m);
+    return `${o.faltan} de ${o.total}`;
+  });
   filaMemoria('fuera de la lista', (m) => String(m.fueraDeLista));
   filaMemoria('extracciones vacías (antes de repetir)', (m) => String(m.vaciasAntes));
   filaMemoria('extracciones vacías (después de repetir)', (m) => String(m.vaciasDespues));

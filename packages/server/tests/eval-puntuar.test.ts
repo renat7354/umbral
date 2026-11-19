@@ -11,7 +11,7 @@ import { CASOS_RESERVADOS } from '../eval/casos-reservados.js';
 import { PROSAS_E0 } from '../eval/prosas-e0.js';
 import { cargadorDeMundos, contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR } from '../eval/contexto.js';
 import { coincideProhibido, cumpleClaves, normalizar } from '../eval/hechos.js';
-import { generarInforme, OCULTO, resumir, resumirMemoria, type RespuestaCruda } from '../eval/informe.js';
+import { generarInforme, OCULTO, olvidadosDe, resumir, resumirMemoria, type RespuestaCruda } from '../eval/informe.js';
 import { costeUsd, precioDe } from '../src/llm/precios.js';
 import {
   alcancePredicho,
@@ -470,7 +470,7 @@ describe('informe de memoria', () => {
       inventadosGuardados: 1,
       falsosPositivosValidador: null,
       descartesValidador: null,
-      olvidados: { aciertos: 1, total: 2 },
+      olvidados: { faltan: 1, total: 2 },
       fueraDeLista: 1,
       vaciasAntes: 1,
       vaciasDespues: 0,
@@ -643,5 +643,23 @@ describe('resumirMemoria con validador', () => {
   it('sin validador (ejecuciones de F2): guardados = propuestos y falsos positivos null', () => {
     const m = resumirMemoria([{ ...base, casoId: 'a', inventados: ['x'] }]);
     expect([m.inventadosGuardados, m.falsosPositivosValidador, m.descartesValidador]).toEqual([1, null, null]);
+  });
+});
+
+describe('el recuento de olvidados', () => {
+  it('se llama faltan / total', () => {
+    const base = { repeticion: 1, ms: 1, uso: null, reintentos: 0, error: null, respuesta: null, alcanceEsperado: null, alcancePredicho: null };
+    const m = resumirMemoria([
+      { ...base, casoId: 'a', criterios: [
+        { tipo: 'olvidado', clave: 'requerido:0', descripcion: 'x', acierto: false },
+        { tipo: 'olvidado', clave: 'requerido:1', descripcion: 'y', acierto: true },
+      ] },
+    ]);
+    expect(m.olvidados).toEqual({ faltan: 1, total: 2 });
+  });
+
+  it('lee las ejecuciones guardadas con el formato viejo', () => {
+    const viejo = { olvidados: { aciertos: 35, total: 159 } } as unknown as Parameters<typeof olvidadosDe>[0];
+    expect(olvidadosDe(viejo)).toEqual({ faltan: 35, total: 159 });
   });
 });
