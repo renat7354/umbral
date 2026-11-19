@@ -8,7 +8,7 @@ import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { rebobinar } from '../src/engine/rebobinado.js';
 import { pasadaDeEcos } from '../src/engine/ecos/pasada.js';
 import { SISTEMA_ECOS } from '../src/engine/prompts/ecos.js';
-import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
+import { bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { postprocesar } from '../src/engine/postproceso.js';
 import type { OpcionesPostproceso } from '../src/engine/postproceso.js';
 import { guardarHecho, listarHechos } from '../src/db/repos/memoria.js';
@@ -468,7 +468,7 @@ describe('el extractor y los ecos', () => {
     const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [], saben });
     expect(m).toContain('[e1] Kaede oyó: Mientes');
     expect(m).not.toContain('[e2]');
-    expect(m).toContain('ecosMencionados');
+    expect(bloqueEstableExtractor()).toContain('ecosMencionados');
   });
 
   it('aclara que el alcance es solo de lo que hizo el protagonista', () => {
@@ -477,9 +477,11 @@ describe('el extractor y los ecos', () => {
       entradaJugador: '', historia: { nombreJugador: 'Tú', momento: 'D1' }, memoriasCandidatas: [], ecos: [],
     } as never;
     const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [], saben: [] }).replace(/\s+/g, ' ');
-    expect(m).toContain('El alcance es solo para lo que HIZO el protagonista');
-    expect(m).toContain("lleva 'ninguno'");
-    expect(m).toContain('un mostrador, una taberna, un pasillo) no es íntimo');
+    expect(m).not.toContain('El alcance es solo');
+    const b = bloqueEstableExtractor().replace(/\s+/g, ' ');
+    expect(b).toContain('El alcance es solo para lo que HIZO el protagonista');
+    expect(b).toContain("lleva 'ninguno'");
+    expect(b).toContain('un mostrador, una taberna, un pasillo) no es íntimo');
   });
 
   it('el prompt de ecos no admite desahogarse como motivo para romper un secreto', () => {

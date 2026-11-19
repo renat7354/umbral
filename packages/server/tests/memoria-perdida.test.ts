@@ -11,6 +11,8 @@ import { obtenerTurno } from '../src/db/repos/turno.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
 import { listarLlamadas } from '../src/db/repos/llamada.js';
 import { EXTRACCION_VACIA, esExtraccionVacia } from '../src/engine/postproceso.js';
+import { bloqueEstableExtractor } from '../src/engine/prompts/extractor.js';
+import type { OpcionesJson, ProveedorModelo } from '../src/llm/provider.js';
 
 let db: Db;
 beforeEach(async () => {
@@ -37,6 +39,28 @@ const MALA = { hechos: 'esto no valida' };
 function proveedor(guion: unknown[]) {
   return new ConReintentos(new ConRegistro(new ProveedorSimulado({ guionJson: guion }), db));
 }
+
+describe('la llamada del extractor', () => {
+  it('lleva las instrucciones fijas en bloqueCacheado y no en el mensaje', async () => {
+    const simulado = new ProveedorSimulado({ guionJson: [decision(), EXTRACCION_VACIA, EXTRACCION_VACIA] });
+    const capturadas: OpcionesJson<unknown>[] = [];
+    const espia: ProveedorModelo = {
+      generarStream: (o) => simulado.generarStream(o),
+      generarJson: (o) => {
+        capturadas.push(o as OpcionesJson<unknown>);
+        return simulado.generarJson(o);
+      },
+    } as ProveedorModelo;
+    await jugarTurnoCompleto({ db, proveedor: espia, historiaId: HISTORIA_ID, entradaJugador: 'Miro' });
+    const extractor = capturadas.filter((o) => o.etiqueta?.paso === 'extractor');
+    expect(extractor.length).toBeGreaterThan(0);
+    for (const o of extractor) {
+      expect(o.bloqueCacheado).toBeTruthy();
+      expect(o.bloqueCacheado).toBe(bloqueEstableExtractor());
+      expect(o.usuario).not.toContain('# Tu trabajo');
+    }
+  });
+});
 
 describe('esExtraccionVacia', () => {
   const larga = 'palabra '.repeat(151);

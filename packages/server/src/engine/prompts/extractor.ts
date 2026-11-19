@@ -172,6 +172,14 @@ respuesta correcta.
   lo insinuó, actuó delante de él por haberlo oído. Casi siempre vacío. Solo
   ids que te haya dado.`;
 
+/**
+ * Las instrucciones fijas del extractor, idénticas en todos los turnos: van en
+ * el bloque cacheado del sistema, no en el mensaje del usuario.
+ */
+export function bloqueEstableExtractor(): string {
+  return INSTRUCCIONES;
+}
+
 export interface ContextoExtractor {
   entrada: EntradaDirector;
   decision: DecisionDirector;
@@ -224,9 +232,7 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
     ? `\n# El hilo que avanzó\n\n${decision.hiloQueAvanza.paso}\n`
     : '\n# Hilos\n\nNinguno avanzó: devuelve null en siguientePasoDelHilo.\n';
 
-  return `${INSTRUCCIONES}
-
-# Contexto
+  return `# Contexto
 
 **Protagonista:** [__jugador__] ${entrada.historia.nombreJugador}
 **Momento antes del pasaje:** ${entrada.historia.momento}

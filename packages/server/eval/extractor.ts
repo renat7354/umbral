@@ -26,7 +26,7 @@ import { cargarConfig } from '../src/config.js';
 import { confiarEnCertificadosDelSistema } from '../src/util/certificados.js';
 import { ConReintentos, ProveedorAnthropic, type ProveedorModelo } from '../src/llm/index.js';
 import { ExtraccionEsquema } from '../src/engine/postproceso.js';
-import { SISTEMA_EXTRACTOR, mensajeExtractor } from '../src/engine/prompts/extractor.js';
+import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { CASOS } from './casos-extractor.js';
 import { cargarMundoDelBanco, contextoDeCaso, type MundoDelBanco } from './contexto.js';
 import { alcancePredicho, puntuar, puntuarFallo } from './puntuar.js';
@@ -125,6 +125,7 @@ async function pasarCaso(
     // La misma llamada que `extraer` en engine/postproceso.ts.
     const { valor, uso, reintentos } = await proveedor.generarJson({
       sistema: SISTEMA_EXTRACTOR,
+      bloqueCacheado: bloqueEstableExtractor(),
       usuario: mensajeExtractor(contextoDeCaso(caso, mundo)),
       esquema: ExtraccionEsquema,
       maxTokens: 4000,

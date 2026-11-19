@@ -44,7 +44,7 @@ import {
   subirUrgenciaPorTiempo,
 } from '../db/repos/hilo.js';
 import { elencoTrasDecision } from './escena.js';
-import { SISTEMA_EXTRACTOR, mensajeExtractor } from './prompts/extractor.js';
+import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from './prompts/extractor.js';
 import { generarSugerencias } from './sugerencias.js';
 import { fijarMemoria, guardarSugerencias } from '../db/repos/turno.js';
 import { asegurarFichas } from './fichas.js';
@@ -417,6 +417,7 @@ async function extraer(
   const pedir = async (repeticion: boolean) => {
     const { valor } = await opciones.proveedor.generarJson({
       sistema: SISTEMA_EXTRACTOR,
+      bloqueCacheado: bloqueEstableExtractor(),
       usuario: mensajeExtractor({
         entrada: opciones.entrada,
         decision: opciones.decision,
