@@ -782,17 +782,32 @@ describe('la edad del protagonista', () => {
     };
     await ctx.db.query(`UPDATE personaje SET fijos = $1 WHERE id = 'orso'`, [JSON.stringify(conSecretos)]);
 
-    const ficha = (await app.inject({
-      method: 'GET', url: `/api/historias/${id}/personajes/orso`, headers: auth(),
-    })).json() as { personaje: { fijos: FijosPersonaje } };
-    expect(ficha.personaje.fijos.parentescos).toEqual([{ con: 'bosc', relacion: 'primo', secreto: false }]);
-    expect(ficha.personaje.fijos.sinParentesco).toEqual([]);
+    try {
+      const ficha = (await app.inject({
+        method: 'GET', url: `/api/historias/${id}/personajes/orso`, headers: auth(),
+      })).json() as { personaje: { fijos: FijosPersonaje } };
+      expect(ficha.personaje.fijos.parentescos).toEqual([{ con: 'bosc', relacion: 'primo', secreto: false }]);
+      expect(ficha.personaje.fijos.sinParentesco).toEqual([]);
+
+      const lista = (await app.inject({
+        method: 'GET', url: '/api/mundos/el-ultimo-tren/personajes', headers: auth(),
+      })).json() as { id: string; fijos: FijosPersonaje }[];
+      expect(JSON.stringify(lista.find((p) => p.id === 'orso')?.fijos)).not.toContain('"secreto":true');
+    } finally {
+      await cargarMundosDeDisco(ctx.db); // devuelve a Orso sus datos del mundo
+    }
+  });
+
+  it('la lista de personajes de un mundo no envía ningún expediente', async () => {
+    const { rows } = await ctx.db.query<{ n: string }>(
+      `SELECT count(*) AS n FROM personaje WHERE mundo_id = 'el-ultimo-tren' AND expediente IS NOT NULL`,
+    );
+    expect(Number(rows[0]?.n)).toBeGreaterThan(0); // el mundo sí tiene expedientes
 
     const lista = (await app.inject({
       method: 'GET', url: '/api/mundos/el-ultimo-tren/personajes', headers: auth(),
-    })).json() as { id: string; fijos: FijosPersonaje }[];
-    expect(JSON.stringify(lista.find((p) => p.id === 'orso')?.fijos)).not.toContain('"secreto":true');
-
-    await cargarMundosDeDisco(ctx.db); // devuelve a Orso sus datos del mundo
+    })).json() as { id: string; expediente: string | null }[];
+    expect(lista.length).toBeGreaterThan(0);
+    expect(lista.filter((p) => p.expediente !== null)).toEqual([]);
   });
 });

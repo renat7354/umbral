@@ -107,7 +107,12 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
 
   app.get('/api/mundos/:id/personajes', async (peticion) => {
     const { id } = peticion.params as { id: string };
-    return (await listarPersonajes(ctx.db, id)).map((p) => ({ ...p, fijos: fijosPublicos(p.fijos) }));
+    // El expediente guarda secretos que el jugador no debe ver: se recorta aquí.
+    return (await listarPersonajes(ctx.db, id)).map((p) => ({
+      ...p,
+      expediente: null,
+      fijos: fijosPublicos(p.fijos),
+    }));
   });
 
   app.get('/api/historias', async () => listarHistorias(ctx.db));

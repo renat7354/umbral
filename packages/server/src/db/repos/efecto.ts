@@ -103,6 +103,12 @@ async function ponerFilaEn(
    * restaurando como null.
    */
   const presentes = columnas.filter((c) => Object.hasOwn(objetivo, c));
+  const sinClave = claves.filter((c) => !presentes.includes(c));
+  if (sinClave.length > 0) {
+    throw new Error(
+      `La instantánea de ${tabla} no trae la clave ${sinClave.join(', ')}: no se puede restaurar la fila`,
+    );
+  }
   const lista = presentes.join(', ');
   const asignaciones = presentes
     .filter((c) => !claves.includes(c))
@@ -215,10 +221,13 @@ export async function rehacerEfectos(db: Db, turnoId: string): Promise<number> {
 /**
  * Deshace, en orden inverso, todo lo que un turno escribió.
  *
- * Restaurar una actualización se hace borrando la fila y reinsertándola desde
- * el JSON guardado, con `jsonb_populate_record`: así Postgres se encarga de
- * convertir cada columna a su tipo, incluidos los `jsonb` y los `vector`, sin
- * que tengamos que conocer el esquema aquí.
+ * Una inserción se deshace borrando la fila. Una actualización se restaura con
+ * INSERT ... ON CONFLICT DO UPDATE desde el JSON guardado, usando
+ * `jsonb_populate_record` para que Postgres convierta cada columna a su tipo
+ * (incluidos los `jsonb` y los `vector`). Solo se restauran las columnas que
+ * trae la instantánea: las que no existían cuando se tomó conservan su valor
+ * (o su DEFAULT si la fila hay que recrearla). Nunca se borra y reinserta una
+ * fila existente, por las cascadas.
  */
 export async function deshacerEfectos(db: Db, turnoId: string): Promise<number> {
   const { rows } = await db.query<FilaEfecto>(
