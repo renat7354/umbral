@@ -775,6 +775,32 @@ input::placeholder {
   margin-bottom: var(--paso-2);
 }
 
+/* La pregunta de la edad: el estilo general de los campos estiraba los
+   botones de radio a todo el ancho y los separaba de su respuesta. */
+fieldset.campo {
+  border: 1px solid var(--linea);
+  padding: var(--paso-3) var(--paso-4);
+}
+
+fieldset.campo legend {
+  padding: 0 var(--paso-2);
+}
+
+fieldset.campo label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--paso-2);
+  margin: 0 var(--paso-6) 0 0;
+  cursor: pointer;
+}
+
+fieldset.campo input[type='radio'] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--tinta);
+}
+
 .error {
   font-family: var(--mono);
   font-size: 0.8125rem;
