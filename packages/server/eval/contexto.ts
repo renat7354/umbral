@@ -21,14 +21,9 @@ import type { CasoExtractor } from './tipos.js';
 
 export const NOMBRE_JUGADOR = 'Tomás Arrieta';
 
-const DIR_MUNDO = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  '..',
-  'worlds',
-  'la-septima-invocacion',
-);
+const DIR_MUNDOS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'worlds');
+
+export const MUNDO_POR_DEFECTO = 'la-septima-invocacion';
 
 export interface MundoDelBanco {
   nombre: string;
@@ -39,7 +34,8 @@ export interface MundoDelBanco {
   ejes: { clave: string; nombre: string }[];
 }
 
-export function cargarMundoDelBanco(dir: string = DIR_MUNDO): MundoDelBanco {
+export function cargarMundoDelBanco(mundoId: string = MUNDO_POR_DEFECTO): MundoDelBanco {
+  const dir = join(DIR_MUNDOS, mundoId);
   const mundo = JSON.parse(readFileSync(join(dir, 'mundo.json'), 'utf8')) as {
     nombre: string;
     premisa: string;
@@ -70,6 +66,21 @@ export function cargarMundoDelBanco(dir: string = DIR_MUNDO): MundoDelBanco {
   };
 }
 
+/** Carga cada mundo la primera vez que un caso lo pide y lo guarda. */
+export function cargadorDeMundos(
+  cargar: (mundoId: string) => MundoDelBanco = cargarMundoDelBanco,
+): (mundoId: string) => MundoDelBanco {
+  const cache = new Map<string, MundoDelBanco>();
+  return (mundoId) => {
+    let mundo = cache.get(mundoId);
+    if (!mundo) {
+      mundo = cargar(mundoId);
+      cache.set(mundoId, mundo);
+    }
+    return mundo;
+  };
+}
+
 export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): ContextoExtractor {
   const entrada: EntradaDirector = {
     mundo: {
@@ -80,7 +91,7 @@ export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): Conte
       reglasNarrativas: mundo.reglasNarrativas,
     },
     historia: {
-      nombreJugador: NOMBRE_JUGADOR,
+      nombreJugador: caso.nombreJugador ?? NOMBRE_JUGADOR,
       descripcionJugador: '',
       momento: caso.momento,
       relojMinuto: 0,

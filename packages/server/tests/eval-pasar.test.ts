@@ -1,0 +1,112 @@
+/** La llamada de cada caso del banco, con un proveedor falso: no gasta API. */
+
+import { describe, expect, it } from 'vitest';
+import type { ProveedorModelo } from '../src/llm/provider.js';
+import { EXTRACCION_VACIA } from '../src/engine/postproceso.js';
+import { cargadorDeMundos, cargarMundoDelBanco } from '../eval/contexto.js';
+import { pasarCaso, seleccionarCasos } from '../eval/pasar.js';
+import type { CasoExtractor } from '../eval/tipos.js';
+
+const PROSA_LARGA = Array.from({ length: 200 }, (_, i) => `palabra${i}`).join(' ');
+
+function casoDePrueba(extra: Partial<CasoExtractor> = {}): CasoExtractor {
+  return {
+    id: 'prueba',
+    nota: 'un caso de prueba',
+    fuente: 'test#1',
+    entradaJugador: 'Miro alrededor',
+    prosa: PROSA_LARGA,
+    enEscena: [],
+    momento: 'D1',
+    esperado: { hechosRequeridos: [{ claves: ['tomas'] }], patronesProhibidos: ['hermano'] },
+    ...extra,
+  };
+}
+
+/** Devuelve las respuestas en orden y cuenta las llamadas. */
+function proveedorFalso(respuestas: unknown[]): ProveedorModelo & { llamadas: number } {
+  const p = {
+    nombre: 'falso',
+    esReal: false,
+    llamadas: 0,
+    async generarJson<T>() {
+      const valor = respuestas[p.llamadas++] as T;
+      return { valor, uso: { entrada: 10, salida: 5, cacheados: 0, escrituraCache: 0 }, reintentos: 0, modelo: 'falso' };
+    },
+    generarStream() {
+      throw new Error('no se usa');
+    },
+  };
+  return p;
+}
+
+const LLENA = {
+  ...EXTRACCION_VACIA,
+  hechos: [
+    { texto: 'Tomás miró alrededor', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' },
+    { texto: 'Su hermano le esperaba', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' },
+  ],
+};
+
+describe('pasarCaso', () => {
+  const mundo = cargarMundoDelBanco();
+
+  it('repite una vez si la extracción sale vacía y puntúa la segunda', async () => {
+    const p = proveedorFalso([EXTRACCION_VACIA, LLENA]);
+    const r = await pasarCaso(p, casoDePrueba(), mundo, 1);
+    expect(p.llamadas).toBe(2);
+    expect(r.vaciaAntes).toBe(true);
+    expect(r.vaciaDespues).toBe(false);
+    expect(r.uso?.entrada).toBe(20);
+    expect(r.inventados).toEqual(['Su hermano le esperaba']);
+    expect(r.criterios.find((c) => c.tipo === 'olvidado')?.acierto).toBe(true);
+  });
+
+  it('no repite si la primera trae algo', async () => {
+    const p = proveedorFalso([LLENA]);
+    const r = await pasarCaso(p, casoDePrueba(), mundo, 1);
+    expect(p.llamadas).toBe(1);
+    expect(r.vaciaAntes).toBe(false);
+  });
+
+  it('vacía dos veces: queda vacía después', async () => {
+    const p = proveedorFalso([EXTRACCION_VACIA, EXTRACCION_VACIA]);
+    const r = await pasarCaso(p, casoDePrueba(), mundo, 1);
+    expect(r.vaciaAntes).toBe(true);
+    expect(r.vaciaDespues).toBe(true);
+  });
+});
+
+describe('mundos y nombre por caso', () => {
+  it('carga el mundo del tren', () => {
+    const tren = cargarMundoDelBanco('el-ultimo-tren');
+    expect(tren.nombre).toBe('El último tren');
+    expect(tren.elenco.some((p) => p.personajeId === 'orso')).toBe(true);
+  });
+
+  it('la caché carga cada mundo una sola vez', () => {
+    let cargas = 0;
+    const cargar = cargadorDeMundos((id) => {
+      cargas++;
+      return cargarMundoDelBanco(id);
+    });
+    cargar('el-ultimo-tren');
+    cargar('el-ultimo-tren');
+    cargar('la-septima-invocacion');
+    expect(cargas).toBe(2);
+  });
+});
+
+describe('seleccionarCasos', () => {
+  const todos = [casoDePrueba({ id: 'a' }), casoDePrueba({ id: 'b' }), casoDePrueba({ id: 'r', reservado: true })];
+
+  it('por defecto deja fuera los reservados', () => {
+    expect(seleccionarCasos(todos, { casos: null, reservados: false }).map((c) => c.id)).toEqual(['a', 'b']);
+  });
+  it('con --reservados, solo los reservados', () => {
+    expect(seleccionarCasos(todos, { casos: null, reservados: true }).map((c) => c.id)).toEqual(['r']);
+  });
+  it('--casos filtra dentro de lo elegido', () => {
+    expect(seleccionarCasos(todos, { casos: ['b'], reservados: false }).map((c) => c.id)).toEqual(['b']);
+  });
+});

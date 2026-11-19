@@ -27,6 +27,14 @@ export interface RespuestaCruda {
   alcanceEsperado: AlcanceConNinguno | null;
   alcancePredicho: AlcanceConNinguno | null;
   criterios: Criterio[];
+  /** La primera extracción salió vacía (sin hechos ni movimientos en más de 150 palabras). */
+  vaciaAntes?: boolean;
+  /** Y la repetición también. Es la cifra del criterio de G5. */
+  vaciaDespues?: boolean;
+  /** Hechos que coinciden con un patrón prohibido del caso. */
+  inventados?: string[];
+  /** Hechos que no son requeridos ni permitidos. Se revisan a mano. */
+  fueraDeLista?: string[];
 }
 
 export interface Ejecucion {

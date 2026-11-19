@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { JUGADOR, type TipoVinculo } from '@umbral/shared';
 import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { CASOS } from '../eval/casos-extractor.js';
-import { cargarMundoDelBanco, contextoDeCaso } from '../eval/contexto.js';
+import { CASOS_RESERVADOS } from '../eval/casos-reservados.js';
+import { cargadorDeMundos, contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR } from '../eval/contexto.js';
 import { generarInforme, resumir, type RespuestaCruda } from '../eval/informe.js';
 import { costeUsd, precioDe } from '../src/llm/precios.js';
 import {
@@ -275,15 +276,17 @@ describe('agregados', () => {
 });
 
 describe('los casos', () => {
-  const mundo = cargarMundoDelBanco();
-  const ids = new Set(mundo.elenco.map((p) => p.personajeId));
+  const mundoDe = cargadorDeMundos();
+  const todos = [...CASOS, ...CASOS_RESERVADOS];
 
   it('tienen ids únicos y unos veinte', () => {
-    expect(new Set(CASOS.map((c) => c.id)).size).toBe(CASOS.length);
+    expect(new Set(todos.map((c) => c.id)).size).toBe(todos.length);
     expect(CASOS.length).toBeGreaterThanOrEqual(18);
   });
 
-  it.each(CASOS.map((c) => [c.id, c] as const))('%s: personajes reales, prosa y mensaje', (_, caso) => {
+  it.each(todos.map((c) => [c.id, c] as const))('%s: personajes reales, prosa y mensaje', (_, caso) => {
+    const mundo = mundoDe(caso.mundoId ?? MUNDO_POR_DEFECTO);
+    const ids = new Set(mundo.elenco.map((p) => p.personajeId));
     expect(caso.prosa.length).toBeGreaterThan(200);
     expect(caso.nota.length).toBeGreaterThan(20);
     const nombrados = [
@@ -293,6 +296,7 @@ describe('los casos', () => {
       ...(caso.esperado.sinRelacion ?? []),
       ...(caso.esperado.sinGrave ?? []),
       ...(caso.esperado.entreEllos ?? []).flatMap((e) => [e.deId, e.aId]),
+      ...(caso.esperado.tipoEsperado ?? []).flatMap((t) => [t.de, t.a].filter((x) => x !== JUGADOR)),
     ];
     for (const id of nombrados) expect(ids.has(id), id).toBe(true);
     // Lo que se espera que se mueva tiene que estar en escena.
@@ -303,7 +307,7 @@ describe('los casos', () => {
     }
     const mensaje = mensajeExtractor(contextoDeCaso(caso, mundo));
     expect(mensaje).toContain(caso.prosa);
-    expect(mensaje).toContain('Tomás Arrieta');
-    expect(mensaje).toContain("'cuerpo'");
+    expect(mensaje).toContain(caso.nombreJugador ?? NOMBRE_JUGADOR);
+    if (mundo.ejes.length) expect(mensaje).toContain(`'${mundo.ejes[0]!.clave}'`);
   });
 });

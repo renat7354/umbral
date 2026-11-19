@@ -13,6 +13,7 @@
  *   --repeticiones <n>    veces que se pasa cada caso (por defecto 3)
  *   --casos <id,id>       solo esos casos
  *   --concurrencia <n>    llamadas a la vez (por defecto 4)
+ *   --reservados          solo el conjunto reservado (por defecto se excluye; se ejecuta al cierre de E1)
  *   --fijar-referencia    guarda esta ejecución como referencia-<modelo>.json
  *
  * Deja en `eval/resultados/` el crudo de cada modelo (`<fecha>-<modelo>.json`)
@@ -24,20 +25,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cargarConfig } from '../src/config.js';
 import { confiarEnCertificadosDelSistema } from '../src/util/certificados.js';
-import { ConReintentos, ProveedorAnthropic, type ProveedorModelo } from '../src/llm/index.js';
-import { ExtraccionEsquema } from '../src/engine/postproceso.js';
-import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
+import { ConReintentos, ProveedorAnthropic } from '../src/llm/index.js';
 import { CASOS } from './casos-extractor.js';
-import { cargarMundoDelBanco, contextoDeCaso, type MundoDelBanco } from './contexto.js';
-import { alcancePredicho, puntuar, puntuarFallo } from './puntuar.js';
-import {
-  generarInforme,
-  resumir,
-  type Comparacion,
-  type Ejecucion,
-  type RespuestaCruda,
-} from './informe.js';
-import type { CasoExtractor } from './tipos.js';
+import { CASOS_RESERVADOS } from './casos-reservados.js';
+import { cargadorDeMundos, MUNDO_POR_DEFECTO } from './contexto.js';
+import { pasarCaso, seleccionarCasos } from './pasar.js';
+import { generarInforme, resumir, type Comparacion, type Ejecucion } from './informe.js';
 
 const DIR_RESULTADOS = join(dirname(fileURLToPath(import.meta.url)), 'resultados');
 
@@ -47,6 +40,7 @@ interface Argumentos {
   casos: string[] | null;
   concurrencia: number;
   fijarReferencia: boolean;
+  reservados: boolean;
 }
 
 function fallar(mensaje: string): never {
@@ -61,6 +55,7 @@ function leerArgumentos(argv: string[]): Argumentos {
     casos: null,
     concurrencia: 4,
     fijarReferencia: false,
+    reservados: false,
   };
   const entero = (valor: string | undefined, nombre: string) => {
     const n = Number(valor);
@@ -89,6 +84,9 @@ function leerArgumentos(argv: string[]): Argumentos {
         args.casos = valor.split(',').map((s) => s.trim()).filter(Boolean);
         i++;
         break;
+      case '--reservados':
+        args.reservados = true;
+        break;
       case '--fijar-referencia':
         args.fijarReferencia = true;
         break;
@@ -111,52 +109,6 @@ async function conLimite<T>(tareas: (() => Promise<T>)[], limite: number): Promi
   }
   await Promise.all(Array.from({ length: Math.min(limite, tareas.length) }, trabajador));
   return resultados;
-}
-
-async function pasarCaso(
-  proveedor: ProveedorModelo,
-  caso: CasoExtractor,
-  mundo: MundoDelBanco,
-  repeticion: number,
-): Promise<RespuestaCruda> {
-  const inicio = Date.now();
-  const alcanceEsperado = caso.esperado.alcance?.principal ?? null;
-  try {
-    // La misma llamada que `extraer` en engine/postproceso.ts.
-    const { valor, uso, reintentos } = await proveedor.generarJson({
-      sistema: SISTEMA_EXTRACTOR,
-      bloqueCacheado: bloqueEstableExtractor(),
-      usuario: mensajeExtractor(contextoDeCaso(caso, mundo)),
-      esquema: ExtraccionEsquema,
-      maxTokens: 4000,
-    });
-    return {
-      casoId: caso.id,
-      repeticion,
-      ms: Date.now() - inicio,
-      uso,
-      reintentos,
-      error: null,
-      respuesta: valor,
-      alcanceEsperado,
-      alcancePredicho: alcanceEsperado ? alcancePredicho(valor) : null,
-      criterios: puntuar(valor, caso.esperado),
-    };
-  } catch (error) {
-    const motivo = error instanceof Error ? error.message : String(error);
-    return {
-      casoId: caso.id,
-      repeticion,
-      ms: Date.now() - inicio,
-      uso: null,
-      reintentos: 0,
-      error: motivo,
-      respuesta: null,
-      alcanceEsperado,
-      alcancePredicho: null,
-      criterios: puntuarFallo(caso.esperado, 'la llamada falló'),
-    };
-  }
 }
 
 function nombreSeguro(modelo: string): string {
@@ -198,15 +150,16 @@ async function principal() {
     );
   }
 
-  const casos = args.casos ? CASOS.filter((c) => args.casos!.includes(c.id)) : CASOS;
+  const todos = [...CASOS, ...CASOS_RESERVADOS];
   if (args.casos) {
-    const desconocidos = args.casos.filter((id) => !CASOS.some((c) => c.id === id));
+    const desconocidos = args.casos.filter((id) => !todos.some((c) => c.id === id));
     if (desconocidos.length) fallar(`Casos desconocidos: ${desconocidos.join(', ')}`);
   }
+  const casos = seleccionarCasos(todos, { casos: args.casos, reservados: args.reservados });
   const modelos = args.modelos.length ? args.modelos : [config.modeloDirector];
 
   confiarEnCertificadosDelSistema();
-  const mundo = cargarMundoDelBanco();
+  const mundoDe = cargadorDeMundos();
   mkdirSync(DIR_RESULTADOS, { recursive: true });
   const fecha = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
 
@@ -232,12 +185,16 @@ async function principal() {
     const total = casos.length * args.repeticiones;
     const tareas = casos.flatMap((caso) =>
       Array.from({ length: args.repeticiones }, (_, r) => async () => {
-        const res = await pasarCaso(proveedor, caso, mundo, r + 1);
+        const res = await pasarCaso(proveedor, caso, mundoDe(caso.mundoId ?? MUNDO_POR_DEFECTO), r + 1);
         hechas++;
         const ok = res.criterios.filter((c) => c.acierto).length;
         console.log(
           `    [${String(hechas).padStart(3)}/${total}] ${caso.id} #${r + 1}: ` +
-            (res.error ? `error — ${res.error}` : `${ok}/${res.criterios.length}`),
+            (res.error
+              ? `error — ${res.error}`
+              : `${ok}/${res.criterios.length}` +
+                (res.vaciaAntes ? ' · vacía→repetida' : '') +
+                (res.inventados?.length ? ` · ${res.inventados.length} inventado(s)` : '')),
         );
         return res;
       }),
