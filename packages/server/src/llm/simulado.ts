@@ -152,7 +152,7 @@ export class ProveedorSimulado implements ProveedorModelo {
       valor: validado.data,
       uso: usoEstimado(opciones.usuario, JSON.stringify(crudo)),
       reintentos: 0,
-        modelo: 'simulado',
+      modelo: 'simulado',
     };
   }
 

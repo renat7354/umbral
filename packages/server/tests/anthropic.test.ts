@@ -45,6 +45,36 @@ describe('ProveedorAnthropic.generarJson', () => {
     expect((error as ErrorDeModelo).modelo).toBe('claude-sonnet-5');
   });
 
+  it('el carril rápido manda effort low solo si el modelo lo admite (Haiku 5.5)', async () => {
+    const create = vi.fn(async () => respuesta('{"a":1}'));
+    const p = proveedor({ create: create as never });
+    await p.generarJson({ sistema: '', usuario: '', esquema: z.object({ a: z.number() }), modelo: 'rapido' });
+    const llamada = create.mock.calls[0] as unknown as [{ output_config: { effort?: string } }];
+    expect(llamada[0].output_config.effort).toBe('low');
+  });
+
+  it('el carril rápido no manda effort a Haiku 4.5', async () => {
+    const create = vi.fn(async () => respuesta('{"a":1}'));
+    const p = new ProveedorAnthropic(
+      { apiKey: 'x', modeloNarrador: 'claude-opus-5', modeloDirector: 'claude-sonnet-5', modeloRapido: 'claude-haiku-4-5-20251001' },
+      { messages: { create } } as unknown as ClienteMensajes,
+    );
+    await p.generarJson({ sistema: '', usuario: '', esquema: z.object({ a: z.number() }), modelo: 'rapido' });
+    const llamada = create.mock.calls[0] as unknown as [{ output_config: Record<string, unknown> }];
+    expect('effort' in llamada[0].output_config).toBe(false);
+  });
+
+  it('un texto que no es JSON lanza con el uso y el modelo', async () => {
+    const p = proveedor({ create: vi.fn(async () => respuesta('esto no es json')) as never });
+    const error = (await p
+      .generarJson({ sistema: '', usuario: '', esquema: z.object({ a: z.number() }) })
+      .catch((e: unknown) => e)) as ErrorDeModelo;
+    expect(error).toBeInstanceOf(ErrorDeModelo);
+    expect(error.message).toContain('no devolvió JSON');
+    expect(error.uso?.salida).toBe(5);
+    expect(error.modelo).toBe('claude-sonnet-5');
+  });
+
   it('un rechazo lanza con el uso', async () => {
     const p = proveedor({ create: vi.fn(async () => respuesta('', 'refusal')) as never });
     const error = (await p

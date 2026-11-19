@@ -226,6 +226,10 @@ export interface ResumenCostePaso {
   cacheLectura: number;
   cacheEscritura: number;
   usd: number | null;
+  /** Lo que costaron las llamadas con intento > 1. */
+  usdReintentos: number;
+  /** Lo que costaron las repeticiones deliberadas. */
+  usdRepeticiones: number;
 }
 
 export interface ResumenCoste {

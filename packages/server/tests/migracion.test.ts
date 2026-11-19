@@ -131,6 +131,26 @@ describe('el registro en el esquema', () => {
     await db.cerrar();
   });
 
+  it('turno-memoria-ok pone en ok los turnos sin estado cuando aún no se aplicó', async () => {
+    const { db } = await sembrar();
+    // Base anterior a E0: sin la marca y con turnos sin estado de memoria.
+    await db.query(`DELETE FROM migracion WHERE nombre = 'turno-memoria-ok'`);
+    await db.query(`UPDATE turno SET memoria = NULL`);
+    const antes = await db.query<{ id: string; prosa: string; indice: number }>(
+      `SELECT id, prosa, indice FROM turno ORDER BY id`,
+    );
+    expect(antes.rows.length).toBeGreaterThan(0);
+
+    await migrar(db);
+
+    const { rows } = await db.query<{ id: string; prosa: string; indice: number; memoria: string | null }>(
+      `SELECT id, prosa, indice, memoria FROM turno ORDER BY id`,
+    );
+    expect(rows.every((r) => r.memoria === 'ok')).toBe(true);
+    expect(rows.map(({ id, prosa, indice }) => ({ id, prosa, indice }))).toEqual(antes.rows);
+    await db.cerrar();
+  });
+
   it('copia los rasgos del mundo a los estados de partida que no los tienen', async () => {
     const { db } = await sembrar();
     await db.query(`DELETE FROM migracion WHERE nombre = 'rasgos-por-partida'`);

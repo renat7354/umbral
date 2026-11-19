@@ -30,7 +30,7 @@ export async function generarSugerencias(
       usuario: mensajeSugerencias(contexto),
       esquema: SugerenciasEsquema,
       modelo: 'rapido',
-      maxTokens: 400,
+      maxTokens: 1500,
       etiqueta,
     });
 

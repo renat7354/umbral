@@ -55,6 +55,11 @@ export function aUso(crudo: UsoCrudo | undefined): Uso {
   };
 }
 
+/** Haiku 4.5 y anteriores rechazan `effort`; del 5 en adelante lo admiten. */
+export function admiteEsfuerzo(modelo: string): boolean {
+  return !/haiku-(?:[1-3]|4)(?:-|$)/.test(modelo);
+}
+
 export type ClienteMensajes = Pick<Anthropic, 'messages'>;
 
 export class ProveedorAnthropic implements ProveedorModelo {
@@ -117,19 +122,20 @@ export class ProveedorAnthropic implements ProveedorModelo {
          * más cuesta.
          */
         /*
-         * `effort` solo en el carril del Director.
+         * `effort` según el modelo.
          *
-         * Los modelos pequeños del carril rápido NO admiten el parámetro y la
-         * API responde 400. Como la llamada de sugerencias se traga sus
-         * propios errores para no tumbar el turno, el fallo era invisible: no
-         * salían sugerencias y no aparecía nada en el registro.
+         * Haiku 4.5 NO admite el parámetro y la API responde 400; Haiku 5.5 sí
+         * (y piensa por defecto, así que `low` evita que el razonamiento se
+         * coma el `max_tokens`). Como la llamada de sugerencias se traga sus
+         * propios errores, un 400 aquí era invisible: no salían sugerencias.
          */
         output_config:
-          opciones.modelo === 'rapido'
+          opciones.modelo === 'rapido' && !admiteEsfuerzo(modelo)
             ? { format: zodOutputFormat(opciones.esquema as never) }
             : {
                 format: zodOutputFormat(opciones.esquema as never),
-                effort: this.opciones.esfuerzoDirector ?? 'low',
+                effort:
+                  opciones.modelo === 'rapido' ? 'low' : (this.opciones.esfuerzoDirector ?? 'low'),
               },
       });
     } catch (error) {

@@ -44,6 +44,9 @@ describe('resumenPorPaso', () => {
     expect(r.totalUsd).toBeCloseTo(8);
     const extractor = r.porPaso.find((p) => p.paso === 'extractor')!;
     expect([extractor.llamadas, extractor.reintentos, extractor.repeticiones]).toEqual([2, 1, 1]);
+    expect([extractor.usdReintentos, extractor.usdRepeticiones]).toEqual([2, 2]);
+    const director = r.porPaso.find((p) => p.paso === 'director')!;
+    expect([director.usdReintentos, director.usdRepeticiones]).toEqual([0, 0]);
     expect(r.memoriaPerdida).toEqual({ n: 1, pct: 50 });
     expect(r.sinTerminar.n).toBe(0);
     expect(r.turnosDiariosCon50).toBe(0); // floor(50/30/3)
@@ -89,7 +92,7 @@ describe('npm run coste', () => {
   it('el texto muestra la media, la ventana, los turnos diarios y los avisos', () => {
     const texto = formatearResumen({
       alcance: { historiaId: null, ultimosTurnos: 30 }, turnos: 30,
-      porPaso: [{ paso: 'narrador', llamadas: 30, reintentos: 0, repeticiones: 0, entrada: 1, salida: 2, cacheLectura: 3, cacheEscritura: 4, usd: 2 }],
+      porPaso: [{ paso: 'narrador', llamadas: 30, reintentos: 1, repeticiones: 1, entrada: 1, salida: 2, cacheLectura: 3, cacheEscritura: 4, usd: 2, usdReintentos: 0.5, usdRepeticiones: 0.25 }],
       totalUsd: 3.6, mediaPorTurnoUsd: 0.12,
       ventana: { desde: 'A', hasta: 'B', usd: 3.61, llamadas: 150 },
       hoyUsd: 3.6, mesUsd: 10, turnosDiariosCon50: 13,
@@ -100,5 +103,19 @@ describe('npm run coste', () => {
     expect(texto).toContain('13');
     expect(texto).toContain('simulado');
     expect(texto).toMatch(/memoria perdida.*1/i);
+    expect(texto).toMatch(/Reintentos: 0,5\d* USD · repeticiones: 0,25\d* USD/);
+  });
+
+  it('rechaza --turnos que no sea un entero positivo', () => {
+    expect(() => leerArgumentos(['--turnos', 'abc'])).toThrow(/--turnos/);
+    expect(() => leerArgumentos(['--turnos', '-3'])).toThrow(/--turnos/);
+    expect(() => leerArgumentos(['--turnos', '2.5'])).toThrow(/--turnos/);
+    expect(() => leerArgumentos(['--turnos', '0'])).toThrow(/--turnos/);
+  });
+
+  it('rechaza fechas sin desfase y da un ejemplo', () => {
+    expect(() => leerArgumentos(['--desde', '2026-11-18T10:00:00'])).toThrow(/2026-11-18T10:00:00Z/);
+    expect(() => leerArgumentos(['--hasta', 'ayer'])).toThrow(/--hasta/);
+    expect(leerArgumentos(['--desde', '2026-11-18T10:00:00+01:00']).desde).toBe('2026-11-18T10:00:00+01:00');
   });
 });

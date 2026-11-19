@@ -151,13 +151,19 @@ export async function resumenPorPaso(
   for (const f of todas) {
     const p = porPaso.get(f.paso) ?? {
       paso: f.paso, llamadas: 0, reintentos: 0, repeticiones: 0, entrada: 0, salida: 0,
-      cacheLectura: 0, cacheEscritura: 0, usd: 0,
+      cacheLectura: 0, cacheEscritura: 0, usd: 0, usdReintentos: 0, usdRepeticiones: 0,
     };
     const usd = usdDe(f);
     if (usd === null) sinPrecio.add(f.modelo);
     p.llamadas++;
-    if (f.intento > 1) p.reintentos++;
-    if (f.repeticion) p.repeticiones++;
+    if (f.intento > 1) {
+      p.reintentos++;
+      p.usdReintentos += usd ?? 0;
+    }
+    if (f.repeticion) {
+      p.repeticiones++;
+      p.usdRepeticiones += usd ?? 0;
+    }
     p.entrada += f.entrada;
     p.salida += f.salida;
     p.cacheLectura += f.cacheLectura;

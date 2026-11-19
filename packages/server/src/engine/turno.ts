@@ -272,7 +272,8 @@ export async function* jugarTurno(
     escenaId: ritmoFinal.escenaId,
     sugerencias: [],
     minuto: ritmoFinal.minutoNuevo,
-    memoria: null, creadoEn: new Date().toISOString(),
+    memoria: null,
+    creadoEn: new Date().toISOString(),
   };
 
   await guardarTurno(db, turno);
@@ -377,7 +378,8 @@ export async function abrirHistoria(
     escenaId: escena.id,
     sugerencias: [],
     minuto: historia.relojMinuto,
-    memoria: 'ok', creadoEn: new Date().toISOString(),
+    memoria: 'ok',
+    creadoEn: new Date().toISOString(),
   };
 
   await guardarTurno(db, turno);
