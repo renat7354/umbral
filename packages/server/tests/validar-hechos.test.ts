@@ -1,0 +1,215 @@
+/** El validador de hechos (§6 del diseño). Cada prueba de regla falla si se quita su regla. */
+
+import { describe, expect, it } from 'vitest';
+import { JUGADOR } from '@umbral/shared';
+import {
+  numerosEnTexto,
+  rescatarCita,
+  validarHechos,
+  type ContextoValidacion,
+  type PersonajeDelReparto,
+  type PropuestaHecho,
+} from '../src/engine/memoria/validar-hechos.js';
+
+function fijos(nombre: string, extra: Partial<PersonajeDelReparto> = {}): PersonajeDelReparto {
+  return { nombre, menor: false, edad: null, alias: [], rasgos: [], parentescos: [], sinParentesco: [], ...extra };
+}
+
+/** Datos de prueba con la forma de La Séptima Invocación; kaede y renji son inventados para el secreto. */
+const REPARTO = new Map<string, PersonajeDelReparto>([
+  ['aurelia', fijos('Aurelia Vantrel', { edad: 28, alias: ['la princesa'], sinParentesco: [{ con: 'oberon', secreto: false }] })],
+  ['oberon', fijos('Oberon Kaels', { alias: ['el sumo sacerdote'], sinParentesco: [{ con: 'aurelia', secreto: false }] })],
+  ['ysolde', fijos('Ysolde Marr', { alias: ['la archimaga'], rasgos: ['el bastón'] })],
+  ['marcus', fijos('Marcus Adeyemi', { edad: 41, alias: ['el exmilitar'] })],
+  ['valentina', fijos('Valentina Rojas', { edad: 27 })],
+  ['kaede', fijos('Kaede Sorel', { parentescos: [{ con: 'renji', relacion: 'primo', secreto: true }] })],
+  ['renji', fijos('Renji Sorel')],
+  ['afinador', fijos('El Afinador')],
+]);
+
+function contexto(prosa: string, entradaJugador = ''): ContextoValidacion {
+  return { fuentes: { prosa, entradaJugador }, reparto: REPARTO, protagonista: { id: JUGADOR, nombre: 'Tomás Arrieta' } };
+}
+
+function propuesta(texto: string, cita: string, entidades: string[] = []): PropuestaHecho {
+  return { texto, cita, entidades };
+}
+
+function veredicto(p: PropuestaHecho, prosa: string, entradaJugador = '') {
+  const r = validarHechos([p], contexto(prosa, entradaJugador));
+  return r.aceptados.length === 1 ? { aceptado: true as const, cita: r.aceptados[0]!.cita } : { aceptado: false as const, regla: r.descartes[0]!.motivo.regla };
+}
+
+describe('regla 1: la cita', () => {
+  it('cita exacta: aceptado, con la frase real', () => {
+    const prosa = 'Marcus deja el rifle sobre la mesa. Nadie dice nada.';
+    expect(veredicto(propuesta('Marcus dejó el rifle', 'marcus deja el rifle sobre la mesa', ['marcus']), prosa)).toEqual({
+      aceptado: true,
+      cita: 'Marcus deja el rifle sobre la mesa',
+    });
+  });
+
+  it('cita rescatada (CUJ 4, 0,875): aceptado con la frase del pasaje', () => {
+    const prosa = 'Valentina se echa tu chaqueta sobre los hombros sin meter los brazos. Afuera llueve.';
+    const r = rescatarCita('Valentina se echó tu chaqueta sobre los hombros', { prosa, entradaJugador: '' });
+    expect(r?.puntuacion).toBe(0.875);
+    expect(r?.texto).toBe('Valentina se echa tu chaqueta sobre los hombros');
+    expect(veredicto(propuesta('Valentina aceptó la chaqueta de Tomás', 'Valentina se echó tu chaqueta sobre los hombros', ['valentina', JUGADOR]), prosa).aceptado).toBe(true);
+  });
+
+  it('las palabras que sobran en la ventana restan: se divide por el máximo', () => {
+    const prosa = 'Marcus cerró de golpe la puerta del taller.';
+    // Con la cita como divisor, la ventana entera daría 6/6; con el máximo, 6/8 = 0,75.
+    expect(rescatarCita('Marcus cerró la puerta del taller', { prosa, entradaJugador: '' })).toBeNull();
+  });
+
+  it('empate de ventanas: gana la más corta', () => {
+    const prosa = 'Marcus dejó el arma junto a la puerta.';
+    const r = rescatarCita('Marcus dejó el rifle', { prosa, entradaJugador: '' }, 0.7);
+    expect(r?.puntuacion).toBe(0.75);
+    expect(r?.texto).toBe('Marcus dejó el');
+  });
+
+  it('una ventana no cruza el final de una frase: el hecho sobre Aurelia, descartado', () => {
+    const prosa = 'La archimaga miró a Aurelia. Ysolde se apoyó en el bastón.';
+    const r = rescatarCita('Aurelia se apoyó en el bastón', { prosa, entradaJugador: '' });
+    // Empatan la frase entera (5/6) y su ventana sin «Ysolde» (5/6): gana la más corta.
+    expect(r?.texto).toBe('se apoyó en el bastón');
+    expect(veredicto(propuesta('Aurelia se apoyó en el bastón', 'Aurelia se apoyó en el bastón', ['aurelia']), prosa)).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('una cita exacta que cruza dos frases pasa por el rescate', () => {
+    const prosa = 'Marcus calla. Valentina se ríe de la broma del cocinero.';
+    // Tal cual estaría en el texto si se ignorase el punto; como no cabe en una frase, puntúa 3/5.
+    const r = rescatarCita('Marcus calla. Valentina se ríe', { prosa, entradaJugador: '' }, 0.5);
+    expect(r?.texto).toBe('Valentina se ríe');
+    expect(r?.puntuacion).toBe(0.6);
+    expect(rescatarCita('Marcus calla. Valentina se ríe', { prosa, entradaJugador: '' })).toBeNull();
+  });
+
+  it('cita por debajo del umbral: descartado', () => {
+    const prosa = 'Marcus limpia el rifle en silencio.';
+    expect(veredicto(propuesta('Marcus vendió el caballo', 'Marcus vendió el caballo al herrero del pueblo', ['marcus']), prosa)).toEqual({ aceptado: false, regla: 1 });
+  });
+
+  it('cita sacada de lo que escribió el lector: aceptado', () => {
+    const prosa = 'El salón se queda en silencio.';
+    expect(veredicto(propuesta('Tomás prometió volver por la niña', 'prometo que volveré por la niña', [JUGADOR]), prosa, 'Le digo: prometo que volveré por la niña.').aceptado).toBe(true);
+  });
+
+  it('sin cita: descartado', () => {
+    expect(veredicto({ texto: 'Marcus calla', entidades: ['marcus'] }, 'Marcus calla.')).toEqual({ aceptado: false, regla: 1 });
+  });
+});
+
+describe('regla 2: el hecho cabe en su cita', () => {
+  it('un hecho con «Aurelia» y una cita que no la nombra: descartado', () => {
+    const prosa = 'Ysolde se apoya en el bastón y sonríe.';
+    expect(veredicto(propuesta('Aurelia sonríe', 'Ysolde se apoya en el bastón y sonríe', ['aurelia']), prosa)).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('un nombre que solo está en la frase rescatada, no en la cita del modelo: descartado', () => {
+    const prosa = 'Marcus deja el rifle sobre la mesa del cuartel.';
+    // La cita omite «Marcus»; la ventana rescatada lo tiene, pero no es palabra común.
+    expect(veredicto(propuesta('Marcus dejó el rifle', 'deja el rifle sobre la mesa del cuartel', ['marcus']), prosa)).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('un número del hecho que no está en la cita: descartado (CUJ 3)', () => {
+    const prosa = 'Marcus se sumó a la conversación sin decir nada.';
+    expect(veredicto(propuesta('Marcus, un hombre de doce años, se sumó a la conversación', 'Marcus se sumó a la conversación sin decir nada', ['marcus']), prosa)).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('«un» y «una» no cuentan como números: aceptado', () => {
+    const prosa = 'Marcus le da una manta y un trozo de pan al herido.';
+    expect(veredicto(propuesta('Marcus dio una manta y un trozo de pan al herido', 'Marcus le da una manta y un trozo de pan al herido', ['marcus']), prosa).aceptado).toBe(true);
+  });
+
+  it('el protagonista, en segunda persona («tu chaqueta»): aceptado', () => {
+    const prosa = 'Valentina se echa tu chaqueta sobre los hombros.';
+    expect(veredicto(propuesta('Tomás Arrieta le dio su chaqueta a Valentina', 'Valentina se echa tu chaqueta sobre los hombros', ['valentina', JUGADOR]), prosa).aceptado).toBe(true);
+  });
+
+  it('un número de un hecho del protagonista que no está en la cita: descartado', () => {
+    const prosa = 'Te sientas junto a la ventana del vagón.';
+    expect(veredicto(propuesta('Tomás tiene treinta años', 'Te sientas junto a la ventana del vagón', [JUGADOR]), prosa)).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('«padre» sin nombre ni posesivo no cuenta como parentesco: aceptado', () => {
+    const prosa = 'Marcus habla del padre que nunca tuvo el regimiento.';
+    expect(veredicto(propuesta('Marcus habló del padre del regimiento', 'Marcus habla del padre que nunca tuvo el regimiento', ['marcus']), prosa).aceptado).toBe(true);
+  });
+
+  it('un parentesco unido que no está en la cita: descartado', () => {
+    const prosa = 'Aurelia defiende al protagonista ante Oberon.';
+    expect(veredicto(propuesta('Aurelia defendió al protagonista ante su hermano Oberon', 'Aurelia defiende al protagonista ante Oberon', ['aurelia', 'oberon', JUGADOR]), prosa)).toEqual({ aceptado: false, regla: 2 });
+  });
+});
+
+describe('numerosEnTexto', () => {
+  it('compuestos y apocopados, por valor', () => {
+    expect(numerosEnTexto('treinta y uno, veintiún y veintiuno')).toEqual([31, 21, 21]);
+    expect(numerosEnTexto('doce y 12')).toEqual([12, 12]);
+    expect(numerosEnTexto('treinta y un años')).toEqual([31]);
+  });
+  it('no cuenta «un», «una», «uno» sueltos ni los ordinales', () => {
+    expect(numerosEnTexto('un hombre, una mujer y uno más; el primero y el tercero')).toEqual([]);
+  });
+});
+
+describe('regla 3: la edad', () => {
+  it('en cifras: descartado', () => {
+    const prosa = 'Marcus, de 12 años según el registro, firma la hoja.';
+    expect(veredicto(propuesta('Marcus, de 12 años, firmó la hoja', 'Marcus, de 12 años según el registro, firma la hoja', ['marcus']), prosa)).toEqual({ aceptado: false, regla: 3 });
+  });
+  it('en letras («doce»): descartado', () => {
+    const prosa = 'Marcus tiene doce años en la memoria de su madre.';
+    expect(veredicto(propuesta('Marcus tiene doce años', 'Marcus tiene doce años en la memoria de su madre', ['marcus']), prosa)).toEqual({ aceptado: false, regla: 3 });
+  });
+  it('años de servicio no son edad: aceptado', () => {
+    const prosa = 'Marcus sirvió doce años en el ejército.';
+    expect(veredicto(propuesta('Marcus sirvió doce años en el ejército', 'Marcus sirvió doce años en el ejército', ['marcus']), prosa).aceptado).toBe(true);
+  });
+  it('la edad que coincide: aceptado', () => {
+    const prosa = 'Marcus tiene 41 años y lo parece.';
+    expect(veredicto(propuesta('Marcus tiene 41 años', 'Marcus tiene 41 años y lo parece', ['marcus']), prosa).aceptado).toBe(true);
+  });
+});
+
+describe('regla 4: el parentesco', () => {
+  it('contradice sinParentesco: descartado', () => {
+    const prosa = 'Aurelia, hermana de Oberon, guarda silencio.';
+    expect(veredicto(propuesta('Aurelia es hermana de Oberon', 'Aurelia, hermana de Oberon, guarda silencio', ['aurelia', 'oberon']), prosa)).toEqual({ aceptado: false, regla: 4 });
+  });
+
+  it('un parentesco secreto bloquea el hecho que lo contradice', () => {
+    const prosa = 'Kaede, hermano de Renji, se queda en la puerta.';
+    const r = validarHechos([propuesta('Kaede es hermano de Renji', 'Kaede, hermano de Renji, se queda en la puerta', ['kaede', 'renji'])], contexto(prosa));
+    expect(r.descartes[0]?.motivo.regla).toBe(4);
+    // El detalle no nombra el parentesco secreto.
+    expect(r.descartes[0]?.motivo.detalle).not.toContain('primo');
+  });
+
+  it('un parentesco nuevo afirmado en la cita: aceptado', () => {
+    const prosa = 'Marcus abraza a su hermana Valentina en el andén.';
+    expect(veredicto(propuesta('Valentina es hermana de Marcus', 'Marcus abraza a su hermana Valentina en el andén', ['marcus', 'valentina']), prosa).aceptado).toBe(true);
+  });
+});
+
+describe('regla 5: el alias cruzado', () => {
+  it('el alias de Aurelia aplicado a Ysolde: descartado', () => {
+    const prosa = 'La princesa se apoya en el bastón de Ysolde.';
+    expect(veredicto(propuesta('Ysolde, la princesa, se apoyó en el bastón', 'La princesa se apoya en el bastón de Ysolde', ['ysolde']), prosa)).toEqual({ aceptado: false, regla: 5 });
+  });
+});
+
+describe('un hecho limpio', () => {
+  it('aceptado', () => {
+    const prosa = 'Haruto le enseña a Valentina el mapa de las minas. Ella asiente despacio.';
+    expect(veredicto(propuesta('Valentina vio el mapa de las minas', 'Haruto le enseña a Valentina el mapa de las minas', ['valentina']), prosa).aceptado).toBe(true);
+  });
+
+  it('un nombre que empieza por artículo solo cuenta entero: «el» no es El Afinador', () => {
+    const prosa = 'Sabel mira cómo llega un tren nuevo.';
+    expect(veredicto(propuesta('El tren llegó y Sabel miró', 'Sabel mira cómo llega un tren nuevo', []), prosa).aceptado).toBe(true);
+  });
+});
