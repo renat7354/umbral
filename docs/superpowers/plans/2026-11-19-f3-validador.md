@@ -1863,3 +1863,27 @@ git push origin master f3-validador
 ```
 
 Avisar al autor con las cifras, el gasto y las decisiones tomadas.
+
+---
+
+### Task 7: Enmienda tras la partida real (aprobada por el autor el 2026-11-19)
+
+En la partida real de 4 turnos se guardó 1 hecho de 14. Hubo 8 descartes por la regla 1, todos citas literales de varias frases, y 5 por la regla 2, citas de diálogo cuyo hablante está nombrado fuera de la frase citada. El autor aprobó cambiar §6 en dos puntos:
+
+1. **Citas de varias frases.** Si la cita del modelo tiene varias frases (separadas por `FIN_DE_FRASE`), cada frase se rescata dentro de una frase del texto fuente, y las frases rescatadas tienen que ser **seguidas y del mismo párrafo**, en el mismo orden. La puntuación es la suma de las palabras comunes entre la suma de los máximos, y cada trozo también tiene que llegar al umbral. El texto guardado va del principio del primer trozo rescatado al final del último. Una cita de una sola frase sigue sin poder cruzar un fin de frase: la variante «…miró a Aurelia. Ysolde se apoyó en el bastón» sigue descartada.
+2. **Citas de diálogo, solo en la comprobación de nombres de la regla 2.** Un párrafo es de diálogo si empieza por raya (— o ―) tras quitar espacios. Si la cita sale de un párrafo de diálogo, también cuentan como nombrados los personajes que aparezcan en ese párrafo entero y en los párrafos anteriores: se retrocede como mucho 3 párrafos no vacíos y se para en el primero que nombre a alguien del reparto (ese se incluye). Las cifras y los parentescos se siguen comprobando solo contra las palabras comunes. Fuera del diálogo no cambia nada.
+
+Párrafo = trozo del texto fuente separado por saltos de línea. `entradaJugador` es su propio texto fuente y no hereda párrafos de la prosa.
+
+*Si es errónea:* en diálogo, un nombre de la narración cercana puede validar un hecho atribuido a la persona equivocada («Aurelia mira a Ysolde. / —Me apoyo en el bastón —dice.» validaría «Aurelia se apoya en el bastón»). Se mide en la ronda 2 con los inventados guardados y con el conjunto reservado al cierre.
+
+Pruebas (en `validar-hechos.test.ts`), cada una tiene que fallar antes del cambio:
+- cita de tres frases seguidas de un párrafo: aceptado, con el texto real de las tres;
+- cita de dos frases que en el texto están en párrafos distintos: descartado por la regla 1;
+- cita de dos frases que no son seguidas (hay otra en medio): descartado por la regla 1;
+- la variante de la frase vecina sigue descartada;
+- diálogo «Aurelia se endereza la corona. / / —La Iglesia custodia el Círculo —dice—. Pero la orden de abrirlo lleva mi firma.» con el hecho «Aurelia admitió que la orden lleva su firma» y la cita del diálogo: aceptado;
+- diálogo cuyo hablante está a dos párrafos sin nombre («Ysolde abre el cuaderno. / Los dedos buscan una página. / —Sé lo que dicen los libros. Dicen que existe.»): aceptado;
+- el mismo hecho con el hablante a más de 3 párrafos no vacíos: descartado por la regla 2;
+- narración (sin raya) con el nombre en la frase anterior del mismo párrafo: sigue descartado por la regla 2;
+- en diálogo, una cifra del hecho que no está en la cita: sigue descartada por la regla 2.
