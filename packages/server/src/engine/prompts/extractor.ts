@@ -54,10 +54,13 @@ cualquier cambio que dure más que la escena.
 
 # Cuántos
 
-Extrae entre **0 y 4** hechos. **Cero es la respuesta correcta muy a menudo**:
-la mayoría de los pasajes son tránsito, conversación o atmósfera, y no dejan
-nada que recordar. Extraer cuatro debería ser raro y reservado para escenas en
-las que de verdad pasó algo.
+Extrae entre **0 y 4** hechos. Cero es una respuesta correcta en los pasajes de
+tránsito, conversación sin consecuencias o atmósfera. Extraer cuatro debería
+ser raro y reservado para escenas en las que de verdad pasó algo.
+
+Lo que el protagonista hace delante de otros y deja consecuencias (acusar,
+prometer, revelar, desafiar, negarse en público) casi siempre es un hecho: no
+lo dejes solo en las relaciones.
 
 No repitas hechos que ya constaban en la historia establecida que te doy.
 
@@ -83,6 +86,10 @@ dice o le hace al protagonista (una oferta, una orden, una confidencia que
 recibe) lleva 'ninguno', sea quien sea y esté donde esté. Y un sitio con más
 gente (un mostrador, una taberna, un pasillo) no es íntimo: 'intimo' exige
 estar a solas con una persona.
+
+En lo íntimo nunca hay testigos: si en la escena hay alguien más aparte de esa
+persona, aunque no hable, es 'reservado'. Si lo marcas 'intimo' con más gente
+delante, el motor lo pasa a 'reservado'.
 
 # Anclado
 
@@ -113,6 +120,20 @@ salir como «tú»: su nombre no hace falta en la cita.
 El motor descarta el hecho si la cita no está en el texto, y también si el
 hecho nombra a alguien, da una cifra o afirma un parentesco que su cita no
 recoge. Si ninguna frase respalda un hecho, no lo propongas.
+
+Cada cifra del hecho tiene que estar en su cita: si el número sale de otra
+frase, cita esa. Si la frase tiene un inciso entre rayas (—dice—), cópialo
+entero o cita solo un trozo seguido; no te saltes un inciso para unir lo de
+antes con lo de después.
+
+# Lo que dicen los datos de cada personaje
+
+Junto a cada presente te doy sus alias, rasgos, edad y parentescos. La edad y
+los alias nunca se deducen: usa solo los que te doy, y si no te doy una edad,
+no la pongas. Los parentescos que te doy son la verdad; un parentesco nuevo
+solo se propone si el pasaje lo afirma, y su cita nombra a los dos y la
+palabra del parentesco. Un rasgo («el bastón») identifica a quien lo tiene: no
+se lo atribuyas a otro.
 
 # Estados
 
@@ -152,18 +173,22 @@ en el dinero.
   o cuatro palabras ("te respeta", "molesta contigo") y el motivo en una
   frase. Te digo qué reacciones planeó el Director: confirma solo las que la
   prosa enseña de verdad, y añade alguna si la prosa la muestra y no estaba.
-  'peso' es 'normal' casi siempre. 'grave' solo cuando el protagonista se lo
-  hizo **a esa persona en concreto** y ella lo recordará años: la humilló o
-  la acusó delante de otros, le salvó la vida a ella o a alguien suyo, la
-  traicionó. Quien solo lo presencia, aunque le impresione, es 'normal': si el
-  protagonista acusa al sacerdote delante de la princesa, grave es para el
-  sacerdote, no para la princesa. Un gesto amable, una discusión o un desaire
-  son 'normal' aunque la escena sea intensa.
+  'peso' es 'normal' casi siempre. 'grave' cuando el protagonista se lo
+  hizo **a esa persona en concreto** y ella lo recordará años: la humilló, le
+  salvó la vida a ella o a alguien suyo, la traicionó. **Acusar a alguien
+  delante de otros es siempre 'grave' para el acusado**, aunque la acusación
+  sea breve o el acusado la niegue con calma. Quien solo lo presencia, aunque
+  le impresione, es 'normal': si el protagonista acusa al sacerdote delante de
+  la princesa, grave es para el sacerdote, no para la princesa. Si el acusado
+  no está en la escena, no hay relación con él que registrar. Un gesto amable,
+  una discusión o un desaire son 'normal' aunque la escena sea intensa.
 - **entreEllos**: lo que un personaje presente siente por OTRO presente ha
   cambiado por algo que pasó entre ellos en la escena: uno defendió al otro,
   lo dejó en evidencia, lo ignoró cuando importaba. Nunca el protagonista (eso
-  va en relaciones). Dirigido: 'deId' es quien siente, 'aId' hacia quién. Como
-  mucho tres, y casi siempre ninguno: solo si la prosa lo enseña. La
+  va en relaciones). Dirigido: 'deId' es quien siente, 'aId' hacia quién.
+  Como mucho tres. Registra cada vínculo que la prosa enseña entre dos
+  presentes: quién se pone del lado de quién, quién deja en evidencia a quién,
+  quién protege a quién. No lo inventes si la prosa no lo enseña. La
   naturaleza describe cercanía u hostilidad. Si la relación es romántica, se
   marca con tipo: 'romantico'; nunca puede implicar a un menor. La naturaleza
   describe lo que se ve, nunca un secreto que la escena no haya enseñado.
@@ -171,8 +196,9 @@ en el dinero.
   'amistad' (afecto o compañerismo), 'rivalidad' (competencia u oposición),
   'familia' (parentesco), 'profesional' (trabajo, mando, servicio o clase),
   'romantico' (atracción o pareja) u 'otro' (ninguna de las anteriores, o no
-  está claro). 'romantico' nunca con un menor, el protagonista incluido. Ante
-  la duda, 'otro': no borra el tipo que ya tenía la relación.
+  está claro). 'romantico' nunca con un menor, el protagonista incluido.
+  Elige la clase que mejor encaje con lo que enseña la escena; 'otro' solo si
+  ninguna encaja (un 'otro' no borra el tipo que ya tenía la relación).
 - **objetos**: algo que alguien gana o pierde y que importa. No los bolígrafos.
 - **dinero**: solo si cambia de manos de forma explícita. Cifra con signo.
 - **conocido**: a quién ha visto el protagonista actuar, fallar, entrenar o
