@@ -323,7 +323,8 @@ function parentescosUnidos(ps: readonly string[], ms: readonly Mencion[]): Palab
     const unida =
       POSESIVOS.has(ps[i - 1] ?? '') ||
       mencionTras(i + 1, ps, ms) !== undefined ||
-      ms.some((m) => m.fin === i);
+      ms.some((m) => m.fin === i) ||
+      parejaCoordinada(ps, ms, i) !== null;
     if (unida) out.push({ canon, pos: i, plural: p.endsWith('s') });
   });
   return out;
@@ -336,8 +337,18 @@ const DETERMINANTES = new Set(['el', 'la', 'los', 'las', 'un', 'una']);
 function predicaParentesco(ps: readonly string[], desde: number, hasta: number): boolean {
   const medio = ps.slice(desde, hasta);
   if (medio.length === 0) return true;
+  if (medio.length === 1 && DETERMINANTES.has(medio[0]!)) return true; // «Oberon, el hermano de…»
   if (!COPULAS.has(medio[0]!)) return false;
   return medio.length === 1 || (medio.length === 2 && DETERMINANTES.has(medio[1]!));
+}
+
+/** «A y B son hermanos»: los dos nombres antes, unidos por «y», luego la cópula y el parentesco en plural. */
+function parejaCoordinada(ps: readonly string[], ms: readonly Mencion[], pos: number): [string, string] | null {
+  if (!ps[pos]!.endsWith('s') || !COPULAS.has(ps[pos - 1] ?? '')) return null;
+  const b = ms.find((m) => m.fin === pos - 1);
+  if (!b || ps[b.inicio - 1] !== 'y') return null;
+  const a = ms.find((m) => m.fin === b.inicio - 1);
+  return a ? [a.id, b.id] : null;
 }
 
 function contradiceParentesco(a: string, b: string, canon: Parentesco, contexto: ContextoValidacion): string | null {
@@ -420,8 +431,11 @@ function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto 
       let b: string | undefined;
       let previas: Mencion[] = [];
       const tras = mencionTras(k.pos + 1, ps, ms);
+      const pareja = parejaCoordinada(ps, ms, k.pos);
       const otro = tras && k.plural && ps[tras.fin] === 'y' ? ms.find((m) => m.inicio === tras.fin + 1) : undefined;
-      if (tras && otro) {
+      if (pareja) {
+        [a, b] = pareja;
+      } else if (tras && otro) {
         a = tras.id; // «los hermanos Aurelia y Oberon»
         b = otro.id;
       } else {

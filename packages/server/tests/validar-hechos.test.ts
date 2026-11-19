@@ -206,6 +206,18 @@ describe('regla 4: el parentesco', () => {
     expect(veredicto(propuesta('Aurelia es la hermana de Oberon', 'Aurelia es la hermana de Oberon dicen en la corte', ['aurelia', 'oberon']), prosa)).toEqual({ aceptado: false, regla: 4 });
   });
 
+  it('aposición con artículo: «Aurelia, la hermana de Oberon» y «Oberon, el hermano de Aurelia»: descartados', () => {
+    const p1 = 'Aurelia, la hermana de Oberon, guarda silencio.';
+    expect(veredicto(propuesta('Aurelia, la hermana de Oberon, calla', 'Aurelia, la hermana de Oberon, guarda silencio', ['aurelia', 'oberon']), p1)).toEqual({ aceptado: false, regla: 4 });
+    const p2 = 'Oberon, el hermano de Aurelia, guarda silencio.';
+    expect(veredicto(propuesta('Oberon, el hermano de Aurelia, calla', 'Oberon, el hermano de Aurelia, guarda silencio', ['aurelia', 'oberon']), p2)).toEqual({ aceptado: false, regla: 4 });
+  });
+
+  it('«Aurelia y Oberon son hermanos»: descartado', () => {
+    const prosa = 'Aurelia y Oberon son hermanos, dicen en la corte.';
+    expect(veredicto(propuesta('Aurelia y Oberon son hermanos', 'Aurelia y Oberon son hermanos dicen en la corte', ['aurelia', 'oberon']), prosa)).toEqual({ aceptado: false, regla: 4 });
+  });
+
   it('un parentesco nuevo afirmado en la cita: aceptado', () => {
     const prosa = 'Marcus abraza a su hermana Valentina en el andén.';
     expect(veredicto(propuesta('Valentina es hermana de Marcus', 'Marcus abraza a su hermana Valentina en el andén', ['marcus', 'valentina']), prosa).aceptado).toBe(true);
