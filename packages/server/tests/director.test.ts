@@ -294,9 +294,22 @@ describe('el Director ve los vínculos', () => {
       entradaJugador: 'x',
     });
     expect(entrada.vinculos).toEqual([
-      { deId: 'kaede', aId: 'orso', intensidad: 30, nivel: 'recelo', naturaleza: 'le debe una' },
+      { deId: 'kaede', aId: 'orso', intensidad: 30, nivel: 'recelo', naturaleza: 'le debe una', tipo: 'otro' },
     ]);
     expect(mensajeVolatilDirector(entrada)).toContain('[kaede] → [orso]: 30 (recelo), le debe una');
+  });
+
+  it('ve el tipo del vínculo como palabra', async () => {
+    const { db } = await sembrar();
+    await guardarRelacion(db, {
+      id: 'rel-ko', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso', tipo: 'rivalidad',
+      naturaleza: 'le debe una', intensidad: 30, notaReciente: '', ultimoCambio: null,
+      ultimaDireccion: null, observada: false, porRumor: false,
+    });
+    const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    expect(entrada.vinculos[0]?.tipo).toBe('rivalidad');
+    expect(mensajeVolatilDirector(entrada)).toContain('[kaede] → [orso]: 30 (recelo), rivalidad, le debe una');
+    await db.cerrar();
   });
 });
 

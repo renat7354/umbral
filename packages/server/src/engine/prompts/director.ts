@@ -15,6 +15,7 @@
  */
 
 import { JUGADOR, MULTITUD, type EntradaDirector } from '@umbral/shared';
+import { palabraDeTipo } from '../registro-texto.js';
 
 export const SISTEMA_DIRECTOR = `Eres el Director de una novela interactiva. No escribes prosa: decides.`;
 
@@ -352,7 +353,10 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
   const vinculos = entrada.vinculos.length
     ? `## Vínculos de quien está en escena\n\n` +
       entrada.vinculos
-        .map((v) => `- [${v.deId}] → [${v.aId}]: ${v.intensidad} (${v.nivel}), ${v.naturaleza}`)
+        .map((v) => {
+          const tipo = palabraDeTipo(v.tipo);
+          return `- [${v.deId}] → [${v.aId}]: ${v.intensidad} (${v.nivel})${tipo ? `, ${tipo}` : ''}, ${v.naturaleza}`;
+        })
         .join('\n') +
       `\n\nÚsalos para el reparto y el conflicto: juntar a quien se detesta, traer a alguien ` +
       `porque le preocupa otro. Se miden 0-100 con 50 neutral.\n\n`

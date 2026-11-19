@@ -7,7 +7,7 @@
  * tarde o temprano escrita en la novela.
  */
 
-import { MULTITUD, type Eco, type FichaCompleta, type Relacion, type SistemaMundo } from '@umbral/shared';
+import { MULTITUD, type Eco, type FichaCompleta, type Relacion, type SistemaMundo, type TipoVinculo } from '@umbral/shared';
 import { letraDe, nivelDeRelacion, rangoDe } from './economia.js';
 
 /** El estado de quien no tiene nada que contar. "Entero" no vale: tiene género. */
@@ -34,6 +34,20 @@ export function relacionEnPalabras(relacion: Relacion, sistema: SistemaMundo): s
   return `${etiqueta}. ${nivel.trato}`;
 }
 
+const PALABRA_DE_TIPO: Record<TipoVinculo, string | null> = {
+  amistad: 'amistad',
+  rivalidad: 'rivalidad',
+  familia: 'familia',
+  profesional: 'profesional',
+  romantico: 'romántico',
+  otro: null,
+};
+
+/** El tipo de un vínculo como palabra, para los prompts. 'otro' no se escribe. */
+export function palabraDeTipo(tipo: TipoVinculo): string | null {
+  return PALABRA_DE_TIPO[tipo];
+}
+
 /** Un vínculo entre dos personajes, para el Narrador: nivel y porqué, nunca la cifra. */
 export function vinculoEnPalabras(
   nombreDe: string,
@@ -44,7 +58,8 @@ export function vinculoEnPalabras(
   const nivel = nivelDeRelacion(r.intensidad, sistema).nombre.toLowerCase();
   const porque = r.naturaleza.trim();
   const motivo = porque && porque.toLowerCase() !== 'desconocido' ? `, ${porque}` : '';
-  return `${nombreDe} con ${nombreA}: ${nivel}${motivo}.`;
+  const tipo = palabraDeTipo(r.tipo);
+  return `${nombreDe} con ${nombreA}: ${nivel}${tipo ? `, ${tipo}` : ''}${motivo}.`;
 }
 
 /**

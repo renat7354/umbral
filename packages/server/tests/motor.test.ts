@@ -16,7 +16,7 @@ import { guardarTurno } from '../src/db/repos/turno.js';
 import { guardarEstado } from '../src/db/repos/personaje.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
 import { guardarEco } from '../src/db/repos/eco.js';
-import { ecoEnPalabras } from '../src/engine/registro-texto.js';
+import { ecoEnPalabras, palabraDeTipo } from '../src/engine/registro-texto.js';
 import { guardarHilo, guardarRelacion } from '../src/db/repos/hilo.js';
 import { elencoTrasDecision } from '../src/engine/escena.js';
 
@@ -827,6 +827,27 @@ describe('el Narrador y el registro', () => {
     expect(mensaje).toContain('# Entre ellos');
     const linea = mensaje.split(String.fromCharCode(10)).find((l) => l.includes('Kaede con Orso')) ?? '';
     expect(linea).not.toContain('30');
+  });
+
+  it('el tipo del vínculo llega al Narrador como palabra', async () => {
+    await guardarRelacion(db, {
+      id: 'rel-ko', historiaId: HISTORIA_ID, deId: 'kaede', aId: 'orso', tipo: 'familia',
+      naturaleza: 'le debe una', intensidad: 30, notaReciente: '', ultimoCambio: null,
+      ultimaDireccion: null, observada: false, porRumor: false,
+    });
+    const { entrada, candidatos } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    const contexto = await montarContextoNarracion(
+      db, HISTORIA_ID, entrada,
+      decision({ enEscena: [{ personajeId: 'kaede', motivo: 'sigue aquí' }, { personajeId: 'orso', motivo: 'sigue aquí' }] }),
+      candidatos, SIN_RITMO,
+    );
+    expect(mensajeVolatilNarrador(contexto)).toContain('Kaede con Orso: recelo, familia, le debe una.');
+  });
+
+  it('palabraDeTipo: romántico con tilde, y otro no se escribe', () => {
+    expect(palabraDeTipo('romantico')).toBe('romántico');
+    expect(palabraDeTipo('profesional')).toBe('profesional');
+    expect(palabraDeTipo('otro')).toBeNull();
   });
 
   it('le dice cómo le trata cada uno según su nivel de relación, sin cifra', async () => {

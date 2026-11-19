@@ -159,6 +159,7 @@ export async function montarEntradaDirector(
       intensidad: r.intensidad,
       nivel: nivelDeRelacion(r.intensidad, mundo.sistema).nombre.toLowerCase(),
       naturaleza: r.naturaleza,
+      tipo: r.tipo,
     }));
 
   // Los rumores que ya sabe alguien del elenco y que aún no han llegado al jugador.

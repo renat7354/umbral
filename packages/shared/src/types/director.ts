@@ -10,7 +10,7 @@
  */
 
 import { z } from 'zod';
-import { TIPOS_VINCULO, type Hecho, type Hilo } from './memoria.js';
+import { TIPOS_VINCULO, type Hecho, type Hilo, type TipoVinculo } from './memoria.js';
 import type { SituacionPersonaje } from './mundo.js';
 import type { BandaAvance, DestinoSalto } from './tiempo.js';
 
@@ -314,7 +314,7 @@ export interface EntradaDirector {
    */
   fichas: { personajeId: string; nombre: string; resumen: string }[];
   /** Lo que sienten entre sí los que están en escena, con cifras (0-100, 50 neutral). */
-  vinculos: { deId: string; aId: string; intensidad: number; nivel: string; naturaleza: string }[];
+  vinculos: { deId: string; aId: string; intensidad: number; nivel: string; naturaleza: string; tipo: TipoVinculo }[];
   /**
    * Rumores ya llegados a su destinatario y aún no al protagonista, los más
    * recientes primero (máximo 10). `desde` puede ser MULTITUD.
