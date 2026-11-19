@@ -72,11 +72,11 @@ describe('cargarConfig', () => {
     vi.unstubAllEnvs();
   });
 
-  it('las sugerencias usan Haiku 5.5 por defecto', () => {
+  it('las sugerencias usan Haiku 4.5 por defecto', () => {
     // Con MODELO_RAPIDO vacío (texto() lo trata como no definido), así no
     // depende de lo que haya en el .env local del usuario.
     vi.stubEnv('MODELO_RAPIDO', '');
-    expect(cargarConfig().modeloRapido).toBe('claude-haiku-5-5');
+    expect(cargarConfig().modeloRapido).toBe('claude-haiku-4-5-20251001');
   });
 
   it('el narrador usa Opus 5.5 por defecto', () => {
