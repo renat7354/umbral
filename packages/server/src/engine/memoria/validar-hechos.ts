@@ -378,13 +378,24 @@ interface Mencion {
   fin: number;
 }
 
+/**
+ * Una forma que empieza por «el» (más alguna palabra) también se dice con la
+ * contracción: «acuso al sumo sacerdote», «la túnica del sumo sacerdote». La
+ * forma original va primero; no se añaden formas sin el artículo.
+ */
+function conContracciones(forma: string[]): string[][] {
+  if (forma.length < 2 || forma[0] !== 'el') return [forma];
+  const resto = forma.slice(1);
+  return [forma, ['al', ...resto], ['del', ...resto]];
+}
+
 function formasDe(nombre: string, alias: readonly string[]): string[][] {
   const completo = palabrasDe(nombre);
-  const formas = [completo];
+  const formas = [...conContracciones(completo)];
   if (completo.length > 1 && !ARTICULOS_Y_TITULOS.has(completo[0]!)) formas.push([completo[0]!]);
   for (const a of alias) {
     const p = palabrasDe(a);
-    if (p.length > 0) formas.push(p);
+    if (p.length > 0) formas.push(...conContracciones(p));
   }
   return formas.filter((f) => f.length > 0);
 }
@@ -638,8 +649,8 @@ function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto 
   for (const [y, personaje] of contexto.reparto) {
     if (p.entidades.includes(y) || !hayOtro(y)) continue;
     for (const alias of personaje.alias) {
-      const forma = palabrasDe(alias);
-      if (forma.length > 0 && hecho.some((_, i) => empiezaEn(hecho, i, forma))) {
+      const formas = conContracciones(palabrasDe(alias)).filter((f) => f.length > 0);
+      if (formas.some((forma) => hecho.some((_, i) => empiezaEn(hecho, i, forma)))) {
         return { motivo: { regla: 5, detalle: `«${alias}» es ${personaje.nombre}, que no está entre las entidades` } };
       }
     }

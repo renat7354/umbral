@@ -265,6 +265,32 @@ describe('regla 5: el alias cruzado', () => {
   });
 });
 
+describe('alias con artículo «el»: las contracciones «al» y «del»', () => {
+  it('«acuso al sumo sacerdote» nombra a Oberon: el hecho pasa la regla 2 aunque no esté presente', () => {
+    const entrada = 'Delante de todos, acuso al sumo sacerdote de mentir.';
+    const hecho = propuesta('Tomás acusó al sumo sacerdote Oberon Kaels de mentir', 'acuso al sumo sacerdote de mentir', ['oberon', JUGADOR]);
+    expect(veredicto(hecho, '', entrada, []).aceptado).toBe(true);
+  });
+
+  it('«la túnica del sumo sacerdote» también nombra a Oberon', () => {
+    const prosa = 'Ysolde roza la túnica del sumo sacerdote.';
+    const hecho = propuesta('Oberon Kaels viste una túnica', 'Ysolde roza la túnica del sumo sacerdote', ['oberon']);
+    expect(veredicto(hecho, prosa, '', ['ysolde']).aceptado).toBe(true);
+  });
+
+  it('sin el alias en la cita, el nombre de Oberon sigue sin estar: regla 2', () => {
+    const prosa = 'Ysolde roza la túnica del maestro.';
+    const hecho = propuesta('Oberon Kaels viste una túnica', 'Ysolde roza la túnica del maestro', ['oberon']);
+    expect(veredicto(hecho, prosa, '', ['ysolde'])).toEqual({ aceptado: false, regla: 2 });
+  });
+
+  it('«al sumo sacerdote» aplicado a Ysolde, con Oberon fuera de las entidades: regla 5', () => {
+    const prosa = 'Ysolde habla con Tomás.';
+    const cruzado = propuesta('Tomás habló al sumo sacerdote Ysolde', 'Ysolde habla con Tomás', ['ysolde', JUGADOR]);
+    expect(veredicto(cruzado, prosa, '', ['oberon', 'ysolde'])).toEqual({ aceptado: false, regla: 5 });
+  });
+});
+
 describe('un hecho limpio', () => {
   it('aceptado', () => {
     const prosa = 'Haruto le enseña a Valentina el mapa de las minas. Ella asiente despacio.';
