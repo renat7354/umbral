@@ -29,6 +29,7 @@ import {
   obtenerCabecera,
 } from '../db/repos/registro.js';
 import { acotar100 } from './economia.js';
+import { romanceProhibido } from './menores.js';
 import { ESTADO_NORMAL, estadoNotable } from './registro-texto.js';
 import { SISTEMA_FICHAS, mensajeFicha } from './prompts/fichas.js';
 
@@ -200,13 +201,22 @@ export async function asegurarFicha(o: OpcionesFicha): Promise<boolean> {
   }
 
   if (!esJugador && !(await obtenerRelacion(db, historiaId, personajeId, JUGADOR))) {
+    const pedida = valor.relacionContigo?.naturaleza ?? 'desconocido';
+    // La guardia de menores: una naturaleza romántica con un menor no se guarda.
+    // Si no se puede comprobar, tampoco (decisión 3 del plan de F5).
+    const prohibido = await romanceProhibido(db, historiaId, [personajeId, JUGADOR], { tipo: 'otro', texto: pedida }).catch(
+      (e: unknown) => `no se pudo comprobar (${e instanceof Error ? e.message : String(e)})`,
+    );
+    if (prohibido) {
+      console.error(`  guardia de menores: la ficha de ${personajeId} no guarda su naturaleza: ${prohibido}`);
+    }
     await guardarRelacion(db, {
       id: nuevoId('rel'),
       historiaId,
       deId: personajeId,
       aId: JUGADOR,
       tipo: 'otro',
-      naturaleza: valor.relacionContigo?.naturaleza ?? 'desconocido',
+      naturaleza: prohibido ? 'desconocido' : pedida,
       intensidad: acotar100(valor.relacionContigo?.intensidad ?? RELACION_DESCONOCIDO),
       notaReciente: '',
       ultimoCambio: null,

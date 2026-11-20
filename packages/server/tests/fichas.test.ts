@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JUGADOR } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
-import { HISTORIA_ID, sembrar } from './ayuda.js';
+import { HISTORIA_ID, fijosDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
+import { guardarPersonaje } from '../src/db/repos/personaje.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { asegurarFicha, asegurarFichas } from '../src/engine/fichas.js';
 import { obtenerFicha } from '../src/db/repos/registro.js';
@@ -100,5 +101,33 @@ describe('generar la ficha', () => {
     const proveedor = new ProveedorSimulado();
     await asegurarFicha({ db, proveedor, historiaId: HISTORIA_ID, personajeId: 'kaede', etiqueta: { paso: 'fichas' } });
     expect((await obtenerFicha(db, HISTORIA_ID, 'kaede'))?.atributos).toHaveLength(4);
+  });
+});
+
+describe('la guardia de menores en la relación contigo', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const conNaturaleza = (naturaleza: string) =>
+    new ProveedorSimulado({ alGenerarFicha: () => ({ ...generada, relacionContigo: { intensidad: 60, naturaleza } }) });
+
+  it('un menor con naturaleza romántica queda en desconocido y se anota en el log', async () => {
+    await guardarPersonaje(db, { ...personajeDePrueba('menor_x', 'Menor X'), fijos: fijosDePrueba(true) });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await asegurarFicha({
+      db, proveedor: conNaturaleza('enamorado'), historiaId: HISTORIA_ID, personajeId: 'menor_x', etiqueta: { paso: 'fichas' },
+    });
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'menor_x', JUGADOR))?.naturaleza).toBe('desconocido');
+    expect(log.mock.calls.some((c) => String(c[0]).includes('guardia de menores'))).toBe(true);
+  });
+
+  it('un adulto con una naturaleza normal la guarda tal cual', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await asegurarFicha({
+      db, proveedor: conNaturaleza('te respeta'), historiaId: HISTORIA_ID, personajeId: 'kaede', etiqueta: { paso: 'fichas' },
+    });
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR))?.naturaleza).toBe('te respeta');
+    expect(log.mock.calls.some((c) => String(c[0]).includes('guardia de menores'))).toBe(false);
   });
 });
