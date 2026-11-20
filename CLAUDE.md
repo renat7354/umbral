@@ -37,10 +37,12 @@ hechos, sugerencias, fichas, registro, ecos), todo en
   esquema (un campo opcional, el modelo lo omite casi siempre). Los arrays nuevos llevan
   `.default([])` para que las decisiones guardadas sigan validando.
 - **Si una pasada del post-proceso falla, el turno sigue siendo válido.**
+- **Ningún hecho del extractor se guarda sin pasar por `validarHechos`** (`engine/memoria/validar-hechos.ts`): cita literal y reglas de nombres, cifras, edad, parentescos y alias. Los de `aplicarObjetos` van con `cita` null y quedan exentos.
+- **Cada llamada al modelo lleva su paso** (`etiqueta.paso`): así se registra en `llamada_modelo` y `npm run coste` la cuenta.
 
 ## Contenido
 
-- Las relaciones y los vínculos miden cercanía u hostilidad, **nunca romance**.
+- Los vínculos llevan un `tipo`; el romance entre adultos se permite; **nunca con un menor**, bloqueado en código (`engine/menores.ts`: el `tipo`, la marca `romantico` de los rumores y una red de palabras). La edad y la marca de menor salen solo de los datos; lo desconocido cuenta como menor.
 - En **U.A. (`ua-el-asiento-vacio`) los estudiantes son menores**: nunca
   contenido romántico ni sexual que los implique, en ningún prompt ni mundo.
 - Al escribir contenido de mundos (vínculos, expedientes), no inventar nada que
@@ -62,6 +64,8 @@ hechos, sugerencias, fichas, registro, ecos), todo en
 - Comandos desde la raíz: `npm run typecheck`, `npx vitest run <ruta>`; la
   suite completa (`npx vitest run`) tarda ~10 min — lanzarla una vez, sin
   duplicarla y sin dejar procesos en segundo plano.
+- `npm run coste` (`-- --desde A --hasta B` para una ventana) da el gasto real por turno y por paso.
+- Banco del extractor: `npm run eval:extractor` (gasta API; `--reservados` solo al cierre de una etapa). Diseños: `docs/superpowers/specs` (flujo superpowers) y `docs/designs` (flujo EGM).
 - Servidor de desarrollo: `.claude/launch.json` (`umbral-arrancar`,
   puerto 5173; API en 8787). **Nunca arrancar un segundo servidor** si el
   usuario tiene uno en marcha (hay cerrojo de instancia única): comprobar antes

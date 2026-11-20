@@ -451,6 +451,14 @@ llegó al Gremio por Oberon («cuchicheos en la galería»), con su entrada en
 - El cambio de lugar al ir al Gremio no abrió escena nueva (seguía «Galería
   del palacio»): es del ritmo de escenas, no de los ecos.
 
+## E0: lo medido — 2026-11-19
+
+- **30 turnos reales** jugados contra la API para medir el coste.
+- **El cuadre con la consola de Anthropic**: `npm run coste` dio 2,96 USD y la consola 2,97 USD, una diferencia del 0,4 %.
+- **Coste medio: 9,9 céntimos por turno**. Narrador 5,4, Director 2,6, extractor 1,2, fichas 0,6 y sugerencias 0,02.
+- **Con 50 USD al mes caben unos 16 turnos al día.**
+- **Sugerencias, comparación a ciegas**: Haiku 4.5 ganó 7 de 10. El autor eligió Haiku 5.5 por el ahorro.
+
 ## F2: ronda 1 del banco (línea base, sin validador) — 2026-11-19
 
 Sonnet 5, 54 casos × 3 repeticiones (sin el conjunto reservado), 162 llamadas, 0 errores, **1,67 USD**. Referencia fijada en `eval/resultados/referencia-claude-sonnet-5.json` (versionada). Nada de prompts ni reglas se ha tocado: es la cifra contra la que se miden F3 y F4.
