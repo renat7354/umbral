@@ -521,3 +521,61 @@ git push origin master f4-prompt-reglas
 ```
 
 4. Avisar al autor con las cifras, el gasto y las decisiones tomadas.
+
+---
+
+### Task 5: Segunda vuelta del prompt (ronda extra aprobada por el autor el 2026-11-20)
+
+La ronda 3 deja G5 corto en tres criterios. El autor pidió una ronda más y arreglar lo que se pueda. Fallos de la ronda 3 que se repiten, con etiquetas correctas:
+- **tipo:** sigue en «otro» aunque la escena lo deja claro (el sacerdote acusado → «rivalidad»; quien ayuda → «amistad»).
+- **relacion-presente:** no se registran gestos de acercamiento pequeños (aceptar una mano tendida, cerrar un trato y tender la mano).
+- **entre-ellos:** cuando uno deja en evidencia a otro y este le corta delante de todos, se registra solo uno de los dos sentidos.
+- **peso:** una acusación a solas sale «grave», pero la regla de grave es para las acusaciones delante de otros.
+
+Se corrige con reglas generales, sin nombrar casos ni personajes del banco. El conjunto reservado sigue sin mirarse.
+
+**Files:** Modify `packages/server/src/engine/prompts/extractor.ts` (`INSTRUCCIONES`). Test: `packages/server/tests/prompt-extractor.test.ts`.
+
+Cambios literales:
+
+**a) `relaciones`**, después de «…y añade alguna si la prosa la muestra y no estaba.»:
+
+```
+  Un acercamiento pequeño también cuenta: aceptar la mano que le tiende,
+  cerrar un trato con él, darle las gracias de verdad o ponerse a su lado
+  son 'sube', 'normal'. Registra a cada presente cuya actitud hacia el
+  protagonista cambia, aunque sea poco.
+```
+
+**b) `peso`**, en la frase de la acusación: «**Acusar a alguien delante de otros es siempre 'grave' para el acusado**, aunque la acusación sea breve o el acusado la niegue con calma.» pasa a:
+
+```
+**Acusar a alguien delante de otros es siempre 'grave' para el acusado**,
+  aunque la acusación sea breve, aunque el acusado la niegue con calma o la
+  admita, y aunque otro salga en su defensa. Si la acusación es a solas, sin
+  nadie más delante, es 'normal'.
+```
+
+**c) `entreEllos`**, después de «No lo inventes si la prosa no lo enseña.»:
+
+```
+Si uno deja en evidencia a otro delante de los demás y el otro le corta, le
+corrige o le manda callar, han cambiado los dos: registra los dos sentidos.
+```
+
+**d) `tipo`**, después de «…'otro' solo si ninguna encaja (un 'otro' no borra el tipo que ya tenía la relación).»:
+
+```
+  Guía rápida: quien se enfrenta, acusa, desafía o compite → 'rivalidad'; quien
+  ayuda, protege o se acerca por afecto → 'amistad'; mando, servicio, trato de
+  trabajo o de clase → 'profesional'; parentesco → 'familia'.
+```
+
+Pruebas en `prompt-extractor.test.ts`, que fallen antes del cambio:
+- contiene «Un acercamiento pequeño también cuenta»;
+- contiene «Si la acusación es a solas, sin nadie más delante, es 'normal'»;
+- contiene «registra los dos sentidos»;
+- contiene «Guía rápida: quien se enfrenta, acusa, desafía o compite → 'rivalidad'»;
+- siguen pasando las 8 pruebas de la Task 2 (también la frase de los menores).
+
+Puerta: la ronda 4 (~1,95 USD, aprobada), comparada con la ronda 3 repuntuada con el validador final. Si un criterio empeora más de 5 puntos frente a la ronda 3, se revierte el cambio de prompt que lo provoca y se anota. No se paga una ronda 5.
