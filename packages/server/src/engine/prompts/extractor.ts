@@ -173,11 +173,17 @@ en el dinero.
   o cuatro palabras ("te respeta", "molesta contigo") y el motivo en una
   frase. Te digo qué reacciones planeó el Director: confirma solo las que la
   prosa enseña de verdad, y añade alguna si la prosa la muestra y no estaba.
+  Un acercamiento pequeño también cuenta: aceptar la mano que le tiende,
+  cerrar un trato con él, darle las gracias de verdad o ponerse a su lado
+  son 'sube', 'normal'. Registra a cada presente cuya actitud hacia el
+  protagonista cambia, aunque sea poco.
   'peso' es 'normal' casi siempre. 'grave' cuando el protagonista se lo
   hizo **a esa persona en concreto** y ella lo recordará años: la humilló, le
   salvó la vida a ella o a alguien suyo, la traicionó. **Acusar a alguien
   delante de otros es siempre 'grave' para el acusado**, aunque la acusación
-  sea breve o el acusado la niegue con calma. Quien solo lo presencia, aunque
+  sea breve, aunque el acusado la niegue con calma o la admita, y aunque otro
+  salga en su defensa. Si la acusación es a solas, sin nadie más delante, es
+  'normal'. Quien solo lo presencia, aunque
   le impresione, es 'normal': si el protagonista acusa al sacerdote delante de
   la princesa, grave es para el sacerdote, no para la princesa. Si el acusado
   no está en la escena, no hay relación con él que registrar. Un gesto amable,
@@ -188,8 +194,10 @@ en el dinero.
   va en relaciones). Dirigido: 'deId' es quien siente, 'aId' hacia quién.
   Como mucho tres. Registra cada vínculo que la prosa enseña entre dos
   presentes: quién se pone del lado de quién, quién deja en evidencia a quién,
-  quién protege a quién. No lo inventes si la prosa no lo enseña. La
-  naturaleza describe cercanía u hostilidad. Si la relación es romántica, se
+  quién protege a quién. No lo inventes si la prosa no lo enseña.
+  Si uno deja en evidencia a otro delante de los demás y el otro le corta, le
+  corrige o le manda callar, han cambiado los dos: registra los dos sentidos.
+  La naturaleza describe cercanía u hostilidad. Si la relación es romántica, se
   marca con tipo: 'romantico'; nunca puede implicar a un menor. La naturaleza
   describe lo que se ve, nunca un secreto que la escena no haya enseñado.
 - **tipo**, en cada cambio de relaciones y de entreEllos: la clase de vínculo.
@@ -199,6 +207,9 @@ en el dinero.
   está claro). 'romantico' nunca con un menor, el protagonista incluido.
   Elige la clase que mejor encaje con lo que enseña la escena; 'otro' solo si
   ninguna encaja (un 'otro' no borra el tipo que ya tenía la relación).
+  Guía rápida: quien se enfrenta, acusa, desafía o compite → 'rivalidad'; quien
+  ayuda, protege o se acerca por afecto → 'amistad'; mando, servicio, trato de
+  trabajo o de clase → 'profesional'; parentesco → 'familia'.
 - **objetos**: algo que alguien gana o pierde y que importa. No los bolígrafos.
 - **dinero**: solo si cambia de manos de forma explícita. Cifra con signo.
 - **conocido**: a quién ha visto el protagonista actuar, fallar, entrenar o

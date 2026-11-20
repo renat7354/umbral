@@ -40,6 +40,22 @@ describe('el prompt del extractor', () => {
     expect(texto).toContain("'otro' solo si ninguna encaja");
   });
 
+  it('un acercamiento pequeño también cuenta', () => {
+    expect(texto).toContain('Un acercamiento pequeño también cuenta');
+  });
+
+  it('la acusación a solas es normal', () => {
+    expect(texto).toContain("Si la acusación es a solas, sin nadie más delante, es 'normal'");
+  });
+
+  it('entre ellos se registran los dos sentidos', () => {
+    expect(texto).toContain('registra los dos sentidos');
+  });
+
+  it('guía rápida del tipo de vínculo', () => {
+    expect(texto).toContain("Guía rápida: quien se enfrenta, acusa, desafía o compite → 'rivalidad'");
+  });
+
   it('se mantiene la frase de los menores', () => {
     expect(texto).toContain("'romantico' nunca con un menor, el protagonista incluido");
   });
