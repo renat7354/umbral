@@ -25,6 +25,9 @@ const REPARTO = new Map<string, PersonajeDelReparto>([
   ['kaede', fijos('Kaede Sorel', { parentescos: [{ con: 'renji', relacion: 'primo', secreto: true }] })],
   ['renji', fijos('Renji Sorel')],
   ['afinador', fijos('El Afinador')],
+  ['bosc', fijos('Doctor Bosc', { alias: ['el doctor'] })],
+  ['orso', fijos('Orso Venn')],
+  ['elena', fijos('Elena Ruiz')],
 ]);
 
 function contexto(prosa: string, entradaJugador = '', presentes: readonly string[] = []): ContextoValidacion {
@@ -288,6 +291,34 @@ describe('alias con artículo «el»: las contracciones «al» y «del»', () =>
     const prosa = 'Ysolde habla con Tomás.';
     const cruzado = propuesta('Tomás habló al sumo sacerdote Ysolde', 'Ysolde habla con Tomás', ['ysolde', JUGADOR]);
     expect(veredicto(cruzado, prosa, '', ['oberon', 'ysolde'])).toEqual({ aceptado: false, regla: 5 });
+  });
+});
+
+describe('regla 5: el alias que resuelve al propio personaje no se aplica a otro', () => {
+  it('«al doctor Bosc» es Bosc mismo, aunque no esté en las entidades', () => {
+    const prosa = 'Orso remite a Elena al doctor Bosc.';
+    const hecho = propuesta('Orso remitió a Elena al doctor Bosc', 'Orso remite a Elena al doctor Bosc', ['orso', 'elena']);
+    const v = veredicto(hecho, prosa, '', ['orso', 'elena', 'bosc']);
+    expect(v.aceptado).toBe(true);
+  });
+
+  it('«al sumo sacerdote Kaels» es Oberon mismo, por el apellido', () => {
+    const entrada = 'Delante de todos, acuso al sumo sacerdote Kaels de mentir.';
+    const hecho = propuesta('Tomás acusó al sumo sacerdote Kaels de mentir', 'acuso al sumo sacerdote Kaels de mentir', [JUGADOR]);
+    const v = veredicto(hecho, '', entrada, []);
+    expect(v).not.toEqual({ aceptado: false, regla: 5 });
+  });
+
+  it('con otra entidad, el apellido de Oberon tampoco dispara la regla 5', () => {
+    const prosa = 'Ysolde mira al sumo sacerdote Kaels.';
+    const hecho = propuesta('Ysolde miró al sumo sacerdote Kaels', 'Ysolde mira al sumo sacerdote Kaels', ['ysolde']);
+    expect(veredicto(hecho, prosa, '', ['ysolde'])).not.toEqual({ aceptado: false, regla: 5 });
+  });
+
+  it('en aposición con otro personaje sigue disparando: «la princesa Ysolde»', () => {
+    const prosa = 'La princesa Ysolde levanta el bastón.';
+    const hecho = propuesta('La princesa Ysolde levantó el bastón', 'La princesa Ysolde levanta el bastón', ['ysolde']);
+    expect(veredicto(hecho, prosa, '', ['aurelia', 'ysolde'])).toEqual({ aceptado: false, regla: 5 });
   });
 });
 

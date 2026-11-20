@@ -571,6 +571,39 @@ function nombradosEnElDialogo(rescate: CitaRescatada, contexto: ContextoValidaci
   return ids;
 }
 
+/**
+ * ¿Esta aparición del alias de `y` (palabras [s, e)) se aplica a otro personaje?
+ * No, si resuelve al propio `y`: forma parte de una forma más larga de su nombre
+ * («al doctor Bosc» con el alias «el doctor») o la sigue un apellido suyo
+ * («el sumo sacerdote Kaels»). Sí, si va en aposición con la mención de otro
+ * personaje (termina justo antes o empieza justo después: «Ysolde, la princesa»,
+ * «la princesa Ysolde»), o si hay otra entidad en el hecho (`hayOtro`).
+ */
+function aliasAplicadoAOtro(
+  ps: readonly string[],
+  s: number,
+  e: number,
+  y: string,
+  nombreY: string,
+  hayOtro: boolean,
+  contexto: ContextoValidacion,
+): boolean {
+  for (const forma of formasDe(nombreY, [])) {
+    for (let j = 0; j < ps.length; j++) {
+      if (empiezaEn(ps, j, forma) && j < e && j + forma.length > s && (j < s || j + forma.length > e)) return false;
+    }
+  }
+  const apellidos = palabrasDe(nombreY).filter((w) => !ARTICULOS_Y_TITULOS.has(w)).slice(1);
+  if (ps[e] !== undefined && apellidos.includes(ps[e]!)) return false;
+  for (const [id, p] of contexto.reparto) {
+    if (id === y) continue;
+    for (const forma of formasDe(p.nombre, p.alias)) {
+      if (forma.length > 0 && (empiezaEn(ps, e, forma) || (s - forma.length >= 0 && empiezaEn(ps, s - forma.length, forma)))) return true;
+    }
+  }
+  return hayOtro;
+}
+
 function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto {
   // Regla 1: la cita está en el texto fuente.
   const rescate = rescatarCita(p.cita ?? '', contexto.fuentes, contexto.umbral ?? UMBRAL_CITA);
@@ -650,8 +683,13 @@ function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto 
     if (p.entidades.includes(y) || !hayOtro(y)) continue;
     for (const alias of personaje.alias) {
       const formas = conContracciones(palabrasDe(alias)).filter((f) => f.length > 0);
-      if (formas.some((forma) => hecho.some((_, i) => empiezaEn(hecho, i, forma)))) {
-        return { motivo: { regla: 5, detalle: `«${alias}» es ${personaje.nombre}, que no está entre las entidades` } };
+      for (const forma of formas) {
+        for (let i = 0; i < hecho.length; i++) {
+          if (!empiezaEn(hecho, i, forma)) continue;
+          if (aliasAplicadoAOtro(hecho, i, i + forma.length, y, personaje.nombre, hayOtro(y), contexto)) {
+            return { motivo: { regla: 5, detalle: `«${alias}» es ${personaje.nombre}, que no está entre las entidades` } };
+          }
+        }
       }
     }
   }
