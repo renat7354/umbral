@@ -574,3 +574,28 @@ Ahora cada hecho del extractor lleva una cita literal. Un validador en código (
 - el conjunto reservado.
 
 Gasto de F4: unos 4,70 USD (rondas 3 y 4, y dos partidas reales).
+
+## F5: guardia de menores — 2026-11-20
+
+**Qué entra:**
+- **La red de palabras** de §8 en `engine/menores.ts` (`naturalezaRomantica`). Es una lista cerrada, de palabras completas, sin raíces. Con un menor implicado rechaza:
+  - la naturaleza o el motivo de una relación (extractor y relaciones del hilo);
+  - la relación que crea una ficha nueva (se guarda «desconocido»);
+  - la versión y la naturaleza de un rumor, también el texto del hecho cuando la regla 7 lo usa como versión.
+- **Los rumores llevan `romantico`,** obligatorio. El validador los rechaza si quien lo cuenta, quien lo oye o una entidad del hecho de origen es menor. `MULTITUD` cuenta como menor, así que un rumor romántico «de la gente» nunca pasa.
+- **El Director recibe una línea fija por cada menor del elenco,** y el Narrador por cada menor presente, contando a quien entra y a quien sale: «[id] Nombre es menor: nada romántico ni sexual que lo implique». La línea va en la parte volátil y sale de los datos.
+
+**Comprobación previa de la red:**
+- 0 coincidencias en las naturalezas de los tres mundos (prueba automática).
+- 0 coincidencias en 220 textos de las partidas: naturalezas y notas de relación, versiones y naturalezas de rumor, sobre una copia de los datos.
+
+**Partida real de U.A.:**
+- 6 turnos, con un salto de tiempo para que corriera la pasada de rumores.
+- La memoria quedó bien en todos los turnos y se guardaron 8 hechos, todos con cita.
+- La pasada de rumores funcionó con el campo nuevo y guardó un rumor fiel.
+- El Director recibió las 25 líneas de menores (24 alumnos y el protagonista), fuera del bloque cacheado.
+
+**Límites que se aceptan:**
+- La red no ve flexiones que no estén en la lista («enamorados», «besándose»). El muro principal sigue siendo `tipo` y `romantico`.
+- La prosa del Narrador solo la protege el prompt hasta el filtro de salida de E3.
+- U.A. añade unas 25 líneas sin caché a cada turno del Director.
