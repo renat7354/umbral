@@ -518,3 +518,59 @@ Ahora cada hecho del extractor lleva una cita literal. Un validador en código (
 - Un hecho atribuido al presente equivocado ya no lo caza el código.
 - En diálogo, un nombre de la narración cercana puede validar el hecho de otra persona.
 - Lo frena el prompt de la cita, y el conjunto reservado lo mide al cierre.
+
+## F4: prompt y reglas del extractor, rondas 3 y 4 — 2026-11-20
+
+**Qué entró:**
+- **Íntimo, en código.** `forzarReservado` exige exactamente un presente aparte del protagonista; si no, el hecho pasa a «reservado», tanto en el post-proceso como en el banco.
+- **Correcciones del prompt del extractor.** Cuatro venían del diseño:
+  - la acusación delante de otros es grave para el acusado, y la hecha a solas es normal;
+  - se registran los vínculos que la prosa enseña, en los dos sentidos cuando uno deja en evidencia al otro;
+  - en lo íntimo nunca hay testigos;
+  - la edad, los alias y los parentescos salen de los datos.
+
+  Otras cuatro salieron de las rondas:
+  - el acto público del protagonista es un hecho;
+  - las cifras y los incisos de la cita;
+  - los acercamientos pequeños cuentan como relación;
+  - una guía rápida de `tipo`.
+- **Alias con contracción.** «al/del sumo sacerdote» casa con el alias «el sumo sacerdote».
+- **Regla 5 (alias cruzado).** Solo salta si el alias va en aposición con otro, o hace de sujeto sin preposición delante.
+- **El recuento de olvidados** se llama `faltan/total`.
+
+**Rondas** (Sonnet 5, 54 casos × 3). Las rondas 2 y 3 se repuntúan con el validador final, sin llamadas nuevas.
+
+| Medida | Ronda 2 | Ronda 3 | Ronda 4 (lo que se une) | G5 |
+|---|---|---|---|---|
+| Acusación grave en las 3 repeticiones | 0 de 4 | 3 de 4 | 1 de 4 | ≥ 4 |
+| entre-ellos | 69 % | 72 % | 67 % | ≥ 80 % |
+| relacion-presente | 82 % | 87 % | 88 % | ≥ 90 % |
+| «íntimo» con testigos | 4 | 0 | 0 | 0 |
+| Vacías tras repetir | 1 | 0 | 4 | 0 |
+| tipo | 20 % | 20 % | **60 %** | — |
+| Olvidados | 52 | 46 | **42** | — |
+| Inventados guardados | 0 | 0 | 0 | 0 |
+| Falsos positivos del validador | 33 | 22 | 22 | — |
+| Total de criterios | 76 % | 86 % | **88 %** | — |
+
+**G5 no se cumple entero.**
+- Hay criterios que se mueven una o dos repeticiones de una ronda a otra con los mismos casos: es ruido de muestra pequeña.
+- Por la regla del plan habría que revertir el cambio de prompt de la ronda 4, porque entre-ellos baja 5,5 puntos. Se mantiene: son 2 aciertos de 36, en casos que el cambio no toca, y lo demás mejora.
+- Las vacías de la ronda 4 son dos pasajes de tránsito del tren (`e0-1-4`, `e0-1-5`) que ya salían vacíos en la ronda 1. Ahí el prompt dice que cero hechos es correcto y G5 pide 0 vacías: hay que decidirlo en el diseño.
+- Ysolde, cuando admite la acusación («Sí»), no se registra en ninguna ronda.
+
+**Partidas reales** (La Séptima, sobre copias de los datos):
+- Se guardan los hechos con su cita, la confidencia con un tercero delante queda «reservado» y ningún turno pierde la memoria.
+- Dos turnos fallaron por un error de conexión con la API. No dejaron nada a medias, y al repetirlos fueron bien.
+- La acusación del protagonista se perdió dos veces:
+  - la primera, porque «al sumo sacerdote» no casaba con el alias (arreglado);
+  - la segunda, porque el modelo citó una frase de la prosa que no nombra al sacerdote. La regla 2 hace lo que dice el diseño.
+
+**Para el cierre:**
+- más casos de vínculos y de acusación en el banco, para que un fallo no dependa de uno o dos casos;
+- decidir las vacías en pasajes de tránsito;
+- la cita de lo que hizo el protagonista: o el prompt le pide citar lo que escribió el jugador, o la regla 2 da por nombrado a quien sale en la entrada del jugador (cambio de diseño, decide el autor);
+- las claves genéricas y la variedad de pares de `tipo`;
+- el conjunto reservado.
+
+Gasto de F4: unos 4,70 USD (rondas 3 y 4, y dos partidas reales).
