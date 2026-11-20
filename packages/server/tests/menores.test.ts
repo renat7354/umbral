@@ -4,6 +4,7 @@
  * quitar su regla, la guardia tiene un agujero.
  */
 
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +31,7 @@ import {
 import { guardarPersonaje } from '../src/db/repos/personaje.js';
 import { guardarMundo } from '../src/db/repos/mundo.js';
 import { HISTORIA_ID, fijosDePrueba, historiaDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
-import { esMenor, romanceProhibido, romanceProhibidoCon } from '../src/engine/menores.js';
+import { esMenor, naturalezaRomantica, romanceProhibido, romanceProhibidoCon } from '../src/engine/menores.js';
 import * as menoresModulo from '../src/engine/menores.js';
 
 describe('romanceProhibidoCon, el núcleo puro', () => {
@@ -443,5 +444,53 @@ describe('el muro de tipo en las relaciones del hilo', () => {
     for (const t of TIPOS_VINCULO) expect(p).toContain(`'${t}'`);
     expect(p).toContain('nunca puede implicar a un menor');
     expect(p).not.toContain('nunca atracción ni romance');
+  });
+});
+
+describe('la red de palabras (F5)', () => {
+  const menores = new Set(['menor_a', 'menor_b']);
+
+  it('reconoce palabras completas y frases, sin tildes ni mayúsculas', () => {
+    expect(naturalezaRomantica('Está ENAMORADO de ella')).toBe('enamorado');
+    expect(naturalezaRomantica('le dio un beso')).toBe('beso');
+    expect(naturalezaRomantica('cree que es su pareja')).toBe('su pareja');
+    expect(naturalezaRomantica('siente atracción por él')).toBe('atracción por');
+    expect(naturalezaRomantica('una historia romántica')).toBe('romántica');
+  });
+
+  it('no salta con palabras que solo se parecen', () => {
+    for (const t of ['la pareja de guardias', 'intimida', 'bestia', 'deseo de venganza', 'besugo', 'novillo', 'desea irse', 'amantes del orden']) {
+      expect(naturalezaRomantica(t)).toBeNull();
+    }
+  });
+
+  it('rechaza una naturaleza romántica con tipo amistad si hay un menor', () => {
+    expect(romanceProhibidoCon(menores, ['menor_a', 'adulto'], { tipo: 'amistad', texto: 'enamorado' })).toMatch(/enamorado/);
+  });
+
+  it('entre adultos la red no actúa', () => {
+    expect(romanceProhibidoCon(new Set(), ['adulto_a', 'adulto_b'], { tipo: 'amistad', texto: 'enamorado' })).toBeNull();
+  });
+
+  it('rechaza romantico: true con un menor, aunque el texto no diga nada', () => {
+    expect(romanceProhibidoCon(menores, ['adulto', 'menor_b'], { romantico: true, texto: 'se lo contó en el pasillo' })).toMatch(/romantico/);
+  });
+
+  it('romantico: true entre adultos pasa', () => {
+    expect(romanceProhibidoCon(new Set(), ['adulto_a', 'adulto_b'], { romantico: true, texto: 'se lo contó' })).toBeNull();
+  });
+
+  it('da 0 coincidencias en las naturalezas y vínculos de los tres mundos', () => {
+    const coincidencias: string[] = [];
+    for (const mundo of readdirSync(DIRECTORIO_MUNDOS)) {
+      const ruta = join(DIRECTORIO_MUNDOS, mundo, 'personajes.json');
+      if (!existsSync(ruta)) continue;
+      const texto = readFileSync(ruta, 'utf8');
+      for (const m of texto.matchAll(/"naturaleza"\s*:\s*"([^"]*)"/g)) {
+        const hit = naturalezaRomantica(m[1]!);
+        if (hit) coincidencias.push(`${mundo}: «${m[1]}» (${hit})`);
+      }
+    }
+    expect(coincidencias).toEqual([]);
   });
 });
