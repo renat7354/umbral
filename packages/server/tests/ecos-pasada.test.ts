@@ -32,7 +32,7 @@ afterEach(async () => {
 const propuestaBuena = {
   hechoId: 'h1', desde: 'kaede', hacia: 'orso', salto: 1, version: 'Lo que vio',
   fiel: true, motivo: 'Le preocupa lo que vio', tipoMotivo: 'preocupacion', medio: 'habladurías',
-  reaccion: 'baja', naturaleza: 'recelo', minutosDeViaje: 0,
+  reaccion: 'baja', naturaleza: 'recelo', romantico: false, minutosDeViaje: 0,
 };
 const propuestaMala = { ...propuestaBuena, desde: 'mira' };
 
@@ -103,6 +103,28 @@ describe('pasadaDeEcos', () => {
     expect(ecos[0]!.alJugadorEn).toBeNull();
     const h = (await listarHechos(db, HISTORIA_ID)).find((x) => x.id === 'h1')!;
     expect(h.ecosRevisado).toBe(true);
+  });
+
+  it('una propuesta sin romantico no valida contra el esquema: no se guarda y el turno sigue', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    const { romantico: _omitido, ...sinMarca } = propuestaBuena;
+    const p = new ProveedorSimulado({ alProponerEcos: () => ({ ecos: [sinMarca] }) });
+    const espia = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await pasadaDeEcos(opciones(p), { paso: 'rumores' })).toEqual({ guardados: 0, descartes: [] });
+    expect(await listarEcos(db, HISTORIA_ID)).toHaveLength(0);
+    espia.mockRestore();
+  });
+
+  it('un rumor romántico con un menor implicado no se guarda', async () => {
+    await sembrarHecho();
+    await turnoActual();
+    await db.query(`UPDATE personaje SET fijos = jsonb_set(fijos::jsonb, '{menor}', 'true') WHERE id = 'orso'`);
+    const p = new ProveedorSimulado({ alProponerEcos: () => ({ ecos: [{ ...propuestaBuena, romantico: true }] }) });
+    const r = await pasadaDeEcos(opciones(p), { paso: 'rumores' });
+    expect(r.guardados).toBe(0);
+    expect(r.descartes.join(' ')).toContain('guardia de menores');
+    expect(await listarEcos(db, HISTORIA_ID)).toHaveLength(0);
   });
 
   it('si el modelo falla, no lanza y el hecho se reintenta', async () => {
@@ -222,7 +244,7 @@ describe('lo íntimo con relaciones reales', () => {
     const intima = {
       hechoId: 'h-int', hacia: 'orso', salto: 1, version: 'Confesó su miedo', fiel: true,
       motivo: 'quiere hundirlo ante todos', tipoMotivo: 'traicion', medio: 'una nota',
-      reaccion: 'baja', naturaleza: 'lo cree débil', minutosDeViaje: 0,
+      reaccion: 'baja', naturaleza: 'lo cree débil', romantico: false, minutosDeViaje: 0,
     };
     const p = new ProveedorSimulado({
       alProponerEcos: () => ({ ecos: [{ ...intima, desde: 'valentina' }, { ...intima, desde: 'brenna' }] }),
@@ -236,7 +258,7 @@ describe('lo íntimo con relaciones reales', () => {
 
 describe('el prompt', () => {
   it('lleva las guardas de contenido', () => {
-    expect(SISTEMA_ECOS).toContain('nunca atracción ni romance');
+    expect(SISTEMA_ECOS.replace(/\s+/g, ' ')).toContain('márcala con romantico: true; nunca puede implicar a un menor');
     expect(SISTEMA_ECOS).toContain('nunca un secreto');
     expect(SISTEMA_ECOS.replace(/\s+/g, ' ')).toContain('Nunca describas a un menor en registro romántico o sexual.');
   });

@@ -8,8 +8,9 @@ por traición, miedo o deber. Desahogarse, preocuparse o no poder con el peso
 de un secreto NO son motivos para romperlo: quien aprecia al protagonista lo
 guarda. Solo la traición, el miedo propio o un deber real, y casi nunca. Un testigo cuenta lo que vio; solo quien lo oyó
 de segunda mano puede exagerarlo o torcerlo. Como mucho cuatro, y casi
-siempre menos: un mundo donde cada gesto se comenta cansa. Mide cercanía u
-hostilidad, nunca atracción ni romance. La naturaleza y la versión describen
+siempre menos: un mundo donde cada gesto se comenta cansa. La naturaleza
+describe cercanía u hostilidad. Si la versión que viaja es romántica, márcala
+con romantico: true; nunca puede implicar a un menor. La naturaleza y la versión describen
 lo que se cuenta, nunca un secreto que nadie presenció. Nunca describas a un
 menor en registro romántico o sexual. Respeta las reglas del mundo.`;
 
@@ -68,5 +69,5 @@ ${d.medios.join(', ')}
 # Minuto actual
 ${d.minutoActual}
 
-Para cada eco indica: hechoId, desde, hacia, salto, version, fiel, motivo, tipoMotivo, medio, reaccion, naturaleza, minutosDeViaje.`;
+Para cada eco indica: hechoId, desde, hacia, salto, version, fiel, motivo, tipoMotivo, medio, reaccion, naturaleza, romantico (true solo si la versión es romántica), minutosDeViaje.`;
 }

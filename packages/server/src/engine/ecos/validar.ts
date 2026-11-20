@@ -7,6 +7,7 @@
  */
 import type { AlcanceHecho, Eco, TipoMotivoEco } from '@umbral/shared';
 import { JUGADOR, MULTITUD } from '@umbral/shared';
+import { romanceProhibidoCon } from '../menores.js';
 
 export interface PropuestaEco {
   hechoId: string;
@@ -20,6 +21,8 @@ export interface PropuestaEco {
   medio: string;
   reaccion: 'sube' | 'baja';
   naturaleza: string;
+  /** La marca del modelo: si la versión que viaja es romántica. Con un menor implicado, se descarta. */
+  romantico: boolean;
   minutosDeViaje: number;
 }
 
@@ -27,7 +30,7 @@ export interface ContextoValidacion {
   minutoActual: number;
   hechos: Map<
     string,
-    { texto: string; alcance: AlcanceHecho; testigos: string[]; importancia: number; lugar: string }
+    { texto: string; alcance: AlcanceHecho; testigos: string[]; importancia: number; lugar: string; entidades: string[] }
   >;
   /** Ecos ya guardados de esta historia. */
   existentes: Eco[];
@@ -41,6 +44,8 @@ export interface ContextoValidacion {
   ubicaciones: Map<string, string | null>;
   /** Ids de personajes que pueden recibir ecos (no retirados). */
   validos: Set<string>;
+  /** Ids de los menores entre los implicados posibles (esMenor, calculado por la pasada). */
+  menores: ReadonlySet<string>;
 }
 
 export interface Aceptado {
@@ -74,6 +79,13 @@ export function validarEcos(propuestas: PropuestaEco[], ctx: ContextoValidacion)
     const hecho = ctx.hechos.get(prop.hechoId);
     const regla = (texto: string) => descartes.push(`${prop.hechoId} ${prop.desde}→${prop.hacia}: ${texto}`);
     if (!hecho) { regla('hecho desconocido'); continue; }
+    // La guardia de menores: los implicados del rumor son quien lo cuenta, quien
+    // lo oye y las entidades del hecho de origen.
+    const prohibido = romanceProhibidoCon(ctx.menores, [prop.desde, prop.hacia, ...hecho.entidades], {
+      romantico: prop.romantico,
+      texto: `${prop.version} ${prop.naturaleza}`,
+    });
+    if (prohibido) { regla(`guardia de menores, ${prohibido}`); continue; }
     if (!ctx.validos.has(prop.hacia)) { regla('destinatario no válido'); continue; }
     // El protagonista no es fuente de rumores sobre sí mismo; solo personajes con ficha o la multitud
     if (prop.desde === JUGADOR || (prop.desde !== MULTITUD && !ctx.validos.has(prop.desde))) { regla('origen no válido'); continue; }

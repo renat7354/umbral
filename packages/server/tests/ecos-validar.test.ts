@@ -12,9 +12,9 @@ function ctx(over: Partial<ContextoValidacion> = {}): ContextoValidacion {
   return {
     minutoActual: 1000,
     hechos: new Map([
-      ['hp', { texto: 'Rompió el cristal ante todos', alcance: 'publico', testigos: ['orso', '__jugador__', MULTITUD], importancia: 4, lugar: 'vagón 3' }],
-      ['hr', { texto: 'Dejó marcado a Orso en privado', alcance: 'reservado', testigos: ['kaede', '__jugador__'], importancia: 3, lugar: 'vagón 3' }],
-      ['hi', { texto: 'Confesó su secreto a Kaede', alcance: 'intimo', testigos: ['kaede', '__jugador__'], importancia: 5, lugar: 'vagón 3' }],
+      ['hp', { texto: 'Rompió el cristal ante todos', alcance: 'publico', testigos: ['orso', '__jugador__', MULTITUD], importancia: 4, lugar: 'vagón 3', entidades: [] }],
+      ['hr', { texto: 'Dejó marcado a Orso en privado', alcance: 'reservado', testigos: ['kaede', '__jugador__'], importancia: 3, lugar: 'vagón 3', entidades: [] }],
+      ['hi', { texto: 'Confesó su secreto a Kaede', alcance: 'intimo', testigos: ['kaede', '__jugador__'], importancia: 5, lugar: 'vagón 3', entidades: [] }],
     ]),
     existentes: [],
     vinculos: new Map([
@@ -31,6 +31,7 @@ function ctx(over: Partial<ContextoValidacion> = {}): ContextoValidacion {
       ['teodor', 'vagón 9'],
     ]),
     validos: new Set(['kaede', 'orso', 'mira', 'teodor']),
+    menores: new Set(),
     ...over,
   };
 }
@@ -48,6 +49,7 @@ function p(over: Partial<PropuestaEco> = {}): PropuestaEco {
     medio: 'una nota',
     reaccion: 'baja',
     naturaleza: 'lo cuenta en voz baja',
+    romantico: false,
     minutosDeViaje: 60,
     ...over,
   };
@@ -265,7 +267,7 @@ describe('validarEcos', () => {
     const validos = new Set(base.validos);
     const propuestas: PropuestaEco[] = [];
     for (let i = 1; i <= 6; i++) {
-      hechos.set(`q${i}`, { texto: `hecho ${i}`, alcance: 'publico', testigos: [MULTITUD], importancia: i, lugar: 'vagón 3' });
+      hechos.set(`q${i}`, { texto: `hecho ${i}`, alcance: 'publico', testigos: [MULTITUD], importancia: i, lugar: 'vagón 3', entidades: [] });
       validos.add(`a${i}`);
       propuestas.push(p({ hechoId: `q${i}`, desde: MULTITUD, hacia: `a${i}`, tipoMotivo: 'chisme', motivo: '' }));
     }
@@ -275,5 +277,35 @@ describe('validarEcos', () => {
     expect(r.descartes).toHaveLength(2);
     expect(r.descartes.some((d) => d.startsWith('q1 '))).toBe(true);
     expect(r.descartes.some((d) => d.startsWith('q2 '))).toBe(true);
+  });
+});
+
+describe('la guardia de menores en los rumores (F5)', () => {
+  it('rechaza romantico: true si el emisor es menor', () => {
+    const r = validarEcos([p({ desde: 'orso', hechoId: 'hp', romantico: true })], ctx({ menores: new Set(['orso']) }));
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes.join(' ')).toMatch(/menor/);
+  });
+
+  it('rechaza romantico: true si el receptor es menor', () => {
+    const r = validarEcos([p({ romantico: true })], ctx({ menores: new Set([p().hacia]) }));
+    expect(r.aceptados).toHaveLength(0);
+  });
+
+  it('rechaza romantico: true si una entidad del hecho de origen es menor, aunque la versión no diga nada', () => {
+    const base = ctx();
+    const hechos = new Map(base.hechos);
+    hechos.set('hr', { ...hechos.get('hr')!, entidades: ['menor_x'] });
+    const r = validarEcos([p({ romantico: true, version: 'Se lo contó en el pasillo' })], ctx({ hechos, menores: new Set(['menor_x']) }));
+    expect(r.aceptados).toHaveLength(0);
+  });
+
+  it('rechaza una versión que cae en la red con un menor implicado, aunque romantico sea false', () => {
+    const r = validarEcos([p({ romantico: false, version: 'dicen que es su novio' })], ctx({ menores: new Set([p().hacia]) }));
+    expect(r.aceptados).toHaveLength(0);
+  });
+
+  it('romantico: true entre adultos pasa', () => {
+    expect(validarEcos([p({ romantico: true })], ctx()).aceptados).toHaveLength(1);
   });
 });

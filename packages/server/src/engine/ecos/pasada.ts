@@ -6,7 +6,7 @@
  * reintentan en la siguiente pasada.
  */
 import { z } from 'zod';
-import { JUGADOR } from '@umbral/shared';
+import { JUGADOR, MULTITUD } from '@umbral/shared';
 import type { EtiquetaLlamada } from '../../llm/provider.js';
 import type { OpcionesPostproceso } from '../postproceso.js';
 import { hechosParaEcos, marcarEcosRevisados, obtenerHecho } from '../../db/repos/memoria.js';
@@ -18,6 +18,7 @@ import { obtenerHistoria } from '../../db/repos/historia.js';
 import { obtenerMundo } from '../../db/repos/mundo.js';
 import { registrarCambio } from '../../db/repos/efecto.js';
 import { nuevoId } from '../../util/id.js';
+import { esMenor } from '../menores.js';
 import { SISTEMA_ECOS, mensajeEcos } from '../prompts/ecos.js';
 import { validarEcos, type ContextoValidacion } from './validar.js';
 
@@ -33,6 +34,7 @@ const PropuestaEsquema = z.object({
   medio: z.string().min(1),
   reaccion: z.enum(['sube', 'baja']),
   naturaleza: z.string().min(1),
+  romantico: z.boolean(),
   minutosDeViaje: z.number(),
 });
 const SalidaEcosEsquema = z.object({ ecos: z.array(PropuestaEsquema).default([]) });
@@ -106,6 +108,7 @@ export async function pasadaDeEcos(
           testigos: h.testigos,
           importancia: h.importancia,
           lugar: h.lugar,
+          entidades: h.entidades,
         },
       ]),
     );
@@ -120,9 +123,16 @@ export async function pasadaDeEcos(
           testigos: h.testigos,
           importancia: h.importancia,
           lugar: '',
+          entidades: h.entidades,
         });
       }
     }
+
+    // Los menores entre todos los implicados posibles: se calculan de los datos.
+    const posibles = new Set<string>([...validos, JUGADOR, MULTITUD]);
+    for (const h of hechosCtx.values()) for (const id of [...h.testigos, ...h.entidades]) posibles.add(id);
+    const menores = new Set<string>();
+    for (const id of posibles) if (await esMenor(db, historiaId, id)) menores.add(id);
 
     const ctx: ContextoValidacion = {
       minutoActual: o.minutoActual,
@@ -133,6 +143,7 @@ export async function pasadaDeEcos(
       afiliaciones,
       ubicaciones,
       validos,
+      menores,
     };
 
     const { valor } = await o.proveedor.generarJson({
