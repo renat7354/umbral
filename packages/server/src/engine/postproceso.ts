@@ -360,7 +360,7 @@ export async function postprocesar(
       for (const r of decision.relacionesDelHilo) {
         const actual = await obtenerRelacion(db, historiaId, r.deId, r.aId);
         const tipo = tipoResultante(r.tipo, actual?.tipo);
-        if (await rechazoDeMenores(db, historiaId, [r.deId, r.aId], tipo, r.naturaleza, `el vínculo de hilo ${r.deId}→${r.aId}`)) {
+        if (await rechazoDeMenores(db, historiaId, [r.deId, r.aId], tipo, `${r.naturaleza} ${r.motivo}`, `el vínculo de hilo ${r.deId}→${r.aId}`)) {
           continue;
         }
         const id = actual?.id ?? nuevoId('rel');

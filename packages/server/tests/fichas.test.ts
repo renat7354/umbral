@@ -7,6 +7,7 @@ import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { asegurarFicha, asegurarFichas } from '../src/engine/fichas.js';
 import { obtenerFicha } from '../src/db/repos/registro.js';
 import { obtenerRelacion } from '../src/db/repos/hilo.js';
+import * as menoresModulo from '../src/engine/menores.js';
 
 let db: Db;
 beforeEach(async () => {
@@ -120,6 +121,24 @@ describe('la guardia de menores en la relación contigo', () => {
     });
     expect((await obtenerRelacion(db, HISTORIA_ID, 'menor_x', JUGADOR))?.naturaleza).toBe('desconocido');
     expect(log.mock.calls.some((c) => String(c[0]).includes('guardia de menores'))).toBe(true);
+  });
+
+  it('si la comprobación lanza, la relación queda en desconocido', async () => {
+    vi.spyOn(menoresModulo, 'romanceProhibido').mockRejectedValue(new Error('fallo simulado'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await asegurarFicha({
+      db, proveedor: conNaturaleza('te respeta'), historiaId: HISTORIA_ID, personajeId: 'kaede', etiqueta: { paso: 'fichas' },
+    });
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR))?.naturaleza).toBe('desconocido');
+  });
+
+  it('con un protagonista menor, un adulto con una naturaleza de la red queda en desconocido', async () => {
+    await db.query(`UPDATE historia SET protagonista_menor = true WHERE id = $1`, [HISTORIA_ID]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await asegurarFicha({
+      db, proveedor: conNaturaleza('enamorada'), historiaId: HISTORIA_ID, personajeId: 'kaede', etiqueta: { paso: 'fichas' },
+    });
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR))?.naturaleza).toBe('desconocido');
   });
 
   it('un adulto con una naturaleza normal la guarda tal cual', async () => {

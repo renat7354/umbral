@@ -64,6 +64,19 @@ describe('las líneas de menores en los prompts y en la precarga', () => {
     expect(m).not.toContain('[orso]');
   });
 
+  it('el Narrador trae la línea de un menor que solo sale este turno', async () => {
+    const e = { ...(await entrada()), menores: ['orso'] };
+    const contexto = {
+      ritmo: { proposito: '', lugar: '', minutosDelSalto: 0, etiquetaSalto: '', momento: 'D1', momentoAnterior: '' },
+      entrada: e,
+      decision: { ...decisionDeEmergencia(['kaede']), salen: [{ personajeId: 'orso', motivo: 'se va' }] },
+      expedientes: [],
+      memorias: [],
+      estados: {},
+    } as ContextoNarrador;
+    expect(mensajeVolatilNarrador(contexto)).toContain('[orso] Orso es menor');
+  });
+
   it('el Narrador no trae la sección si ningún menor está presente', async () => {
     const e = { ...(await entrada()), menores: ['orso'] };
     const contexto = {

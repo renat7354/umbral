@@ -189,7 +189,7 @@ async function aplicarEntreEllos(
 
     const actual = await obtenerRelacion(db, historiaId, r.deId, r.aId);
     const tipo = tipoResultante(r.tipo, actual?.tipo);
-    if (await rechazoDeMenores(db, historiaId, [r.deId, r.aId], tipo, r.naturaleza, `el vínculo ${r.deId}→${r.aId}`)) {
+    if (await rechazoDeMenores(db, historiaId, [r.deId, r.aId], tipo, `${r.naturaleza} ${r.motivo}`, `el vínculo ${r.deId}→${r.aId}`)) {
       continue;
     }
     const id = actual?.id ?? nuevoId('rel');
@@ -232,7 +232,7 @@ async function aplicarRelaciones(
     const actual = await obtenerRelacion(db, historiaId, r.personajeId, JUGADOR);
     const tipo = tipoResultante(r.tipo, actual?.tipo);
     if (
-      await rechazoDeMenores(db, historiaId, [r.personajeId, JUGADOR], tipo, r.naturaleza, `la relación ${r.personajeId}→protagonista`)
+      await rechazoDeMenores(db, historiaId, [r.personajeId, JUGADOR], tipo, `${r.naturaleza} ${r.motivo}`, `la relación ${r.personajeId}→protagonista`)
     ) {
       continue;
     }

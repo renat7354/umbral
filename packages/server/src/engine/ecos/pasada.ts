@@ -179,6 +179,8 @@ export async function pasadaDeEcos(
     });
 
     const { aceptados, descartes } = validarEcos(valor.ecos, ctx);
+    // Los de la guardia de menores, al log de errores antes de guardar nada.
+    for (const d of descartes) if (d.includes('guardia de menores')) console.error(`[ecos] ${d}`);
 
     for (const { propuesta: p, llegaEn } of aceptados) {
       const id = nuevoId('eco');
@@ -210,7 +212,7 @@ export async function pasadaDeEcos(
     for (const id of revisados) await registrarCambio(db, turnoId, 'hecho', [id]);
     await marcarEcosRevisados(db, revisados);
 
-    for (const d of descartes) console.log(`[ecos] descartado: ${d}`);
+    for (const d of descartes) if (!d.includes('guardia de menores')) console.log(`[ecos] descartado: ${d}`);
     return { guardados: aceptados.length, descartes };
   } catch (error) {
     console.error('[ecos] la pasada falló; se reintenta en la siguiente:', error);

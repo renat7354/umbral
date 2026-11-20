@@ -218,6 +218,8 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
     JUGADOR,
     ...decision.enEscena.map((e) => e.personajeId),
     ...decision.entran.map((e) => e.personajeId),
+    // Quien sale este turno aún se escribe en el pasaje.
+    ...decision.salen.map((e) => e.personajeId),
   ]);
   const menoresPresentes = lineasDeMenores(
     entrada.menores.filter((id) => presentes.has(id)),

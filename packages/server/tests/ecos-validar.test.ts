@@ -308,4 +308,37 @@ describe('la guardia de menores en los rumores (F5)', () => {
   it('romantico: true entre adultos pasa', () => {
     expect(validarEcos([p({ romantico: true })], ctx()).aceptados).toHaveLength(1);
   });
+
+  it('rechaza un primer salto infiel cuyo texto de origen cae en la red, que es el que se guardaría', () => {
+    const base = ctx();
+    const hechos = new Map(base.hechos);
+    hechos.set('hr', { ...hechos.get('hr')!, texto: 'Le dio un beso en privado' });
+    const r = validarEcos(
+      [p({ fiel: false, version: 'Se lo contó en el pasillo', romantico: false })],
+      ctx({ hechos, menores: new Set([p().hacia]) }),
+    );
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes.join(' ')).toContain('guardia de menores');
+  });
+
+  it('rechaza un segundo salto por una entidad menor del hecho de origen', () => {
+    const base = ctx();
+    const hechos = new Map(base.hechos);
+    hechos.set('hp', { ...hechos.get('hp')!, entidades: ['menor_x'] });
+    const previo = ecoGuardado({ hechoId: 'hp', desde: 'orso', hacia: 'mira', salto: 1, aplicado: true });
+    const r = validarEcos(
+      [p({ hechoId: 'hp', desde: 'mira', hacia: 'teodor', salto: 2, fiel: false, version: 'dicen que fue por él', romantico: true })],
+      ctx({ hechos, existentes: [previo], menores: new Set(['menor_x']) }),
+    );
+    expect(r.aceptados).toHaveLength(0);
+    expect(r.descartes.join(' ')).toContain('guardia de menores');
+  });
+
+  it('rechaza romantico: true de la multitud, que cuenta como menor', () => {
+    const r = validarEcos(
+      [p({ hechoId: 'hp', desde: MULTITUD, hacia: 'teodor', tipoMotivo: 'chisme', motivo: '', romantico: true })],
+      ctx({ menores: new Set([MULTITUD]) }),
+    );
+    expect(r.aceptados).toHaveLength(0);
+  });
 });

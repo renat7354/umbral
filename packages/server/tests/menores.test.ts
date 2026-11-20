@@ -302,6 +302,17 @@ describe('el muro de tipo en lo que escribe el extractor', () => {
     expect(log.mock.calls.some((c) => String(c[0]).includes('guardia de menores'))).toBe(true);
   });
 
+  it('un motivo con una palabra de la red y un menor implicado no se guarda, ni entre ellos ni hacia el protagonista', async () => {
+    await hacerMenor('kaede', 'Kaede');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await turno({
+      entreEllos: [{ deId: 'orso', aId: 'kaede', direccion: 'sube', tipo: 'amistad', naturaleza: 'se cubren las espaldas', motivo: 'le dio un beso' }],
+      relaciones: [{ personajeId: 'kaede', direccion: 'sube', peso: 'normal', tipo: 'otro', naturaleza: 'te sigue', motivo: 'se puso su novio' }],
+    });
+    expect(await obtenerRelacion(db, HISTORIA_ID, 'orso', 'kaede')).toBeNull();
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR))?.notaReciente).toBe('');
+  });
+
   it('una amistad entre menores se guarda', async () => {
     await hacerMenor('kaede', 'Kaede');
     await hacerMenor('orso', 'Orso');

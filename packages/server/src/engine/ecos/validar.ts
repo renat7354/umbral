@@ -83,7 +83,9 @@ export function validarEcos(propuestas: PropuestaEco[], ctx: ContextoValidacion)
     // lo oye y las entidades del hecho de origen.
     const prohibido = romanceProhibidoCon(ctx.menores, [prop.desde, prop.hacia, ...hecho.entidades], {
       romantico: prop.romantico,
-      texto: `${prop.version} ${prop.naturaleza}`,
+      // Con un primer salto infiel, la regla 7 guarda el texto del hecho en vez de la versión:
+      // la red lee las dos.
+      texto: `${prop.version} ${prop.naturaleza}${prop.salto === 1 && !prop.fiel ? ` ${hecho.texto}` : ''}`,
     });
     if (prohibido) { regla(`guardia de menores, ${prohibido}`); continue; }
     if (!ctx.validos.has(prop.hacia)) { regla('destinatario no válido'); continue; }
