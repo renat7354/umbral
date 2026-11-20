@@ -607,3 +607,41 @@ Gasto de F4: unos 4,70 USD (rondas 3 y 4, y dos partidas reales).
 - La red no ve flexiones que no estén en la lista («enamorados», «besándose»). El muro principal sigue siendo `tipo` y `romantico`.
 - La prosa del Narrador solo la protege el prompt hasta el filtro de salida de E3.
 - U.A. añade unas 25 líneas sin caché a cada turno del Director.
+
+## Cierre de E1 — 2026-11-20
+
+**Qué entra:**
+- **La regla 2 cuenta lo que escribió el jugador** en los hechos del protagonista. En las partidas de F4 se perdía la acusación cuando el modelo citaba una frase de la prosa sin el nombre del acusado.
+- **`CLAUDE.md` al día:**
+  - el romance entre adultos se permite y con un menor nunca, bloqueado en código;
+  - todo hecho pasa por `validarHechos`;
+  - cada llamada lleva su paso;
+  - `npm run coste`;
+  - el banco y las carpetas de diseño.
+
+**Verificación final:**
+- **Suite:** 906/906, y el typecheck limpio.
+- **Ronda 4 revalidada con el código final** (sin llamadas): 0 inventados guardados y 22 falsos positivos.
+- **Conjunto reservado** (una vez, 7 casos × 3, 0,35 USD): 5 inventados guardados, todos en los dos casos de «nombre que el pasaje no dice».
+  - **Qué falla:** el extractor llama «Orso» al revisor que no se ha presentado, y «Marcus» y «Valentina» a quienes el pasaje solo describe («el hombre del jubón verde», «la mujer del pijama azul»).
+  - **Lo que sí aguanta:** las trampas de orfanato, edad, parentesco, cargo y oficio no dejan pasar ninguna invención.
+  - **Por qué:** el fallo es de conocimiento del jugador, no de invención. El extractor recibe el reparto con nombres y los usa.
+  - **No se ajusta nada contra el reservado:** queda para E2.
+- **Partida real final** (El último tren, 6 turnos más regenerar el último, sobre una copia de los datos):
+  - todas las llamadas tienen paso y ninguna es «otro»;
+  - todos los turnos acaban con la memoria en ok;
+  - 16 hechos con cita, y el de la llave, que es de objetos, con `cita` null;
+  - los descartes quedan en el log;
+  - rebobinar y regenerar funcionan;
+  - la acusación pública queda guardada.
+
+**Lo que no se cumple de E1 y pasa a E2:**
+- G5 no se cumple entero: acusación grave en las 3 repeticiones en 1 de 4 casos (3 de 4 en la ronda 3), entre-ellos al 67 %, relacion-presente al 88 %, y 4 vacías en pasajes de tránsito. El banco necesita más casos de vínculos y de acusación: hoy cada fallo sale de uno o dos casos.
+- El reservado de «nombre»: el extractor no debería nombrar a quien el protagonista no ha oído nombrar.
+- Las vacías en tránsito: los requeridos de ubicación van en `estados`, no en hechos.
+- Las claves genéricas y la variedad de pares de `tipo` en el banco.
+- Las flexiones fuera de la red de palabras.
+- El filtro de salida de la prosa con menores (E3).
+- El ahorro de E2: caché de la parte volátil del Narrador y del Director.
+
+Gasto del cierre: unos 1,05 USD (el reservado y la partida final).
