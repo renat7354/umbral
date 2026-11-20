@@ -35,6 +35,7 @@ import { obtenerRelacion } from '../db/repos/hilo.js';
 import { nivelDeRelacion } from './economia.js';
 import { listarEcos } from '../db/repos/eco.js';
 import { resumirFicha } from './registro-texto.js';
+import { esMenor } from './menores.js';
 
 /** Más rumores que esto en el prompt del Director es ruido. */
 const MAX_ECOS_AL_DIRECTOR = 10;
@@ -118,6 +119,12 @@ export async function montarEntradaDirector(
       ubicacion: estado?.ubicacion ?? null,
     };
   });
+
+  // Los menores salen de los datos (esMenor): lo desconocido cuenta como menor.
+  const menores: string[] = [];
+  for (const id of [...elenco.map((p) => p.personajeId), JUGADOR]) {
+    if (await esMenor(db, historia.id, id)) menores.push(id);
+  }
 
   const textoDeConsulta = [
     opciones.entradaJugador,
@@ -216,6 +223,7 @@ export async function montarEntradaDirector(
     fichas,
     vinculos,
     ecos,
+    menores,
   };
 
   return {

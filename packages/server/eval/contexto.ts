@@ -116,6 +116,7 @@ export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): Conte
     fichas: [],
     vinculos: [],
     ecos: [],
+    menores: [],
   };
   const decision: DecisionDirector = {
     ...decisionDeEmergencia(caso.enEscena),

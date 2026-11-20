@@ -16,6 +16,7 @@
 
 import { JUGADOR, MULTITUD, type EntradaDirector } from '@umbral/shared';
 import { palabraDeTipo } from '../registro-texto.js';
+import { lineasDeMenores } from './menores.js';
 
 export const SISTEMA_DIRECTOR = `Eres el Director de una novela interactiva. No escribes prosa: decides.`;
 
@@ -384,6 +385,10 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
       `con un medio del mundo. Casi nunca más de uno cada varias escenas.\n\n`
     : '';
 
+  const menores = lineasDeMenores(entrada.menores, (id) =>
+    id === JUGADOR ? entrada.historia.nombreJugador : (entrada.elenco.find((p) => p.personajeId === id)?.nombre ?? id),
+  );
+
   const nota = entrada.notaDelJugador
     ? `\n# Corrección del jugador\n\nEl jugador ha rebobinado este turno y pide que lo replantees así:\n\n**${entrada.notaDelJugador}**\n\nTómalo como una instrucción, no como una sugerencia.\n`
     : '';
@@ -434,7 +439,11 @@ ${compases}
 
 ${enEscena}
 
-## Ausencias del resto del elenco
+${menores ? `## Menores
+
+${menores}
+
+` : ''}## Ausencias del resto del elenco
 
 ${ausencias || '- (sin datos)'}
 

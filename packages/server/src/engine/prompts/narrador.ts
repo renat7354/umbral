@@ -9,7 +9,8 @@
  * limpia en lugar de andar consultando cosas a mitad de frase.
  */
 
-import type { DecisionDirector, EntradaDirector, Hecho, Personaje } from '@umbral/shared';
+import { JUGADOR, type DecisionDirector, type EntradaDirector, type Hecho, type Personaje } from '@umbral/shared';
+import { lineasDeMenores } from './menores.js';
 
 export const SISTEMA_NARRADOR = `Eres el Narrador de una novela interactiva en segunda persona.`;
 
@@ -212,6 +213,22 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
       `a quién. Nunca lo digas en voz alta.\n`
     : '';
 
+  // Los menores presentes: quien está en escena, entra, y el protagonista.
+  const presentes = new Set<string>([
+    JUGADOR,
+    ...decision.enEscena.map((e) => e.personajeId),
+    ...decision.entran.map((e) => e.personajeId),
+  ]);
+  const menoresPresentes = lineasDeMenores(
+    entrada.menores.filter((id) => presentes.has(id)),
+    (id) => (id === JUGADOR ? entrada.historia.nombreJugador : nombreDe(entrada, id)),
+  );
+  const menores = menoresPresentes ? `# Menores en escena
+
+${menoresPresentes}
+
+` : '';
+
   const fichas = expedientes.length
     ? expedientes
         .map((p) => {
@@ -355,7 +372,7 @@ percibe y lo que ocurre, nunca lo que decide.
 
 **Cuándo:** ${contexto.ritmo.momento}
 ${llevas}
-# Quién está en escena
+${menores}# Quién está en escena
 
 ${fichas}
 ${entreEllos}

@@ -320,6 +320,11 @@ export interface EntradaDirector {
    * recientes primero (máximo 10). `desde` puede ser MULTITUD.
    */
   ecos: { id: string; hacia: string; desde: string; version: string; fiel: boolean; medio: string }[];
+  /**
+   * Ids de los menores del elenco que ve el Director, el protagonista incluido
+   * (como `__jugador__`) si es menor o no se sabe. Sale de los datos, nunca de un modelo.
+   */
+  menores: string[];
 }
 
 /**
