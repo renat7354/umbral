@@ -571,13 +571,20 @@ function nombradosEnElDialogo(rescate: CitaRescatada, contexto: ContextoValidaci
   return ids;
 }
 
+/** Tras una de estas, un alias suele ser el complemento («confía en el doctor»), no un sujeto sobre otro. */
+const PREPOSICIONES = new Set([
+  'a', 'al', 'ante', 'bajo', 'con', 'contra', 'de', 'del', 'desde', 'en', 'entre', 'hacia', 'hasta',
+  'para', 'por', 'segun', 'sin', 'sobre', 'tras',
+]);
+
 /**
  * ¿Esta aparición del alias de `y` (palabras [s, e)) se aplica a otro personaje?
  * No, si resuelve al propio `y`: forma parte de una forma más larga de su nombre
  * («al doctor Bosc» con el alias «el doctor») o la sigue un apellido suyo
  * («el sumo sacerdote Kaels»). Sí, si va en aposición con la mención de otro
  * personaje (termina justo antes o empieza justo después: «Ysolde, la princesa»,
- * «la princesa Ysolde»), o si hay otra entidad en el hecho (`hayOtro`).
+ * «la princesa Ysolde»), o si hay otra entidad (`hayOtro`) y el alias no va tras
+ * preposición ni contracción («confía en el doctor», «hermana del sumo sacerdote»).
  */
 function aliasAplicadoAOtro(
   ps: readonly string[],
@@ -595,13 +602,18 @@ function aliasAplicadoAOtro(
   }
   const apellidos = palabrasDe(nombreY).filter((w) => !ARTICULOS_Y_TITULOS.has(w)).slice(1);
   if (ps[e] !== undefined && apellidos.includes(ps[e]!)) return false;
+  // Con contracción («del doctor»), el alias es complemento, no aposición ni sujeto.
+  const contraido = ps[s] === 'al' || ps[s] === 'del';
   for (const [id, p] of contexto.reparto) {
     if (id === y) continue;
     for (const forma of formasDe(p.nombre, p.alias)) {
-      if (forma.length > 0 && (empiezaEn(ps, e, forma) || (s - forma.length >= 0 && empiezaEn(ps, s - forma.length, forma)))) return true;
+      if (forma.length === 0) continue;
+      if (empiezaEn(ps, e, forma)) return true;
+      if (!contraido && s - forma.length >= 0 && empiezaEn(ps, s - forma.length, forma)) return true;
     }
   }
-  return hayOtro;
+  // Sin aposición, el alias solo se aplica a otro si no es complemento de una preposición.
+  return hayOtro && !contraido && !PREPOSICIONES.has(ps[s - 1] ?? '');
 }
 
 function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto {

@@ -302,11 +302,10 @@ describe('regla 5: el alias que resuelve al propio personaje no se aplica a otro
     expect(v.aceptado).toBe(true);
   });
 
-  it('«al sumo sacerdote Kaels» es Oberon mismo, por el apellido', () => {
-    const entrada = 'Delante de todos, acuso al sumo sacerdote Kaels de mentir.';
-    const hecho = propuesta('Tomás acusó al sumo sacerdote Kaels de mentir', 'acuso al sumo sacerdote Kaels de mentir', [JUGADOR]);
-    const v = veredicto(hecho, '', entrada, []);
-    expect(v).not.toEqual({ aceptado: false, regla: 5 });
+  it('«al sumo sacerdote Kaels» es Oberon mismo, por el apellido, aunque haya otra entidad', () => {
+    const entrada = 'Delante de Marcus, acuso al sumo sacerdote Kaels de mentir.';
+    const hecho = propuesta('Tomás acusó al sumo sacerdote Kaels de mentir', 'acuso al sumo sacerdote Kaels de mentir', [JUGADOR, 'marcus']);
+    expect(veredicto(hecho, '', entrada, ['marcus'])).not.toEqual({ aceptado: false, regla: 5 });
   });
 
   it('con otra entidad, el apellido de Oberon tampoco dispara la regla 5', () => {
@@ -319,6 +318,32 @@ describe('regla 5: el alias que resuelve al propio personaje no se aplica a otro
     const prosa = 'La princesa Ysolde levanta el bastón.';
     const hecho = propuesta('La princesa Ysolde levantó el bastón', 'La princesa Ysolde levanta el bastón', ['ysolde']);
     expect(veredicto(hecho, prosa, '', ['aurelia', 'ysolde'])).toEqual({ aceptado: false, regla: 5 });
+  });
+});
+
+describe('regla 5: el alias tras preposición o contracción es complemento, no sujeto', () => {
+  const casos: [string, string, string[]][] = [
+    ['Orso dijo a Elena que hable con el doctor', 'Orso dice a Elena que hable con el doctor', ['orso', 'elena']],
+    ['Orso confía en el doctor', 'Orso confía en el doctor', ['orso', 'elena']],
+    ['Elena es hermana del sumo sacerdote', 'Elena es hermana del sumo sacerdote', ['elena', 'marcus']],
+    ['Orso habló con Elena del doctor', 'Orso habla con Elena del doctor', ['orso', 'elena']],
+  ];
+  for (const [texto, cita, entidades] of casos) {
+    it(`«${texto}» no dispara la regla 5`, () => {
+      const v = veredicto(propuesta(texto, cita, entidades), `${cita}.`, '', ['orso', 'elena', 'marcus', 'bosc', 'oberon']);
+      expect(v).not.toEqual({ aceptado: false, regla: 5 });
+    });
+  }
+
+  it('«Ysolde es hermana del sumo sacerdote Oberon» no cae en la regla 5 ni en la 4', () => {
+    const cita = 'Ysolde es hermana del sumo sacerdote Oberon';
+    expect(veredicto(propuesta(cita, cita, ['ysolde', 'oberon']), `${cita}.`, '', ['ysolde', 'oberon']).aceptado).toBe(true);
+  });
+
+  it('el alias como sujeto sobre otro personaje sigue en la regla 5', () => {
+    const prosa = 'Aurelia se apoya en el bastón.';
+    const cruzado = propuesta('la archimaga se apoyó en el bastón', 'Aurelia se apoya en el bastón', ['aurelia']);
+    expect(veredicto(cruzado, prosa, '', ['aurelia', 'ysolde'])).toEqual({ aceptado: false, regla: 5 });
   });
 });
 
