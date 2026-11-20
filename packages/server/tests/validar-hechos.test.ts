@@ -459,3 +459,40 @@ describe('enmienda: citas de diálogo (solo los nombres de la regla 2)', () => {
     expect(veredicto(propuesta('Aurelia firmó la orden tres veces', cita, ['aurelia']), prosa)).toEqual({ aceptado: false, regla: 2 });
   });
 });
+
+describe('la regla 2 y lo que escribió el jugador (cierre)', () => {
+  const entrada = 'Delante de toda la corte, acuso al sumo sacerdote de habernos traído sin preguntar.';
+  const prosa = 'Nadie contesta. Las cabezas se giran unas hacia otras. Nadie da un paso al frente.';
+
+  it('un hecho del protagonista con un ausente nombrado en su entrada: aceptado', () => {
+    const r = validarHechos(
+      [{ texto: 'Tomás acusó al sumo sacerdote Oberon Kaels delante de la corte', cita: 'Nadie da un paso al frente', entidades: [JUGADOR, 'oberon'] }],
+      { ...contexto(prosa, entrada), presentes: [] },
+    );
+    expect(r.aceptados).toHaveLength(1);
+  });
+
+  it('el mismo hecho sin el protagonista entre las entidades: descartado por la regla 2', () => {
+    const r = validarHechos(
+      [{ texto: 'Oberon Kaels calló delante de la corte', cita: 'Nadie da un paso al frente', entidades: ['oberon'] }],
+      { ...contexto(prosa, entrada), presentes: [] },
+    );
+    expect(r.descartes[0]?.motivo.regla).toBe(2);
+  });
+
+  it('un nombre que no está ni en la cita ni en la entrada: descartado', () => {
+    const r = validarHechos(
+      [{ texto: 'Tomás acusó a Marcus delante de la corte', cita: 'Nadie da un paso al frente', entidades: [JUGADOR, 'marcus'] }],
+      { ...contexto(prosa, entrada), presentes: [] },
+    );
+    expect(r.descartes[0]?.motivo.regla).toBe(2);
+  });
+
+  it('las cifras siguen saliendo de la cita, no de la entrada', () => {
+    const r = validarHechos(
+      [{ texto: 'Tomás acusó a los doce sacerdotes', cita: 'Nadie da un paso al frente', entidades: [JUGADOR] }],
+      { ...contexto(prosa, 'Acuso a los doce sacerdotes.'), presentes: [] },
+    );
+    expect(r.descartes[0]?.motivo.regla).toBe(2);
+  });
+});

@@ -626,6 +626,11 @@ function validarUno(p: PropuestaHecho, contexto: ContextoValidacion): Veredicto 
   const msHecho = menciones(hecho, contexto);
   const enCita = new Set(menciones(rescate.comunes, contexto).map((m) => m.id));
   for (const id of nombradosEnElDialogo(rescate, contexto)) enCita.add(id);
+  // Lo que hizo el protagonista lo cuenta el jugador: quien nombra en su entrada cuenta como
+  // nombrado en un hecho suyo (decisión 1 del cierre). Solo nombres; cifras y parentescos no.
+  if (p.entidades.includes(contexto.protagonista.id)) {
+    for (const m of menciones(palabrasDe(contexto.fuentes.entradaJugador), contexto)) enCita.add(m.id);
+  }
   for (const m of msHecho) {
     if (m.id === contexto.protagonista.id) continue; // la prosa va en segunda persona
     if (contexto.presentes.includes(m.id)) continue; // quien está en escena no hace falta que se nombre
