@@ -20,6 +20,7 @@
     "eval:extractor": "npm run eval:extractor --workspace @umbral/server --",
     "eval:sugerencias": "npm run eval:sugerencias --workspace @umbral/server --",
     "medir:e2": "npm run medir:e2 --workspace @umbral/server --",
+    "puerta:candidatas": "npm run puerta:candidatas --workspace @umbral/server --",
     "coste": "npm run coste --workspace @umbral/server --"
   },
   "devDependencies": {

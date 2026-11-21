@@ -30,7 +30,7 @@ function leerArgs(argv: string[]): { datos: string; salida: string } {
   const datos = valor('--datos');
   const salida = valor('--salida');
   if (!datos || !salida) fallar('Uso: npm run medir:e2 -- --datos <copia> --salida <informe.md>');
-  if (/packages[\\/]server[\\/]datos/.test(resolve(datos))) {
+  if (/packages[\\/]server[\\/]datos/i.test(resolve(datos))) {
     fallar('Esa ruta es la de los datos del usuario. Usa una copia.');
   }
   return { datos: resolve(datos), salida: resolve(salida) };

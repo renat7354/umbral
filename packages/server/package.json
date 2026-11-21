@@ -14,6 +14,7 @@
     "eval:extractor": "tsx eval/extractor.ts",
     "eval:sugerencias": "tsx eval/sugerencias-ciegas.ts",
     "medir:e2": "tsx eval/medir-e2.ts",
+    "puerta:candidatas": "tsx eval/puerta/candidatas.ts",
     "coste": "tsx src/coste.ts"
   },
   "dependencies": {
