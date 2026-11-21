@@ -16,6 +16,7 @@ import {
   muestraRepartida,
   tieneTentativa,
 } from '../eval/medir/protagonista.js';
+import { formasDelNombre, nombresAntesDePresentar } from '../eval/medir/nombres.js';
 
 describe('léxico mínimo', () => {
   it('normaliza tildes, mayúsculas y signos', () => {
@@ -87,5 +88,62 @@ describe('muestra repartida', () => {
   it('toma n elementos repartidos y estables', () => {
     expect(muestraRepartida([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 3)).toEqual([1, 4, 7]);
     expect(muestraRepartida([1, 2], 5)).toEqual([1, 2]);
+  });
+});
+
+describe('medida 2: nombres antes de la presentación', () => {
+  it('usa el nombre completo, el de pila y los alias con mayúscula', () => {
+    expect(formasDelNombre('Ysolde Marr', ['la archimaga'])).toEqual(['ysolde marr', 'ysolde']);
+    expect(formasDelNombre('Toshinori Yagi (All Might)', ['All Might'])).toEqual([
+      'toshinori yagi all might',
+      'toshinori',
+      'all might',
+    ]);
+  });
+
+  it('cuenta las apariciones antes de la primera vez que el nombre sale en una réplica', () => {
+    const turnos = [
+      { indice: 0, prosa: 'Ysolde te cierra el paso.' },
+      { indice: 1, prosa: 'La archimaga calla. Ysolde suspira.' },
+      { indice: 2, prosa: '—Gracias, Ysolde —dice el guardia.' },
+      { indice: 3, prosa: 'Ysolde asiente.' },
+    ];
+    const r = nombresAntesDePresentar(
+      turnos,
+      [{ id: 'ysolde', nombre: 'Ysolde Marr', alias: ['la archimaga'] }],
+      'Tomás',
+    );
+    expect(r).toEqual([
+      {
+        personajeId: 'ysolde',
+        nombre: 'Ysolde Marr',
+        turnoPresentacion: 2,
+        apariciones: 2,
+        turnosConAparicion: 2,
+      },
+    ]);
+  });
+
+  it('sin presentación cuenta todas las apariciones y omite a quien no aparece', () => {
+    const r = nombresAntesDePresentar(
+      [{ indice: 0, prosa: 'Haruto ríe. Haruto corre.' }],
+      [
+        { id: 'haruto', nombre: 'Haruto Ishikawa', alias: [] },
+        { id: 'nadie', nombre: 'Nadie Nunca', alias: [] },
+      ],
+      'Tomás',
+    );
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ turnoPresentacion: null, apariciones: 2 });
+  });
+
+  it('ignora al protagonista', () => {
+    expect(
+      nombresAntesDePresentar(
+        [{ indice: 0, prosa: 'Tomás espera.' }],
+        [{ id: 'tomas', nombre: 'Tomás Arrieta', alias: [] }],
+        'Tomás Arrieta',
+      ),
+    ).toEqual([]);
   });
 });
