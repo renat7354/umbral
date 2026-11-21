@@ -13,6 +13,7 @@
     "rescatar": "tsx src/rescatar.ts",
     "eval:extractor": "tsx eval/extractor.ts",
     "eval:sugerencias": "tsx eval/sugerencias-ciegas.ts",
+    "medir:e2": "tsx eval/medir-e2.ts",
     "coste": "tsx src/coste.ts"
   },
   "dependencies": {

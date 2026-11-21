@@ -204,3 +204,41 @@ describe('medida 3: señales de avance', () => {
     expect(rachasSinAvance([true, true])).toEqual({ maxima: 0, rachas: [] });
   });
 });
+
+import { montarInforme, type MedidaHistoria } from '../eval/medir/informe.js';
+
+describe('informe de F6', () => {
+  const m: MedidaHistoria = {
+    historiaId: 'h1',
+    mundoId: 'la-septima-invocacion',
+    turnos: 10,
+    frasesMarcadas: [{ frase: 'Dices que sí.', formas: ['dices'] }],
+    entradasConTentativa: 3,
+    entradas: 9,
+    nombres: [
+      {
+        personajeId: 'ysolde',
+        nombre: 'Ysolde Marr',
+        turnoPresentacion: 4,
+        apariciones: 2,
+        turnosConAparicion: 1,
+      },
+    ],
+    racha: { maxima: 5, rachas: [2, 5] },
+  };
+
+  it('resume las cuatro medidas, la muestra y la línea por fase para el autor', () => {
+    const md = montarInforme([m], 4);
+    expect(md).toContain('## 1. Frases que se apoderan del protagonista');
+    expect(md).toContain('| la-septima-invocacion | 10 | 1 |');
+    expect(md).toContain('## 2. Nombres antes de la presentación');
+    expect(md).toContain('Ysolde Marr');
+    expect(md).toContain('## 3. Rachas sin señal de avance');
+    expect(md).toContain('rachas por encima de N_bucle = 4: 1');
+    expect(md).toContain('## 4. Entradas con tentativa');
+    expect(md).toContain('3 de 9');
+    expect(md).toContain('| Dices que sí. | dices |  |');
+    expect(md).toContain('## Decisión por fase (la escribe el autor)');
+    expect(md).toContain('- F7:');
+  });
+});
