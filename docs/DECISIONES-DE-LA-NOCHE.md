@@ -683,7 +683,10 @@ Gasto del cierre: unos 1,05 USD (el reservado y la partida final).
 **Informe:** `C:\Users\renat\AppData\Local\Temp\claude\16bd30f3b9d41a37\76e8ec51-c3b7-491e-829a-9aad632d5d09\scratchpad\f6-informe.md` (en el scratchpad, no se versiona).
 
 **Lo que decide el autor:**
-1. Marcar la muestra de 40 del informe (falsos positivos de R1).
+1. ~~Marcar la muestra de 40 del informe.~~ **Revisada por el autor (2026-11-21):**
+   - **Resultado:** ninguna de las 40 se apodera del personaje, así que el detector reducido da un 100 % de falsos positivos en la muestra.
+   - **Por qué:** muchas son réplicas de otros personajes, que hablan de «tú» sin que el protagonista haga nada.
+   - **Lo que hay que llevar a F9:** R1 no puede juzgar la segunda persona que va dentro de la réplica de otro personaje (los segmentos de diálogo ajenos, con la función `segmentosDeReplica` de S2). Solo cuenta la narración y lo que dice el protagonista.
 2. ~~Escribir la línea por fase.~~ **Decidido por el autor (2026-11-21):**
    - F7, F8, F10 y F11 se construyen enteras.
    - **F9 se construye en modo medida:** la puerta analiza cada frase y registra lo que cortaría, pero no corta.
