@@ -33,6 +33,9 @@ function leerArgs(argv: string[]): { datos: string; salida: string } {
   if (/packages[\\/]server[\\/]datos/i.test(resolve(datos))) {
     fallar('Esa ruta es la de los datos del usuario. Usa una copia.');
   }
+  if (/packages[\\/]server[\\/]datos/i.test(resolve(salida))) {
+    fallar('La salida no puede caer dentro de los datos del usuario.');
+  }
   return { datos: resolve(datos), salida: resolve(salida) };
 }
 

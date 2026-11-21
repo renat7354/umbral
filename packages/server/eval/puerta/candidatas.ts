@@ -32,6 +32,9 @@ async function main(): Promise<void> {
   const salida = valor('--salida');
   if (!datos || !salida) fallar('Uso: npm run puerta:candidatas -- --datos <copia> --salida <json>');
   if (/packages[\\/]server[\\/]datos/i.test(resolve(datos))) fallar('Usa una copia de los datos.');
+  if (/packages[\\/]server[\\/]datos/i.test(resolve(salida))) {
+    fallar('La salida no puede caer dentro de los datos del usuario.');
+  }
 
   const db = await crearDb({ tipo: 'pglite', ruta: resolve(datos) });
   try {

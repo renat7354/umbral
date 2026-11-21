@@ -29,10 +29,10 @@ export function montarInforme(medidas: MedidaHistoria[], nBucle: number): string
 
   l.push('## 1. Frases que se apoderan del protagonista', '');
   l.push('Versión reducida de R1: verbo de voluntad o de mente en segunda persona que el jugador no escribió.', '');
-  l.push('| Mundo | Turnos | Frases marcadas | Por turno |', '|---|---|---|---|');
+  l.push('| Historia | Mundo | Turnos | Frases marcadas | Por turno |', '|---|---|---|---|---|');
   for (const m of medidas) {
     const porTurno = m.turnos ? (m.frasesMarcadas.length / m.turnos).toFixed(2) : '0';
-    l.push(`| ${m.mundoId} | ${m.turnos} | ${m.frasesMarcadas.length} | ${porTurno} |`);
+    l.push(`| ${m.historiaId} | ${m.mundoId} | ${m.turnos} | ${m.frasesMarcadas.length} | ${porTurno} |`);
   }
   l.push('');
 
@@ -61,12 +61,12 @@ export function montarInforme(medidas: MedidaHistoria[], nBucle: number): string
 
   l.push('## Muestra para revisar a mano', '');
   l.push('Marca en «¿Se apodera?» sí o no. Sirve para estimar los falsos positivos de R1.', '');
-  l.push('| Frase | Formas | ¿Se apodera? |', '|---|---|---|');
+  l.push('| Frase | Entrada | Formas | ¿Se apodera? |', '|---|---|---|---|');
   const muestra = muestraRepartida(
     medidas.flatMap((m) => m.frasesMarcadas),
     TAMANO_MUESTRA,
   );
-  for (const f of muestra) l.push(`| ${celda(f.frase)} | ${f.formas.join(', ')} |  |`);
+  for (const f of muestra) l.push(`| ${celda(f.frase)} | ${celda(f.entrada)} | ${f.formas.join(', ')} |  |`);
   l.push('');
 
   l.push('## Decisión por fase (la escribe el autor)', '');

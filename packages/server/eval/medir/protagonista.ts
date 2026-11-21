@@ -9,6 +9,8 @@ import { normalizar, palabras, PRIMERA_POR_LEMA, SEGUNDA_A_LEMA, TENTATIVA } fro
 
 export interface FraseMarcada {
   frase: string;
+  /** Lo que escribió el jugador en el turno de la frase (para revisar a mano). */
+  entrada: string;
   /** Las formas de segunda persona que la marcaron, en orden de aparición. */
   formas: string[];
 }
@@ -32,7 +34,7 @@ export function frasesQueSeApoderan(prosa: string, entrada: string): FraseMarcad
       const primera = PRIMERA_POR_LEMA.get(lema) ?? [];
       return !primera.some((forma) => delJugador.has(forma));
     });
-    if (formas.length > 0) marcadas.push({ frase, formas });
+    if (formas.length > 0) marcadas.push({ frase, entrada, formas });
   }
   return marcadas;
 }
@@ -42,9 +44,8 @@ export function tieneTentativa(entrada: string): boolean {
   return TENTATIVA.some((t) => n.includes(` ${t} `));
 }
 
-/** Elementos repartidos por toda la lista: el primero y luego cada `paso`. */
+/** Elementos repartidos por toda la lista con paso fraccionario: el primero y luego a intervalos iguales. */
 export function muestraRepartida<T>(lista: T[], n: number): T[] {
   if (lista.length <= n) return [...lista];
-  const paso = Math.floor(lista.length / n);
-  return Array.from({ length: n }, (_, i) => lista[i * paso]!);
+  return Array.from({ length: n }, (_, i) => lista[Math.floor((i * lista.length) / n)]!);
 }

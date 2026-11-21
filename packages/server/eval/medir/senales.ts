@@ -1,7 +1,9 @@
 /**
  * Medida 3 de G7. Antes de E2 no hay tiradas, efectos ni presentaciones, así que
- * las señales se reconstruyen con lo que sí deja `efecto_turno` (precisión S29):
- * un hilo que se mueve, una escena nueva o una relación que cambia 5 puntos o más
+ * las señales se reconstruyen con lo que sí deja `efecto_turno`: un hilo que se
+ * mueve, una escena nueva (una inserción en `escena` dentro de `efecto_turno`;
+ * equivale al cambio de escena de S29 con `aplicarRitmo`, no se sigue al pie de
+ * la letra) o una relación que cambia 5 puntos o más
  * (`cambioRelacion` mueve como mucho 8). Un cambio sin `valor_nuevo` (turno sin
  * sellar) no se puede medir y no cuenta.
  */

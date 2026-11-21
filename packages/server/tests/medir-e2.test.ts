@@ -59,6 +59,7 @@ describe('medida 1: frases que se apoderan del protagonista', () => {
     );
     expect(marcadas).toHaveLength(1);
     expect(marcadas[0]!.formas).toEqual(['dices', 'levantas']);
+    expect(marcadas[0]!.entrada).toBe('Le pregunto a Kaede qué esconde en el abrigo');
   });
 
   it('no marca lo que el jugador escribió', () => {
@@ -89,6 +90,15 @@ describe('muestra repartida', () => {
   it('toma n elementos repartidos y estables', () => {
     expect(muestraRepartida([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 3)).toEqual([1, 4, 7]);
     expect(muestraRepartida([1, 2], 5)).toEqual([1, 2]);
+  });
+
+  it('con paso fraccionario llega hasta la segunda mitad de la lista', () => {
+    const lista = Array.from({ length: 63 }, (_, i) => i);
+    const muestra = muestraRepartida(lista, 40);
+    expect(muestra).toHaveLength(40);
+    expect(muestra[0]).toBe(0);
+    expect(muestra[39]).toBeGreaterThanOrEqual(Math.floor(lista.length / 2));
+    expect(muestra[39]).toBeGreaterThanOrEqual(60);
   });
 });
 
@@ -212,7 +222,7 @@ describe('informe de F6', () => {
     historiaId: 'h1',
     mundoId: 'la-septima-invocacion',
     turnos: 10,
-    frasesMarcadas: [{ frase: 'Dices que sí.', formas: ['dices'] }],
+    frasesMarcadas: [{ frase: 'Dices que sí.', entrada: 'Me levanto', formas: ['dices'] }],
     entradasConTentativa: 3,
     entradas: 9,
     nombres: [
@@ -230,14 +240,16 @@ describe('informe de F6', () => {
   it('resume las cuatro medidas, la muestra y la línea por fase para el autor', () => {
     const md = montarInforme([m], 4);
     expect(md).toContain('## 1. Frases que se apoderan del protagonista');
-    expect(md).toContain('| la-septima-invocacion | 10 | 1 |');
+    expect(md).toContain('| Historia | Mundo | Turnos | Frases marcadas | Por turno |');
+    expect(md).toContain('| h1 | la-septima-invocacion | 10 | 1 |');
     expect(md).toContain('## 2. Nombres antes de la presentación');
     expect(md).toContain('Ysolde Marr');
     expect(md).toContain('## 3. Rachas sin señal de avance');
     expect(md).toContain('rachas por encima de N_bucle = 4: 1');
     expect(md).toContain('## 4. Entradas con tentativa');
     expect(md).toContain('3 de 9');
-    expect(md).toContain('| Dices que sí. | dices |  |');
+    expect(md).toContain('| Frase | Entrada | Formas | ¿Se apodera? |');
+    expect(md).toContain('| Dices que sí. | Me levanto | dices |  |');
     expect(md).toContain('## Decisión por fase (la escribe el autor)');
     expect(md).toContain('- F7:');
   });
