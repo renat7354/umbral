@@ -733,6 +733,7 @@ Las decisiones del brainstorm están en [concepts_brief.md](../../concepts_brief
 | 2026-11-21 | Tres resultados de tirada | §12 |
 | 2026-11-21 | Anular una fortaleza acota la ventaja del rival | §12 |
 | 2026-11-21 | Rebobinar y regenerar vuelven a tirar | §12 |
+| 2026-11-21 | Tras F6: F7, F8, F10 y F11 se construyen enteras; F9 en modo medida (registra lo que cortaría, no corta) | F9, §13 |
 | 2026-11-21 | Los datos completos se escriben para *La séptima invocación*, que permite probar mejor las tiradas | Non-Goals, F7, F8 |
 
 ## Non-Functional Requirements
@@ -804,6 +805,11 @@ Cada fase termina con `npm run typecheck` y `npx vitest run <las pruebas de la f
   - **Criterio de paso:** la simulación de 10 000 tiradas por modificador dentro de ±1 punto de la fórmula, y las pruebas del punto 52.
   - **En la partida real:** al menos un coste que sigue activo `K` turnos después y llega al Narrador, y 0 cifras en el contexto del Narrador.
 - **F9, la puerta de salida:** puntos 53 a 56.
+  - **Modo medida** (decisión del autor tras F6, 2026-11-21).
+    - **Qué cambia:** la puerta valida cada frase y guarda en `turno.puerta` la regla y el motivo de lo que cortaría, pero suelta el texto entero.
+    - **Qué no se activa:** el `break` del stream y la línea del motor.
+    - **Qué se construye igual:** la puerta, el banco y la cancelación quedan listos.
+    - **Cuándo cambia:** el paso a cortar lo decide el autor con más partidas.
   - **Criterio de paso:** G9 en el banco y en su conjunto reservado.
   - **En la partida real:** todo pasaje por debajo de `M_palabras` queda registrado; se cuentan los cortes de R2 por mundo.
 - **F10, lo resuelto y los bucles:** puntos 57 a 60.

@@ -684,7 +684,11 @@ Gasto del cierre: unos 1,05 USD (el reservado y la partida final).
 
 **Lo que decide el autor:**
 1. Marcar la muestra de 40 del informe (falsos positivos de R1).
-2. Escribir la línea por fase (F7-F11: «se construye entera» o «se reduce a …»).
+2. ~~Escribir la línea por fase.~~ **Decidido por el autor (2026-11-21):**
+   - F7, F8, F10 y F11 se construyen enteras.
+   - **F9 se construye en modo medida:** la puerta analiza cada frase y registra lo que cortaría, pero no corta.
+   - **Por qué:** en la prosa real, la frase que decide por el protagonista sale en 4 de 186, y cortar de verdad arriesga quitar prosa buena por un fallo que casi no ocurre.
+   - **Cuándo se revisa:** se decide si pasa a cortar con más partidas del autor.
 3. Fijar los umbrales marcados como *(propuesta)* en el diseño.
 4. real-063 («el reloj vuelve al bolsillo»): caso límite, ahora permitir.
 5. real-001, real-002, real-003: texto fijo del mundo (`escenaInicial` y descripción del protagonista), que la puerta no verá; ahora permitir. Se quedan o se retiran los tres juntos.
