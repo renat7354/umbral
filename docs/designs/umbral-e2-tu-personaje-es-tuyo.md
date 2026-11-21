@@ -734,6 +734,7 @@ Las decisiones del brainstorm están en [concepts_brief.md](../../concepts_brief
 | 2026-11-21 | Anular una fortaleza acota la ventaja del rival | §12 |
 | 2026-11-21 | Rebobinar y regenerar vuelven a tirar | §12 |
 | 2026-11-21 | Tras F6: F7, F8, F10 y F11 se construyen enteras; F9 en modo medida (registra lo que cortaría, no corta) | F9, §13 |
+| 2026-11-21 | Todas las cifras marcadas *(propuesta)* en este documento quedan confirmadas tal cual | Glosario, Goals, §12, §13 |
 | 2026-11-21 | Los datos completos se escriben para *La séptima invocación*, que permite probar mejor las tiradas | Non-Goals, F7, F8 |
 
 ## Non-Functional Requirements
@@ -779,7 +780,7 @@ Las decisiones del brainstorm están en [concepts_brief.md](../../concepts_brief
 
 ## Open Questions
 
-*   **Umbrales de los objetivos (G9, G10, G12)** y las magnitudes de la tabla de costes. Las cifras marcadas *(propuesta)* necesitan la confirmación del autor, y se fijan antes de F8 con los datos de G7.
+*   ~~**Umbrales de los objetivos y magnitudes de la tabla de costes.**~~ Confirmados por el autor tras F6 (2026-11-21): las cifras marcadas *(propuesta)* quedan tal cual.
 *   **Plan B cuando la puerta corta muy pronto.** Si el pasaje queda por debajo de `M_palabras`, hay tres opciones:
     *   dejarlo corto;
     *   retener el primer párrafo y regenerar en silencio;

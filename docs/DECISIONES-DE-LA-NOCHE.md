@@ -692,7 +692,7 @@ Gasto del cierre: unos 1,05 USD (el reservado y la partida final).
    - **F9 se construye en modo medida:** la puerta analiza cada frase y registra lo que cortaría, pero no corta.
    - **Por qué:** en la prosa real, la frase que decide por el protagonista sale en 4 de 186, y cortar de verdad arriesga quitar prosa buena por un fallo que casi no ocurre.
    - **Cuándo se revisa:** se decide si pasa a cortar con más partidas del autor.
-3. Fijar los umbrales marcados como *(propuesta)* en el diseño.
-4. real-063 («el reloj vuelve al bolsillo»): caso límite, ahora permitir.
-5. real-001, real-002, real-003: texto fijo del mundo (`escenaInicial` y descripción del protagonista), que la puerta no verá; ahora permitir. Se quedan o se retiran los tres juntos.
+3. ~~Fijar los umbrales.~~ **Confirmados por el autor (2026-11-21):** todos los marcados como *(propuesta)* en el diseño de E2 quedan tal cual: `N_bucle` 4, `M_palabras` 120, `K` 3, G9 ≥ 95 % / ≥ 80 %, los cortes de 2d6, las bandas de los obstáculos, la tabla de costes del isekai y el ×1,5 de progreso al fallar.
+4. ~~real-063.~~ **El autor lo considera un gesto aceptable:** se queda en permitir.
+5. real-001, real-002, real-003: texto fijo del mundo (`escenaInicial` y descripción del protagonista), que la puerta no verá; ahora permitir. **El autor decide que se quedan,** en permitir.
 6. Jugar una sesión corta: F7 no empieza hasta entonces.
