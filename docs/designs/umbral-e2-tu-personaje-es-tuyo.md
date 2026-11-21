@@ -1,7 +1,7 @@
 # Umbral E2: tu personaje es tuyo y puede fallar
 
 *   **Autor:** Sergio Moreno
-*   **Estado:** borrador (revisión EGM, etapas 5 a 9 resueltas)
+*   **Estado:** revisado (EGM, etapas 5 a 9 y segunda ronda de la 9); listo para planificar F6
 *   **Fecha:** 2026-11-21
 *   **Predecesores:**
     *   [umbral-e0-e1-medir-y-memoria.md](umbral-e0-e1-medir-y-memoria.md): E0 y E1, cerrados.
@@ -213,7 +213,7 @@ Los CUJ siguen el orden de los objetivos (G8 a G13).
 *   **When**: la archimaga le cierra el paso al protagonista.
 *   **Then**:
     *   Todo lo que recibe el Narrador, incluidos el bloque estable y los motivos que escribió el Director, dice «la archimaga». Si aun así la prosa dice «Ysolde», la puerta corta.
-    *   El extractor recibe a Ysolde como `{p:ysolde} la archimaga` y guarda «{p:ysolde} le cerró el paso». En la pantalla del «por qué», el jugador ve «La archimaga le cerró el paso».
+    *   El extractor recibe a Ysolde como `{p:ysolde} la archimaga` y guarda «{p:ysolde} le cerró el paso». En la pestaña Memoria, el jugador ve «La archimaga le cerró el paso». Ningún id de personaje llega al lector: en su lugar viaja un alias opaco (§11).
     *   En un turno posterior, el Director propone presentarla y alguien le dice «—Gracias, Ysolde». La puerta ve el nombre dentro de una réplica y lo deja pasar, y desde ese turno el personaje queda presentado.
     *   Desde entonces, el mismo hecho se muestra como «Ysolde le cerró el paso», y su expediente dice «Conocido antes como: la archimaga». Rebobinar ese turno deshace la presentación.
 
@@ -337,6 +337,12 @@ respuestas JSON ──► puerta de entrada (onSend) ──► lector ── avi
     *   a `GET /api/historias`, que da el `ultimoFragmento` de cada historia, con los conocidos de cada una;
     *   a `/api/mundos/:id/personajes`, antes de crear la partida: el nombre, los alias y la reseña solo salen para los `conocidoDesdeElInicio`, y el resto lleva el epíteto.
 
+**Los ids, opacos.** Los ids de los personajes son su nombre de pila en minúscula (`ysolde`), así que un id que llega al lector es un nombre.
+*   Al salir hacia el jugador, `onSend` y `enviar()` sustituyen cada id por un alias opaco y estable por partida (`px-` más 4 caracteres de un hash del id y de la historia).
+*   Las rutas con `:personajeId` aceptan el id o su alias.
+*   La pantalla del «por qué» muestra el epíteto o el nombre, nunca el id.
+*   Las marcas `{p:<id>}` se resuelven antes de cualquier tokenización.
+
 **El bloque estable, neutro.** El bloque estable no puede cambiar con cada presentación sin romper la caché. Por eso se reescribe una vez, en F7, en forma neutra: la biblia, la premisa, el tono, `reglasNarrativas` y las instrucciones y ejemplos nombran a los personajes por su papel o su epíteto, salvo los `conocidoDesdeElInicio`.
 *   Las `reglasNarrativas` de U.A. hoy nombran a cuatro personajes (`mundo.json:27,30`).
 *   Los nombres de los presentados viajan en la parte volátil. Cada presentado lleva en su expediente la línea «Conocido antes como: <epíteto>», para que el Narrador sepa que son la misma persona.
@@ -388,12 +394,15 @@ Un factor que no cumple se descarta y deja una línea en el log.
    *   o de la banda de referencia de la clase del obstáculo (`facil` = E, `normal` = D, `dificil` = C, `extremo` = B *(propuesta)*);
    *   o, si no hay oponente con bandas ni obstáculo, de `normal`.
 
-   La ficha que genera un modelo no cuenta como dato fijo. Para que el Director y el Narrador vean lo mismo que la tirada, `asegurarFicha` siembra los atributos de cada PNJ a partir de sus `fijos.bandas`.
-2. **El valor del protagonista** sale de su atributo en esa clave (`listarAtributos`). Si todavía no tiene ficha, se crea con `asegurarFicha` antes de tirar, y si falla, vale 50.
-3. **La diferencia de base** se cuenta en pasos de banda: `bandaIndice(valor, bandas)` da el índice en la lista ordenada de letras por tercios, y los pasos son la resta. E- contra E es -1; E- contra D+, -5.
+   La ficha que genera un modelo no cuenta como dato fijo. La tirada nunca llama a `asegurarFicha`, porque es una llamada al modelo y añadiría latencia. Para que el Director y el Narrador vean lo mismo que la tirada, el post-proceso escribe, en los ejes con banda fija de cada PNJ, el valor central del tercio de esa banda, sin tocar los demás ejes.
+2. **El valor del protagonista** sale de su atributo en esa clave (`listarAtributos`). Si todavía no tiene ficha, vale 50.
+3. **La diferencia de base** se cuenta en pasos de banda:
+   *   `bandaIndice(valor, bandas)` da el índice en la lista ordenada de letras por tercios;
+   *   `indiceDeLetra("D+", bandas)` da el de una letra (una letra que no existe en el mundo es un error del cargador);
+   *   los pasos son la resta. E- contra E es -1; E- contra D+, -5.
 4. **La táctica que anula** (decisión del autor). Si `fortaleza_anulada` o `debilidad_conocida` se apoyan en un hecho sobre el oponente, la ventaja de este no puede bajar el modificador de base por debajo de -2.
 5. **Los factores** (también los que anulan) suman ±1 cada uno, con un tope de ±3 en total.
-6. **Los efectos activos del protagonista** que tocan esa clave restan -1 cada uno, fuera de ese tope.
+6. **Los efectos activos del protagonista** que tocan esa clave restan su `resta` (casi siempre 1), fuera de ese tope.
 7. **Lo que se puede esperar de un buen plan.** Contra alguien muy superior, el mejor modificador posible es -2 + 3 = +1, que da un 72 % de salir adelante. Un buen plan contra un fuerte llega a ser probable, pero nunca seguro. Contra un rival parecido, los factores sí pueden llevar el resultado a seguro.
 8. **El dado: 2d6 en campana** (decisión del autor). Los tres resultados están decididos; los cortes son *(propuesta)*:
 
@@ -408,10 +417,9 @@ Un factor que no cumple se descarta y deja una línea en el log.
 9. **La semilla** es `sha256(id del turno nuevo + clave)`, que alimenta un generador mulberry32. Sirve para reproducir la tirada en las pruebas y en el registro.
 10. **Rebobinar y regenerar vuelven a tirar** (decisión del autor). Regenerar crea un turno nuevo, con su propio id, así que tira con otra semilla, también si se regenera con nota.
 
-**La tirada se guarda** en `turno.decisionDirector.tirada`: clave, oposición, acto, factores aceptados, modificador, dados y resultado.
-*   Va declarada en `DecisionGuardadaEsquema` y no en el esquema que recibe el modelo, así que el Director no puede rellenarla.
-*   La escribe `guardarResultadoMotor` después del evento `decision`.
-*   Viaja con su turno, y rebobinar la descarta con él.
+**La tirada se guarda** en `turno.decisionDirector.tirada`: clave, oposición, acto, factores aceptados, modificador, dados, resultado y la línea del motor si hizo falta (§13).
+*   Sigue el precedente de `ofertaDeSalto`: va en `DecisionDirectorEsquema` con `.default(null)`, el prompt del Director no la menciona, y el motor la rellena antes de `guardarTurno` (`turno.ts:269`) y sobrescribe cualquier valor del modelo.
+*   Así viaja en el evento `fin`, y rebobinar la descarta con su turno.
 
 **El coste lo elige el código según la clave,** con la tabla `sistema.costesPorClave` de cada mundo. Esta es la de *La séptima invocación* *(propuesta)*:
 
@@ -419,18 +427,18 @@ Un factor que no cumple se descarta y deja una línea en el log.
 |---|---|---|
 | cuerpo | `cansado`, 2 turnos, -1 en cuerpo | `herido`, 4 turnos, -1 en cuerpo y destreza |
 | destreza | `cansado`, 2 turnos, -1 en destreza | `herido`, 3 turnos, -1 en destreza |
-| maná | `agotado`, 2 turnos, -1 en maná | `agotado`, 4 turnos, -2 en maná |
-| espíritu | `turbado`, 2 turnos, -1 en espíritu | `turbado`, 4 turnos, -1 en espíritu y maná |
+| mana | `agotado`, 2 turnos, -1 en mana | `agotado`, 4 turnos, -2 en mana |
+| espiritu | `turbado`, 2 turnos, -1 en espiritu | `turbado`, 4 turnos, -1 en espiritu y mana |
 
-*   **Si la oposición es un personaje,** el fallo añade un cambio de relación de -5 con él, siempre que la clave sea social en ese mundo (labia, en *El último tren*). En el isekai no hay ninguna clave social.
+*   **Si la oposición es un personaje,** el fallo añade además un cambio de relación con él, con `direccion: 'baja'` y `peso: 'grave'` en `cambioRelacion`. Solo pasa si la clave está en `sistema.tirada.clavesSociales` (por defecto `[]`; labia, en *El último tren*). En el isekai no hay ninguna.
 *   **Un objeto se pierde** solo si el `acto` contiene el nombre de un objeto del inventario del protagonista y el resultado es fallo. En ese caso, la pérdida sustituye al efecto de la tabla.
 *   **Los mundos sin tabla** usan `cansado`, 2 turnos, y `herido`, 3 turnos, con -1 en la clave.
 *   **Quién lo escribe:** `aplicarIntento`, en `engine/intento.ts`, después de `guardarTurno` y con `registrarCambio`.
     *   Reutiliza `aplicarObjetos` y `aplicarRelaciones`, que se exportan desde `engine/registro.ts` y aceptan entradas sueltas.
     *   Los cambios de relación pasan por `rechazoDeMenores`, como el resto de escrituras.
-    *   Los hechos de coste se guardan con `cita` null y quedan exentos del validador, como los objetos.
+    *   Cada coste deja un hecho del motor con `cita` null, exento del validador como los objetos. Su texto va con marcas («{p:__jugador__} quedó herido»), su importancia es normal, y sus entidades y testigos son los presentes.
 
-**La progresión.** Para el protagonista, la tirada sustituye al esfuerzo del extractor: `aplicarEsfuerzos` lo excluye si hubo tirada. `aplicarIntento` llama a `subidaAtributo` con el talento de esa clave y redondea hacia abajo. En un fallo multiplica por 1,5 y redondea hacia arriba *(propuesta)*.
+**La progresión.** Para el protagonista, la tirada sustituye al esfuerzo del extractor: `aplicarEsfuerzos` lo excluye si hubo tirada. `aplicarIntento` usa `subidaAtributo` con el talento de esa clave. Como esa función ya redondea, en un fallo la subida es `Math.ceil(subidaAtributo(...) * 1.5)` *(propuesta)*.
 
 **El Narrador** recibe el resultado en palabras, con una plantilla por resultado y por tipo de efecto («fallas; quedas herido»). Él pone el detalle, y lo cuenta en el primer párrafo.
 *   Puede recibir cuentas que el código conoce («el tercer intento»), nunca los números de la tirada.
@@ -466,7 +474,9 @@ Un factor que no cumple se descarta y deja una línea en el log.
 **Qué hace al encontrar una frase prohibida:**
 *   Termina el pasaje antes de esa frase y sale del `for await` con un `break`. Eso llama a `return()` a lo largo de la cadena de generadores, y el SDK aborta la petición. No hace falta un `AbortController`.
 *   No reescribe nada ni se salta la frase, para que no queden réplicas que contestan a palabras borradas.
-*   **Si el corte llega antes de contar el resultado de la tirada,** el motor escribe bajo el pasaje la línea de `textoDeResultado` («Fallas: quedas herido»), con estilo de aviso del motor y no de prosa. No queda nada pendiente para el turno siguiente.
+*   **Si el corte llega antes de contar el resultado de la tirada,** el motor escribe bajo el pasaje la línea de `textoDeResultado` («Fallas: quedas herido»), con estilo de aviso del motor y no de prosa.
+    *   La línea se guarda en `tirada.lineaMotor`, así que se vuelve a pintar al recargar.
+    *   No queda nada pendiente para el turno siguiente.
 *   `ConRegistro.generarStream` registra la llamada con `ok = false` y `estimado = true`. La salida se estima con los caracteres recibidos de texto y de pensamiento, a 4 caracteres por token *(propuesta)*. Para eso, `FragmentoStream` gana el tipo `pensamiento`.
 
 **Una sola versión del texto.**
@@ -490,7 +500,9 @@ Un factor que no cumple se descarta y deja una línea en el log.
         *   La cita pasa por `rescatarCita`.
         *   `causa` es null, o el índice de un hecho de la misma extracción que nombra a la entidad y causa el efecto («la fiebre vuelve tras beber del pozo»). Si `validarHechos` descarta ese hecho, el efecto también se descarta.
     *   **No reabrir.** En el post-proceso, el código rechaza que se abra un efecto de un tipo que ya se resolvió sobre la misma entidad si no trae `causa`. Los efectos que escribe `aplicarIntento` quedan exentos: una herida nueva en una tirada es otra herida.
-    *   **La ficha.** `aplicarCabeceras` deja de escribir `cabecera.estado`, y `estadoNotable` lo calcula a partir de las condiciones activas. En las partidas existentes, el estado actual se conserva con `estado_verificado = false` hasta el primer efecto de la entidad.
+    *   **La ficha.** En F10, cuando llegan los efectos del extractor, `aplicarCabeceras` deja de escribir `ficha.estado`. A partir de ahí, una función nueva, `estadoDesdeCondiciones`, lo calcula con las condiciones activas. `estadoNotable` (`registro-texto.ts:17`) sigue siendo el mismo predicado.
+        *   En las partidas existentes, una migración `aplicarUnaVez` pone `ficha.estado_verificado = false`.
+        *   El post-proceso lo pone a `true` con el primer efecto de la entidad.
     *   **La situación actual.** Deja de arrastrarse del turno anterior si el extractor no la renueva (`postproceso.ts:333`), y su prompt le prohíbe describir estados físicos, que ya son efectos.
 *   **Cerrar hilos.** El Director gana `hiloQueSeCierra`: null, o `{ hiloId, hechoId }`.
     *   El hilo se cierra con `cerrarHilo(db, turnoId, hiloId, hechoId)`, una función nueva, citando el hecho que lo resuelve, que tiene que existir y estar vivo.
@@ -501,7 +513,8 @@ Un factor que no cumple se descarta y deja una línea en el log.
 
 *   **Las señales de cada turno.** Al terminar, el post-proceso escribe con `guardarResultadoMotor` la lista `senales`: las señales de avance del glosario que dejó el turno.
     *   No cuentan `personaje_estado` (se escribe en cada turno por `ultimaAparicion`, `postproceso.ts:321-337`) ni los hechos corrientes. Casi todos los turnos dejan alguno, porque desde E0 se reintenta una extracción vacía en un pasaje largo.
-    *   Si el post-proceso falla, `senales` vale `desconocido`.
+    *   Si el post-proceso falla, el `.catch` de `turno.ts:305` escribe `desconocido` en `senales`. Ese mismo `.catch` sella las escrituras del turno.
+    *   Un cambio de relación grave es uno con `peso === 'grave'`.
 *   **El contador se deriva de la rama.** `turnosSinAvance(rama)` es una función pura, como `instantesSeguidosEn` (`ritmo.ts:291`). Recorre la rama activa hacia atrás y cuenta los turnos con `senales` vacío.
     *   Se salta los que valen `desconocido`.
     *   Se para en el primer turno sin campo `senales`, que es como están las partidas anteriores a E2.
@@ -511,7 +524,9 @@ Un factor que no cumple se descarta y deja una línea en el log.
     *   Por encima, tiene que rellenar `rupturaDeBucle` (obligatorio y nullable), con una de tres formas: un PNJ que actúa por su cuenta (`pnj`), un hilo que avanza fuera de escena (`hilo`) o una decisión que se le plantea al protagonista con su coste avisado (`decision`).
     *   Nunca rompe el bucle con un `intento`: las tiradas son solo para acciones que declara el jugador.
 *   **El cumplimiento.**
-    *   Si falta la ruptura cuando era obligatoria, `dirigir()` reintenta una vez, con la etiqueta `director` y el paso `reintento-ruptura`. Ese reintento es aparte de `ConReintentos`, que solo reintenta un JSON inválido. Si vuelve a faltar, se deja una línea en el log.
+    *   Si falta la ruptura cuando era obligatoria, `dirigir()` reintenta una vez, con `paso: 'director'` e `intento: 2`, sin tocar el enum de pasos.
+        *   Ese reintento es aparte de `ConReintentos`, que solo reintenta un JSON inválido.
+        *   Si vuelve a faltar, queda en los `descartes`.
     *   Una ruptura no es en sí una señal de avance: el contador solo vuelve a 0 si el turno deja otra señal real. Si no la deja, se registra en el log y el aviso sigue activo.
 *   **Lo que no es un bucle:** el jugador que repite a propósito (entrenar, estudiar) con tiradas, que son señales de avance.
 
@@ -916,12 +931,11 @@ Cada fase termina con `npm run typecheck` y `npx vitest run <las pruebas de la f
 *   **Proposed Changes**:
     - **`types/director.ts`:**
       - `DecisionDirectorEsquema` gana `intento: z.object({ clave: z.string(), oposicion: z.string(), acto: z.string(), factores: z.array(z.object({ tipo: z.enum(['preparacion','debilidad_conocida','fortaleza_anulada','terreno','sorpresa','numero']), a_favor: z.boolean(), apoyo: z.object({ hechoId: z.string().nullable(), cita: z.string().nullable() }) })).default([]) }).nullable()`;
-      - `DecisionGuardadaEsquema` gana `intento` con `.default(null)`, `tirada` con `.default(null)` y `senales` con `.default(null)`. Solo los dos últimos son del motor;
-      - `EntradaDirector` gana `bandas`, `obstaculos`, `ejes`, `hilosCerrados` y `turnosSinAvance`.
+      - `DecisionDirectorEsquema` gana `tirada` (`TiradaGuardadaEsquema.nullable().default(null)`) y `senales` (`z.union([z.array(z.enum(['hilo','tirada','efecto','relacion_grave','escena','presentacion'])), z.literal('desconocido')]).nullable().default(null)`). Siguen el patrón de `ofertaDeSalto`: los escribe el motor, no el Director, y el prompt no los menciona;
+      - `DecisionGuardadaEsquema` vuelve a declarar cada campo nuevo con `.default(...)`, para que las decisiones antiguas sigan validando;
+      - `EntradaDirector` gana `bandas`, `obstaculos`, `ejes`, `turnosSinAvance` y las relaciones con `__jugador__` (con su `tipo`). Los hilos cerrados salen de `entrada.hilos`, que ya trae su `estado`.
     - **`prompts/director.ts`:** el prompt explica cuándo hay una acción incierta (la definición de §12), cómo se elige el obstáculo y cómo se cita el apoyo de cada factor.
-    - **`engine/director.ts`:**
-      - `dirigir()` comprueba que los hechos de apoyo están vivos;
-      - `sanearDecision` aplica las comprobaciones de §12.
+    - **`engine/director.ts`:** `sanearDecision` aplica las comprobaciones de §12. Comprueba que un hecho de apoyo está vivo contra `entrada.memoriasCandidatas`, que ya trae `superadoPor`, así que `dirigir()` no necesita la BD.
     - **`precarga.ts`:** rellena los campos nuevos de `EntradaDirector`.
 
 #### 49. `packages/server/src/engine/tirada.ts` y `packages/server/src/engine/intento.ts` (Create), `packages/server/src/engine/economia.ts` (Modify)
@@ -965,13 +979,13 @@ Cada fase termina con `npm run typecheck` y `npx vitest run <las pruebas de la f
     - **`packages/server/src/engine/registro.ts` (Modify):**
       - se exportan `aplicarObjetos` y `aplicarRelaciones`, que aceptan entradas sueltas;
       - `aplicarEsfuerzos` (:80-136) excluye al protagonista si hubo tirada;
-      - `aplicarCabeceras` (:342-376) deja de escribir `estado`.
+      - en F10 (no en F8), `aplicarCabeceras` (:342-376) deja de escribir `estado`.
     - **`packages/server/src/engine/postproceso.ts` (Modify):** `OpcionesPostproceso` gana `tirada`, `presentaciones` y `escenaNueva`.
     - **`packages/server/src/engine/narrador.ts` y `packages/server/src/engine/prompts/narrador.ts` (Modify):**
       - `ContextoNarracion` gana `resultado` y `condiciones`;
-      - `estadoNotable` (:149-158) se calcula con las condiciones activas;
+      - las condiciones activas llegan en palabras a los presentes y al protagonista (:149-158). El cálculo de `ficha.estado` con `estadoDesdeCondiciones` espera a F10;
       - se añade la instrucción de contar el resultado en el primer párrafo.
-    - **`packages/server/src/engine/fichas.ts` (Modify):** `asegurarFicha` siembra los atributos a partir de `fijos.bandas`.
+    - **`packages/server/src/engine/fichas.ts` (Modify):** después de `asegurarFicha`, el post-proceso escribe el valor central del tercio en los ejes con banda fija. La tirada nunca la llama.
 
 #### 52. Registro y pruebas de la tirada (Modify / Create)
 
@@ -1072,7 +1086,7 @@ Cada fase termina con `npm run typecheck` y `npx vitest run <las pruebas de la f
       - `sanearDecision` rechaza las referencias a hilos cerrados;
       - `dirigir()` reintenta una vez si falta la ruptura obligatoria.
 
-#### 59. `packages/server/src/engine/ritmo.ts` (o un archivo nuevo `bucles.ts`), `packages/server/src/engine/precarga.ts` y `packages/server/src/engine/prompts/director.ts` (Modify)
+#### 59. `packages/server/src/engine/bucles.ts` (Create), `packages/server/src/engine/precarga.ts` y `packages/server/src/engine/prompts/director.ts` (Modify)
 
 *   **Fase**: F10.
 *   **Proposed Changes**:
@@ -1141,6 +1155,119 @@ Cada fase termina con `npm run typecheck` y `npx vitest run <las pruebas de la f
     - **`packages/server/tests/ayuda.ts`:** `fijosDePrueba` y `mundoDePrueba` (:22-70).
     - **`packages/server/eval/contexto.ts`**.
     - **Los literales de decisión de las pruebas existentes:** `packages/server/tests/director.test.ts`, `turno.test.ts`, `motor.test.ts`, `ramas-escena.test.ts`, `ritmo.test.ts`, `llm.test.ts` y `packages/shared/tests/director.test.ts`, entre otras. Se buscan con `grep` por `DecisionDirector` y por `fijos`.
+
+### Precisiones finales (revisión EGM, etapa 9, ronda 2)
+
+Estas precisiones son vinculantes y prevalecen sobre cualquier punto anterior que diga otra cosa. Cada una remite a su hallazgo en `docs/designs/revision-e2/implementation_readiness_report_ronda2.md`.
+
+**F7, conocidos:**
+*   **S1, los ids opacos.**
+    *   `alias(id, historiaId)` está en `packages/server/src/engine/conocidos.ts`. `onSend` y `enviar()` lo aplican a todo campo con un id de personaje.
+    *   Las rutas `:personajeId` (`packages/server/src/rutas.ts`) aceptan el id o el alias.
+    *   `packages/web/src/componentes/PorQue.tsx` pinta el epíteto o el nombre que manda el servidor (`etiquetaVisible`), nunca el id.
+    *   Prueba: ningún id de un no presentado en ninguna respuesta.
+*   **S2, la réplica.** `segmentosDeReplica(parrafo)` es una función nueva en `validar-hechos.ts`.
+    *   Devuelve los tramos que dice un personaje:
+        *   entre la raya de apertura y la siguiente raya que abre un inciso del narrador;
+        *   después de un inciso, el tramo que sigue a la raya que lo cierra;
+        *   entre comillas «».
+    *   «—Pasa —dice Ysolde.» no cuenta como dicho en la réplica.
+*   **S3, tramos del texto original.** `tokens` se exporta. `tramosDeMencion(textoOriginal, formas)` devuelve posiciones en el texto original, con su mayúscula, para `velarNombres` y `mencionesConMayuscula`.
+*   **S4, fin de frase.** `frasesStream(texto)`, función nueva, cierra la frase en «.», «?», «!» o «»» seguidos de un espacio o un salto de línea, y no corta en abreviaturas de una sola letra ni en números. `frasesDe` del validador no cambia.
+*   **S5 y S6, las marcas.**
+    *   `validarUno` recibe el texto con las marcas resueltas a nombre canónico para las reglas 3 a 5, y comprueba la regla 2 por id.
+    *   El prompt de fichas, el «Ha oído», la memoria del Narrador, `memoriasCandidatas` y los ecos reciben `mostrarMenciones` según la tabla de §11.
+    *   Hay que tocar `packages/server/src/engine/fichas.ts`, `packages/server/src/engine/narrador.ts`, `packages/server/src/engine/prompts/narrador.ts`, `packages/server/src/engine/precarga.ts` y `packages/server/src/engine/ecos/`.
+*   **S7, el mensaje del extractor.** Se vela entero, ya montado, igual que el del Narrador. Las marcas se insertan antes del velado, en la lista del reparto.
+*   **S8, la lista blanca cerrada de `onSend`:**
+    *   los textos de la prosa y de los hechos: `texto`, `prosa`, `ultimoFragmento`, `expediente` y `loQueSabes[].texto`;
+    *   los nombres y retratos: `nombre`, `resena`, `impresion` y `naturaleza`;
+    *   los motivos: `motivo`, `motivoDiegetico`, `paso`, `notaParaNarrador`, `aQue`, `desde`, `papel`, `justificacion`, `rasgo` y `suceso`;
+    *   los hilos y los ecos: `titulo`, `descripcion`, `siguientePaso`, `version` y `quien`;
+    *   el resto: `efectoInterno`, `sugerencias` y `descartes`.
+
+    Un campo nuevo con texto libre se añade a la lista y a su prueba.
+*   **S9, el stream.** `transmitirTurno(respuesta, historiaId, generador)` recibe la historia, y `enviar()` lee los conocidos al emitir cada evento. El `fin` sale después de `aplicarPresentaciones`.
+*   **S10, los fragmentos.** El criterio de F7 cubre los mensajes de los modelos, las respuestas JSON y los eventos `decision`, `fin` y `listo`. Los fragmentos de prosa entran en el criterio de F9, con R2.
+*   **S11, las sugerencias.** `ContextoSugerencias` (`packages/server/src/engine/prompts/sugerencias.ts`) gana ids y conocidos. También hay que cambiar `packages/server/src/engine/sugerencias.ts` y la llamada de `packages/server/src/engine/postproceso.ts:243-250`.
+*   **S12, la pestaña Memoria.** Los hechos se ven en la pestaña Memoria (`packages/web/src/componentes/PanelEscena.tsx:163-195`). `GET /api/historias/:id/memoria` aplica `mostrarMenciones` en la ruta.
+*   **S13, el banco del extractor.** `CasoExtractor` (`packages/server/eval/tipos.ts`) gana `conocidos`. Un caso «nombre» falla si, al mostrarse, el hecho dice el nombre de alguien que no está entre los conocidos.
+
+**F8, la tirada:**
+*   **S14, las firmas:**
+    *   `resolverIntento(intento, valorProtagonista, indiceDificultad, condicionesActivas, config: { tirada, costesPorClave }, contexto: { oposicionEsPersonaje, inventario }, semilla)`;
+    *   `aplicarIntento(db, { turnoId, historiaId, indice, intento, resultado })`;
+    *   `indiceDeLetra(letra, bandas)` en `economia.ts`.
+*   **S15, las claves sociales.** `sistema.tirada.clavesSociales: string[]`, con `[]` por defecto.
+*   **S16, las escrituras que se reutilizan.** Se exportan con estas firmas:
+    *   `aplicarRelaciones(db, turnoId, historiaId, cambios: { con, direccion, peso }[])`;
+    *   `aplicarObjetos(db, turnoId, historiaId, perdidas: { objetoId }[])`.
+
+    Los hechos que escribe el motor llevan marcas.
+*   **S17, el hecho de coste.** Su forma queda en §12.
+*   **S18, la ficha.** La tirada no llama a `asegurarFicha`; sin ficha, el protagonista vale 50. Las bandas se escriben en el post-proceso.
+*   **S19, el redondeo:** `Math.ceil(subidaAtributo(...) * 1.5)`.
+*   **S20, la tabla `condicion`:**
+
+    ```sql
+    CREATE TABLE IF NOT EXISTS condicion (
+      id text PRIMARY KEY,
+      historia_id text NOT NULL,
+      entidad text NOT NULL,
+      tipo text NOT NULL,
+      indice_inicio integer NOT NULL,
+      indice_fin integer,
+      duracion integer,
+      cita text,
+      causa text,
+      claves jsonb NOT NULL DEFAULT '[]',
+      resta integer NOT NULL DEFAULT 1
+    );
+    ```
+
+    *   `entidad` es el id de un personaje, o `__jugador__` para el protagonista.
+    *   `causa` es el id de un hecho, o null.
+    *   Lleva un índice sobre `(historia_id, entidad)`.
+    *   Cada tipo de `sistema.condiciones` trae su `duracion` y su `resta` por defecto, que se usan cuando el extractor abre un efecto.
+*   **S21, `ficha.estado_verificado`.** Es una columna `boolean NOT NULL DEFAULT true`. Una migración `aplicarUnaVez('estado-sin-verificar')` la pone a false en las fichas existentes. Hay que tocar `packages/server/src/db/repos/registro.ts` y `CabeceraFicha`.
+*   **S22, `estadoDesdeCondiciones`.** Es nueva y va en `packages/server/src/engine/registro-texto.ts`. Une los tipos activos con «, » («herida, agotada»). `estadoNotable` no cambia.
+*   **S23, el estado en F10.** El corte de `estado` en `aplicarCabeceras` se hace en F10. En F8, las condiciones de las tiradas conviven con el estado que escribe el extractor.
+*   **S24, `tirada` y `senales`.**
+    *   El patrón es el de §12 y §15.
+    *   `TiradaGuardadaEsquema` lleva `{ clave, oposicion, acto, factores, modificador, dados, resultado, lineaMotor }`.
+    *   `cerrarHilo` se llama después de `aplicarIntento`.
+    *   `guardarResultadoMotor` solo escribe `senales`.
+*   **S25, el sellado.** El `.catch` de `turno.ts:305` llama a `sellarEfectos(db, turnoId)` y escribe `senales = 'desconocido'`.
+
+**F9 y F10:**
+*   **S26, el reintento** se registra con `paso: 'director'` e `intento: 2`.
+*   **S27, `aviso_motor`.**
+    *   Entra en `EventoMotor` (`turno.ts:59`), en `EventoTurno` (`packages/shared/src/types/api.ts:213`), en `packages/web/src/lib/eventos.ts` y en `packages/web/src/componentes/Lector.tsx:134-158`.
+    *   Al recargar, `Pasaje.tsx` lo pinta desde `tirada.lineaMotor`.
+*   **S28, el léxico de R1.**
+    *   `lexico.ts` genera, para cada lema, las formas de primera persona del singular y del plural, que sirven para leer la entrada del jugador, y las de segunda persona, que sirven para la prosa.
+    *   Las palabras de contenido del acto son las que quedan tras quitar una lista de unas 120 palabras vacías (artículos, preposiciones, pronombres, auxiliares).
+    *   Una palabra del acto «va con» un verbo si está en su misma cláusula.
+*   **S29, la medida 3 de F6.** Una relación grave es un delta ≥ 5 entre el valor anterior y el nuevo, y una escena nueva es un cambio de `turno.escena_id`.
+*   **S30, criterios de paso.**
+    *   «Las dos vías» del caso de Elena son el efecto `enfermo` y la situación actual.
+    *   El registro de la partida real de F9 es informativo y no bloquea.
+    *   El contador va en `bucles.ts`.
+*   **S31, pruebas y encabezados.**
+    *   Cada caso de prueba del plan se entiende con su resultado esperado: se descarta, se rechaza o pasa a la oposición `normal`, según la regla de §12 a §15 que lo motiva.
+    *   Los encabezados se completan con los archivos que añaden estas precisiones.
+
+**Menores aceptados sin cambio** (IR2-N, CB2-N y E2-N). Quedan como guía para el plan de cada fase:
+*   **Datos y arranque:**
+    *   las claves `mana` y `espiritu` van sin tilde;
+    *   `rellenarPresentaciones` va dentro de `prepararArranque`;
+    *   el bloque estable de *La séptima invocación* ya no nombra a nadie: los nombres están en la biblia y en `hilosIniciales`.
+*   **El banco de la puerta** reutiliza `reservado` y `seleccionarCasos`.
+*   **Cálculos que hay que fijar:**
+    *   `usoNarrador` en un stream cortado se estima como en §13;
+    *   la semilla de mulberry32 son los primeros 4 bytes del sha256, en big-endian.
+*   **El glosario:** el «rango» es `letraDe`.
+*   **El estilo** de las listas de pruebas.
 
 ### Verification Plan
 
