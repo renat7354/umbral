@@ -17,6 +17,7 @@ import {
   tieneTentativa,
 } from '../eval/medir/protagonista.js';
 import { formasDelNombre, nombresAntesDePresentar } from '../eval/medir/nombres.js';
+import { rachasSinAvance, senalesDelTurno, type FilaEfecto } from '../eval/medir/senales.js';
 
 describe('léxico mínimo', () => {
   it('normaliza tildes, mayúsculas y signos', () => {
@@ -145,5 +146,61 @@ describe('medida 2: nombres antes de la presentación', () => {
         'Tomás Arrieta',
       ),
     ).toEqual([]);
+  });
+});
+
+const fila = (f: Partial<FilaEfecto>): FilaEfecto => ({
+  turnoId: 't1',
+  tabla: 'hecho',
+  operacion: 'insercion',
+  valorAnterior: null,
+  valorNuevo: null,
+  ...f,
+});
+
+describe('medida 3: señales de avance', () => {
+  it('cuenta un hilo, una escena nueva y una relación que se mueve 5 o más', () => {
+    expect(
+      senalesDelTurno([
+        fila({ tabla: 'hilo', operacion: 'actualizacion' }),
+        fila({ tabla: 'escena', operacion: 'insercion' }),
+        fila({
+          tabla: 'relacion',
+          operacion: 'actualizacion',
+          valorAnterior: { intensidad: 40 },
+          valorNuevo: { intensidad: 46 },
+        }),
+      ]),
+    ).toEqual(['hilo', 'escena', 'relacion_grave']);
+  });
+
+  it('no cuenta hechos, estados de personaje ni cambios de relación pequeños', () => {
+    expect(
+      senalesDelTurno([
+        fila({ tabla: 'hecho' }),
+        fila({ tabla: 'personaje_estado', operacion: 'actualizacion' }),
+        fila({ tabla: 'escena', operacion: 'actualizacion' }),
+        fila({
+          tabla: 'relacion',
+          operacion: 'actualizacion',
+          valorAnterior: { intensidad: 40 },
+          valorNuevo: { intensidad: 44 },
+        }),
+        fila({
+          tabla: 'relacion',
+          operacion: 'actualizacion',
+          valorAnterior: { intensidad: 40 },
+          valorNuevo: null,
+        }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('mide las rachas de turnos sin señal', () => {
+    expect(rachasSinAvance([true, false, false, true, false, false, false])).toEqual({
+      maxima: 3,
+      rachas: [2, 3],
+    });
+    expect(rachasSinAvance([true, true])).toEqual({ maxima: 0, rachas: [] });
   });
 });
