@@ -645,3 +645,47 @@ Gasto de F4: unos 4,70 USD (rondas 3 y 4, y dos partidas reales).
 - El ahorro de E2: caché de la parte volátil del Narrador y del Director.
 
 Gasto del cierre: unos 1,05 USD (el reservado y la partida final).
+
+## F6: medir antes de construir — 2026-11-21
+
+**Qué entra:** solo medida, sin tocar el motor. Un script de solo lectura (`medir:e2`, sin API) cuenta cuatro cosas sobre una copia de los datos del autor y un banco etiquetado de la puerta. Las cifras se copian del informe, sin redondear ni interpretar.
+
+**Las cuatro medidas** (3 historias, 77 turnos en las ramas activas):
+- **1. Frases marcadas por el detector de la puerta** (versión reducida de R1):
+  - ua-el-asiento-vacio: 5 turnos, 3 marcadas (0.60 por turno)
+  - el-ultimo-tren: 8 turnos, 2 marcadas (0.25 por turno)
+  - ua-el-asiento-vacio: 64 turnos, 58 marcadas (0.91 por turno)
+- **2. Nombres antes de la presentación** (heurística: primer párrafo de diálogo que dice el nombre):
+  - el-ultimo-tren, Mira Tallon: 4 apariciones antes, en 2 turnos; presentación: nunca
+  - el-ultimo-tren, Orso Vainbrecht: 2 apariciones antes, en 2 turnos; presentación: nunca
+  - En U.A. no salió ninguno. «Mira» es también un imperativo, así que parte de sus 4 apariciones pueden ser el verbo.
+- **3. Rachas sin señal de avance** (señales: hilo, escena nueva, relación con Δ ≥ 5):
+  - racha máxima: 5
+  - rachas por encima de N_bucle = 4: 1
+  - todas: 3, 1, 1, 2, 5, 1, 1, 1, 2
+- **4. Tentativa:** 1 de 73 entradas del jugador tiene un verbo de tentativa.
+
+**Lo que mostró el etiquetado del banco sobre el detector:**
+- De las 20 candidatas no U.A. que el detector marcó, 17 eran falsos positivos: casi todas, segunda persona dentro de la réplica de otro personaje, ecos de la entrada o «desde que abriste los ojos». Solo 1 de las 166 no marcadas era `bloquear`.
+- En la prosa real, la frase que se apodera del protagonista es rara: 4 de 186 (un 2 %).
+- **Por qué la medida 1 está inflada,** sobre todo la de U.A.: cuenta frases marcadas, y la mayoría de las marcas son falsos positivos. La muestra de 40 del informe sirve para que el autor lo confirme.
+
+**El banco de la puerta** (`packages/server/eval/puerta/casos.ts`, commit fd18146):
+- 330 casos: 186 reales (4 `bloquear`) y 144 sintéticos (78 `bloquear`); en total 82 `bloquear` y 248 permitir.
+- Reservados: 83, de ellos 21 `bloquear`.
+- 28 casos con acto, 16 con presenta.
+- **Fuentes:** la copia de los datos del autor sin U.A. dio solo 18 candidatas; el resto sale de la prosa versionada de `eval/fuentes` (E0 y acusaciones, tren e isekai). U.A. está excluida del banco porque sus estudiantes son menores.
+
+**Notas de lectura:**
+- Hay pocos datos: 3 historias, una de U.A. con 64 de los 77 turnos, y ninguna partida del isekai en los datos del autor.
+- El banco mide poco la parte difícil de R1: casi todos los `bloquear` llevan un verbo claro en segunda persona, así que el recall que mida G9 saldrá alto por eso.
+
+**Informe:** `C:\Users\renat\AppData\Local\Temp\claude\16bd30f3b9d41a37\76e8ec51-c3b7-491e-829a-9aad632d5d09\scratchpad\f6-informe.md` (en el scratchpad, no se versiona).
+
+**Lo que decide el autor:**
+1. Marcar la muestra de 40 del informe (falsos positivos de R1).
+2. Escribir la línea por fase (F7-F11: «se construye entera» o «se reduce a …»).
+3. Fijar los umbrales marcados como *(propuesta)* en el diseño.
+4. real-063 («el reloj vuelve al bolsillo»): caso límite, ahora permitir.
+5. real-001, real-002, real-003: texto fijo del mundo (`escenaInicial` y descripción del protagonista), que la puerta no verá; ahora permitir. Se quedan o se retiran los tres juntos.
+6. Jugar una sesión corta: F7 no empieza hasta entonces.
