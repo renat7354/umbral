@@ -533,7 +533,8 @@ async function extraer(
     // Antes, el alias opaco de un oculto vuelve a su marca {p:id}, y una marca en
     // un campo de id vuelve a ser el id, para que no se pierda.
     const conIds = marcasAIds(aliasAMarcas(valor, conocidos.nombrables, conocidos.historiaId));
-    return resolverMarcasEn(conIds, conocidos.nombrables);
+    // {p:__jugador__} es el protagonista: se guarda con su nombre, no como «alguien».
+    return resolverMarcasEn(conIds, conocidos.nombrables, opciones.entrada.historia.nombreJugador);
   };
 
   /*

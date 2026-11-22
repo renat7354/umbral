@@ -67,7 +67,12 @@ export async function pasarCaso(
       uso = sumarUso(uso, r.uso);
       reintentos += r.reintentos;
       // Como en producción: primero el alias opaco vuelve a {p:id} (con el mismo historiaId que `contextoDeCaso`).
-      valor = resolverMarcasVisiblesEn(marcasAIds(aliasAMarcas(r.valor, nombrables, caso.id)), nombrables, conocidos);
+      valor = resolverMarcasVisiblesEn(
+        marcasAIds(aliasAMarcas(r.valor, nombrables, caso.id)),
+        nombrables,
+        conocidos,
+        nombreJugador,
+      );
       ultimoError = null;
       const vacia = esExtraccionVacia(valor, caso.prosa);
       if (!segundo) vaciaAntes = vacia;

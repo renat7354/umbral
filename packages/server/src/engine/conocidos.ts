@@ -7,6 +7,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { JUGADOR } from '@umbral/shared';
 import { inicioDeFrase, tramosDeNombres, type PersonajeNombrable } from './nombres.js';
 
 export function esVisible(p: PersonajeNombrable, conocidos: ReadonlySet<string>): boolean {
@@ -73,9 +74,15 @@ export function aliasOpaco(id: string, historiaId: string): string {
   return `px-${createHash('sha256').update(`${historiaId}:${id}`).digest('hex').slice(0, 6)}`;
 }
 
-export function resolverMarcas(texto: string, personajes: PersonajeNombrable[]): string {
+/**
+ * Resuelve `{p:id}` al nombre canónico. `{p:__jugador__}` es el protagonista:
+ * se resuelve a `nombreJugador`. Una marca desconocida, a «alguien».
+ */
+export function resolverMarcas(texto: string, personajes: PersonajeNombrable[], nombreJugador?: string): string {
   const porId = new Map(personajes.map((p) => [p.id, p]));
-  return texto.replace(MARCA, (_, id: string) => porId.get(id)?.nombre ?? 'alguien');
+  return texto.replace(MARCA, (_, id: string) =>
+    id === JUGADOR && nombreJugador ? nombreJugador : (porId.get(id)?.nombre ?? 'alguien'),
+  );
 }
 
 /** Como `resolverMarcas`, pero con lo que vería el jugador: el nombre si conoce al personaje, su epíteto si no. */
@@ -83,9 +90,11 @@ export function resolverMarcasVisibles(
   texto: string,
   personajes: PersonajeNombrable[],
   conocidos: ReadonlySet<string>,
+  nombreJugador?: string,
 ): string {
   const porId = new Map(personajes.map((p) => [p.id, p]));
   return texto.replace(MARCA, (_, id: string) => {
+    if (id === JUGADOR && nombreJugador) return nombreJugador;
     const p = porId.get(id);
     return p ? nombreVisible(p, conocidos) : 'alguien';
   });
@@ -95,12 +104,15 @@ export function resolverMarcasVisiblesEn<T>(
   valor: T,
   personajes: PersonajeNombrable[],
   conocidos: ReadonlySet<string>,
+  nombreJugador?: string,
 ): T {
-  if (typeof valor === 'string') return resolverMarcasVisibles(valor, personajes, conocidos) as T;
-  if (Array.isArray(valor)) return valor.map((v) => resolverMarcasVisiblesEn(v, personajes, conocidos)) as T;
+  if (typeof valor === 'string') return resolverMarcasVisibles(valor, personajes, conocidos, nombreJugador) as T;
+  if (Array.isArray(valor)) {
+    return valor.map((v) => resolverMarcasVisiblesEn(v, personajes, conocidos, nombreJugador)) as T;
+  }
   if (valor && typeof valor === 'object') {
     return Object.fromEntries(
-      Object.entries(valor).map(([k, v]) => [k, resolverMarcasVisiblesEn(v, personajes, conocidos)]),
+      Object.entries(valor).map(([k, v]) => [k, resolverMarcasVisiblesEn(v, personajes, conocidos, nombreJugador)]),
     ) as T;
   }
   return valor;
@@ -165,12 +177,12 @@ export function marcaPara(
   return `{p:${p && !esVisible(p, conocidos) ? aliasOpaco(id, historiaId) : id}}`;
 }
 
-export function resolverMarcasEn<T>(valor: T, personajes: PersonajeNombrable[]): T {
-  if (typeof valor === 'string') return resolverMarcas(valor, personajes) as T;
-  if (Array.isArray(valor)) return valor.map((v) => resolverMarcasEn(v, personajes)) as T;
+export function resolverMarcasEn<T>(valor: T, personajes: PersonajeNombrable[], nombreJugador?: string): T {
+  if (typeof valor === 'string') return resolverMarcas(valor, personajes, nombreJugador) as T;
+  if (Array.isArray(valor)) return valor.map((v) => resolverMarcasEn(v, personajes, nombreJugador)) as T;
   if (valor && typeof valor === 'object') {
     return Object.fromEntries(
-      Object.entries(valor).map(([k, v]) => [k, resolverMarcasEn(v, personajes)]),
+      Object.entries(valor).map(([k, v]) => [k, resolverMarcasEn(v, personajes, nombreJugador)]),
     ) as T;
   }
   return valor;

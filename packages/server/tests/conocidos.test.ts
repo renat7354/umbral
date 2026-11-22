@@ -78,6 +78,20 @@ describe('marcas', () => {
     );
   });
 
+  it('{p:__jugador__} se resuelve al nombre del protagonista, no a «alguien»', () => {
+    const txt = '{p:__jugador__} le da la carta a {p:orso}.';
+    expect(resolverMarcas(txt, [orso], 'Ingrid Sala')).toBe('Ingrid Sala le da la carta a Orso Vainbrecht.');
+    expect(resolverMarcasEn({ hechos: [{ texto: txt }] }, [orso], 'Ingrid Sala')).toEqual({
+      hechos: [{ texto: 'Ingrid Sala le da la carta a Orso Vainbrecht.' }],
+    });
+    expect(resolverMarcasVisibles(txt, [orso], new Set(), 'Ingrid Sala')).toBe(
+      'Ingrid Sala le da la carta a el revisor del chaleco gris.',
+    );
+    expect(resolverMarcasVisiblesEn([txt], [orso], new Set(), 'Ingrid Sala')).toEqual([
+      'Ingrid Sala le da la carta a el revisor del chaleco gris.',
+    ]);
+  });
+
   it('resuelve las marcas en todo un objeto', () => {
     expect(resolverMarcasEn({ hechos: [{ texto: '{p:orso} llega', n: 1 }] }, [orso])).toEqual({
       hechos: [{ texto: 'Orso Vainbrecht llega', n: 1 }],

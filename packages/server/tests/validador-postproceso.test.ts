@@ -135,6 +135,17 @@ describe('el post-proceso resuelve las marcas del extractor (F7)', () => {
     expect(guardados.map((h) => [h.texto, h.cita])).toEqual([['Orso Vainbrecht se presentó al protagonista', 'Soy Orso']]);
   });
 
+  it('{p:__jugador__} se guarda con el nombre del protagonista, no como «alguien»', async () => {
+    const { guardados } = await jugar(
+      [{
+        texto: '{p:__jugador__} le dio el billete a {p:orso}', cita: 'Le das el billete al revisor del chaleco gris',
+        importancia: 3, anclado: false, entidades: ['{p:__jugador__}', 'orso'], alcance: 'ninguno',
+      }],
+      'Le das el billete al revisor del chaleco gris. Lo mira sin prisa.',
+    );
+    expect(guardados.map((h) => h.texto)).toEqual(['Nadie le dio el billete a Orso Vainbrecht']);
+  });
+
   it('una marca escrita en un campo de id se queda en el id, no se pierde', async () => {
     const { guardados } = await jugar(
       [{

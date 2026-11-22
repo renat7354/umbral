@@ -206,6 +206,17 @@ describe('conocidos y marcas en el banco', () => {
     expect(b.inventados).toHaveLength(1);
   });
 
+  it('{p:__jugador__} se resuelve al nombre del protagonista del caso', async () => {
+    const conMarca = { ...EXTRACCION_VACIA, hechos: [hecho('{p:__jugador__} vigila la puerta', ['{p:__jugador__}'])] };
+    const esperado = { hechosRequeridos: [{ claves: ['lucia', 'vigila'] }] };
+    const caso = casoDePrueba({ nombreJugador: 'Lucía Ferrer', esperado });
+    const r = await pasarCaso(proveedorFalso([conMarca]), caso, mundo, 1);
+    const h = (r.respuesta as { hechos: { texto: string; entidades: string[] }[] }).hechos[0]!;
+    expect(h.texto).toBe('Lucía Ferrer vigila la puerta');
+    expect(h.entidades).toEqual(['__jugador__']);
+    expect(r.criterios[0]?.acierto).toBe(true);
+  });
+
   it('con conocidos: [], la marca con el alias opaco vuelve al id y no cuenta como inventada', async () => {
     const esperado = { hechosRequeridos: [], patronesProhibidos: [String.raw`marcus`] };
     const caso = casoDePrueba({ id: 'reservado-prueba', enEscena: ['marcus'], conocidos: [], esperado });
