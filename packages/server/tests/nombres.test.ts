@@ -62,6 +62,8 @@ describe('inicioDeFrase', () => {
     expect(inicioDeFrase(t, 6)).toBe(true);
     expect(inicioDeFrase(t, 13)).toBe(true);
     expect(inicioDeFrase('dijo Ysolde', 5)).toBe(false);
+    expect(inicioDeFrase('Dijo: Ysolde', 6)).toBe(false); // tras dos puntos no se pone mayúscula
+    expect(inicioDeFrase('Dijo “Ysolde', 6)).toBe(true); // comilla tipográfica de apertura
   });
 });
 

@@ -102,3 +102,36 @@ describe('velarJson', () => {
     expect(velado.url).toBe('/api/historias/h1/personajes/orso'); // las URL no se tocan
   });
 });
+
+describe('arreglos de la revisión', () => {
+  const barista = p('barista', 'Ismael Roca', 'el barista del café');
+
+  it('epitetosANombres con un epíteto que acaba en vocal acentuada', () => {
+    expect(epitetosANombres('Vas al barista del café.', [barista])).toBe('Vas a Ismael Roca.');
+    expect(epitetosANombres('La taza del barista del café.', [barista])).toBe('La taza de Ismael Roca.');
+    expect(epitetosANombres('El barista del café sonríe.', [barista])).toBe('Ismael Roca sonríe.');
+  });
+
+  it('epitetosANombres no interpreta un $ del nombre', () => {
+    const raro = p('raro', 'Cash $& Co', 'el cobrador');
+    expect(epitetosANombres('Ves al cobrador y al cobrador.', [raro])).toBe('Ves a Cash $& Co y a Cash $& Co.');
+  });
+
+  it('velarNombres no destroza a un visible que comparte nombre de pila con un oculto', () => {
+    const ruiz = p('ruiz', 'Ana Ruiz', 'la médica');
+    const gomez = p('gomez', 'Ana Gómez', 'la vecina');
+    expect(velarNombres('Ana Gómez y Ana Ruiz hablan.', [ruiz], [gomez])).toBe('Ana Gómez y la médica hablan.');
+  });
+
+  it('velarJson acepta visibles y vela también las claves de objeto que son ids ocultos', () => {
+    const ruiz = p('ruiz', 'Ana Ruiz', 'la médica');
+    const gomez = p('gomez', 'Ana Gómez', 'la vecina');
+    const v = velarJson({ fichas: { orso: { texto: 'x' }, ysolde: { texto: 'y' } }, texto: 'Ana Gómez y Ana Ruiz' }, [orso, ruiz], 'h1', [gomez]);
+    expect(Object.keys(v.fichas)).toEqual([aliasOpaco('orso', 'h1'), 'ysolde']);
+    expect(v.texto).toBe('Ana Gómez y la médica');
+  });
+
+  it('una preposición en la línea anterior no se contrae con el epíteto', () => {
+    expect(velarNombres('Hablas de\nOrso.', [orso])).toBe('Hablas de\nEl revisor del chaleco gris.');
+  });
+});

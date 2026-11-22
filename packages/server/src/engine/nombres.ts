@@ -30,11 +30,11 @@ export function formasDelNombre(p: PersonajeNombrable): string[][] {
   );
 }
 
-/** Si en `pos` empieza una frase: inicio de texto o de línea, tras un signo final, una raya o una comilla de apertura. */
+/** Si en `pos` empieza una frase: inicio de texto o de línea, tras un signo final, una raya o una comilla de apertura (no tras dos puntos).*/
 export function inicioDeFrase(texto: string, pos: number): boolean {
   const antes = texto.slice(0, pos);
   if (/(^|\n)\s*$/.test(antes)) return true;
-  return /[.!?…—―«¿¡:]\s*$/.test(antes);
+  return /[.!?…—―«“¿¡]\s*$/.test(antes);
 }
 
 export function tramosDeNombres(texto: string, personajes: PersonajeNombrable[]): Tramo[] {

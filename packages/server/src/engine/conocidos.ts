@@ -34,7 +34,7 @@ function mayuscula(s: string): string {
 function sustituir(texto: string, inicio: number, fin: number, epiteto: string): string {
   let desde = inicio;
   let reemplazo = epiteto;
-  const previa = /(^|[^\p{L}])(a|de)\s+$/iu.exec(texto.slice(0, inicio));
+  const previa = /(^|[^\p{L}])(a|de)[ \t]+$/iu.exec(texto.slice(0, inicio));
   if (previa && /^el\s/i.test(epiteto)) {
     desde = inicio - previa[0].length + previa[1]!.length;
     const prep = previa[2]!;
@@ -47,12 +47,23 @@ function sustituir(texto: string, inicio: number, fin: number, epiteto: string):
   return texto.slice(0, desde) + reemplazo + texto.slice(fin);
 }
 
-export function velarNombres(texto: string, ocultos: PersonajeNombrable[]): string {
+/**
+ * Cambia los nombres de los ocultos por su epíteto. Los `visibles` solo sirven
+ * para que un nombre más largo suyo («Ana Gómez») gane a uno corto de un oculto
+ * («Ana»): sus tramos se calculan juntos y no se tocan.
+ */
+export function velarNombres(
+  texto: string,
+  ocultos: PersonajeNombrable[],
+  visibles: PersonajeNombrable[] = [],
+): string {
   if (ocultos.length === 0) return texto;
   const marcas = [...texto.matchAll(MARCA)].map((m) => [m.index, m.index + m[0].length] as const);
   const dentroDeMarca = (i: number) => marcas.some(([a, b]) => i >= a && i < b);
   const porId = new Map(ocultos.map((p) => [p.id, p]));
-  const tramos = tramosDeNombres(texto, ocultos).filter((t) => !dentroDeMarca(t.inicio));
+  const tramos = tramosDeNombres(texto, [...ocultos, ...visibles.filter((v) => !porId.has(v.id))]).filter(
+    (t) => porId.has(t.id) && !dentroDeMarca(t.inicio),
+  );
   let out = texto;
   for (const t of [...tramos].reverse()) out = sustituir(out, t.inicio, t.fin, porId.get(t.id)!.epiteto);
   return out;
@@ -90,10 +101,19 @@ export function epitetosANombres(texto: string, personajes: PersonajeNombrable[]
     const e = p.epiteto.trim();
     if (/^el\s/i.test(e)) {
       const resto = escapar(e.slice(3));
-      out = out.replace(new RegExp(`\\b(a|A)l ${resto}\\b`, 'g'), `$1 ${p.nombre}`);
-      out = out.replace(new RegExp(`\\b(d|D)el ${resto}\\b`, 'g'), `$1e ${p.nombre}`);
+      out = out.replace(
+        new RegExp(`(^|[^\\p{L}])(a|A)l ${resto}(?![\\p{L}])`, 'gu'),
+        (_, pre: string, l: string) => `${pre}${l} ${p.nombre}`,
+      );
+      out = out.replace(
+        new RegExp(`(^|[^\\p{L}])(d|D)el ${resto}(?![\\p{L}])`, 'gu'),
+        (_, pre: string, d: string) => `${pre}${d}e ${p.nombre}`,
+      );
     }
-    out = out.replace(new RegExp(`(^|[^\\p{L}])${escapar(e)}(?![\\p{L}])`, 'giu'), `$1${p.nombre}`);
+    out = out.replace(
+      new RegExp(`(^|[^\\p{L}])${escapar(e)}(?![\\p{L}])`, 'giu'),
+      (_, pre: string) => `${pre}${p.nombre}`,
+    );
   }
   return out;
 }
@@ -106,18 +126,26 @@ export const CAMPOS_DE_TEXTO: ReadonlySet<string> = new Set([
   'sugerencias', 'descartes', 'situacionActual', 'estado',
 ]);
 
-export function velarJson<T>(valor: T, ocultos: PersonajeNombrable[], historiaId: string, clave = ''): T {
+export function velarJson<T>(
+  valor: T,
+  ocultos: PersonajeNombrable[],
+  historiaId: string,
+  visibles: PersonajeNombrable[] = [],
+): T {
   if (ocultos.length === 0) return valor;
   const ids = new Map(ocultos.map((p) => [p.id, aliasOpaco(p.id, historiaId)]));
   const andar = (v: unknown, k: string): unknown => {
     if (typeof v === 'string') {
       const alias = ids.get(v);
       if (alias) return alias;
-      return CAMPOS_DE_TEXTO.has(k) ? velarNombres(v, ocultos) : v;
+      return CAMPOS_DE_TEXTO.has(k) ? velarNombres(v, ocultos, visibles) : v;
     }
     if (Array.isArray(v)) return v.map((x) => andar(x, k));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, andar(x, kk)]));
+    if (v && typeof v === 'object') {
+      // Una clave que es exactamente el id de un oculto también se cambia por su alias.
+      return Object.fromEntries(Object.entries(v).map(([kk, x]) => [ids.get(kk) ?? kk, andar(x, kk)]));
+    }
     return v;
   };
-  return andar(valor, clave) as T;
+  return andar(valor, '') as T;
 }
