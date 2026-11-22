@@ -78,6 +78,16 @@ const RelacionDelHiloEsquema = z.object({
   tipo: z.enum(TIPOS_VINCULO),
 });
 
+/**
+ * OJO, PRESUPUESTO DE GRAMÁTICA. La API compila este esquema a una gramática de
+ * salida estricta y rechaza las demasiado grandes con un 400 («The compiled
+ * grammar is too large»). Medido el 2026-11-22: este esquema está justo en el
+ * borde; un campo más de cualquier tipo, o un campo dentro de un elemento de
+ * array, ya no cabe, y el Director cae SIEMPRE en la decisión de emergencia
+ * sin que ninguna prueba lo note (el proveedor simulado no compila nada).
+ * Para meter `presenta` (F7) se quitó `personajeNuevoNecesario`, que el motor
+ * no leía. Antes de añadir un campo: probarlo contra la API y quitar otro.
+ */
 export const DecisionDirectorEsquema = z.object({
   /** Quién sigue en escena y por qué. */
   enEscena: z.array(
@@ -147,18 +157,6 @@ export const DecisionDirectorEsquema = z.object({
       direccion: z.enum(['sube', 'baja']),
     }),
   ),
-
-  /**
-   * Solo si hace falta un papel que NADIE del elenco puede cubrir. El motor
-   * comprueba primero si algún personaje dormido sirve: antes de inventar,
-   * se busca en el elenco.
-   */
-  personajeNuevoNecesario: z
-    .object({
-      papel: z.string().min(1),
-      justificacion: z.string().min(1),
-    })
-    .nullable(),
 
   /** Indicación breve de intención para el Narrador. No es prosa. */
   notaParaNarrador: z.string(),
@@ -232,7 +230,7 @@ export const DecisionDirectorEsquema = z.object({
   presenta: z.array(z.string()).default([]),
 });
 
-export type DecisionDirector= z.infer<typeof DecisionDirectorEsquema>;
+export type DecisionDirector = z.infer<typeof DecisionDirectorEsquema>;
 
 /**
  * Para LEER decisiones ya guardadas, nunca para el modelo. Las anteriores a
@@ -352,7 +350,6 @@ export function decisionDeEmergencia(enEscenaAhora: string[]): DecisionDirector 
     reacciones: [],
     relacionesDelHilo: [],
     formativo: [],
-    personajeNuevoNecesario: null,
     notaParaNarrador: 'Continúa la escena con naturalidad, sin introducir elementos nuevos.',
     escena: { accion: 'continua', salto: null, nueva: null },
     avance: 'breve',

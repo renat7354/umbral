@@ -18,7 +18,6 @@ function decisionValida(): DecisionDirector {
     reacciones: [],
     relacionesDelHilo: [],
     formativo: [],
-    personajeNuevoNecesario: null,
     notaParaNarrador: 'Cierra la escena con la puerta abriéndose.',
     escena: { accion: 'continua' as const, salto: null, nueva: null },
     avance: 'breve' as const,
@@ -94,6 +93,15 @@ describe('DecisionDirectorEsquema', () => {
   });
 });
 
+describe('presupuesto de gramática del Director', () => {
+  it('no crece sin medirlo contra la API (ver el comentario del esquema)', () => {
+    // Si esto falla porque has añadido un campo: comprueba que la API compila
+    // el esquema (400 «compiled grammar is too large») y quita otro antes.
+    expect(Object.keys(DecisionDirectorEsquema.shape)).toHaveLength(16);
+    expect(Object.keys(DecisionDirectorEsquema.shape.enEscena.element.shape)).toHaveLength(2);
+  });
+});
+
 describe('decisionDeEmergencia', () => {
   it('produce una decisión que valida contra el esquema', () => {
     const decision = decisionDeEmergencia(['kaede', 'orso']);
@@ -104,7 +112,6 @@ describe('decisionDeEmergencia', () => {
     const decision = decisionDeEmergencia(['kaede', 'orso']);
     expect(decision.enEscena.map((e) => e.personajeId)).toEqual(['kaede', 'orso']);
     expect(decision.entran).toHaveLength(0);
-    expect(decision.personajeNuevoNecesario).toBeNull();
   });
 
   it('funciona con la escena vacía', () => {

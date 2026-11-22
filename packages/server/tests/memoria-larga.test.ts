@@ -87,7 +87,6 @@ function proveedorDePartidaLarga() {
           hiloQueAvanza: null,
           compas: 'tension',
           formativo: [],
-          personajeNuevoNecesario: null,
           notaParaNarrador: `Turno ${turno}.`,
         };
       }

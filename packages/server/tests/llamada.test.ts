@@ -143,7 +143,7 @@ function decisionMinima(): DecisionDirector {
   return {
     enEscena: [{ personajeId: 'kaede', motivo: 'sigue en el vagón' }],
     entran: [], salen: [], memoriasUsadas: [], hiloQueAvanza: null, compas: 'tension',
-    reacciones: [], relacionesDelHilo: [], formativo: [], personajeNuevoNecesario: null,
+    reacciones: [], relacionesDelHilo: [], formativo: [],
     notaParaNarrador: 'Breve.', escena: { accion: 'continua', salto: null, nueva: null },
     avance: 'breve', clima: null, ofertaDeSalto: null, ecoAlJugador: null, presenta: [],
   };

@@ -115,7 +115,6 @@ describe('el simulado con el esquema real del Director', () => {
       hiloQueAvanza: null,
       compas: 'respiro',
       formativo: [],
-      personajeNuevoNecesario: null,
       notaParaNarrador: 'Escena tranquila.',
       escena: { accion: 'continua', salto: null, nueva: null },
       avance: 'breve',

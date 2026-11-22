@@ -109,7 +109,6 @@ export function decisionDeDemostracion(opciones: OpcionesJson<unknown>): unknown
     hiloQueAvanza: null,
     compas,
     formativo: [],
-    personajeNuevoNecesario: null,
     notaParaNarrador: 'Narrador simulado: escena de relleno.',
     escena: cortaAhora
       ? {

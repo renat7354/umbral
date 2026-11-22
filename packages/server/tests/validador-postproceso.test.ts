@@ -19,7 +19,7 @@ import type { CasoExtractor } from '../eval/tipos.js';
 const decision = (): DecisionDirector => ({
   enEscena: [{ personajeId: 'kaede', motivo: 'sigue' }], entran: [], salen: [], memoriasUsadas: [],
   hiloQueAvanza: null, compas: 'tension', reacciones: [], relacionesDelHilo: [], formativo: [],
-  personajeNuevoNecesario: null, notaParaNarrador: 'Breve.',
+  notaParaNarrador: 'Breve.',
   escena: { accion: 'continua', salto: null, nueva: null }, avance: 'breve', clima: null,
   ofertaDeSalto: null, ecoAlJugador: null, presenta: [],
 });
