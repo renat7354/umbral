@@ -147,7 +147,6 @@ describe('el mensaje volátil del Narrador vela a quien no conoces', () => {
     await db.cerrar();
     const entrada = {
       ...base,
-      enEscenaAhora: ['orso', 'ysolde'],
       ultimosTurnos: [{ entradaJugador: '', prosa: 'Orso te pide el billete. Ysolde mira por la ventana.' }],
     };
     return {
@@ -180,5 +179,32 @@ describe('el mensaje volátil del Narrador vela a quien no conoces', () => {
     const linea = m.split('\n').find((l) => l.includes('Conocido antes como'));
     expect(linea).toBeDefined();
     expect(linea).toContain('la archimaga');
+  });
+});
+
+describe('las líneas de menores del Narrador no llevan ids', () => {
+  it('un menor oculto con nombreEsPalabra: ni su id ni su nombre, solo su epíteto', async () => {
+    const sero = p('sero', 'Sero', 'el chico de los codos', { nombreEsPalabra: true });
+    const { db } = await sembrar();
+    const { entrada: base } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    await db.cerrar();
+    const entrada = {
+      ...base,
+      elenco: [...base.elenco, { ...base.elenco[0]!, personajeId: 'sero', nombre: 'Sero' }],
+      menores: ['sero'],
+    };
+    const contexto: ContextoNarrador = {
+      ritmo: { proposito: '', lugar: '', minutosDelSalto: 0, etiquetaSalto: '', momento: 'D1', momentoAnterior: '' },
+      entrada,
+      decision: decisionDeEmergencia(['sero']),
+      expedientes: [],
+      memorias: [],
+      estados: {},
+      conocidos: { nombrables: [sero], conocidos: new Set() },
+    };
+    const m = mensajeVolatilNarrador(contexto);
+    expect(m).toContain('# Menores en escena');
+    expect(m).not.toMatch(/(^|[^\p{L}])sero(?![\p{L}])/iu);
+    expect(m).toMatch(/[Ee]l chico de los codos es menor/);
   });
 });

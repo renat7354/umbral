@@ -61,8 +61,9 @@ describe('las líneas de menores en los prompts y en la precarga', () => {
     } as ContextoNarrador;
     const m = mensajeVolatilNarrador(contexto);
     expect(m).toContain('# Menores en escena');
-    expect(m).toContain('[kaede] Kaede es menor');
-    expect(m).not.toContain('[orso]');
+    expect(m).toContain('- Kaede es menor');
+    expect(m).not.toContain('[kaede]');
+    expect(m).not.toContain('Orso es menor');
   });
 
   it('el Narrador trae la línea de un menor que solo sale este turno', async () => {
@@ -76,7 +77,7 @@ describe('las líneas de menores en los prompts y en la precarga', () => {
       estados: {},
       conocidos: { nombrables: [], conocidos: new Set<string>() },
     } as ContextoNarrador;
-    expect(mensajeVolatilNarrador(contexto)).toContain('[orso] Orso es menor');
+    expect(mensajeVolatilNarrador(contexto)).toContain('- Orso es menor');
   });
 
   it('el Narrador no trae la sección si ningún menor está presente', async () => {

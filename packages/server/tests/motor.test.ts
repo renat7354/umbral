@@ -19,6 +19,7 @@ import { guardarEco } from '../src/db/repos/eco.js';
 import { ecoEnPalabras, palabraDeTipo } from '../src/engine/registro-texto.js';
 import { guardarHilo, guardarRelacion } from '../src/db/repos/hilo.js';
 import { elencoTrasDecision } from '../src/engine/escena.js';
+import { presentar } from '../src/db/repos/conocidos.js';
 
 /** Ritmo neutro: estas pruebas miran el reparto y la memoria, no el reloj. */
 const SIN_RITMO: { resolucion: ResolucionRitmo; escenaEnCurso: null; momento: string; momentoAnterior: string } = {
@@ -952,5 +953,23 @@ describe('los ecos en el Narrador', () => {
     expect(ecoEnPalabras({ ...base, fiel: true, desde: '__multitud__' }, 'la gente', 'x')).toBe(
       'Ha oído comentar que le escupiste al sumo sacerdote. Te cree imprudente.',
     );
+  });
+});
+
+describe('el Narrador vela a quien el protagonista no conoce (F7)', () => {
+  it('montado desde la base, el nombre de un no presentado no llega; el de un presentado sí', async () => {
+    const { db: propia } = await sembrar();
+    await presentar(propia, TURNO_RAIZ, HISTORIA_ID, 'kaede');
+    const { entrada, candidatos } = await montarEntradaDirector(propia, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    const d = decision({
+      enEscena: [{ personajeId: 'kaede', motivo: 'sigue' }],
+      entran: [{ personajeId: 'orso', motivoDiegetico: 'entra' }],
+    });
+    const contexto = await montarContextoNarracion(propia, HISTORIA_ID, entrada, d, candidatos, SIN_RITMO);
+    const mensaje = mensajeVolatilNarrador(contexto);
+    expect(mensaje).not.toContain('Orso');
+    expect(mensaje).toMatch(/[Uu]na persona desconocida/);
+    expect(mensaje).toContain('Kaede');
+    await propia.cerrar();
   });
 });

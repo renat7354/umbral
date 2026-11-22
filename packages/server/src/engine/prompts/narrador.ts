@@ -228,6 +228,7 @@ export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
   const menoresPresentes = lineasDeMenores(
     entrada.menores.filter((id) => presentes.has(id)),
     (id) => (id === JUGADOR ? entrada.historia.nombreJugador : nombreDe(entrada, id)),
+    { conId: false },
   );
   const menores = menoresPresentes ? `# Menores en escena
 

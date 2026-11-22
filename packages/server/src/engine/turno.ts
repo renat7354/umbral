@@ -278,7 +278,13 @@ export async function* jugarTurno(
   };
 
   await guardarTurno(db, turno);
-  await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, prosa, contexto.conocidos.nombrables);
+  // El turno ya está guardado y leído: si esto falla, se pierde la presentación
+  // (el nombre sigue velado, que es lo seguro), no el turno.
+  try {
+    await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, prosa, contexto.conocidos.nombrables);
+  } catch (error) {
+    console.error('  No se pudieron aplicar las presentaciones:', error);
+  }
   await aplicarRitmo(db, turno.id, historiaId, ritmoFinal);
   await fijarTurnoActual(db, historiaId, turno.id);
 
