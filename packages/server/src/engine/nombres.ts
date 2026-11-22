@@ -64,10 +64,21 @@ export function inicioDeFrase(texto: string, pos: number): boolean {
   return /[.!?…—―«“¿¡]/.test(texto[i - 1]!);
 }
 
-export function tramosDeNombres(texto: string, personajes: PersonajeNombrable[]): Tramo[] {
-  const ts = tokens(texto);
-  const ps = ts.map((t) => t.palabra);
-  // Las formas, por su primera palabra: cada token solo mira las que empiezan por él.
+/** Las formas de los nombres, por su primera palabra. Se calcula una vez y vale para muchos textos. */
+export interface IndiceDeFormas {
+  porPrimera: Map<string, { p: PersonajeNombrable; forma: string[] }[]>;
+}
+
+let indicesCalculados = 0;
+
+/** Cuántos índices se han calculado desde que arrancó el proceso (para las pruebas de coste). */
+export function contadorDeIndices(): number {
+  return indicesCalculados;
+}
+
+export function indiceDeFormas(personajes: PersonajeNombrable[]): IndiceDeFormas {
+  indicesCalculados += 1;
+  // Cada token solo mira las formas que empiezan por él.
   // Se indexan en el orden de `personajes`, así que los empates se resuelven igual que antes.
   const porPrimera = new Map<string, { p: PersonajeNombrable; forma: string[] }[]>();
   for (const p of personajes) {
@@ -79,6 +90,13 @@ export function tramosDeNombres(texto: string, personajes: PersonajeNombrable[])
       else porPrimera.set(primera, [{ p, forma }]);
     }
   }
+  return { porPrimera };
+}
+
+export function tramosDeNombres(texto: string, personajes: PersonajeNombrable[] | IndiceDeFormas): Tramo[] {
+  const { porPrimera } = Array.isArray(personajes) ? indiceDeFormas(personajes) : personajes;
+  const ts = tokens(texto);
+  const ps = ts.map((t) => t.palabra);
   const candidatos: (Tramo & { palabras: number })[] = [];
   for (let i = 0; i < ps.length; i++) {
     for (const { p, forma } of porPrimera.get(ps[i]!) ?? []) {

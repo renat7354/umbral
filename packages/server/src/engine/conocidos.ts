@@ -8,7 +8,7 @@
 
 import { createHash } from 'node:crypto';
 import { JUGADOR } from '@umbral/shared';
-import { inicioDeFrase, tramosDeNombres, type PersonajeNombrable } from './nombres.js';
+import { indiceDeFormas, inicioDeFrase, tramosDeNombres, type PersonajeNombrable } from './nombres.js';
 
 export function esVisible(p: PersonajeNombrable, conocidos: ReadonlySet<string>): boolean {
   return p.conocidoDesdeElInicio || conocidos.has(p.id);
@@ -59,15 +59,21 @@ export function velarNombres(
   visibles: PersonajeNombrable[] = [],
 ): string {
   if (ocultos.length === 0) return texto;
-  const marcas = [...texto.matchAll(MARCA)].map((m) => [m.index, m.index + m[0].length] as const);
-  const dentroDeMarca = (i: number) => marcas.some(([a, b]) => i >= a && i < b);
+  return velador(ocultos, visibles)(texto);
+}
+
+/** Prepara el velado una vez (el índice de formas incluido) para aplicarlo a muchos textos. */
+function velador(ocultos: PersonajeNombrable[], visibles: PersonajeNombrable[]): (texto: string) => string {
   const porId = new Map(ocultos.map((p) => [p.id, p]));
-  const tramos = tramosDeNombres(texto, [...ocultos, ...visibles.filter((v) => !porId.has(v.id))]).filter(
-    (t) => porId.has(t.id) && !dentroDeMarca(t.inicio),
-  );
-  let out = texto;
-  for (const t of [...tramos].reverse()) out = sustituir(out, t.inicio, t.fin, porId.get(t.id)!.epiteto);
-  return out;
+  const indice = indiceDeFormas([...ocultos, ...visibles.filter((v) => !porId.has(v.id))]);
+  return (texto) => {
+    const marcas = [...texto.matchAll(MARCA)].map((m) => [m.index, m.index + m[0].length] as const);
+    const dentroDeMarca = (i: number) => marcas.some(([a, b]) => i >= a && i < b);
+    const tramos = tramosDeNombres(texto, indice).filter((t) => porId.has(t.id) && !dentroDeMarca(t.inicio));
+    let out = texto;
+    for (const t of [...tramos].reverse()) out = sustituir(out, t.inicio, t.fin, porId.get(t.id)!.epiteto);
+    return out;
+  };
 }
 
 export function aliasOpaco(id: string, historiaId: string): string {
@@ -245,10 +251,12 @@ export function velarJson<T>(
   const idsAAlias = (s: string) => s.replace(idComoToken, (id) => ids.get(id) ?? id);
   /** Las cadenas con forma de id («hist_…__billete-de-mira») y los textos que escribe el motor llevan ids, no nombres. */
   const llevaIds = (s: string, k: string) => FORMA_DE_ID.test(s) || k === 'descartes';
+  // El índice de formas, una vez para todo el JSON, no una por cadena.
+  const velarTexto = velador(ocultos, visibles);
   const andar = (v: unknown, k: string): unknown => {
     if (typeof v === 'string') {
       const conAlias = llevaIds(v, k) ? idsAAlias(v) : v;
-      return CAMPOS_DE_TEXTO.has(k) ? velarNombres(conAlias, ocultos, visibles) : conAlias;
+      return CAMPOS_DE_TEXTO.has(k) ? velarTexto(conAlias) : conAlias;
     }
     if (Array.isArray(v)) return v.map((x) => andar(x, k));
     if (v && typeof v === 'object') {

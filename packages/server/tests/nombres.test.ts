@@ -158,4 +158,20 @@ describe('el coste de buscar nombres', () => {
     const ms = performance.now() - inicio;
     expect(ms).toBeLessThan(50);
   });
+
+  it('velarJson calcula el índice de formas una vez por velado, no una por cadena', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { nombrableDe } = await import('../src/db/repos/conocidos.js');
+    const { velarJson } = await import('../src/engine/conocidos.js');
+    const nombres = await import('../src/engine/nombres.js');
+    const crudos = JSON.parse(
+      readFileSync(new URL('../../../worlds/ua-el-asiento-vacio/personajes.json', import.meta.url), 'utf8'),
+    ) as { id: string; nombre: string; fijos: Parameters<typeof nombrableDe>[2] }[];
+    const ocultos = crudos.map((p) => nombrableDe(p.id, p.nombre, { ...p.fijos, alias: p.fijos.alias ?? [] }));
+    const cuerpo = { hechos: Array.from({ length: 300 }, (_, i) => ({ texto: `Aizawa calla ${i}.`, cita: 'Shinso mira.' })) };
+    const antes = nombres.contadorDeIndices();
+    const velado = velarJson(cuerpo, ocultos, 'h1');
+    expect(nombres.contadorDeIndices() - antes).toBe(1);
+    expect(velado.hechos[0]!.texto).not.toContain('Aizawa');
+  });
 });
