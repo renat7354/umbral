@@ -743,3 +743,27 @@ Gasto del cierre: unos 1,05 USD (el reservado y la partida final).
 **Lo que queda:**
 - Las presentaciones rellenadas al arrancar no se deshacen si se rebobina a antes de ellas (no tienen `registrarCambio`).
 - Para F9: R2 (nombres antes de tiempo en la prosa) y los fragmentos.
+
+**Revisión final de la rama (opus) y arreglos:**
+- **Crítico (C1):** «Mira» a principio de frase no se velaba, y los datos del tren empezaban dos frases así: una en el panel de hilos, desde el turno 1, y otra en el expediente que lee el Narrador. Ahora solo cuenta como palabra común la forma igual al id (mira, mina, sero, kendo). Se reescribieron las dos frases, y una prueba recorre todos los textos de los mundos.
+- **Importantes:**
+  - faltaban campos en la lista blanca del velado: `afiliacion`, `llevas`, `mensaje` y `etiqueta`;
+  - los ids ocultos dentro de ids de hilo y de los descartes no se velaban;
+  - el relleno de presentaciones también miraba turnos de F7;
+  - `{p:__jugador__}` acababa en «alguien».
+- **Menores arreglados:** la prueba del presupuesto de gramática cuenta las 52 rutas de clave, el índice de formas se calcula una vez por velado y la línea de presentación va sin paréntesis.
+- **Re-revisión:** los 8 hallazgos resueltos y ningún crítico nuevo. Se añade una prueba de guarda contra ids de personaje que choquen con ids de mundo o valores fijos.
+- **Suite completa:** 1048/1048.
+
+**Partidas reales tras los arreglos**, comprobando la respuesta entera (fragmentos, eventos, historia, memoria, lista, ecos, registro, personajes del mundo y la ficha de cada no presentado):
+- **El último tren**, 6 turnos: se presenta Orso. Los 9 avisos son todos el verbo «mira» a principio de frase («—Mira la ventana…»), la ambigüedad aceptada. No hay fugas reales.
+- **U.A.**, 5 turnos: se presentan Midoriya, Bakugo, Uraraka y Aizawa. 0 fugas.
+- En las dos, el último turno falló a la vez por un corte de conexión con la API. El turno terminó sin `listo` y sin colgarse.
+
+**Aparcado:**
+- **M1:** en U.A. la guardia de menores depende de que el extractor copie bien el alias `px-` de 6 caracteres. Si lo copia mal, la entidad se pierde sin aviso. Propuesta para F9: registrar cada alias desconocido y no guardar el hecho si hay un menor en escena.
+- **M4:** la carga de conocidos del post-proceso va fuera de su try.
+- **M5:** `epitetosANombres` convierte también frases comunes.
+- **M7:** mayúscula del epíteto en `nombre` de la ficha.
+- **Fallo anterior a esta tanda:** `resolverMarcasVisibles` no contrae «a el».
+- **Partida antigua del autor en El último tren:** sus hilos se copiaron a la base al crearla, y la descripción de `billete-de-mira` sigue diciendo «Mira subió…». Con la regla nueva, el panel de hilos la pinta. No se han tocado los datos del autor; se arregla reescribiendo esa descripción sobre su base si el autor quiere.
