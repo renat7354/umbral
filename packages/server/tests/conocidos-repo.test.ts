@@ -38,6 +38,22 @@ describe('presentaciones', () => {
     await db.cerrar();
   });
 
+  it('presentar sobre una fila existente de personaje_estado también se deshace al rebobinar', async () => {
+    const { db, historiaId } = await sembrar();
+    await db.query(
+      `INSERT INTO personaje_estado (personaje_id, historia_id) VALUES ('kaede', $1)
+       ON CONFLICT (personaje_id, historia_id) DO NOTHING`,
+      [historiaId],
+    );
+    await turnoHijo(db, 'hijo-1', TURNO_RAIZ, 1, 'Pasa el tiempo.');
+    await presentar(db, 'hijo-1', historiaId, 'kaede');
+    expect((await presentadosDe(db, historiaId)).has('kaede')).toBe(true);
+
+    await rebobinar(db, historiaId, 'hijo-1');
+    expect((await presentadosDe(db, historiaId)).has('kaede')).toBe(false);
+    await db.cerrar();
+  });
+
   it('conocidosDe une presentados y conocidos desde el inicio', async () => {
     const { db, historiaId, turnoRaizId } = await sembrar();
     await turnoHijo(db, 'hijo-1', turnoRaizId, 1, 'Pasa el tiempo.');
@@ -53,7 +69,7 @@ describe('presentaciones', () => {
   it('rellenarPresentaciones marca a quien se nombró dentro de una réplica, y es idempotente', async () => {
     const { db, historiaId, turnoRaizId } = await sembrar();
     await turnoHijo(db, 'hijo-1', turnoRaizId, 1, '—Hola, Orso —dice alguien.');
-    await turnoHijo(db, 'hijo-2', 'hijo-1', 2, 'Mira te mira.');
+    await turnoHijo(db, 'hijo-2', 'hijo-1', 2, 'Kaede te mira.');
 
     expect(await rellenarPresentaciones(db)).toBe(1);
     expect([...(await presentadosDe(db, historiaId))]).toEqual(['orso']);
