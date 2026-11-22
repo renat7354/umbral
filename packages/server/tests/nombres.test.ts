@@ -55,6 +55,32 @@ describe('tramosDeNombres', () => {
   });
 });
 
+describe('el apellido suelto', () => {
+  const base = { alias: [], epiteto: 'x', nombreEsPalabra: false, conocidoDesdeElInicio: false };
+  const hallados = (texto: string, nombre: string, alias: string[] = []) =>
+    tramosDeNombres(texto, [{ id: 'p', nombre, ...base, alias }]).map((x) => texto.slice(x.inicio, x.fin));
+
+  it('«Midoriya» suelto es una forma de «Izuku Midoriya»', () => {
+    expect(hallados('Midoriya te mira.', 'Izuku Midoriya')).toEqual(['Midoriya']);
+  });
+
+  it('tras un título, la palabra siguiente es una forma', () => {
+    expect(hallados('Bosc llega.', 'Doctor Bosc')).toEqual(['Bosc']);
+    expect(hallados('Pell calla.', 'El señor Pell')).toEqual(['Pell']);
+  });
+
+  it('con paréntesis, solo cuenta el nombre de fuera', () => {
+    expect(hallados('Yagi tose.', 'Toshinori Yagi (All Might)')).toEqual(['Yagi']);
+    expect(hallados('Might tose.', 'Toshinori Yagi (All Might)')).toEqual([]);
+  });
+
+  it('un nombre que es descripción («El …») no aporta nada suelto', () => {
+    expect(hallados('Sombra calla.', 'El Hombre Sin Sombra')).toEqual([]);
+    expect(hallados('Vuelve la sombra.', 'El Hombre Sin Sombra')).toEqual([]);
+    expect(hallados('Llega El Afinador.', 'El Afinador')).toEqual(['El Afinador']);
+  });
+});
+
 describe('inicioDeFrase', () => {
   it('reconoce el inicio de texto, de frase, de párrafo y de réplica', () => {
     const t = 'Hola. Adiós\n—Ven';

@@ -22,12 +22,32 @@ export interface Tramo {
   fin: number;
 }
 
-/** Las formas de su nombre: el completo, el de pila y los alias que son nombres (nunca los epítetos). */
+const ARTICULOS = new Set(['el', 'la', 'los', 'las']);
+const TITULOS = new Set(['doctor', 'doctora', 'senor', 'senora', 'don', 'dona', 'director', 'directora', 'profesor', 'profesora']);
+
+/** El apellido suelto: la última palabra («Midoriya»), o la que sigue al título («Bosc»). Un nombre que es descripción («El Afinador») no da nada. */
+function apellidoSuelto(nombre: string): string[] | null {
+  const ps = tokens(nombre).map((t) => t.palabra);
+  const i = ARTICULOS.has(ps[0] ?? '') ? 1 : 0;
+  if (TITULOS.has(ps[i] ?? '')) {
+    const siguiente = ps[i + 1];
+    return siguiente && siguiente.length >= 3 ? [siguiente] : null;
+  }
+  if (i === 1 || ps.length < 2) return null;
+  const ultima = ps[ps.length - 1]!;
+  return ultima.length >= 3 ? [ultima] : null;
+}
+
+/** Las formas de su nombre: el completo, el de pila, el apellido suelto y los alias que son nombres (nunca los epítetos). */
 export function formasDelNombre(p: PersonajeNombrable): string[][] {
-  return formasDe(
-    p.nombre,
+  const nombre = p.nombre.replace(/\([^)]*\)/g, ' ').trim();
+  const formas = formasDe(
+    nombre,
     p.alias.filter((a) => !esAliasEpiteto(a)),
   );
+  const apellido = apellidoSuelto(nombre);
+  if (apellido && !formas.some((f) => f.length === 1 && f[0] === apellido[0])) formas.push(apellido);
+  return formas;
 }
 
 /** Si en `pos` empieza una frase: inicio de texto o de línea, tras un signo final, una raya o una comilla de apertura (no tras dos puntos).*/
