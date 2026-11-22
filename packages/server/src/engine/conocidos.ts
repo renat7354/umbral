@@ -1,0 +1,123 @@
+/**
+ * Lo que el protagonista conoce, aplicado a los textos. Puro: recibe los
+ * personajes y quién está presentado, y devuelve textos y objetos velados.
+ * Se usa en las fronteras (mensajes a los modelos que escriben texto visible,
+ * respuestas de la API y eventos del stream); dentro del motor todo usa el
+ * nombre canónico.
+ */
+
+import { createHash } from 'node:crypto';
+import { inicioDeFrase, tramosDeNombres, type PersonajeNombrable } from './nombres.js';
+
+export function esVisible(p: PersonajeNombrable, conocidos: ReadonlySet<string>): boolean {
+  return p.conocidoDesdeElInicio || conocidos.has(p.id);
+}
+
+export function nombreVisible(p: PersonajeNombrable, conocidos: ReadonlySet<string>): string {
+  return esVisible(p, conocidos) ? p.nombre : p.epiteto;
+}
+
+export function ocultosDe(personajes: PersonajeNombrable[], conocidos: ReadonlySet<string>): PersonajeNombrable[] {
+  return personajes.filter((p) => !esVisible(p, conocidos));
+}
+
+const MARCA = /\{p:([a-z0-9_-]+)\}/g;
+
+function mayuscula(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/**
+ * Sustituye `texto.slice(inicio, fin)` por `epiteto`, con «a el» → «al» y
+ * «de el» → «del», y mayúscula si empieza frase.
+ */
+function sustituir(texto: string, inicio: number, fin: number, epiteto: string): string {
+  let desde = inicio;
+  let reemplazo = epiteto;
+  const previa = /(^|[^\p{L}])(a|de)\s+$/iu.exec(texto.slice(0, inicio));
+  if (previa && /^el\s/i.test(epiteto)) {
+    desde = inicio - previa[0].length + previa[1]!.length;
+    const prep = previa[2]!;
+    const contraida = prep.toLowerCase() === 'a' ? 'al' : 'del';
+    const conCaso = prep[0] === prep[0]!.toUpperCase() ? mayuscula(contraida) : contraida;
+    reemplazo = `${conCaso}${epiteto.slice(2)}`;
+  } else if (inicioDeFrase(texto, inicio)) {
+    reemplazo = mayuscula(epiteto);
+  }
+  return texto.slice(0, desde) + reemplazo + texto.slice(fin);
+}
+
+export function velarNombres(texto: string, ocultos: PersonajeNombrable[]): string {
+  if (ocultos.length === 0) return texto;
+  const marcas = [...texto.matchAll(MARCA)].map((m) => [m.index, m.index + m[0].length] as const);
+  const dentroDeMarca = (i: number) => marcas.some(([a, b]) => i >= a && i < b);
+  const porId = new Map(ocultos.map((p) => [p.id, p]));
+  const tramos = tramosDeNombres(texto, ocultos).filter((t) => !dentroDeMarca(t.inicio));
+  let out = texto;
+  for (const t of [...tramos].reverse()) out = sustituir(out, t.inicio, t.fin, porId.get(t.id)!.epiteto);
+  return out;
+}
+
+export function aliasOpaco(id: string, historiaId: string): string {
+  return `px-${createHash('sha256').update(`${historiaId}:${id}`).digest('hex').slice(0, 6)}`;
+}
+
+export function resolverMarcas(texto: string, personajes: PersonajeNombrable[]): string {
+  const porId = new Map(personajes.map((p) => [p.id, p]));
+  return texto.replace(MARCA, (_, id: string) => porId.get(id)?.nombre ?? 'alguien');
+}
+
+export function resolverMarcasEn<T>(valor: T, personajes: PersonajeNombrable[]): T {
+  if (typeof valor === 'string') return resolverMarcas(valor, personajes) as T;
+  if (Array.isArray(valor)) return valor.map((v) => resolverMarcasEn(v, personajes)) as T;
+  if (valor && typeof valor === 'object') {
+    return Object.fromEntries(
+      Object.entries(valor).map(([k, v]) => [k, resolverMarcasEn(v, personajes)]),
+    ) as T;
+  }
+  return valor;
+}
+
+function escapar(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Para lo que edita el jugador: vuelve un texto con epítetos a los nombres canónicos. */
+export function epitetosANombres(texto: string, personajes: PersonajeNombrable[]): string {
+  let out = texto;
+  const ordenados = [...personajes].sort((a, b) => b.epiteto.length - a.epiteto.length);
+  for (const p of ordenados) {
+    const e = p.epiteto.trim();
+    if (/^el\s/i.test(e)) {
+      const resto = escapar(e.slice(3));
+      out = out.replace(new RegExp(`\\b(a|A)l ${resto}\\b`, 'g'), `$1 ${p.nombre}`);
+      out = out.replace(new RegExp(`\\b(d|D)el ${resto}\\b`, 'g'), `$1e ${p.nombre}`);
+    }
+    out = out.replace(new RegExp(`(^|[^\\p{L}])${escapar(e)}(?![\\p{L}])`, 'giu'), `$1${p.nombre}`);
+  }
+  return out;
+}
+
+/** Las claves cuyo texto libre se vela (precisión S8). Una clave nueva con texto se añade aquí y a su prueba. */
+export const CAMPOS_DE_TEXTO: ReadonlySet<string> = new Set([
+  'texto', 'prosa', 'ultimoFragmento', 'expediente', 'nombre', 'resena', 'impresion', 'naturaleza',
+  'motivo', 'motivoDiegetico', 'paso', 'notaParaNarrador', 'aQue', 'desde', 'papel', 'justificacion',
+  'rasgo', 'suceso', 'titulo', 'descripcion', 'siguientePaso', 'version', 'quien', 'efectoInterno',
+  'sugerencias', 'descartes', 'situacionActual', 'estado',
+]);
+
+export function velarJson<T>(valor: T, ocultos: PersonajeNombrable[], historiaId: string, clave = ''): T {
+  if (ocultos.length === 0) return valor;
+  const ids = new Map(ocultos.map((p) => [p.id, aliasOpaco(p.id, historiaId)]));
+  const andar = (v: unknown, k: string): unknown => {
+    if (typeof v === 'string') {
+      const alias = ids.get(v);
+      if (alias) return alias;
+      return CAMPOS_DE_TEXTO.has(k) ? velarNombres(v, ocultos) : v;
+    }
+    if (Array.isArray(v)) return v.map((x) => andar(x, k));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, andar(x, kk)]));
+    return v;
+  };
+  return andar(valor, clave) as T;
+}
