@@ -576,7 +576,7 @@ describe('bloque estable neutro (F7)', () => {
     }
   });
 
-  it('las marcas: nombreEsPalabra en Mira y Mina; nadie conocido desde el inicio', async () => {
+  it('las marcas: el conjunto de nombreEsPalabra es el esperado; nadie conocido desde el inicio', async () => {
     const marcados: string[] = [];
     for (const mundoId of MUNDOS_F7) {
       const { personajes } = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, mundoId));
@@ -585,6 +585,11 @@ describe('bloque estable neutro (F7)', () => {
         if (p.fijos.nombreEsPalabra) marcados.push(`${mundoId}/${p.id}`);
       }
     }
-    expect(marcados.sort()).toEqual(['el-ultimo-tren/mira', 'ua-el-asiento-vacio/mina']);
+    expect(marcados.sort()).toEqual([
+      'el-ultimo-tren/mira',
+      'ua-el-asiento-vacio/kendo',
+      'ua-el-asiento-vacio/mina',
+      'ua-el-asiento-vacio/sero',
+    ]);
   });
 });
