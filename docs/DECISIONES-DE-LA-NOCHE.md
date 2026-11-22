@@ -696,3 +696,50 @@ Gasto del cierre: unos 1,05 USD (el reservado y la partida final).
 4. ~~real-063.~~ **El autor lo considera un gesto aceptable:** se queda en permitir.
 5. real-001, real-002, real-003: texto fijo del mundo (`escenaInicial` y descripción del protagonista), que la puerta no verá; ahora permitir. **El autor decide que se quedan,** en permitir.
 6. Jugar una sesión corta: F7 no empieza hasta entonces.
+
+## F7: conocidos del protagonista — 2026-11-22
+
+**Qué entra:** el jugador ya no ve el nombre de nadie que no se le haya presentado. Los desconocidos aparecen por su epíteto («la mujer de la túnica gris»). Plan: `docs/superpowers/plans/2026-11-22-f7-conocidos.md`.
+- **Datos:** 58 epítetos escritos a mano en los cuatro mundos, `nombreEsPalabra` para mira, mina, sero y kendo, y el bloque estable del mundo neutralizado.
+- **Presentación:** el Director la propone con `presenta`. Solo se confirma si el nombre se dice dentro de una réplica de la prosa. Se guarda en `personaje_estado.presentado_en_turno` y rebobinar la deshace. Las partidas antiguas se rellenan al arrancar con el primer diálogo que dice el nombre.
+- **Velado en las fronteras:** mensaje del Narrador, mensaje del extractor, sugerencias, respuestas JSON y stream SSE (incremental, sin partir «el señor Pell»). Los ids de los ocultos viajan como alias opaco `px-xxxxxx`, porque los ids son el nombre de pila en minúsculas.
+- **Extractor:** nombra con marcas `{p:id}` (los ocultos, con alias opaco). La base guarda el nombre canónico. La prosa y la entrada del jugador van literales, porque la cita tiene que serlo.
+
+**Decisiones tomadas sin el autor (por la noche):**
+- **Orden de las tareas:** T0, T1, T3, T4, T2, T5…T10, porque T2 usa `formasDe`, que exporta T3.
+- **Apellido suelto como forma del nombre** (Midoriya, Bosc), y la palabra que sigue a un título. Sin esto, en U.A. se colaba el apellido.
+- **`presenta` admite a quien sale en el mismo turno.** Se presenta antes de irse, igual que `reacciones`.
+- **El mensaje del extractor no vela la prosa ni la entrada del jugador.** La cita tiene que ser literal. Si el Narrador filtrara un nombre, el extractor lo vería, pero el hecho se guarda con el nombre canónico de todos modos.
+- **El banco puntúa con la forma visible** de las marcas (epíteto para los ocultos), no con la canónica.
+- **Las marcas de los ocultos usan el alias opaco.** Con `{p:haruto}` el modelo deducía el nombre: la ronda 1 guardó 3 nombres inventados.
+- **`/api/mundos/:id/personajes`** usa alias opaco, con el mundo como sal.
+- **`corteSeguro`** retrocede ante artículos y títulos. No filtraba nombres, pero el stream mostraba «el señor El secretario…».
+- **Rendimiento:** índice de formas por primera palabra (de 53 ms a 4,8 ms por velado) y velado incremental del stream, que antes consumía 11,6 s de CPU por turno.
+- **Se quita `personajeNuevoNecesario` del Director** (ver abajo).
+
+**El fallo que solo salió jugando: el Director siempre en emergencia.**
+- **Qué pasaba:** con `presenta`, la API rechazaba el esquema del Director con un 400 («The compiled grammar is too large») en los dos intentos. Todos los turnos salían con la decisión de emergencia: nadie entraba ni salía, no avanzaba ningún hilo y nadie se presentaba.
+- **Por qué no lo vio nadie:** las 1022 pruebas usan el proveedor simulado, que no compila gramática. La primera partida real (8 turnos) parecía buena porque el Narrador escribe bien incluso con la decisión de emergencia.
+- **Medido contra la API:**
+  - el esquema de master ya estaba en el borde;
+  - cualquier campo más no cabe, sea escalar, array o campo dentro de un elemento de array;
+  - quitar un escalar no deja sitio; quitar un array o un objeto anulable de primer nivel, sí.
+- **Arreglo (3b32cf0):**
+  - se quita `personajeNuevoNecesario`: el motor no lo leía, el prompt no lo pedía y solo lo mostraba «¿Por qué?»;
+  - el esquema lleva un comentario de presupuesto;
+  - una prueba falla si crece el número de campos.
+- **Lo que hay que llevar a F8-F11:** cada campo nuevo del Director necesita quitar otro y probarse contra la API antes de unir. Es el riesgo principal de F8 (tiradas) y F10.
+
+**Cifras:**
+- **Banco reservado:**
+  - ronda 1: 84/96, 3 inventados guardados, 0,34 USD;
+  - ronda 2, con alias opacos: 87/96, 0 inventados propuestos y 0 guardados, 0,34 USD.
+- **Suite completa:** 1022/1022 antes del arreglo del Director; se repite antes de unir.
+- **Partidas reales** en proceso, sin abrir puerto y sobre una base en memoria, en *La séptima invocación*, con el Director ya arreglado:
+  - 4 turnos pidiendo nombres: se presentan Ysolde, Aurelia, Haruto, Valentina y Marcus, siempre en una réplica; 0 fugas.
+  - 8 turnos del guion por defecto: se presentan Ysolde (turno 3) y Haruto (turno 5); el Director, 8 de 8 al primer intento; 0 fugas.
+  - La comprobación de fugas busca todas las formas del nombre de cada personaje no presentado en los fragmentos, los eventos, GET historia y GET memoria.
+
+**Lo que queda:**
+- Las presentaciones rellenadas al arrancar no se deshacen si se rebobina a antes de ellas (no tienen `registrarCambio`).
+- Para F9: R2 (nombres antes de tiempo en la prosa) y los fragmentos.
