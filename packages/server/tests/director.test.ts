@@ -1,7 +1,7 @@
 /** El contrato del Director: las dos acciones de escena y la banda de avance. */
 
 import { describe, expect, it } from 'vitest';
-import { DecisionDirectorEsquema, JUGADOR, decisionDeEmergencia } from '@umbral/shared';
+import { DecisionDirectorEsquema, DecisionGuardadaEsquema, JUGADOR, decisionDeEmergencia } from '@umbral/shared';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { asegurarFichas } from '../src/engine/fichas.js';
 import { HISTORIA_ID, sembrar } from './ayuda.js';
@@ -368,5 +368,26 @@ describe('el Director ve los ecos', () => {
     const r = DecisionDirectorEsquema.safeParse(vieja);
     expect(r.success).toBe(true);
     if (r.success) expect(r.data.ecoAlJugador).toBeNull();
+  });
+});
+
+describe('presenta (F7)', () => {
+  it('sanearDecision quita de presenta a quien no está presente, y lo apunta en descartes', async () => {
+    const entrada = await entradaDePrueba();
+    const [presente, ausente] = entrada.elenco.map((p) => p.personajeId) as [string, string];
+    const cruda = {
+      ...decisionDeEmergencia([presente]),
+      presenta: [presente, ausente],
+    };
+    const { decision, descartes } = sanearDecision(cruda, entrada);
+    expect(decision.presenta).toEqual([presente]);
+    expect(descartes.some((d) => d.startsWith('presenta:'))).toBe(true);
+  });
+
+  it('una decisión guardada sin presenta sigue validando, con presenta []', () => {
+    const { presenta: _ignorado, ...vieja } = decisionDeEmergencia([]);
+    const r = DecisionGuardadaEsquema.safeParse(vieja);
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.presenta).toEqual([]);
   });
 });

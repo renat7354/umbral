@@ -177,10 +177,22 @@ export function sanearDecision(
     ecoAlJugador = null;
   }
 
+  // Solo puede presentarse quien está delante: el mismo conjunto de presentes
+  // que valida las reacciones (los que ya estaban y los que entran).
+  const presenta: string[] = [];
+  for (const id of cruda.presenta ?? []) {
+    if (!presentes.has(id)) {
+      descartes.push(`presenta: ${porId.get(id)?.nombre ?? id} no está en escena`);
+    } else if (!presenta.includes(id)) {
+      presenta.push(id);
+    }
+  }
+
   return {
     decision: {
       ...cruda,
       ecoAlJugador,
+      presenta,
       enEscena,
       entran: entranLimpio,
       salen,

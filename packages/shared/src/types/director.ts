@@ -223,9 +223,16 @@ export const DecisionDirectorEsquema = z.object({
     })
     .nullable()
     .default(null),
+
+  /**
+   * Ids de presentes que en este turno dicen su nombre delante del protagonista,
+   * o a los que alguien presente va a nombrar delante de él. Vacío si nadie se
+   * presenta. Con default para que las decisiones guardadas antes sigan validando.
+   */
+  presenta: z.array(z.string()).default([]),
 });
 
-export type DecisionDirector = z.infer<typeof DecisionDirectorEsquema>;
+export type DecisionDirector= z.infer<typeof DecisionDirectorEsquema>;
 
 /**
  * Para LEER decisiones ya guardadas, nunca para el modelo. Las anteriores a
@@ -352,5 +359,6 @@ export function decisionDeEmergencia(enEscenaAhora: string[]): DecisionDirector 
     clima: null,
     ofertaDeSalto: null,
     ecoAlJugador: null,
+    presenta: [],
   };
 }

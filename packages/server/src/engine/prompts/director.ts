@@ -72,6 +72,14 @@ reacciona a lo que acaba de hacer:
 - Solo personajes que estén en escena. No escribas el gesto: el cuerpo lo pone
   el Narrador.
 
+# Quién se presenta
+
+En 'presenta' pones los ids de los presentes que en este turno dicen su nombre
+delante del protagonista, o a los que alguien presente va a nombrar delante de
+él. Vacío si nadie se presenta, que es lo normal. El nombre tiene que decirse
+dentro de una réplica: si no hay una frase donde suene, no lo propongas. Solo
+presentes (los que ya estaban y los que entran).
+
 # Memoria
 
 Te doy una lista generosa de hechos candidatos. Elige los que de verdad

@@ -126,6 +126,7 @@ export function decisionDeDemostracion(opciones: OpcionesJson<unknown>): unknown
     avance: (['instante', 'breve', 'escena', 'largo'] as const)[accion.length % 4]!,
     clima: null,
     ofertaDeSalto: null,
+    presenta: [],
   };
 }
 

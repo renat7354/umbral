@@ -25,6 +25,7 @@ function decisionValida(): DecisionDirector {
     clima: null,
     ofertaDeSalto: null,
     ecoAlJugador: null,
+    presenta: [],
   };
 }
 
