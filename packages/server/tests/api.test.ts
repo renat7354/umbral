@@ -110,6 +110,9 @@ describe('biblioteca', () => {
     expect(completa.hilos.length).toBeGreaterThanOrEqual(3);
     // Orso no está presentado: el lector recibe su alias, no su id.
     expect(completa.enEscena.map((p) => p.id)).toEqual([aliasOpaco('orso', id)]);
+    // Ni dentro del id de un hilo («…__billete-de-mira») viaja el id de quien no conoces.
+    const hilo = completa.hilos.find((h) => h.id.includes('billete-de-'));
+    expect(hilo?.id).toBe(`${id}__billete-de-${aliasOpaco('mira', id)}`);
   });
 
   it('la historia completa trae sus escenas y el momento de cada turno', async () => {

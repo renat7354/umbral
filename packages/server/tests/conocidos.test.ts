@@ -153,6 +153,47 @@ describe('arreglos de la revisión', () => {
     expect(v.texto).toBe('Ana Gómez y la médica');
   });
 
+  it('en una cadena con forma de id, cada id oculto como token completo pasa a su alias', () => {
+    const mira = p('mira', 'Mira Tallon', 'la mujer de la chaqueta', { nombreEsPalabra: true });
+    const v = velarJson(
+      {
+        hilos: [{ id: 'hist_1a2b__billete-de-mira', titulo: 'x' }, { id: 'hist_1a2b__vagon-sellado' }],
+        relacion: 'hist_1a2b__orso__mira',
+        miradas: 'admirado', // «mira» dentro de otra palabra no es un token
+        [`hist_1a2b__mira`]: 1,
+      },
+      [orso, mira],
+      'h1',
+    );
+    const am = aliasOpaco('mira', 'h1');
+    const ao = aliasOpaco('orso', 'h1');
+    expect(v.hilos[0]!.id).toBe(`hist_1a2b__billete-de-${am}`);
+    expect(v.hilos[1]!.id).toBe('hist_1a2b__vagon-sellado');
+    expect(v.relacion).toBe(`hist_1a2b__${ao}__${am}`);
+    expect(v.miradas).toBe('admirado');
+    expect(Object.keys(v)).toContain(`hist_1a2b__${am}`);
+  });
+
+  it('en los descartes, que escribe el motor, el id en minúscula de un oculto pasa a su alias', () => {
+    const mina = p('mina', 'Mina Ashido', 'la chica del pelo rosa', { nombreEsPalabra: true });
+    const v = velarJson(
+      { descartes: ['vínculo de hilo: mina→orso no es entre participantes del hilo', 'hilo: "billete-de-mina" no existe'] },
+      [orso, mina],
+      'h1',
+    );
+    const am = aliasOpaco('mina', 'h1');
+    const ao = aliasOpaco('orso', 'h1');
+    expect(v.descartes).toEqual([
+      `vínculo de hilo: ${am}→${ao} no es entre participantes del hilo`,
+      `hilo: "billete-de-${am}" no existe`,
+    ]);
+  });
+
+  it('un nombre-palabra en minúscula en la prosa no se toca (es el verbo)', () => {
+    const mira = p('mira', 'Mira Tallon', 'la mujer de la chaqueta', { nombreEsPalabra: true });
+    expect(velarJson({ prosa: 'Te mira.' }, [mira], 'h1').prosa).toBe('Te mira.');
+  });
+
   it('una preposición en la línea anterior no se contrae con el epíteto', () => {
     expect(velarNombres('Hablas de\nOrso.', [orso])).toBe('Hablas de\nEl revisor del chaleco gris.');
   });

@@ -216,6 +216,8 @@ export const CAMPOS_DE_TEXTO: ReadonlySet<string> = new Set([
   'afiliacion', 'llevas', 'mensaje', 'etiqueta',
 ]);
 
+const FORMA_DE_ID = /^[a-z0-9_-]+$/;
+
 export function velarJson<T>(
   valor: T,
   ocultos: PersonajeNombrable[],
@@ -224,16 +226,24 @@ export function velarJson<T>(
 ): T {
   if (ocultos.length === 0) return valor;
   const ids = new Map(ocultos.map((p) => [p.id, aliasOpaco(p.id, historiaId)]));
+  // Un id oculto como token completo: entre separadores de id (`_`, `-`) o signos, nunca dentro de otra palabra.
+  // Los más largos primero, para que «all-might» gane a «might».
+  const alternativas = [...ids.keys()].sort((a, b) => b.length - a.length).map(escapar).join('|');
+  const idComoToken = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternativas})(?![\\p{L}\\p{N}])`, 'gu');
+  const idsAAlias = (s: string) => s.replace(idComoToken, (id) => ids.get(id) ?? id);
+  /** Las cadenas con forma de id («hist_…__billete-de-mira») y los textos que escribe el motor llevan ids, no nombres. */
+  const llevaIds = (s: string, k: string) => FORMA_DE_ID.test(s) || k === 'descartes';
   const andar = (v: unknown, k: string): unknown => {
     if (typeof v === 'string') {
-      const alias = ids.get(v);
-      if (alias) return alias;
-      return CAMPOS_DE_TEXTO.has(k) ? velarNombres(v, ocultos, visibles) : v;
+      const conAlias = llevaIds(v, k) ? idsAAlias(v) : v;
+      return CAMPOS_DE_TEXTO.has(k) ? velarNombres(conAlias, ocultos, visibles) : conAlias;
     }
     if (Array.isArray(v)) return v.map((x) => andar(x, k));
     if (v && typeof v === 'object') {
-      // Una clave que es exactamente el id de un oculto también se cambia por su alias.
-      return Object.fromEntries(Object.entries(v).map(([kk, x]) => [ids.get(kk) ?? kk, andar(x, kk)]));
+      // Las claves con forma de id también: un id oculto dentro pasa a su alias.
+      return Object.fromEntries(
+        Object.entries(v).map(([kk, x]) => [FORMA_DE_ID.test(kk) ? idsAAlias(kk) : kk, andar(x, kk)]),
+      );
     }
     return v;
   };
