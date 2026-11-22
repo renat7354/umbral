@@ -63,6 +63,10 @@ export async function presentar(db: Db, turnoId: string, historiaId: string, per
  * Relleno histórico de las partidas existentes: marca como presentado a quien
  * se nombró dentro de una réplica en la rama activa, en el primer turno en que
  * pasó. Sin `registrarCambio`, como `rellenarProtagonistaMenor`. Idempotente.
+ *
+ * Solo mira los turnos anteriores a F7: los que no tienen decisión guardada o
+ * cuya decisión no trae la clave `presenta`. En un turno con F7 solo presenta
+ * el Director (y `aplicarPresentaciones`, que sí se rebobina).
  */
 export async function rellenarPresentaciones(db: Db): Promise<number> {
   const { rows: historias } = await db.query<{ id: string; mundo_id: string; turno_actual_id: string | null }>(
@@ -71,9 +75,16 @@ export async function rellenarPresentaciones(db: Db): Promise<number> {
   let marcadas = 0;
   for (const h of historias) {
     if (!h.turno_actual_id) continue;
+    // Se mira la decisión cruda: al leerla con su esquema, `presenta` sale siempre (lleva default).
+    const { rows: conF7 } = await db.query<{ id: string }>(
+      `SELECT id FROM turno WHERE historia_id = $1 AND decision_director -> 'presenta' IS NOT NULL`,
+      [h.id],
+    );
+    const deF7 = new Set(conF7.map((r) => r.id));
+    const rama = (await ramaHasta(db, h.turno_actual_id)).filter((t) => !deF7.has(t.id));
+    if (rama.length === 0) continue;
     const nombrables = await nombrablesDe(db, h.mundo_id);
     const ya = await presentadosDe(db, h.id);
-    const rama = await ramaHasta(db, h.turno_actual_id);
     for (const p of nombrables) {
       if (p.conocidoDesdeElInicio || ya.has(p.id)) continue;
       const turno = rama.find((t) => nombreEnReplica(t.prosa, p));
