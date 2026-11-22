@@ -8,7 +8,7 @@
  */
 
 import { fijosPublicos, type DecisionDirector, type EntradaDirector, type FijosPersonaje } from '@umbral/shared';
-import { esVisible, nombreVisible, ocultosDe, velarNombres } from '../conocidos.js';
+import { esVisible, marcaPara, nombreVisible, ocultosDe, velarNombres } from '../conocidos.js';
 import type { PersonajeNombrable } from '../nombres.js';
 
 export const SISTEMA_EXTRACTOR = `Extraes memoria estructurada de un pasaje de novela. No escribes ficción.`;
@@ -255,30 +255,36 @@ export interface ContextoExtractor {
    */
   reparto: ReadonlyMap<string, FijosPersonaje>;
   /**
-   * A quién conoce el protagonista (F7). El reparto sale con su marca `{p:id}`
-   * y su nombre o su epíteto, y el mensaje entero se vela: el extractor no ve
-   * el nombre de nadie que no se haya presentado.
+   * A quién conoce el protagonista (F7). El reparto sale con su marca y su
+   * nombre o su epíteto, y el mensaje entero se vela: el extractor no ve el
+   * nombre de nadie que no se haya presentado. La marca de un oculto lleva su
+   * alias opaco de `historiaId`, no el id: los ids son nombres de pila.
    */
-  conocidos: { nombrables: PersonajeNombrable[]; conocidos: Set<string> };
+  conocidos: { nombrables: PersonajeNombrable[]; conocidos: Set<string>; historiaId: string };
 }
 
 /** « — también «la princesa»; 28 años; sin parentesco con [oberon] Oberon Kaels», o vacío. */
-function datosFijos(fijos: FijosPersonaje | undefined, nombreDe: (id: string) => string): string {
+function datosFijos(
+  fijos: FijosPersonaje | undefined,
+  nombreDe: (id: string) => string,
+  marca: (id: string) => string,
+): string {
   if (!fijos) return '';
   const publicos = fijosPublicos(fijos);
   const partes: string[] = [];
   if (publicos.alias.length > 0) partes.push(`también «${publicos.alias.join('», «')}»`);
   if (publicos.rasgos.length > 0) partes.push(`se le reconoce por ${publicos.rasgos.join(', ')}`);
   if (publicos.edad !== null) partes.push(`${publicos.edad} años`);
-  // El id va como marca: el velado no la toca, y un id que coincide con un nombre («orso») sobrevive.
-  for (const p of publicos.parentescos) partes.push(`parentesco (${p.relacion}) con {p:${p.con}} ${nombreDe(p.con)}`);
-  for (const s of publicos.sinParentesco) partes.push(`sin parentesco con {p:${s.con}} ${nombreDe(s.con)}`);
+  // Va la marca: el velado no la toca, y la de un oculto no lleva su id (que es su nombre).
+  for (const p of publicos.parentescos) partes.push(`parentesco (${p.relacion}) con ${marca(p.con)} ${nombreDe(p.con)}`);
+  for (const s of publicos.sinParentesco) partes.push(`sin parentesco con ${marca(s.con)} ${nombreDe(s.con)}`);
   return partes.length > 0 ? ` — ${partes.join('; ')}` : '';
 }
 
 export function mensajeExtractor(contexto: ContextoExtractor): string {
   const { entrada, decision, prosa, enEscena } = contexto;
-  const { nombrables, conocidos } = contexto.conocidos;
+  const { nombrables, conocidos, historiaId } = contexto.conocidos;
+  const marca = (id: string) => marcaPara(id, nombrables, conocidos, historiaId);
 
   const nombreDe = (id: string) => entrada.elenco.find((e) => e.personajeId === id)?.nombre ?? id;
   const visibleDe = (id: string) => {
@@ -286,7 +292,7 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
     return p ? nombreVisible(p, conocidos) : nombreDe(id);
   };
   const presentes = enEscena
-    .map((id) => `- {p:${id}} ${visibleDe(id)}${datosFijos(contexto.reparto.get(id), nombreDe)}`)
+    .map((id) => `- ${marca(id)} ${visibleDe(id)}${datosFijos(contexto.reparto.get(id), nombreDe, marca)}`)
     .join('\n');
 
   const yaSabido = entrada.memoriasCandidatas
@@ -301,7 +307,7 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
   const HACIA = { se_acerca: 'se acerca', se_aleja: 'se aleja', se_queda: 'se queda' } as const;
   const reacciones = decision.reacciones.length
     ? decision.reacciones
-        .map((r) => `- {p:${r.personajeId}} ${HACIA[r.hacia]}: ${r.aQue}`)
+        .map((r) => `- ${marca(r.personajeId)} ${HACIA[r.hacia]}: ${r.aQue}`)
         .join('\n')
     : '- (ninguna)';
 

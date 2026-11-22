@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { decisionDeEmergencia } from '@umbral/shared';
 import { bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import type { PersonajeNombrable } from '../src/engine/nombres.js';
+import { aliasOpaco } from '../src/engine/conocidos.js';
 
 const texto = bloqueEstableExtractor().replace(/\s+/g, ' ');
 
@@ -95,14 +96,16 @@ describe('el mensaje del extractor y los conocidos (F7)', () => {
       enEscena: ['orso', 'ysolde'], ejes: [],
       saben: [{ id: 'e1', hacia: 'orso', version: 'Orso oyó que viajas sin billete' }],
       reparto: new Map([['ysolde', fijosYsolde]]),
-      conocidos: { nombrables: [orso, ysolde], conocidos: new Set(['ysolde']) },
+      conocidos: { nombrables: [orso, ysolde], conocidos: new Set(['ysolde']), historiaId: 'h1' },
     });
+  const ORSO = `{p:${aliasOpaco('orso', 'h1')}}`;
   /** El mensaje sin las dos secciones que van literales: lo que hizo el protagonista y el pasaje. */
   const sinLiterales = (m: string) => m.slice(0, m.indexOf('# Lo que hizo el protagonista'));
 
   it('un no presentado sale con su marca y su epíteto, y fuera de la entrada y el pasaje no se le nombra', () => {
     const m = mensaje();
-    expect(m).toContain('{p:orso} el revisor del chaleco gris');
+    expect(m).toContain(`${ORSO} el revisor del chaleco gris`);
+    expect(m).not.toContain('{p:orso}');
     expect(sinLiterales(m)).not.toContain('Orso');
     expect(m).toContain('escribe su marca {p:id}');
     expect(m).not.toContain('{p:kaede}');
@@ -114,14 +117,56 @@ describe('el mensaje del extractor y los conocidos (F7)', () => {
     expect(m).toContain(`# El pasaje\n\n${PROSA}\n`);
   });
 
-  it('los ids en minúscula sobreviven al velado: reacciones y parentescos llevan la marca', () => {
+  it('los ocultos llevan el alias opaco en las reacciones y los parentescos', () => {
     const m = mensaje();
-    expect(m).toContain('- {p:orso} se aleja:');
-    expect(m).toContain('sin parentesco con {p:orso} el revisor del chaleco gris');
+    expect(m).toContain(`- ${ORSO} se aleja:`);
+    expect(m).toContain(`sin parentesco con ${ORSO} el revisor del chaleco gris`);
     expect(m).not.toContain('[el revisor');
   });
 
   it('un presentado sale con su marca y su nombre', () => {
     expect(mensaje()).toContain('{p:ysolde} Ysolde Marr');
+  });
+});
+
+describe('el id de un oculto no llega al extractor (F7)', () => {
+  // Los ids son nombres de pila en minúscula: una marca {p:haruto} le daría el nombre.
+  const nombrable = (id: string, nombre: string, epiteto: string): PersonajeNombrable => ({
+    id, nombre, alias: [], epiteto, nombreEsPalabra: false, conocidoDesdeElInicio: false,
+  });
+  const haruto = nombrable('haruto', 'Haruto Sato', 'el chico de la bufanda');
+  const valentina = nombrable('valentina', 'Valentina Ruiz', 'la chica del violín');
+  const entrada = {
+    elenco: [
+      { personajeId: 'haruto', nombre: 'Haruto Sato', resena: 'Haruto calla.' },
+      { personajeId: 'valentina', nombre: 'Valentina Ruiz', resena: 'Toca.' },
+    ],
+    entradaJugador: 'Espero', historia: { nombreJugador: 'Tú', momento: 'D1' },
+    memoriasCandidatas: [], ecos: [],
+  } as never;
+  const decision = {
+    ...decisionDeEmergencia(['haruto', 'valentina']),
+    reacciones: [{ personajeId: 'haruto', hacia: 'se_acerca' as const, aQue: 'Haruto mira a Valentina', desde: 'neutral' }],
+  };
+  const fijosValentina = {
+    menor: false, edad: null, alias: [], rasgos: [],
+    parentescos: [], sinParentesco: [{ con: 'haruto', secreto: false }],
+  };
+  const m = mensajeExtractor({
+    entrada, decision, prosa: 'El chico de la bufanda le susurra algo a Valentina.',
+    enEscena: ['haruto', 'valentina'], ejes: [],
+    saben: [{ id: 'e1', hacia: 'haruto', version: 'oyó que llegaste tarde' }],
+    reparto: new Map([['valentina', fijosValentina]]),
+    conocidos: { nombrables: [haruto, valentina], conocidos: new Set(['valentina']), historiaId: 'h-ua' },
+  });
+
+  it('ni «Haruto» ni «haruto» en ninguna parte; su marca es el alias opaco', () => {
+    expect(m.toLowerCase()).not.toContain('haruto');
+    expect(m).toContain(`{p:${aliasOpaco('haruto', 'h-ua')}} el chico de la bufanda`);
+    expect(m).toContain('{p:px-');
+  });
+
+  it('un presentado conserva su marca con el id', () => {
+    expect(m).toContain('{p:valentina} Valentina Ruiz');
   });
 });

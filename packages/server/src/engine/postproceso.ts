@@ -58,7 +58,7 @@ import {
   mensajeExtractor,
   type ContextoExtractor,
 } from './prompts/extractor.js';
-import { marcasAIds, resolverMarcasEn } from './conocidos.js';
+import { aliasAMarcas, marcasAIds, resolverMarcasEn } from './conocidos.js';
 import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
 import { generarSugerencias } from './sugerencias.js';
 import { fijarMemoria, guardarSugerencias } from '../db/repos/turno.js';
@@ -243,7 +243,7 @@ export async function postprocesar(
   // Va después de `aplicarPresentaciones`: quien se presentó en este turno ya cuenta.
   const historia = await obtenerHistoria(db, historiaId);
   const nombrables = historia ? await nombrablesDe(db, historia.mundoId) : [];
-  const conocidos = { nombrables, conocidos: await conocidosDe(db, historiaId, nombrables) };
+  const conocidos = { nombrables, conocidos: await conocidosDe(db, historiaId, nombrables), historiaId };
 
   /*
    * En paralelo: extraer la memoria y pedir las sugerencias.
@@ -530,8 +530,10 @@ async function extraer(
     });
     // Las marcas {p:id} son solo la interfaz del extractor: se resuelven al nombre
     // canónico aquí, antes del validador y de cualquier escritura.
-    // Una marca en un campo de id vuelve antes a ser el id, para que no se pierda.
-    return resolverMarcasEn(marcasAIds(valor), conocidos.nombrables);
+    // Antes, el alias opaco de un oculto vuelve a su marca {p:id}, y una marca en
+    // un campo de id vuelve a ser el id, para que no se pierda.
+    const conIds = marcasAIds(aliasAMarcas(valor, conocidos.nombrables, conocidos.historiaId));
+    return resolverMarcasEn(conIds, conocidos.nombrables);
   };
 
   /*

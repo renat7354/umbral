@@ -11,7 +11,7 @@
 import type { ProveedorModelo, Uso } from '../src/llm/provider.js';
 import { ExtraccionEsquema, esExtraccionVacia, forzarReservado, type Extraccion } from '../src/engine/postproceso.js';
 import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
-import { marcasAIds, resolverMarcasVisiblesEn } from '../src/engine/conocidos.js';
+import { aliasAMarcas, marcasAIds, resolverMarcasVisiblesEn } from '../src/engine/conocidos.js';
 import { contextoDeCaso, nombrablesDelMundo, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR, type MundoDelBanco } from './contexto.js';
 import { JUGADOR } from '@umbral/shared';
 import { UMBRAL_CITA, validarHechos } from '../src/engine/memoria/validar-hechos.js';
@@ -66,7 +66,8 @@ export async function pasarCaso(
       const r = await llamar();
       uso = sumarUso(uso, r.uso);
       reintentos += r.reintentos;
-      valor = resolverMarcasVisiblesEn(marcasAIds(r.valor), nombrables, conocidos);
+      // Como en producción: primero el alias opaco vuelve a {p:id} (con el mismo historiaId que `contextoDeCaso`).
+      valor = resolverMarcasVisiblesEn(marcasAIds(aliasAMarcas(r.valor, nombrables, caso.id)), nombrables, conocidos);
       ultimoError = null;
       const vacia = esExtraccionVacia(valor, caso.prosa);
       if (!segundo) vaciaAntes = vacia;

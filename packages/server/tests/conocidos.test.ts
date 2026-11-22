@@ -5,6 +5,7 @@ import {
   resolverMarcasVisibles,
   resolverMarcasVisiblesEn,
   aliasOpaco,
+  aliasAMarcas,
   epitetosANombres,
   marcasAIds,
   nombreVisible,
@@ -240,6 +241,33 @@ describe('marcasAIds', () => {
       entreEllos: [{ deId: 'orso', aId: 'mira', naturaleza: '{p:orso}' }],
       objetos: [{ poseedorId: 'kaede' }],
     });
+  });
+});
+
+describe('aliasAMarcas', () => {
+  const p = (id: string, nombre: string) => ({
+    id, nombre, alias: [], epiteto: 'alguien', nombreEsPalabra: false, conocidoDesdeElInicio: false,
+  });
+  const lista = [p('haruto', 'Haruto Sato'), p('valentina', 'Valentina Ruiz')];
+  const h = aliasOpaco('haruto', 'h1');
+
+  it('vuelve {p:alias} a {p:id} en cualquier texto, y un alias solo en un campo de id al id', () => {
+    const v = {
+      hechos: [{ texto: `{p:${h}} le susurró a {p:valentina}`, entidades: [h, `{p:${h}}`, 'valentina'] }],
+      estados: [{ personajeId: h, situacionActual: `{p:${h}} calla` }],
+    };
+    expect(aliasAMarcas(v, lista, 'h1')).toEqual({
+      hechos: [{ texto: '{p:haruto} le susurró a {p:valentina}', entidades: ['haruto', '{p:haruto}', 'valentina'] }],
+      estados: [{ personajeId: 'haruto', situacionActual: '{p:haruto} calla' }],
+    });
+  });
+
+  it('un alias desconocido (u otra historia) se queda como está', () => {
+    const ajeno = aliasOpaco('haruto', 'otra');
+    expect(aliasAMarcas({ texto: `{p:${ajeno}}`, entidades: [ajeno] }, lista, 'h1')).toEqual({
+      texto: `{p:${ajeno}}`, entidades: [ajeno],
+    });
+    expect(resolverMarcas(`{p:${ajeno}} calla`, lista)).toBe('alguien calla');
   });
 });
 

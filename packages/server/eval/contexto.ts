@@ -142,6 +142,8 @@ export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): Conte
     conocidos: {
       nombrables: nombrablesDelMundo(mundo),
       conocidos: new Set(caso.conocidos ?? mundo.reparto.keys()),
+      // El alias opaco de los ocultos sale del id del caso; `pasarCaso` lo deshace con el mismo.
+      historiaId: caso.id,
     },
   };
 }

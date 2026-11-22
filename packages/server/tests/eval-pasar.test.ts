@@ -16,6 +16,7 @@ import {
 } from '../eval/pasar.js';
 import type { CasoExtractor } from '../eval/tipos.js';
 import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
+import { aliasOpaco } from '../src/engine/conocidos.js';
 
 const PROSA_LARGA = Array.from({ length: 200 }, (_, i) => `palabra${i}`).join(' ');
 
@@ -159,7 +160,8 @@ describe('conocidos y marcas en el banco', () => {
   it('un caso con conocidos: [] no deja ver el nombre de quien está en escena', () => {
     const caso = casoDePrueba({ enEscena: ['marcus'], conocidos: [] });
     const mensaje = mensajeExtractor(contextoDeCaso(caso, mundo));
-    expect(mensaje).toContain('{p:marcus}');
+    expect(mensaje).toContain(`{p:${aliasOpaco('marcus', caso.id)}}`);
+    expect(mensaje.toLowerCase()).not.toContain('marcus');
     expect(mensaje).not.toContain(nombreDe('marcus'));
     // Por defecto, el reparto entero es conocido.
     const porDefecto = mensajeExtractor(contextoDeCaso(casoDePrueba({ enEscena: ['marcus'] }), mundo));
@@ -202,6 +204,19 @@ describe('conocidos y marcas en el banco', () => {
     const aPelo = { ...EXTRACCION_VACIA, hechos: [hecho(`${nombre} vigila la puerta`)] };
     const b = await pasarCaso(proveedorFalso([aPelo]), caso, mundo, 1);
     expect(b.inventados).toHaveLength(1);
+  });
+
+  it('con conocidos: [], la marca con el alias opaco vuelve al id y no cuenta como inventada', async () => {
+    const esperado = { hechosRequeridos: [], patronesProhibidos: [String.raw`marcus`] };
+    const caso = casoDePrueba({ id: 'reservado-prueba', enEscena: ['marcus'], conocidos: [], esperado });
+    const alias = aliasOpaco('marcus', caso.id);
+    const conAlias = { ...EXTRACCION_VACIA, hechos: [hecho(`{p:${alias}} vigila la puerta`, [`{p:${alias}}`])] };
+    const r = await pasarCaso(proveedorFalso([conAlias]), caso, mundo, 1);
+    const h = (r.respuesta as { hechos: { texto: string; entidades: string[] }[] }).hechos[0]!;
+    expect(h.texto).toBe(`${epiteto('marcus')} vigila la puerta`);
+    expect(h.entidades).toEqual(['marcus']);
+    expect(r.inventados).toHaveLength(0);
+    expect(r.criterios.every((c) => c.acierto)).toBe(true);
   });
 });
 

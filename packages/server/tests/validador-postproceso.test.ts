@@ -12,6 +12,7 @@ import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
 import { EXTRACCION_VACIA } from '../src/engine/postproceso.js';
 import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
+import { aliasOpaco } from '../src/engine/conocidos.js';
 import { cargarMundoDelBanco, contextoDeCaso } from '../eval/contexto.js';
 import type { CasoExtractor } from '../eval/tipos.js';
 
@@ -143,5 +144,20 @@ describe('el post-proceso resuelve las marcas del extractor (F7)', () => {
       'El revisor del chaleco gris te pide el billete. Esperas sin moverte.',
     );
     expect(guardados.map((h) => h.entidades)).toEqual([['orso']]);
+  });
+
+  it('el extractor ve el alias opaco del oculto y lo que escribe con él vuelve al nombre y al id', async () => {
+    const alias = aliasOpaco('orso', HISTORIA_ID);
+    const { guardados, mensajes, validador } = await jugar(
+      [{
+        texto: `{p:${alias}} pidió el billete`, cita: 'El revisor del chaleco gris te pide el billete',
+        importancia: 3, anclado: false, entidades: [`{p:${alias}}`], alcance: 'ninguno',
+      }],
+      'El revisor del chaleco gris te pide el billete. Esperas sin moverte.',
+    );
+    expect(mensajes[0]).toContain(`{p:${alias}} el revisor del chaleco gris`);
+    expect(mensajes.every((m) => !m.toLowerCase().includes('orso'))).toBe(true);
+    expect(validador).toEqual([]);
+    expect(guardados.map((h) => [h.texto, h.entidades])).toEqual([['Orso Vainbrecht pidió el billete', ['orso']]]);
   });
 });

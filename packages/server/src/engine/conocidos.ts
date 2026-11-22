@@ -130,6 +130,41 @@ export function marcasAIds<T>(valor: T): T {
   return andar(valor, false) as T;
 }
 
+/**
+ * Antes de `marcasAIds`: el extractor marca a los ocultos con su alias opaco
+ * (`{p:px-…}`), porque los ids son nombres de pila. Aquí vuelven a `{p:id}`, y un
+ * valor que es exactamente un alias vuelve al id. Un alias desconocido se queda
+ * como está (y se resolverá a «alguien»).
+ */
+export function aliasAMarcas<T>(valor: T, nombrables: PersonajeNombrable[], historiaId: string): T {
+  const ids = new Map(nombrables.map((p) => [aliasOpaco(p.id, historiaId), p.id]));
+  const andar = (v: unknown): unknown => {
+    if (typeof v === 'string') {
+      const solo = ids.get(v.trim());
+      if (solo) return solo;
+      return v.replace(MARCA, (marca, alias: string) => {
+        const id = ids.get(alias);
+        return id ? `{p:${id}}` : marca;
+      });
+    }
+    if (Array.isArray(v)) return v.map(andar);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, andar(x)]));
+    return v;
+  };
+  return andar(valor) as T;
+}
+
+/** La marca con la que el extractor ve a un personaje: su id si es visible, su alias opaco si no. */
+export function marcaPara(
+  id: string,
+  nombrables: PersonajeNombrable[],
+  conocidos: ReadonlySet<string>,
+  historiaId: string,
+): string {
+  const p = nombrables.find((n) => n.id === id);
+  return `{p:${p && !esVisible(p, conocidos) ? aliasOpaco(id, historiaId) : id}}`;
+}
+
 export function resolverMarcasEn<T>(valor: T, personajes: PersonajeNombrable[]): T {
   if (typeof valor === 'string') return resolverMarcas(valor, personajes) as T;
   if (Array.isArray(valor)) return valor.map((v) => resolverMarcasEn(v, personajes)) as T;
