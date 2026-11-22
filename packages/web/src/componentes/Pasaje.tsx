@@ -33,12 +33,15 @@ export function Pasaje({
   variantes,
   acciones,
   ocupado,
+  etiquetas,
 }: {
   turno: Turno;
   esActual: boolean;
   variantes?: { total: number; posicion: number; ids: string[] } | undefined;
   acciones: AccionesPasaje;
   ocupado: boolean;
+  /** De id o alias a lo que el jugador puede leer; lo trae la historia. */
+  etiquetas?: Record<string, string> | undefined;
 }) {
   const [porQueVisible, setPorQueVisible] = useState(false);
   const [notaVisible, setNotaVisible] = useState(false);
@@ -128,7 +131,7 @@ export function Pasaje({
         </div>
       ) : null}
 
-      {porQueVisible ? <PorQue turno={turno} /> : null}
+      {porQueVisible ? <PorQue turno={turno} etiquetas={etiquetas} /> : null}
     </article>
   );
 }

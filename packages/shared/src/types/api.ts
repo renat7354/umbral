@@ -102,6 +102,11 @@ export interface HistoriaCompleta {
   ecosNovedad: boolean;
   /** Cómo llama este mundo a los rumores: título de la pestaña. */
   tituloEcos: string;
+  /**
+   * De id (o alias `px-…`, si no está presentado) a lo que el jugador puede
+   * leer: su nombre, o su epíteto. Lo añade el servidor al velar la respuesta.
+   */
+  etiquetas?: Record<string, string>;
 }
 
 /** Un eco que ya te ha llegado, tal y como lo ve el jugador. */

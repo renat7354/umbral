@@ -309,6 +309,7 @@ export function Lector({
                     variantes={historia.variantes[turno.id]}
                     acciones={acciones}
                     ocupado={ocupado}
+                    etiquetas={historia.etiquetas}
                   />
                 </div>
               );

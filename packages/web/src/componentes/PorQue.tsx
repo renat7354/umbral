@@ -7,7 +7,9 @@ import type { Turno } from '@umbral/shared';
  * Es la herramienta con la que se afina el motor: cuando una escena salga rara,
  * aquí se ve si el fallo fue del reparto, de la memoria elegida o de la prosa.
  */
-export function PorQue({ turno }: { turno: Turno }) {
+export function PorQue({ turno, etiquetas }: { turno: Turno; etiquetas?: Record<string, string> | undefined }) {
+  // Quien no está presentado llega con alias: se pinta su epíteto, nunca el alias.
+  const quien = (id: string) => etiquetas?.[id] ?? id;
   const d = turno.decisionDirector;
 
   if (!d) {
@@ -40,7 +42,7 @@ export function PorQue({ turno }: { turno: Turno }) {
         <dt>en escena</dt>
         <dd>
           {d.enEscena.length
-            ? d.enEscena.map((e) => `${e.personajeId} (${e.motivo})`).join(' · ')
+            ? d.enEscena.map((e) => `${quien(e.personajeId)} (${e.motivo})`).join(' · ')
             : 'nadie'}
         </dd>
 
@@ -48,7 +50,7 @@ export function PorQue({ turno }: { turno: Turno }) {
           <>
             <dt>entran</dt>
             <dd>
-              {d.entran.map((e) => `${e.personajeId} — ${e.motivoDiegetico}`).join(' · ')}
+              {d.entran.map((e) => `${quien(e.personajeId)} — ${e.motivoDiegetico}`).join(' · ')}
             </dd>
           </>
         ) : null}
@@ -56,7 +58,7 @@ export function PorQue({ turno }: { turno: Turno }) {
         {d.salen.length ? (
           <>
             <dt>salen</dt>
-            <dd>{d.salen.map((e) => `${e.personajeId} (${e.motivo})`).join(' · ')}</dd>
+            <dd>{d.salen.map((e) => `${quien(e.personajeId)} (${e.motivo})`).join(' · ')}</dd>
           </>
         ) : null}
 
@@ -79,7 +81,7 @@ export function PorQue({ turno }: { turno: Turno }) {
             <dt>marca a</dt>
             <dd>
               {d.formativo
-                .map((f) => `${f.personajeId}: ${f.rasgo} ${f.direccion}`)
+                .map((f) => `${quien(f.personajeId)}: ${f.rasgo} ${f.direccion}`)
                 .join(' · ')}
             </dd>
           </>

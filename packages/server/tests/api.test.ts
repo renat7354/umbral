@@ -5,6 +5,10 @@ import { guardarEco } from '../src/db/repos/eco.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
 import { crearServidor } from '../src/index.js';
 import { cargarMundosDeDisco } from '../src/worlds/loader.js';
+import { aliasOpaco } from '../src/engine/conocidos.js';
+import { presentar } from '../src/db/repos/conocidos.js';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { jsonDeDemostracion } from '../src/llm/demo.js';
 import type { Contexto } from '../src/contexto.js';
 
 let app: FastifyInstance;
@@ -104,7 +108,8 @@ describe('biblioteca', () => {
     expect(completa.rama).toHaveLength(1);
     expect(completa.rama[0]?.prosa).toContain('traqueteo');
     expect(completa.hilos.length).toBeGreaterThanOrEqual(3);
-    expect(completa.enEscena.map((p) => p.id)).toEqual(['orso']);
+    // Orso no está presentado: el lector recibe su alias, no su id.
+    expect(completa.enEscena.map((p) => p.id)).toEqual([aliasOpaco('orso', id)]);
   });
 
   it('la historia completa trae sus escenas y el momento de cada turno', async () => {
@@ -414,7 +419,8 @@ describe('ficha de personaje', () => {
     });
     expect(r.statusCode).toBe(200);
     const ficha = r.json() as { personaje: { nombre: string }; rasgos: unknown[]; arco: unknown[] };
-    expect(ficha.personaje.nombre).toBe('Orso Vainbrecht');
+    // Sin presentar, la ficha lleva su epíteto.
+    expect(ficha.personaje.nombre).toBe('El revisor');
     expect(ficha.rasgos.length).toBeGreaterThan(0);
     expect(ficha.arco).toEqual([]);
   });
@@ -648,7 +654,8 @@ describe('lo que se dice por la API', () => {
       ...base, id: `${id}-nota`, hacia: 'mira', version: 'POR-NOTA',
       alJugadorMedio: 'una nota', alJugadorQuien: null,
     });
-    // Te lo dijo Bosc en escena: se ve a Bosc, no a Orso.
+    // Te lo dijo Bosc en escena: se ve a Bosc, no a Orso. Bosc ya se ha presentado.
+    await presentar(ctx.db, antes.rama[0]!.id, id, 'bosc');
     await guardarEco(ctx.db, {
       ...base, id: `${id}-voz`, hacia: 'bosc', version: 'EN-PERSONA',
       alJugadorMedio: 'en persona', alJugadorQuien: 'bosc',
@@ -788,7 +795,9 @@ describe('la edad del protagonista', () => {
       const ficha = (await app.inject({
         method: 'GET', url: `/api/historias/${id}/personajes/orso`, headers: auth(),
       })).json() as { personaje: { fijos: FijosPersonaje } };
-      expect(ficha.personaje.fijos.parentescos).toEqual([{ con: 'bosc', relacion: 'primo', secreto: false }]);
+      expect(ficha.personaje.fijos.parentescos).toEqual([
+        { con: aliasOpaco('bosc', id), relacion: 'primo', secreto: false },
+      ]);
       expect(ficha.personaje.fijos.sinParentesco).toEqual([]);
 
       const lista = (await app.inject({
@@ -811,5 +820,160 @@ describe('la edad del protagonista', () => {
     })).json() as { id: string; expediente: string | null }[];
     expect(lista.length).toBeGreaterThan(0);
     expect(lista.filter((p) => p.expediente !== null)).toEqual([]);
+  });
+});
+
+describe('quien no está presentado no sale por la API', () => {
+  const ORSO = 'Orso Vainbrecht';
+
+  /** Añade a la apertura una frase con el nombre de Orso, que nadie ha presentado. */
+  async function historiaConOrsoEnLaProsa(): Promise<string> {
+    const id = await crearHistoriaDePrueba();
+    await ctx.db.query(
+      `UPDATE turno SET prosa = prosa || $2 WHERE historia_id = $1`,
+      [id, `\n\n${ORSO} se detiene junto a tu asiento.`],
+    );
+    return id;
+  }
+
+  it('GET /api/historias/:id no lleva su nombre ni su id, y sí su alias', async () => {
+    const id = await historiaConOrsoEnLaProsa();
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    expect(r.statusCode).toBe(200);
+    expect(r.payload).not.toContain('Orso');
+    expect(r.payload).not.toContain('Vainbrecht');
+    expect(r.payload).not.toContain('"orso"');
+    expect(r.payload).toContain(aliasOpaco('orso', id));
+    const completa = r.json() as HistoriaCompleta;
+    expect(completa.etiquetas?.[aliasOpaco('orso', id)]).toBe('el revisor');
+    expect(completa.rama[0]!.prosa).toContain('El revisor se detiene junto a tu asiento.');
+  });
+
+  it('una vez presentado, se ve su nombre y su id', async () => {
+    const id = await historiaConOrsoEnLaProsa();
+    const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM turno WHERE historia_id = $1`, [id]);
+    await presentar(ctx.db, rows[0]!.id, id, 'orso');
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    expect(r.payload).toContain(ORSO);
+    expect((r.json() as HistoriaCompleta).etiquetas?.orso).toBe(ORSO);
+  });
+
+  it('el stream de un turno no lleva su nombre ni su id', async () => {
+    const id = await crearHistoriaDePrueba();
+    const original = ctx.proveedor;
+    ctx.proveedor = new ProveedorSimulado({
+      alGenerarJson: (o) => {
+        const v = jsonDeDemostracion(o) as Record<string, unknown>;
+        if (!('enEscena' in v)) return v;
+        return {
+          ...v,
+          salen: [{ personajeId: 'mira', motivo: 'Mira Tallon se va al vagón cuatro' }],
+          reacciones: [
+            { personajeId: 'orso', aQue: 'a tu billete', desde: `el reglamento de ${ORSO}`, hacia: 'se_queda' },
+          ],
+        };
+      },
+      alGenerarTexto: () =>
+        `${ORSO} te mira el billete. Detrás, Mira Tallon se levanta.\n\n—Me temo que es una irregularidad —dice ${ORSO}.`,
+    });
+    let payload: string;
+    try {
+      const r = await app.inject({
+        method: 'POST',
+        url: `/api/historias/${id}/turnos`,
+        headers: auth(),
+        payload: { entradaJugador: 'Le enseño el billete.' },
+      });
+      expect(r.statusCode).toBe(200);
+      payload = r.payload;
+    } finally {
+      ctx.proveedor = original;
+    }
+    for (const prohibido of ['Orso', 'Vainbrecht', 'Tallon', '"orso"', '"mira"']) {
+      expect(payload).not.toContain(prohibido);
+    }
+    const eventos = eventosDe(payload);
+    const decision = eventos.find((e) => e.tipo === 'decision') as {
+      decision: { reacciones: { personajeId: string; desde: string }[] };
+      etiquetas: Record<string, string>;
+    };
+    const alias = aliasOpaco('orso', id);
+    expect(decision.etiquetas[alias]).toBe('el revisor');
+    expect(decision.decision.reacciones[0]).toMatchObject({ personajeId: alias, desde: 'el reglamento del revisor' });
+
+    const fin = eventos.find((e) => e.tipo === 'fin') as { turno: { prosa: string } };
+    const fragmentos = eventos
+      .filter((e) => e.tipo === 'fragmento')
+      .map((e) => e.texto as string)
+      .join('');
+    expect(fragmentos).toBe(fin.turno.prosa);
+    expect(fin.turno.prosa).toContain('El revisor te mira el billete.');
+  });
+
+  it('GET /api/historias/:id/personajes/<alias> responde igual que con el id', async () => {
+    const id = await crearHistoriaDePrueba();
+    const conId = await app.inject({ method: 'GET', url: `/api/historias/${id}/personajes/orso`, headers: auth() });
+    const conAlias = await app.inject({
+      method: 'GET',
+      url: `/api/historias/${id}/personajes/${aliasOpaco('orso', id)}`,
+      headers: auth(),
+    });
+    expect(conAlias.statusCode).toBe(200);
+    expect(conAlias.json()).toEqual(conId.json());
+    expect(conAlias.payload).not.toContain('Vainbrecht');
+
+    const inventado = await app.inject({
+      method: 'GET',
+      url: `/api/historias/${id}/personajes/px-000000`,
+      headers: auth(),
+    });
+    expect(inventado.statusCode).toBe(404);
+  });
+
+  it('GET /api/mundos/:id/personajes no lleva el nombre de quien no se conoce desde el inicio', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/mundos/el-ultimo-tren/personajes', headers: auth() });
+    expect(r.statusCode).toBe(200);
+    expect(r.payload).not.toContain('Vainbrecht');
+    expect(r.payload).not.toContain('Orso');
+    const lista = r.json() as { id: string; nombre: string }[];
+    expect(lista.find((p) => p.id === 'orso')?.nombre).toBe('el revisor');
+  });
+
+  it('PATCH /api/hechos/:id vuelve el epíteto al nombre antes de guardar', async () => {
+    const id = await crearHistoriaDePrueba();
+    await ctx.db.query(
+      `UPDATE personaje SET fijos = jsonb_set(fijos, '{epiteto}', '"el revisor del chaleco gris"') WHERE id = 'orso'`,
+    );
+    try {
+      await guardarHecho(ctx.db, {
+        id: `${id}-hp`, historiaId: id, turnoOrigenId: null, texto: 'Algo pasó.', cita: null,
+        importancia: 3, anclado: false, superadoPor: null, entidades: [], testigos: [],
+        alcance: 'publico', ecosRevisado: true, creadoEn: new Date().toISOString(),
+      });
+      const r = await app.inject({
+        method: 'PATCH',
+        url: `/api/hechos/${id}-hp`,
+        headers: auth(),
+        payload: { texto: 'El revisor del chaleco gris llegó.' },
+      });
+      expect(r.statusCode).toBe(200);
+      const { rows } = await ctx.db.query<{ texto: string }>(`SELECT texto FROM hecho WHERE id = $1`, [`${id}-hp`]);
+      expect(rows[0]?.texto).toBe('Orso Vainbrecht llegó.');
+    } finally {
+      await cargarMundosDeDisco(ctx.db);
+    }
+  });
+
+  it('GET /api/historias no lleva su nombre en el último fragmento', async () => {
+    const id = await crearHistoriaDePrueba();
+    // Al principio: la tarjeta solo lleva los primeros caracteres de la prosa.
+    await ctx.db.query(`UPDATE turno SET prosa = $2 || prosa WHERE historia_id = $1`, [
+      id,
+      `${ORSO} se detiene junto a tu asiento.\n\n`,
+    ]);
+    const r = await app.inject({ method: 'GET', url: '/api/historias', headers: auth() });
+    expect(r.payload).not.toContain('Vainbrecht');
+    const propia = (r.json() as { id: string; ultimoFragmento: string }[]).find((h) => h.id === id);
+    expect(propia?.ultimoFragmento).toContain('El revisor se detiene');
   });
 });

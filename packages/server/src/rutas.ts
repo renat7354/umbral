@@ -37,13 +37,133 @@ import { montarRegistro } from './servicios/registro.js';
 import { listarEcosVisibles } from './servicios/ecos.js';
 import { asegurarFicha } from './engine/fichas.js';
 import {
+  esAliasEpiteto,
   hilosInicialesDe,
   sembrarHilosIniciales,
   sembrarVinculosIniciales,
   vinculosInicialesDe,
 } from './worlds/loader.js';
+import type { Db } from './db/client.js';
+import { conocidosDe, nombrableDe, nombrablesDe } from './db/repos/conocidos.js';
+import { obtenerHecho } from './db/repos/memoria.js';
+import {
+  aliasOpaco,
+  epitetosANombres,
+  esVisible,
+  nombreVisible,
+  ocultosDe,
+  velarJson,
+  velarNombres,
+} from './engine/conocidos.js';
+import type { PersonajeNombrable } from './engine/nombres.js';
 
 const COOKIE = 'umbral_sesion';
+
+// --- Lo que el protagonista conoce, en la frontera --------------------------
+
+/** Lo necesario para velar una respuesta de una historia. */
+interface Velo {
+  historiaId: string;
+  nombrables: PersonajeNombrable[];
+  ocultos: PersonajeNombrable[];
+  visibles: PersonajeNombrable[];
+  conocidos: ReadonlySet<string>;
+}
+
+async function veloDe(
+  db: Db,
+  historiaId: string,
+  nombrables?: PersonajeNombrable[],
+): Promise<Velo | null> {
+  let lista = nombrables;
+  if (!lista) {
+    const historia = await obtenerHistoria(db, historiaId);
+    if (!historia) return null;
+    lista = await nombrablesDe(db, historia.mundoId);
+  }
+  const conocidos = await conocidosDe(db, historiaId, lista);
+  return {
+    historiaId,
+    nombrables: lista,
+    ocultos: ocultosDe(lista, conocidos),
+    visibles: lista.filter((p) => esVisible(p, conocidos)),
+    conocidos,
+  };
+}
+
+function velar<T>(valor: T, velo: Velo): T {
+  return velarJson(valor, velo.ocultos, velo.historiaId, velo.visibles);
+}
+
+/** De alias (o id, si es visible) a lo que el jugador puede leer: el nombre o el epíteto. */
+function etiquetasDe(velo: Velo): Record<string, string> {
+  return Object.fromEntries(
+    velo.nombrables.map((p) => [
+      esVisible(p, velo.conocidos) ? p.id : aliasOpaco(p.id, velo.historiaId),
+      nombreVisible(p, velo.conocidos),
+    ]),
+  );
+}
+
+/** Un `px-…` de la ruta vuelve a su id; uno que no es de nadie da null. */
+function resolverAlias(valor: string, historiaId: string, nombrables: PersonajeNombrable[]): string | null {
+  if (!valor.startsWith('px-')) return valor;
+  return nombrables.find((p) => aliasOpaco(p.id, historiaId) === valor)?.id ?? null;
+}
+
+/**
+ * Dónde se puede partir la prosa en streaming sin cortar un nombre: antes de
+ * la última palabra si está a medias, y antes de las palabras finales que
+ * puedan ser parte de un nombre (con mayúscula) o una preposición que se
+ * contrae con el epíteto («de» + «el revisor» = «del revisor»).
+ */
+export function corteSeguro(texto: string): number {
+  let fin = texto.length;
+  const esBlanco = (c: string) => /\s/.test(c);
+  // La última palabra puede estar a medias.
+  while (fin > 0 && !esBlanco(texto[fin - 1]!)) fin -= 1;
+  for (;;) {
+    let finPalabra = fin;
+    while (finPalabra > 0 && esBlanco(texto[finPalabra - 1]!)) finPalabra -= 1;
+    let inicio = finPalabra;
+    while (inicio > 0 && !esBlanco(texto[inicio - 1]!)) inicio -= 1;
+    if (inicio === finPalabra) return fin;
+    const palabra = texto.slice(inicio, finPalabra).replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+    if (/^\p{Lu}/u.test(palabra) || /^(a|al|de|del|y|e)$/i.test(palabra)) fin = inicio;
+    else return fin;
+  }
+}
+
+/**
+ * Vela la prosa que llega a trozos. Se vela siempre el texto entero hasta un
+ * corte seguro y se manda lo nuevo, para que un nombre partido entre dos
+ * fragmentos no se escape ni se vele dos veces.
+ */
+export class ProsaVelada {
+  private crudo = '';
+  private corte = 0;
+  private velado = '';
+
+  añadir(texto: string, velarTexto: (t: string) => string): string {
+    this.crudo += texto;
+    const corte = corteSeguro(this.crudo);
+    return corte > this.corte ? this.avanzar(corte, velarTexto) : '';
+  }
+
+  vaciar(velarTexto: (t: string) => string): string {
+    return this.crudo.length > this.corte ? this.avanzar(this.crudo.length, velarTexto) : '';
+  }
+
+  private avanzar(corte: number, velarTexto: (t: string) => string): string {
+    const velado = velarTexto(this.crudo.slice(0, corte));
+    const salida = velado.startsWith(this.velado)
+      ? velado.slice(this.velado.length)
+      : velarTexto(this.crudo.slice(this.corte, corte));
+    this.corte = corte;
+    this.velado = velado;
+    return salida;
+  }
+}
 
 function firmaValida(recibida: string, esperada: string): boolean {
   const a = Buffer.from(recibida);
@@ -73,6 +193,42 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     if (!token || !firmaValida(token, firmaDeSesion(ctx.config.claveAcceso))) {
       return respuesta.code(401).send({ error: 'Necesitas entrar' });
     }
+  });
+
+  /** La historia de la que habla una petición, si la ruta es de una historia o de un turno. */
+  async function historiaDeLaPeticion(peticion: FastifyRequest): Promise<string | null> {
+    const ruta = peticion.routeOptions.url ?? '';
+    const { id } = (peticion.params ?? {}) as { id?: string };
+    if (!id) return null;
+    if (ruta.startsWith('/api/historias/:id')) return id;
+    if (ruta.startsWith('/api/turnos/:id')) return (await obtenerTurno(ctx.db, id))?.historiaId ?? null;
+    return null;
+  }
+
+  /*
+   * Ningún nombre ni id de quien el protagonista no conoce sale por la API.
+   * Los errores no se tocan: también los ve quien no ha entrado, y no deben
+   * llevar etiquetas. El stream no pasa por aquí (se secuestra la respuesta):
+   * lo vela `transmitirTurno`.
+   */
+  app.addHook('onSend', async (peticion, respuesta, payload) => {
+    if (typeof payload !== 'string' || respuesta.statusCode >= 400) return payload;
+    if (!String(respuesta.getHeader('content-type') ?? '').includes('application/json')) return payload;
+    const historiaId = await historiaDeLaPeticion(peticion);
+    if (!historiaId) return payload;
+    const velo = await veloDe(ctx.db, historiaId);
+    if (!velo) return payload;
+    let cuerpo: unknown;
+    try {
+      cuerpo = JSON.parse(payload);
+    } catch {
+      return payload;
+    }
+    const velado = velar(cuerpo, velo);
+    if (velado && typeof velado === 'object' && !Array.isArray(velado)) {
+      return JSON.stringify({ ...velado, etiquetas: etiquetasDe(velo) });
+    }
+    return JSON.stringify(velado);
   });
 
   app.get('/api/salud', async () => ({
@@ -108,14 +264,41 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
   app.get('/api/mundos/:id/personajes', async (peticion) => {
     const { id } = peticion.params as { id: string };
     // El expediente guarda secretos que el jugador no debe ver: se recorta aquí.
-    return (await listarPersonajes(ctx.db, id)).map((p) => ({
-      ...p,
-      expediente: null,
-      fijos: fijosPublicos(p.fijos),
-    }));
+    // Sin partida no hay presentaciones: solo se nombra a quien se conoce desde el inicio.
+    const personajes = await listarPersonajes(ctx.db, id);
+    const nombrables = personajes.map((p) => nombrableDe(p.id, p.nombre, p.fijos));
+    const ocultos = nombrables.filter((n) => !n.conocidoDesdeElInicio);
+    const visibles = nombrables.filter((n) => n.conocidoDesdeElInicio);
+    const velarTexto = (t: string) => velarNombres(t, ocultos, visibles);
+    return personajes.map((p, i) => {
+      const n = nombrables[i]!;
+      const fijos = fijosPublicos(p.fijos);
+      return {
+        ...p,
+        nombre: n.conocidoDesdeElInicio ? p.nombre : n.epiteto,
+        resena: velarTexto(p.resena),
+        anclaVisual: p.anclaVisual === null ? null : velarTexto(p.anclaVisual),
+        expediente: null,
+        fijos: n.conocidoDesdeElInicio ? fijos : { ...fijos, alias: fijos.alias.filter(esAliasEpiteto) },
+      };
+    });
   });
 
-  app.get('/api/historias', async () => listarHistorias(ctx.db));
+  // Sin `:id` el gancho no la vela: cada tarjeta se vela con los conocidos de su historia.
+  app.get('/api/historias', async () => {
+    const nombrablesPorMundo = new Map<string, PersonajeNombrable[]>();
+    const historias = await listarHistorias(ctx.db);
+    return Promise.all(
+      historias.map(async (h) => {
+        let nombrables = nombrablesPorMundo.get(h.mundoId);
+        if (!nombrables) {
+          nombrables = await nombrablesDe(ctx.db, h.mundoId);
+          nombrablesPorMundo.set(h.mundoId, nombrables);
+        }
+        return velar(h, (await veloDe(ctx.db, h.id, nombrables))!);
+      }),
+    );
+  });
 
   app.get('/api/coste', async (peticion, respuesta) => {
     const q = z
@@ -234,7 +417,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       return respuesta.code(404).send({ error: 'No existe esa historia' });
     }
 
-    return transmitirTurno(respuesta, () =>
+    return transmitirTurno(respuesta, ctx.db, id, () =>
       jugarTurno({
         db: ctx.db,
         proveedor: ctx.proveedor,
@@ -294,7 +477,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     await esperarPostproceso(turno.historiaId);
     await rebobinar(ctx.db, turno.historiaId, id);
 
-    return transmitirTurno(respuesta, () =>
+    return transmitirTurno(respuesta, ctx.db, turno.historiaId, () =>
       jugarTurno({
         db: ctx.db,
         proveedor: ctx.proveedor,
@@ -322,7 +505,13 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
 
     if (!cuerpo.success) return respuesta.code(400).send({ error: 'Nada que cambiar' });
     if (cuerpo.data.anclado !== undefined) await anclarHecho(ctx.db, id, cuerpo.data.anclado);
-    if (cuerpo.data.texto !== undefined) await editarHecho(ctx.db, id, cuerpo.data.texto);
+    if (cuerpo.data.texto !== undefined) {
+      // El jugador edita lo que ve, con epítetos; en la base se guarda con nombres.
+      const hecho = await obtenerHecho(ctx.db, id);
+      const historia = hecho ? await obtenerHistoria(ctx.db, hecho.historiaId) : null;
+      const nombrables = historia ? await nombrablesDe(ctx.db, historia.mundoId) : [];
+      await editarHecho(ctx.db, id, epitetosANombres(cuerpo.data.texto, nombrables));
+    }
     return { ok: true };
   });
 
@@ -335,7 +524,13 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
   // --- Personajes ---------------------------------------------------------
 
   app.get('/api/historias/:id/personajes/:personajeId', async (peticion, respuesta) => {
-    const { id, personajeId } = peticion.params as { id: string; personajeId: string };
+    const { id, personajeId: valor } = peticion.params as { id: string; personajeId: string };
+    // El lector solo conoce el alias de quien no está presentado.
+    const historia = valor.startsWith('px-') ? await obtenerHistoria(ctx.db, id) : null;
+    const personajeId = historia
+      ? resolverAlias(valor, id, await nombrablesDe(ctx.db, historia.mundoId))
+      : valor.startsWith('px-') ? null : valor;
+    if (!personajeId) return respuesta.code(404).send({ error: 'No existe ese personaje' });
     const ficha = await montarFichaPersonaje(ctx.db, id, personajeId);
     if (!ficha) return respuesta.code(404).send({ error: 'No existe ese personaje' });
     return ficha;
@@ -381,8 +576,14 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
  */
 async function transmitirTurno(
   respuesta: FastifyReply,
+  db: Db,
+  historiaId: string,
   abrir: () => AsyncGenerator<EventoMotor, void, void>,
 ): Promise<void> {
+  const historia = await obtenerHistoria(db, historiaId);
+  const nombrables = historia ? await nombrablesDe(db, historia.mundoId) : [];
+  const prosa = new ProsaVelada();
+  let velo: Velo | null = null;
   respuesta.hijack();
   respuesta.raw.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
@@ -391,19 +592,41 @@ async function transmitirTurno(
     'x-accel-buffering': 'no',
   });
 
-  const enviar = (evento: unknown) => {
+  const escribir = (evento: unknown) => {
     respuesta.raw.write(`data: ${JSON.stringify(evento)}\n\n`);
+  };
+
+  /*
+   * Todo evento sale velado con los conocidos de ese momento: una consulta
+   * corta por evento. Los fragmentos reutilizan la del último evento, porque
+   * mientras escribe el Narrador nadie se presenta (se confirma al guardar el
+   * turno) y una consulta por palabra no aporta nada.
+   */
+  const enviar = async (evento: EventoMotor) => {
+    if (evento.tipo === 'fragmento') {
+      velo ??= await veloDe(db, historiaId, nombrables);
+      const v = velo!;
+      const texto = prosa.añadir(evento.texto, (t) => velarNombres(t, v.ocultos, v.visibles));
+      if (texto) escribir({ tipo: 'fragmento', texto });
+      return;
+    }
+    velo = await veloDe(db, historiaId, nombrables);
+    const v = velo!;
+    const resto = prosa.vaciar((t) => velarNombres(t, v.ocultos, v.visibles));
+    if (resto) escribir({ tipo: 'fragmento', texto: resto });
+    const velado = velar(evento, v);
+    escribir(evento.tipo === 'decision' ? { ...velado, etiquetas: etiquetasDe(v) } : velado);
   };
 
   try {
     for await (const evento of abrir()) {
-      enviar(evento);
+      await enviar(evento);
     }
   } catch (error) {
-    enviar({
+    await enviar({
       tipo: 'error',
       mensaje: error instanceof Error ? error.message : 'Algo salió mal generando el turno',
-    });
+    }).catch(() => undefined);
   } finally {
     respuesta.raw.end();
   }
