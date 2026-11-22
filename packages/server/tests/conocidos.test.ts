@@ -106,6 +106,20 @@ describe('velarJson', () => {
     expect(velado.otraCosa).toBe('Orso'); // no es un id exacto ni un campo de texto
     expect(velado.url).toBe('/api/historias/h1/personajes/orso'); // las URL no se tocan
   });
+
+  it.each(['cita', 'anclaVisual', 'lugar', 'ubicacion', 'evidencia', 'medio'])(
+    'vela también el texto de «%s»',
+    (clave) => {
+      const velado = velarJson({ [clave]: 'Junto a Orso Vainbrecht.' }, [orso], 'h1') as Record<string, string>;
+      expect(velado[clave]).toBe('Junto al revisor del chaleco gris.');
+    },
+  );
+
+  it('vela los alias, que son una lista de textos', () => {
+    const conAlias = p('aizawa', 'Shota Aizawa', 'el profesor de la bufanda', { alias: ['Eraser Head'] });
+    const velado = velarJson({ alias: ['Eraser Head', 'el profesor de la bufanda'] }, [conAlias], 'h1');
+    expect(velado.alias).toEqual(['El profesor de la bufanda', 'el profesor de la bufanda']);
+  });
 });
 
 describe('arreglos de la revisión', () => {

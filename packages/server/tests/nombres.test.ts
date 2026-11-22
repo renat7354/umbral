@@ -122,3 +122,24 @@ describe('nombreEnReplica', () => {
     expect(nombreEnReplica('Ysolde te cierra el paso.', ysolde)).toBe(false);
   });
 });
+
+describe('el coste de buscar nombres', () => {
+  it('velar ~3.400 caracteres con 31 ocultos de U.A. tarda menos de 50 ms', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { nombrableDe } = await import('../src/db/repos/conocidos.js');
+    const { velarNombres } = await import('../src/engine/conocidos.js');
+    const crudos = JSON.parse(
+      readFileSync(new URL('../../../worlds/ua-el-asiento-vacio/personajes.json', import.meta.url), 'utf8'),
+    ) as { id: string; nombre: string; fijos: Parameters<typeof nombrableDe>[2] }[];
+    // El JSON del mundo no trae todos los campos: el cargador los rellena; aquí basta con los alias.
+    const ocultos = crudos.map((p) => nombrableDe(p.id, p.nombre, { ...p.fijos, alias: p.fijos.alias ?? [] }));
+    expect(ocultos.length).toBeGreaterThanOrEqual(30);
+    const frase = 'Aizawa te mira desde la puerta y Shinso baja la vista. —Siéntate —dice el profesor. ';
+    const texto = frase.repeat(Math.ceil(3400 / frase.length)).slice(0, 3400);
+    velarNombres(texto, ocultos); // calienta
+    const inicio = performance.now();
+    velarNombres(texto, ocultos);
+    const ms = performance.now() - inicio;
+    expect(ms).toBeLessThan(50);
+  });
+});

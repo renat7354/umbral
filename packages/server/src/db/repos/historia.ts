@@ -108,7 +108,8 @@ export async function listarHistorias(db: Db): Promise<HistoriaResumen[]> {
       fila.clima ?? '',
     ),
     totalTurnos: Number(fila.total_turnos),
-    ultimoFragmento: (fila.ultimo_fragmento ?? '').slice(0, 220),
+    // Entera: la ruta la vela y luego la recorta, para no partir un nombre antes de velarlo.
+    ultimoFragmento: fila.ultimo_fragmento ?? '',
     creadaEn: new Date(fila.creada_en).toISOString(),
   }));
 }

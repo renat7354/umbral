@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import type { EcoVisible, FijosPersonaje, HistoriaCompleta, MundoResumen } from '@umbral/shared';
+import type { EcoVisible, FichaPersonaje, FijosPersonaje, HistoriaCompleta, MundoResumen } from '@umbral/shared';
 import { guardarEco } from '../src/db/repos/eco.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
 import { crearServidor } from '../src/index.js';
@@ -803,7 +803,7 @@ describe('la edad del protagonista', () => {
       const lista = (await app.inject({
         method: 'GET', url: '/api/mundos/el-ultimo-tren/personajes', headers: auth(),
       })).json() as { id: string; fijos: FijosPersonaje }[];
-      expect(JSON.stringify(lista.find((p) => p.id === 'orso')?.fijos)).not.toContain('"secreto":true');
+      expect(JSON.stringify(lista.find((p) => p.id === aliasOpaco('orso', 'el-ultimo-tren'))?.fijos)).not.toContain('"secreto":true');
     } finally {
       await cargarMundosDeDisco(ctx.db); // devuelve a Orso sus datos del mundo
     }
@@ -935,8 +935,51 @@ describe('quien no está presentado no sale por la API', () => {
     expect(r.statusCode).toBe(200);
     expect(r.payload).not.toContain('Vainbrecht');
     expect(r.payload).not.toContain('Orso');
-    const lista = r.json() as { id: string; nombre: string }[];
-    expect(lista.find((p) => p.id === 'orso')?.nombre).toBe('el revisor');
+    // Ni el id: sin partida, el alias se calcula con el mundo.
+    expect(r.payload).not.toContain('"orso"');
+    const lista = r.json() as { id: string; nombre: string; fijos: FijosPersonaje }[];
+    const orso = lista.find((p) => p.id === aliasOpaco('orso', 'el-ultimo-tren'));
+    expect(orso?.nombre).toBe('el revisor');
+    // Los vínculos de parentesco tampoco llevan ids en claro.
+    for (const p of lista) {
+      for (const e of [...p.fijos.parentescos, ...p.fijos.sinParentesco]) expect(e.con).toMatch(/^px-/);
+    }
+  });
+
+  it('G8 en U.A.: la ficha de Aizawa y la de Shinso no llevan el nombre de Aizawa', async () => {
+    const creada = await app.inject({
+      method: 'POST',
+      url: '/api/historias',
+      headers: auth(),
+      payload: { mundoId: 'ua-el-asiento-vacio', nombreJugador: 'Nadie', descripcionJugador: 'Alguien que acaba de llegar.' },
+    });
+    const id = (creada.json() as { id: string }).id;
+    for (const quien of ['aizawa', 'shinso']) {
+      const r = await app.inject({
+        method: 'GET',
+        url: `/api/historias/${id}/personajes/${aliasOpaco(quien, id)}`,
+        headers: auth(),
+      });
+      expect(r.statusCode).toBe(200);
+      for (const prohibido of ['Aizawa', 'Shota', 'Eraser', 'Shinso', 'Hitoshi']) {
+        expect(r.payload).not.toContain(prohibido);
+      }
+      // «Eraser Head» es un nombre, no un epíteto: de un oculto no se manda ni velado.
+      if (quien === 'aizawa') expect((r.json() as FichaPersonaje).personaje.fijos.alias).toEqual([]);
+    }
+  });
+
+  it('GET /api/historias vela antes de recortar el último fragmento', async () => {
+    const id = await crearHistoriaDePrueba();
+    // El nombre cae justo en el límite de 220 caracteres de la tarjeta.
+    await ctx.db.query(`UPDATE turno SET prosa = $2 WHERE historia_id = $1`, [
+      id,
+      `${'Nada se mueve en el vagón. '.repeat(8).slice(0, 214)} ${ORSO} se detiene.`,
+    ]);
+    const r = await app.inject({ method: 'GET', url: '/api/historias', headers: auth() });
+    const propia = (r.json() as { id: string; ultimoFragmento: string }[]).find((h) => h.id === id)!;
+    expect(propia.ultimoFragmento).not.toMatch(/Ors|Vain/);
+    expect(propia.ultimoFragmento.length).toBeLessThanOrEqual(220);
   });
 
   it('PATCH /api/hechos/:id vuelve el epíteto al nombre antes de guardar', async () => {

@@ -52,28 +52,43 @@ export function formasDelNombre(p: PersonajeNombrable): string[][] {
 
 /** Si en `pos` empieza una frase: inicio de texto o de línea, tras un signo final, una raya o una comilla de apertura (no tras dos puntos).*/
 export function inicioDeFrase(texto: string, pos: number): boolean {
-  const antes = texto.slice(0, pos);
-  if (/(^|\n)\s*$/.test(antes)) return true;
-  return /[.!?…—―«“¿¡]\s*$/.test(antes);
+  // Hacia atrás solo por los blancos: no se copia el texto anterior entero.
+  let i = pos;
+  while (i > 0 && /\s/.test(texto[i - 1]!)) {
+    if (texto[i - 1] === '\n') return true;
+    i -= 1;
+  }
+  if (i === 0) return true;
+  return /[.!?…—―«“¿¡]/.test(texto[i - 1]!);
 }
 
 export function tramosDeNombres(texto: string, personajes: PersonajeNombrable[]): Tramo[] {
   const ts = tokens(texto);
   const ps = ts.map((t) => t.palabra);
+  // Las formas, por su primera palabra: cada token solo mira las que empiezan por él.
+  // Se indexan en el orden de `personajes`, así que los empates se resuelven igual que antes.
+  const porPrimera = new Map<string, { p: PersonajeNombrable; forma: string[] }[]>();
+  for (const p of personajes) {
+    for (const forma of formasDelNombre(p)) {
+      const primera = forma[0];
+      if (primera === undefined) continue;
+      const lista = porPrimera.get(primera);
+      if (lista) lista.push({ p, forma });
+      else porPrimera.set(primera, [{ p, forma }]);
+    }
+  }
   const candidatos: (Tramo & { palabras: number })[] = [];
   for (let i = 0; i < ps.length; i++) {
-    for (const p of personajes) {
-      for (const forma of formasDelNombre(p)) {
-        if (!forma.every((w, k) => ps[i + k] === w)) continue;
-        const inicio = ts[i]!.inicio;
-        const fin = ts[i + forma.length - 1]!.fin;
-        if (p.nombreEsPalabra && forma.length === 1) {
-          const primera = texto[inicio] ?? '';
-          const conMayuscula = primera !== primera.toLowerCase();
-          if (!conMayuscula || inicioDeFrase(texto, inicio)) continue;
-        }
-        candidatos.push({ id: p.id, inicio, fin, palabras: forma.length });
+    for (const { p, forma } of porPrimera.get(ps[i]!) ?? []) {
+      if (!forma.every((w, k) => ps[i + k] === w)) continue;
+      const inicio = ts[i]!.inicio;
+      const fin = ts[i + forma.length - 1]!.fin;
+      if (p.nombreEsPalabra && forma.length === 1) {
+        const primera = texto[inicio] ?? '';
+        const conMayuscula = primera !== primera.toLowerCase();
+        if (!conMayuscula || inicioDeFrase(texto, inicio)) continue;
       }
+      candidatos.push({ id: p.id, inicio, fin, palabras: forma.length });
     }
   }
   candidatos.sort((a, b) => a.inicio - b.inicio || b.palabras - a.palabras);

@@ -148,6 +148,7 @@ export const CAMPOS_DE_TEXTO: ReadonlySet<string> = new Set([
   'motivo', 'motivoDiegetico', 'paso', 'notaParaNarrador', 'aQue', 'desde', 'papel', 'justificacion',
   'rasgo', 'suceso', 'titulo', 'descripcion', 'siguientePaso', 'version', 'quien', 'efectoInterno',
   'sugerencias', 'descartes', 'situacionActual', 'estado',
+  'cita', 'alias', 'anclaVisual', 'lugar', 'ubicacion', 'evidencia', 'medio',
 ]);
 
 export function velarJson<T>(

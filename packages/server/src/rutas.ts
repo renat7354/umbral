@@ -56,8 +56,12 @@ import {
   velarNombres,
 } from './engine/conocidos.js';
 import type { PersonajeNombrable } from './engine/nombres.js';
+import { corteSeguro, ProsaVelada } from './engine/prosa-velada.js';
 
 const COOKIE = 'umbral_sesion';
+
+/** Lo que enseña de la última prosa la tarjeta de la biblioteca. */
+const LARGO_TARJETA = 220;
 
 // --- Lo que el protagonista conoce, en la frontera --------------------------
 
@@ -109,60 +113,6 @@ function etiquetasDe(velo: Velo): Record<string, string> {
 function resolverAlias(valor: string, historiaId: string, nombrables: PersonajeNombrable[]): string | null {
   if (!valor.startsWith('px-')) return valor;
   return nombrables.find((p) => aliasOpaco(p.id, historiaId) === valor)?.id ?? null;
-}
-
-/**
- * Dónde se puede partir la prosa en streaming sin cortar un nombre: antes de
- * la última palabra si está a medias, y antes de las palabras finales que
- * puedan ser parte de un nombre (con mayúscula) o una preposición que se
- * contrae con el epíteto («de» + «el revisor» = «del revisor»).
- */
-export function corteSeguro(texto: string): number {
-  let fin = texto.length;
-  const esBlanco = (c: string) => /\s/.test(c);
-  // La última palabra puede estar a medias.
-  while (fin > 0 && !esBlanco(texto[fin - 1]!)) fin -= 1;
-  for (;;) {
-    let finPalabra = fin;
-    while (finPalabra > 0 && esBlanco(texto[finPalabra - 1]!)) finPalabra -= 1;
-    let inicio = finPalabra;
-    while (inicio > 0 && !esBlanco(texto[inicio - 1]!)) inicio -= 1;
-    if (inicio === finPalabra) return fin;
-    const palabra = texto.slice(inicio, finPalabra).replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
-    if (/^\p{Lu}/u.test(palabra) || /^(a|al|de|del|y|e)$/i.test(palabra)) fin = inicio;
-    else return fin;
-  }
-}
-
-/**
- * Vela la prosa que llega a trozos. Se vela siempre el texto entero hasta un
- * corte seguro y se manda lo nuevo, para que un nombre partido entre dos
- * fragmentos no se escape ni se vele dos veces.
- */
-export class ProsaVelada {
-  private crudo = '';
-  private corte = 0;
-  private velado = '';
-
-  añadir(texto: string, velarTexto: (t: string) => string): string {
-    this.crudo += texto;
-    const corte = corteSeguro(this.crudo);
-    return corte > this.corte ? this.avanzar(corte, velarTexto) : '';
-  }
-
-  vaciar(velarTexto: (t: string) => string): string {
-    return this.crudo.length > this.corte ? this.avanzar(this.crudo.length, velarTexto) : '';
-  }
-
-  private avanzar(corte: number, velarTexto: (t: string) => string): string {
-    const velado = velarTexto(this.crudo.slice(0, corte));
-    const salida = velado.startsWith(this.velado)
-      ? velado.slice(this.velado.length)
-      : velarTexto(this.crudo.slice(this.corte, corte));
-    this.corte = corte;
-    this.velado = velado;
-    return salida;
-  }
 }
 
 function firmaValida(recibida: string, esperada: string): boolean {
@@ -270,16 +220,25 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     const ocultos = nombrables.filter((n) => !n.conocidoDesdeElInicio);
     const visibles = nombrables.filter((n) => n.conocidoDesdeElInicio);
     const velarTexto = (t: string) => velarNombres(t, ocultos, visibles);
+    // Tampoco su id: sin historia, el alias opaco se calcula con el mundo.
+    const idsOcultos = new Set(ocultos.map((n) => n.id));
+    const idVisible = (pid: string) => (idsOcultos.has(pid) ? aliasOpaco(pid, id) : pid);
     return personajes.map((p, i) => {
       const n = nombrables[i]!;
       const fijos = fijosPublicos(p.fijos);
       return {
         ...p,
+        id: idVisible(p.id),
         nombre: n.conocidoDesdeElInicio ? p.nombre : n.epiteto,
         resena: velarTexto(p.resena),
         anclaVisual: p.anclaVisual === null ? null : velarTexto(p.anclaVisual),
         expediente: null,
-        fijos: n.conocidoDesdeElInicio ? fijos : { ...fijos, alias: fijos.alias.filter(esAliasEpiteto) },
+        fijos: {
+          ...fijos,
+          alias: n.conocidoDesdeElInicio ? fijos.alias : fijos.alias.filter(esAliasEpiteto),
+          parentescos: fijos.parentescos.map((e) => ({ ...e, con: idVisible(e.con) })),
+          sinParentesco: fijos.sinParentesco.map((e) => ({ ...e, con: idVisible(e.con) })),
+        },
       };
     });
   });
@@ -295,7 +254,13 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
           nombrables = await nombrablesDe(ctx.db, h.mundoId);
           nombrablesPorMundo.set(h.mundoId, nombrables);
         }
-        return velar(h, (await veloDe(ctx.db, h.id, nombrables))!);
+        // Se vela antes de recortar: un nombre partido en el límite no se reconocería.
+        // Basta un trozo algo mayor que la tarjeta, cortado donde no parte un nombre.
+        const largo = LARGO_TARJETA + 80;
+        const corte = h.ultimoFragmento.length > largo ? corteSeguro(h.ultimoFragmento.slice(0, largo)) : 0;
+        const trozo = corte > 0 ? h.ultimoFragmento.slice(0, corte) : h.ultimoFragmento;
+        const velada = velar({ ...h, ultimoFragmento: trozo }, (await veloDe(ctx.db, h.id, nombrables))!);
+        return { ...velada, ultimoFragmento: velada.ultimoFragmento.slice(0, LARGO_TARJETA) };
       }),
     );
   });
@@ -533,6 +498,12 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     if (!personajeId) return respuesta.code(404).send({ error: 'No existe ese personaje' });
     const ficha = await montarFichaPersonaje(ctx.db, id, personajeId);
     if (!ficha) return respuesta.code(404).send({ error: 'No existe ese personaje' });
+    // De quien no está presentado solo se mandan los alias que son epítetos, como en la lista del mundo.
+    const velo = await veloDe(ctx.db, id);
+    if (velo?.ocultos.some((p) => p.id === personajeId)) {
+      const fijos = ficha.personaje.fijos;
+      return { ...ficha, personaje: { ...ficha.personaje, fijos: { ...fijos, alias: fijos.alias.filter(esAliasEpiteto) } } };
+    }
     return ficha;
   });
 
@@ -626,7 +597,11 @@ async function transmitirTurno(
     await enviar({
       tipo: 'error',
       mensaje: error instanceof Error ? error.message : 'Algo salió mal generando el turno',
-    }).catch(() => undefined);
+    }).catch((fallo: unknown) => {
+      // Sin velo no se manda el mensaje original: podría llevar un nombre. Se avisa en el log.
+      console.warn('  no se pudo velar el error del turno:', fallo instanceof Error ? fallo.message : fallo);
+      escribir({ tipo: 'error', mensaje: 'Algo salió mal generando el turno' });
+    });
   } finally {
     respuesta.raw.end();
   }
