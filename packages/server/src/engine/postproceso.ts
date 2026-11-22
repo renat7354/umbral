@@ -58,7 +58,7 @@ import {
   mensajeExtractor,
   type ContextoExtractor,
 } from './prompts/extractor.js';
-import { resolverMarcasEn } from './conocidos.js';
+import { marcasAIds, resolverMarcasEn } from './conocidos.js';
 import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
 import { generarSugerencias } from './sugerencias.js';
 import { fijarMemoria, guardarSugerencias } from '../db/repos/turno.js';
@@ -530,7 +530,8 @@ async function extraer(
     });
     // Las marcas {p:id} son solo la interfaz del extractor: se resuelven al nombre
     // canónico aquí, antes del validador y de cualquier escritura.
-    return resolverMarcasEn(valor, conocidos.nombrables);
+    // Una marca en un campo de id vuelve antes a ser el id, para que no se pierda.
+    return resolverMarcasEn(marcasAIds(valor), conocidos.nombrables);
   };
 
   /*

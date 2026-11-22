@@ -67,7 +67,7 @@ describe('el mensaje del extractor y los datos fijos', () => {
     const texto = mensajeExtractor({ ...contexto, reparto });
     expect(texto).toContain('{p:aurelia} Aurelia Vantrel — también «la princesa»');
     expect(texto).toContain('28 años');
-    expect(texto).toContain('sin parentesco con [oberon]');
+    expect(texto).toContain('sin parentesco con {p:oberon}');
     expect(texto).toContain('se le reconoce por el bastón');
     expect(texto).not.toContain('primo');
   });
@@ -88,18 +88,11 @@ describe('el post-proceso resuelve las marcas del extractor (F7)', () => {
     await db.cerrar();
   });
 
-  it('un hecho con {p:orso} se guarda con el nombre canónico y la regla 2 no lo descarta', async () => {
+  /** Juega un turno con Orso en escena (sin presentar) y devuelve los hechos, los mensajes del extractor y el log. */
+  async function jugar(hechos: unknown[], prosa: string) {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const conOrso: DecisionDirector = { ...decision(), enEscena: [{ personajeId: 'orso', motivo: 'revisa' }] };
-    const extraccion = {
-      ...EXTRACCION_VACIA,
-      hechos: [{
-        texto: '{p:orso} pidió el billete', cita: 'El revisor del chaleco gris te pide el billete',
-        importancia: 3, anclado: false, entidades: ['orso'], alcance: 'ninguno',
-      }],
-    };
-    const prosa = 'El revisor del chaleco gris te pide el billete. Esperas sin moverte.';
-    const sim = new ProveedorSimulado({ guionJson: [conOrso, extraccion], guionTexto: [prosa] });
+    const sim = new ProveedorSimulado({ guionJson: [conOrso, { ...EXTRACCION_VACIA, hechos }], guionTexto: [prosa] });
     const mensajes: string[] = [];
     const original = sim.generarJson.bind(sim);
     sim.generarJson = (async (o: Parameters<typeof original>[0]) => {
@@ -108,10 +101,47 @@ describe('el post-proceso resuelve las marcas del extractor (F7)', () => {
     }) as typeof sim.generarJson;
     const p = new ConReintentos(new ConRegistro(sim, db));
     await jugarTurnoCompleto({ db, proveedor: p, historiaId: HISTORIA_ID, entradaJugador: 'Espero' });
-    const hechos = (await listarHechos(db, HISTORIA_ID)).filter((h) => h.texto.includes('billete'));
-    expect(hechos.map((h) => h.texto)).toEqual(['Orso Vainbrecht pidió el billete']);
-    expect(error.mock.calls.some((c) => String(c[0]).includes('validador'))).toBe(false);
+    const guardados = (await listarHechos(db, HISTORIA_ID)).filter((h) => h.texto.includes('Orso'));
+    const validador = error.mock.calls.filter((c) => String(c[0]).includes('validador'));
+    return { guardados, mensajes, validador };
+  }
+
+  it('un hecho con {p:orso} se guarda con el nombre canónico y la regla 2 no lo descarta', async () => {
+    const { guardados, mensajes, validador } = await jugar(
+      [{
+        texto: '{p:orso} pidió el billete', cita: 'El revisor del chaleco gris te pide el billete',
+        importancia: 3, anclado: false, entidades: ['orso'], alcance: 'ninguno',
+      }],
+      'El revisor del chaleco gris te pide el billete. Esperas sin moverte.',
+    );
+    expect(guardados.map((h) => h.texto)).toEqual(['Orso Vainbrecht pidió el billete']);
+    expect(validador).toEqual([]);
     expect(mensajes.length).toBeGreaterThan(0);
     expect(mensajes.every((m) => !m.includes('Orso'))).toBe(true);
+  });
+
+  it('el pasaje llega literal: un hecho cuya cita es «Soy Orso» se guarda', async () => {
+    const prosa = '—Soy Orso —dice el revisor del chaleco gris, y te tiende la mano.';
+    const { guardados, mensajes, validador } = await jugar(
+      [{
+        texto: '{p:orso} se presentó al protagonista', cita: 'Soy Orso',
+        importancia: 3, anclado: false, entidades: ['orso'], alcance: 'ninguno',
+      }],
+      prosa,
+    );
+    expect(mensajes[0]).toContain(prosa);
+    expect(validador).toEqual([]);
+    expect(guardados.map((h) => [h.texto, h.cita])).toEqual([['Orso Vainbrecht se presentó al protagonista', 'Soy Orso']]);
+  });
+
+  it('una marca escrita en un campo de id se queda en el id, no se pierde', async () => {
+    const { guardados } = await jugar(
+      [{
+        texto: '{p:orso} pidió el billete', cita: 'El revisor del chaleco gris te pide el billete',
+        importancia: 3, anclado: false, entidades: ['{p:orso}'], alcance: 'ninguno',
+      }],
+      'El revisor del chaleco gris te pide el billete. Esperas sin moverte.',
+    );
+    expect(guardados.map((h) => h.entidades)).toEqual([['orso']]);
   });
 });

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   aliasOpaco,
   epitetosANombres,
+  marcasAIds,
   nombreVisible,
   ocultosDe,
   resolverMarcas,
@@ -206,5 +207,22 @@ describe('las líneas de menores del Narrador no llevan ids', () => {
     expect(m).toContain('# Menores en escena');
     expect(m).not.toMatch(/(^|[^\p{L}])sero(?![\p{L}])/iu);
     expect(m).toMatch(/[Ee]l chico de los codos es menor/);
+  });
+});
+
+describe('marcasAIds', () => {
+  it('en los campos de id, una marca sola vuelve a ser el id; los textos no se tocan', () => {
+    const v = {
+      hechos: [{ texto: '{p:orso}', entidades: ['{p:orso}', 'kaede'] }],
+      estados: [{ personajeId: '{p:mira}', situacionActual: '{p:mira} duerme' }],
+      entreEllos: [{ deId: '{p:orso}', aId: 'mira', naturaleza: '{p:orso}' }],
+      objetos: [{ poseedorId: '{p:kaede}' }],
+    };
+    expect(marcasAIds(v)).toEqual({
+      hechos: [{ texto: '{p:orso}', entidades: ['orso', 'kaede'] }],
+      estados: [{ personajeId: 'mira', situacionActual: '{p:mira} duerme' }],
+      entreEllos: [{ deId: 'orso', aId: 'mira', naturaleza: '{p:orso}' }],
+      objetos: [{ poseedorId: 'kaede' }],
+    });
   });
 });

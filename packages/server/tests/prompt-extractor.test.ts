@@ -84,20 +84,41 @@ describe('el mensaje del extractor y los conocidos (F7)', () => {
     ...decisionDeEmergencia(['orso', 'ysolde']),
     reacciones: [{ personajeId: 'orso', hacia: 'se_aleja' as const, aQue: 'Orso desconfía del billete', desde: 'neutral' }],
   };
+  const fijosYsolde = {
+    menor: false, edad: null, alias: [], rasgos: [],
+    parentescos: [], sinParentesco: [{ con: 'orso', secreto: false }],
+  };
+  const PROSA = '—Soy Orso —dice el revisor del chaleco gris—. Su billete. Ysolde mira.';
   const mensaje = () =>
     mensajeExtractor({
-      entrada, decision, prosa: 'El revisor del chaleco gris te pide el billete. Ysolde mira.',
+      entrada, decision, prosa: PROSA,
       enEscena: ['orso', 'ysolde'], ejes: [],
       saben: [{ id: 'e1', hacia: 'orso', version: 'Orso oyó que viajas sin billete' }],
-      reparto: new Map(),
+      reparto: new Map([['ysolde', fijosYsolde]]),
       conocidos: { nombrables: [orso, ysolde], conocidos: new Set(['ysolde']) },
     });
+  /** El mensaje sin las dos secciones que van literales: lo que hizo el protagonista y el pasaje. */
+  const sinLiterales = (m: string) => m.slice(0, m.indexOf('# Lo que hizo el protagonista'));
 
-  it('un no presentado sale con su marca y su epíteto, y su nombre no aparece en ninguna parte', () => {
+  it('un no presentado sale con su marca y su epíteto, y fuera de la entrada y el pasaje no se le nombra', () => {
     const m = mensaje();
     expect(m).toContain('{p:orso} el revisor del chaleco gris');
-    expect(m).not.toContain('Orso');
+    expect(sinLiterales(m)).not.toContain('Orso');
     expect(m).toContain('escribe su marca {p:id}');
+    expect(m).not.toContain('{p:kaede}');
+  });
+
+  it('el pasaje y la entrada del jugador van literales, aunque nombren a un oculto', () => {
+    const m = mensaje();
+    expect(m).toContain('# Lo que hizo el protagonista\n\nLe enseño el billete a Orso\n');
+    expect(m).toContain(`# El pasaje\n\n${PROSA}\n`);
+  });
+
+  it('los ids en minúscula sobreviven al velado: reacciones y parentescos llevan la marca', () => {
+    const m = mensaje();
+    expect(m).toContain('- {p:orso} se aleja:');
+    expect(m).toContain('sin parentesco con {p:orso} el revisor del chaleco gris');
+    expect(m).not.toContain('[el revisor');
   });
 
   it('un presentado sale con su marca y su nombre', () => {

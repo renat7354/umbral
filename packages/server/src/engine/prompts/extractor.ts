@@ -270,8 +270,9 @@ function datosFijos(fijos: FijosPersonaje | undefined, nombreDe: (id: string) =>
   if (publicos.alias.length > 0) partes.push(`también «${publicos.alias.join('», «')}»`);
   if (publicos.rasgos.length > 0) partes.push(`se le reconoce por ${publicos.rasgos.join(', ')}`);
   if (publicos.edad !== null) partes.push(`${publicos.edad} años`);
-  for (const p of publicos.parentescos) partes.push(`parentesco (${p.relacion}) con [${p.con}] ${nombreDe(p.con)}`);
-  for (const s of publicos.sinParentesco) partes.push(`sin parentesco con [${s.con}] ${nombreDe(s.con)}`);
+  // El id va como marca: el velado no la toca, y un id que coincide con un nombre («orso») sobrevive.
+  for (const p of publicos.parentescos) partes.push(`parentesco (${p.relacion}) con {p:${p.con}} ${nombreDe(p.con)}`);
+  for (const s of publicos.sinParentesco) partes.push(`sin parentesco con {p:${s.con}} ${nombreDe(s.con)}`);
   return partes.length > 0 ? ` — ${partes.join('; ')}` : '';
 }
 
@@ -300,7 +301,7 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
   const HACIA = { se_acerca: 'se acerca', se_aleja: 'se aleja', se_queda: 'se queda' } as const;
   const reacciones = decision.reacciones.length
     ? decision.reacciones
-        .map((r) => `- [${r.personajeId}] ${HACIA[r.hacia]}: ${r.aQue}`)
+        .map((r) => `- {p:${r.personajeId}} ${HACIA[r.hacia]}: ${r.aQue}`)
         .join('\n')
     : '- (ninguna)';
 
@@ -326,7 +327,7 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
 ${presentes || '- (nadie más que el protagonista)'}
 
 Cuando un hecho mencione a un personaje del reparto, escribe su marca {p:id} en
-lugar del nombre o del epíteto: «{p:kaede} esconde la carta». Vale también para
+lugar del nombre o del epíteto: «{p:id-de-ejemplo} esconde la carta». Vale también para
 el siguiente paso del hilo, los motivos y las naturalezas. La cita no: se copia
 del pasaje tal cual, sin marcas.
 
@@ -345,7 +346,14 @@ ${saben || '- (ningún rumor)'}
 ## Historia ya establecida (no la repitas)
 
 ${yaSabido || '- (nada todavía)'}
-${hilo}
+${hilo}`;
+
+  // Se vela todo menos lo que hizo el protagonista y el pasaje: las citas se
+  // copian de ahí y el validador las busca tal cual. El velado no toca las marcas.
+  const visibles = nombrables.filter((p) => esVisible(p, conocidos));
+  const velado = velarNombres(texto, ocultosDe(nombrables, conocidos), visibles);
+
+  return `${velado}
 # Lo que hizo el protagonista
 
 ${entrada.entradaJugador || '(la escena arrancó sola)'}
@@ -357,8 +365,4 @@ ${prosa}
 ---
 
 Extrae la memoria.`;
-
-  // El velado no toca las marcas: las líneas del reparto conservan su {p:id}.
-  const visibles = nombrables.filter((p) => esVisible(p, conocidos));
-  return velarNombres(texto, ocultosDe(nombrables, conocidos), visibles);
 }

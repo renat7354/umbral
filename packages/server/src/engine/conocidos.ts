@@ -78,6 +78,30 @@ export function resolverMarcas(texto: string, personajes: PersonajeNombrable[]):
   return texto.replace(MARCA, (_, id: string) => porId.get(id)?.nombre ?? 'alguien');
 }
 
+const MARCA_SOLA = /^\{p:([a-z0-9_-]+)\}$/;
+
+/** Los campos de id de la extracción: los que acaban en `Id`, las entidades y los ecos mencionados. */
+function esCampoDeId(clave: string): boolean {
+  return clave.endsWith('Id') || clave === 'entidades' || clave === 'ecosMencionados';
+}
+
+/**
+ * Antes de `resolverMarcasEn`: en un campo de id, una marca sola («{p:orso}»)
+ * vuelve a ser el id. Si no, se resolvería a un nombre y el motor la tiraría
+ * por no ser un id válido. Los campos de texto no se tocan.
+ */
+export function marcasAIds<T>(valor: T): T {
+  const andar = (v: unknown, enId: boolean): unknown => {
+    if (typeof v === 'string') return enId ? (MARCA_SOLA.exec(v.trim())?.[1] ?? v) : v;
+    if (Array.isArray(v)) return v.map((x) => andar(x, enId));
+    if (v && typeof v === 'object') {
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, andar(x, esCampoDeId(k))]));
+    }
+    return v;
+  };
+  return andar(valor, false) as T;
+}
+
 export function resolverMarcasEn<T>(valor: T, personajes: PersonajeNombrable[]): T {
   if (typeof valor === 'string') return resolverMarcas(valor, personajes) as T;
   if (Array.isArray(valor)) return valor.map((v) => resolverMarcasEn(v, personajes)) as T;
