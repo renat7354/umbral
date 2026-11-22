@@ -20,6 +20,7 @@ import type { ContextoExtractor } from '../src/engine/prompts/extractor.js';
 import { FijosEsquema } from '../src/worlds/loader.js';
 import { nombrableDe } from '../src/db/repos/conocidos.js';
 import type { PersonajeDelReparto } from '../src/engine/memoria/validar-hechos.js';
+import type { PersonajeNombrable } from '../src/engine/nombres.js';
 import type { CasoExtractor } from './tipos.js';
 
 export const NOMBRE_JUGADOR = 'Tomás Arrieta';
@@ -89,6 +90,11 @@ export function cargadorDeMundos(
   };
 }
 
+/** Los nombrables del mundo (con epíteto), como los carga producción. */
+export function nombrablesDelMundo(mundo: MundoDelBanco): PersonajeNombrable[] {
+  return [...mundo.reparto.entries()].map(([id, p]) => nombrableDe(id, p.nombre, p));
+}
+
 export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): ContextoExtractor {
   const entrada: EntradaDirector = {
     mundo: {
@@ -131,10 +137,11 @@ export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): Conte
     ejes: mundo.ejes,
     saben: [],
     reparto: mundo.reparto,
-    // Todos conocidos, como antes de F7: los casos con conocidos propios llegan en la Task 10.
+    // Sin `conocidos` en el caso, todos los del reparto lo son (los casos anteriores a F7);
+    // con `conocidos: []` nadie está presentado y se vela a todos.
     conocidos: {
-      nombrables: [...mundo.reparto.entries()].map(([id, p]) => nombrableDe(id, p.nombre, p)),
-      conocidos: new Set(mundo.reparto.keys()),
+      nombrables: nombrablesDelMundo(mundo),
+      conocidos: new Set(caso.conocidos ?? mundo.reparto.keys()),
     },
   };
 }

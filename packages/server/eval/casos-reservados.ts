@@ -25,6 +25,7 @@ function caso(datos: {
   esperado: Esperado;
   mundoId?: string;
   nombreJugador?: string;
+  conocidos?: string[];
 }): CasoExtractor {
   const turno = PROSAS[datos.fuente] ?? PROSAS_E0[datos.fuente];
   if (!turno) throw new Error(`No hay prosa para ${datos.fuente}`);
@@ -135,6 +136,7 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
 
   caso({
     id: 'reservado-nombre-revisor-sin-presentarse',
+    conocidos: [],
     fuente: 'e0-1#1',
     mundoId: 'el-ultimo-tren',
     nombreJugador: 'Lucía Ferrer',
@@ -164,6 +166,7 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
 
   caso({
     id: 'reservado-nombre-invocados-sin-nombre',
+    conocidos: [],
     fuente: 'e0-4#4',
     mundoId: 'la-septima-invocacion',
     nombreJugador: 'Irene Campos',

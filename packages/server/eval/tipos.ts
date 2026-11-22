@@ -98,6 +98,8 @@ export interface CasoExtractor {
   entradaJugador: string;
   prosa: string;
   enEscena: string[];
+  /** Ids de los personajes que el protagonista ya conoce. Por defecto, todo el reparto; `[]` vela a todos. */
+  conocidos?: string[];
   /** El momento antes del pasaje, tal como lo vería el extractor. */
   momento: string;
   /** Las reacciones que planeó el Director en la partida real. */

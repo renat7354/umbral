@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProveedorModelo } from '../src/llm/provider.js';
 import { EXTRACCION_VACIA } from '../src/engine/postproceso.js';
-import { cargadorDeMundos, cargarMundoDelBanco } from '../eval/contexto.js';
+import { cargadorDeMundos, cargarMundoDelBanco, contextoDeCaso } from '../eval/contexto.js';
 import {
   barrerUmbrales,
   contarBarridas,
@@ -15,6 +15,7 @@ import {
   seleccionarCasos,
 } from '../eval/pasar.js';
 import type { CasoExtractor } from '../eval/tipos.js';
+import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
 
 const PROSA_LARGA = Array.from({ length: 200 }, (_, i) => `palabra${i}`).join(' ');
 
@@ -148,6 +149,39 @@ describe('pasarCaso con llamadas que lanzan', () => {
       1,
     );
     expect(porDefecto.criterios[0]?.acierto).toBe(true);
+  });
+});
+
+describe('conocidos y marcas en el banco', () => {
+  const mundo = cargarMundoDelBanco();
+  const nombreDe = (id: string) => mundo.reparto.get(id)!.nombre;
+
+  it('un caso con conocidos: [] no deja ver el nombre de quien está en escena', () => {
+    const caso = casoDePrueba({ enEscena: ['marcus'], conocidos: [] });
+    const mensaje = mensajeExtractor(contextoDeCaso(caso, mundo));
+    expect(mensaje).toContain('{p:marcus}');
+    expect(mensaje).not.toContain(nombreDe('marcus'));
+    // Por defecto, el reparto entero es conocido.
+    const porDefecto = mensajeExtractor(contextoDeCaso(casoDePrueba({ enEscena: ['marcus'] }), mundo));
+    expect(porDefecto).toContain(nombreDe('marcus'));
+  });
+
+  it('una respuesta con marcas {p:id} se puntúa como si trajera el nombre canónico', async () => {
+    const nombre = nombreDe('marcus');
+    const conMarca = {
+      ...EXTRACCION_VACIA,
+      hechos: [{ texto: '{p:marcus} vigila la puerta', cita: 'palabra1 palabra2 palabra3 palabra4 palabra5', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' }],
+    };
+    const esperado = { hechosRequeridos: [{ claves: [nombre.split(' ')[0]!.toLowerCase(), 'vigila'] }] };
+    const r = await pasarCaso(
+      proveedorFalso([conMarca]),
+      casoDePrueba({ enEscena: ['marcus'], esperado }),
+      mundo,
+      1,
+    );
+    expect(JSON.stringify(r.respuesta)).toContain(nombre);
+    expect(JSON.stringify(r.respuesta)).not.toContain('{p:');
+    expect(r.criterios[0]?.acierto).toBe(true);
   });
 });
 

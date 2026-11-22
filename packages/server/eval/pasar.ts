@@ -11,7 +11,8 @@
 import type { ProveedorModelo, Uso } from '../src/llm/provider.js';
 import { ExtraccionEsquema, esExtraccionVacia, forzarReservado, type Extraccion } from '../src/engine/postproceso.js';
 import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
-import { contextoDeCaso, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR, type MundoDelBanco } from './contexto.js';
+import { marcasAIds, resolverMarcasEn } from '../src/engine/conocidos.js';
+import { contextoDeCaso, nombrablesDelMundo, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR, type MundoDelBanco } from './contexto.js';
 import { JUGADOR } from '@umbral/shared';
 import { UMBRAL_CITA, validarHechos } from '../src/engine/memoria/validar-hechos.js';
 import { clasificarHecho, coincideProhibido, fueraDeLista, inventados } from './hechos.js';
@@ -62,7 +63,8 @@ export async function pasarCaso(
       const r = await llamar();
       uso = sumarUso(uso, r.uso);
       reintentos += r.reintentos;
-      valor = r.valor;
+      // Como el post-proceso: las marcas {p:id} vuelven al nombre canónico antes de puntuar.
+      valor = resolverMarcasEn(marcasAIds(r.valor), nombrablesDelMundo(mundo));
       ultimoError = null;
       const vacia = esExtraccionVacia(r.valor, caso.prosa);
       if (!segundo) vaciaAntes = vacia;
