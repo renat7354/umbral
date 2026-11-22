@@ -620,3 +620,19 @@ describe('bloque estable neutro (F7)', () => {
     ]);
   });
 });
+
+describe('ids de personaje frente a otros ids (velado de I2)', () => {
+  // velarJson cambia por su alias cada token de id oculto en las cadenas con forma de id.
+  // Si un personaje se llamara como un trozo de un id de mundo o de un valor fijo, ese id se rompería sin aviso.
+  const MUNDOS_F7 = ['el-ultimo-tren', 'la-septima-invocacion', 'ua-el-asiento-vacio'];
+  it('ningún id de personaje coincide con un token de un id de mundo ni de un valor de enumeración', async () => {
+    const protegidos = new Set<string>();
+    const anadir = (v: string) => v.split(/[-_]+/).filter(Boolean).forEach((t) => protegidos.add(t));
+    for (const mundoId of MUNDOS_F7) anadir(mundoId);
+    for (const v of [...TIPOS_VINCULO, ...PARENTESCOS]) anadir(String(v));
+    for (const mundoId of MUNDOS_F7) {
+      const { personajes } = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, mundoId));
+      for (const p of personajes) expect(protegidos.has(p.id), `${mundoId}/${p.id}`).toBe(false);
+    }
+  });
+});
