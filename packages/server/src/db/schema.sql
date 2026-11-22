@@ -330,6 +330,9 @@ ALTER TABLE mundo ADD COLUMN IF NOT EXISTS sistema jsonb;
 -- Los rasgos se mudan a la partida. Nulo = todavía los del mundo.
 ALTER TABLE personaje_estado ADD COLUMN IF NOT EXISTS rasgos jsonb;
 
+-- F7: el turno en que el personaje fue presentado al protagonista (nulo = aún no).
+ALTER TABLE personaje_estado ADD COLUMN IF NOT EXISTS presentado_en_turno text;
+
 -- Para los triángulos de la ficha: cuándo y hacia dónde se movió por última vez.
 ALTER TABLE relacion ADD COLUMN IF NOT EXISTS ultimo_cambio integer;
 ALTER TABLE relacion ADD COLUMN IF NOT EXISTS ultima_direccion text;

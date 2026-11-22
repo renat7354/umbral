@@ -7,6 +7,7 @@ import { cargarMundosDeDisco, sembrarVinculosEnPartidasExistentes } from './worl
 import { BaseDeDatosOcupada } from './db/cerrojo.js';
 import type { Db } from './db/client.js';
 import { rellenarProtagonistaMenor } from './db/migrate.js';
+import { rellenarPresentaciones } from './db/repos/conocidos.js';
 
 export async function crearServidor(configParcial?: Partial<Config>) {
   const ctx = await crearContexto(configParcial);
@@ -73,6 +74,12 @@ export async function prepararArranque(db: Db): Promise<string[]> {
     if (rellenadas > 0) console.log(`  Partidas con la edad del protagonista rellenada: ${rellenadas}`);
   } catch (err) {
     console.error('No se pudo rellenar si el protagonista es menor:', err);
+  }
+  try {
+    const presentadas = await rellenarPresentaciones(db);
+    if (presentadas > 0) console.log(`  Presentaciones rellenadas en partidas existentes: ${presentadas}`);
+  } catch (err) {
+    console.error('No se pudieron rellenar las presentaciones:', err);
   }
   return cargados;
 }

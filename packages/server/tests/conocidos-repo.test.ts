@@ -1,0 +1,63 @@
+/** Presentaciones en la base: rebobinar las deshace y el relleno es idempotente (F7). */
+
+import { describe, expect, it } from 'vitest';
+import { HISTORIA_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
+import { conocidosDe, nombrablesDe, presentadosDe, presentar, rellenarPresentaciones } from '../src/db/repos/conocidos.js';
+import { guardarTurno } from '../src/db/repos/turno.js';
+import { rebobinar } from '../src/engine/rebobinado.js';
+import type { Db } from '../src/db/client.js';
+
+async function turnoHijo(db: Db, id: string, padreId: string, indice: number, prosa: string) {
+  await guardarTurno(db, {
+    id,
+    historiaId: HISTORIA_ID,
+    padreId,
+    indice,
+    entradaJugador: 'Sigues.',
+    prosa,
+    decisionDirector: null,
+    notaDelJugador: null,
+    coste: null,
+    escenaId: null,
+    sugerencias: [],
+    memoria: 'ok',
+    creadoEn: new Date().toISOString(),
+  });
+  await db.query(`UPDATE historia SET turno_actual_id = $1 WHERE id = $2`, [id, HISTORIA_ID]);
+}
+
+describe('presentaciones', () => {
+  it('presentar escribe con registrarCambio y rebobinar el turno la deshace', async () => {
+    const { db, historiaId } = await sembrar();
+    await turnoHijo(db, 'hijo-1', TURNO_RAIZ, 1, 'Pasa el tiempo.');
+    await presentar(db, 'hijo-1', historiaId, 'orso');
+    expect((await presentadosDe(db, historiaId)).has('orso')).toBe(true);
+
+    await rebobinar(db, historiaId, 'hijo-1');
+    expect((await presentadosDe(db, historiaId)).has('orso')).toBe(false);
+    await db.cerrar();
+  });
+
+  it('conocidosDe une presentados y conocidos desde el inicio', async () => {
+    const { db, historiaId, turnoRaizId } = await sembrar();
+    await turnoHijo(db, 'hijo-1', turnoRaizId, 1, 'Pasa el tiempo.');
+    await presentar(db, 'hijo-1', historiaId, 'orso');
+    const nombrables = (await nombrablesDe(db, 'mundo-prueba')).map((p) =>
+      p.id === 'kaede' ? { ...p, conocidoDesdeElInicio: true } : p,
+    );
+    const conocidos = await conocidosDe(db, historiaId, nombrables);
+    expect([...conocidos].sort()).toEqual(['kaede', 'orso']);
+    await db.cerrar();
+  });
+
+  it('rellenarPresentaciones marca a quien se nombró dentro de una réplica, y es idempotente', async () => {
+    const { db, historiaId, turnoRaizId } = await sembrar();
+    await turnoHijo(db, 'hijo-1', turnoRaizId, 1, '—Hola, Orso —dice alguien.');
+    await turnoHijo(db, 'hijo-2', 'hijo-1', 2, 'Mira te mira.');
+
+    expect(await rellenarPresentaciones(db)).toBe(1);
+    expect([...(await presentadosDe(db, historiaId))]).toEqual(['orso']);
+    expect(await rellenarPresentaciones(db)).toBe(0);
+    await db.cerrar();
+  });
+});
