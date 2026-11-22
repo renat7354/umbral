@@ -12,6 +12,7 @@ export interface PersonajeNombrable {
   nombre: string;
   alias: string[];
   epiteto: string;
+  /** Si la forma suelta igual al id («mira», «sero») es también una palabra común. Las demás formas no se ven afectadas. */
   nombreEsPalabra: boolean;
   conocidoDesdeElInicio: boolean;
 }
@@ -84,7 +85,8 @@ export function tramosDeNombres(texto: string, personajes: PersonajeNombrable[])
       if (!forma.every((w, k) => ps[i + k] === w)) continue;
       const inicio = ts[i]!.inicio;
       const fin = ts[i + forma.length - 1]!.fin;
-      if (p.nombreEsPalabra && forma.length === 1) {
+      // Solo la forma que es el id («mira», «sero») puede ser una palabra común; las demás se buscan siempre.
+      if (p.nombreEsPalabra && forma.length === 1 && forma[0] === p.id) {
         const primera = texto[inicio] ?? '';
         const conMayuscula = primera !== primera.toLowerCase();
         if (!conMayuscula || inicioDeFrase(texto, inicio)) continue;

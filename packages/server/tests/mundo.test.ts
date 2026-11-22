@@ -32,8 +32,9 @@ import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
 import { HISTORIA_ID, MUNDO_ID, historiaDePrueba, mundoDePrueba, sembrar } from './ayuda.js';
 import { FORMATO_ECOS_POR_DEFECTO, PARENTESCOS, TIPOS_VINCULO, type EntradaDirector } from '@umbral/shared';
 import { bloqueEstableNarrador } from '../src/engine/prompts/narrador.js';
-import { normalizar } from '../src/engine/memoria/validar-hechos.js';
-import { formasDelNombre, tramosDeNombres, type PersonajeNombrable } from '../src/engine/nombres.js';
+import { normalizar, tokens } from '../src/engine/memoria/validar-hechos.js';
+import { formasDelNombre, inicioDeFrase, tramosDeNombres, type PersonajeNombrable } from '../src/engine/nombres.js';
+import { velarNombres } from '../src/engine/conocidos.js';
 
 const EL_TREN = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
 
@@ -550,9 +551,9 @@ describe('bloque estable neutro (F7)', () => {
       expect(tramos, `${mundoId}: el bloque estable nombra a ${p.id}`).toEqual([]);
       // Y cada palabra suelta del nombre (un apellido también delata), salvo las comunes.
       const palabras = normalizar([p.nombre, ...p.alias.filter((a) => !esAliasEpiteto(a))].join(' ')).split(' ');
-      const pila = normalizar(p.nombre).split(' ')[0];
       for (const w of palabras) {
-        if (PALABRAS_COMUNES.has(w) || (p.nombreEsPalabra && w === pila)) continue;
+        // De un nombre que es palabra, solo la forma igual al id puede salir suelta (como en el velado).
+        if (PALABRAS_COMUNES.has(w) || (p.nombreEsPalabra && w === p.id)) continue;
         expect(texto.includes(` ${w} `), `${mundoId}: el bloque estable dice «${w}» (${p.id})`).toBe(false);
       }
     }
@@ -572,6 +573,32 @@ describe('bloque estable neutro (F7)', () => {
         // En minúscula salvo los nombres de lugar o de institución que lleve dentro («la 1-B», «el Gremio»).
         expect(e.split(' ').slice(0, 2).join(' '), `${mundoId}/${p.id}: en minúscula`).toBe(e.split(' ').slice(0, 2).join(' ').toLowerCase());
         expect(tramosDeNombres(e, todos), `${mundoId}/${p.id}: el epíteto «${e}» dice un nombre`).toEqual([]);
+      }
+    }
+  });
+
+  it.each(carpetas)('ningún texto de %s empieza una frase con un nombre que es palabra (no se velaría)', async (mundoId) => {
+    const enDisco = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, mundoId));
+    const todos = enDisco.personajes.map(nombrable);
+    const palabras = todos.filter((p) => p.nombreEsPalabra);
+    if (palabras.length === 0) return;
+    // Todos los textos del mundo (reseñas, expedientes, anclas, hilos, vínculos, escena inicial, biblia…), con su ruta.
+    const textos: [string, string][] = [];
+    const andar = (v: unknown, ruta: string): void => {
+      if (typeof v === 'string') textos.push([ruta, v]);
+      else if (Array.isArray(v)) v.forEach((x, i) => andar(x, `${ruta}[${i}]`));
+      else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) andar(x, `${ruta}.${k}`);
+    };
+    andar(enDisco, mundoId);
+    expect(textos.length).toBeGreaterThan(20);
+    for (const [ruta, texto] of textos) {
+      // Se vela como lo haría la frontera, con todos ocultos: lo que quede es lo que vería el jugador.
+      const velado = velarNombres(texto, todos);
+      for (const t of tokens(velado)) {
+        const p = palabras.find((x) => x.id === t.palabra);
+        const original = velado.slice(t.inicio, t.fin);
+        if (!p || original === original.toLowerCase() || !inicioDeFrase(velado, t.inicio)) continue;
+        throw new Error(`${ruta}: «${velado.slice(t.inicio, t.inicio + 40)}…» empieza frase con el nombre de ${p.id}`);
       }
     }
   });

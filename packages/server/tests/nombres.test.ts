@@ -53,6 +53,22 @@ describe('tramosDeNombres', () => {
       'Mira',
     ]);
   });
+
+  it('solo la forma igual al id es palabra común: las demás se buscan siempre, también a principio de frase', () => {
+    const sero: PersonajeNombrable = {
+      id: 'sero',
+      nombre: 'Hanta Sero',
+      alias: [],
+      epiteto: 'el chico de los codos',
+      nombreEsPalabra: true,
+      conocidoDesdeElInicio: false,
+    };
+    const texto = 'Hanta dice que sí. Hanta Sero calla. Sero, ven.';
+    expect(tramosDeNombres(texto, [sero]).map((x) => texto.slice(x.inicio, x.fin))).toEqual(['Hanta', 'Hanta Sero']);
+    // «Mira Tallon» a principio de frase es el nombre entero: se vela.
+    const t2 = 'Mira Tallon subió. Mira, ahí viene.';
+    expect(tramosDeNombres(t2, [mira]).map((x) => t2.slice(x.inicio, x.fin))).toEqual(['Mira Tallon']);
+  });
 });
 
 describe('el apellido suelto', () => {
