@@ -11,6 +11,8 @@
 
 import { JUGADOR, type DecisionDirector, type EntradaDirector, type Hecho, type Personaje } from '@umbral/shared';
 import { lineasDeMenores } from './menores.js';
+import { esVisible, ocultosDe, velarNombres } from '../conocidos.js';
+import type { PersonajeNombrable } from '../nombres.js';
 
 export const SISTEMA_NARRADOR = `Eres el Narrador de una novela interactiva en segunda persona.`;
 
@@ -198,6 +200,8 @@ export interface ContextoNarrador {
     entreEllos?: string[];
     oido?: Record<string, string[]>;
   };
+  /** A quién conoce el protagonista (F7): los demás llegan con su epíteto. */
+  conocidos: { nombrables: PersonajeNombrable[]; conocidos: Set<string> };
 }
 
 export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
@@ -365,7 +369,7 @@ ${menoresPresentes}
         .join('\n\n')
     : '(la historia empieza aquí)';
 
-  return `# El protagonista
+  const texto = `# El protagonista
 
 **${entrada.historia.nombreJugador}** — ${entrada.historia.descripcionJugador}
 
@@ -403,6 +407,44 @@ ${rumor}
 ---
 
 Escribe el pasaje. Solo el pasaje: sin título, sin encabezados, sin notas.`;
+
+  return conConocidos(texto, contexto);
+}
+
+/**
+ * El velado de nombres (F7). Va sobre el mensaje ya montado, y las líneas de
+ * presentación se añaden DESPUÉS: si no, el velado borraría el nombre que
+ * tiene que decirse.
+ */
+function conConocidos(texto: string, contexto: ContextoNarrador): string {
+  const { nombrables, conocidos } = contexto.conocidos;
+  const visibles = nombrables.filter((p) => esVisible(p, conocidos));
+  const velado = velarNombres(texto, ocultosDe(nombrables, conocidos), visibles);
+
+  const extra: string[] = [];
+  for (const id of contexto.decision.presenta) {
+    const p = nombrables.find((n) => n.id === id);
+    if (p && !conocidos.has(id)) {
+      extra.push(
+        `**Presentación en este turno:** ${p.epiteto} se llama ${p.nombre}. El nombre se dice dentro de una réplica: lo dice el propio personaje o alguien que le habla. Antes de esa réplica, sigue siendo ${p.epiteto}.`,
+      );
+    }
+  }
+
+  // Los presentes, como los lista el prompt: quien sigue, quien entra y quien sale este turno.
+  const { decision } = contexto;
+  const presentes = new Set([
+    ...decision.enEscena.map((e) => e.personajeId),
+    ...decision.entran.map((e) => e.personajeId),
+    ...decision.salen.map((e) => e.personajeId),
+  ]);
+  const presentesConocidos = nombrables.filter(
+    (p) => conocidos.has(p.id) && !p.conocidoDesdeElInicio && presentes.has(p.id),
+  );
+  if (presentesConocidos.length > 0) {
+    extra.push(`**Conocido antes como:** ${presentesConocidos.map((p) => `${p.nombre} (${p.epiteto})`).join('; ')}.`);
+  }
+  return extra.length ? `${velado}\n\n${extra.join('\n')}` : velado;
 }
 
 function nombreDe(entrada: EntradaDirector, id: string): string {

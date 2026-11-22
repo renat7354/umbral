@@ -122,3 +122,16 @@ export async function sembrar(): Promise<{ db: Db; historiaId: string; turnoRaiz
 
   return { db, historiaId: HISTORIA_ID, turnoRaizId: TURNO_RAIZ };
 }
+
+/**
+ * Da por presentados a todos los personajes sembrados (F7), para las pruebas
+ * que miran otra cosa y esperan ver los nombres en el mensaje del Narrador.
+ */
+export async function presentarATodos(db: Db): Promise<void> {
+  await db.query(
+    `INSERT INTO personaje_estado (personaje_id, historia_id, presentado_en_turno)
+     SELECT id, $1, $2 FROM personaje WHERE mundo_id = $3
+     ON CONFLICT (personaje_id, historia_id) DO UPDATE SET presentado_en_turno = EXCLUDED.presentado_en_turno`,
+    [HISTORIA_ID, TURNO_RAIZ, MUNDO_ID],
+  );
+}

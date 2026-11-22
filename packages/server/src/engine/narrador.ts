@@ -42,6 +42,8 @@ import {
   vinculoEnPalabras,
 } from './registro-texto.js';
 import { listarVinculosEntre, obtenerRelacion } from '../db/repos/hilo.js';
+import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
+import type { PersonajeNombrable } from './nombres.js';
 
 export interface FragmentoNarracion {
   tipo: 'texto' | 'fin';
@@ -72,6 +74,8 @@ export interface ContextoNarracion {
   estados: Record<string, { ubicacion: string | null; situacionActual: string }>;
   /** El registro en palabras. Nunca cifras: ver `registro-texto.ts`. */
   registro: RegistroEnPalabras;
+  /** A quién conoce el protagonista (F7). */
+  conocidos: { nombrables: PersonajeNombrable[]; conocidos: Set<string> };
   /** Para qué sirve esta escena y si el pasaje abre después de un salto. */
   ritmo: {
     proposito: string;
@@ -145,6 +149,9 @@ export async function montarContextoNarracion(
   const registro: RegistroEnPalabras = { frente: {}, estados: {}, llevas: '', contigo: {}, entreEllos: [], oido: {} };
   const historia = await obtenerHistoria(db, historiaId);
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
+  // A quién conoce el protagonista: el resto llega al Narrador con su epíteto (F7).
+  const nombrables = historia ? await nombrablesDe(db, historia.mundoId) : [];
+  const conocidos = await conocidosDe(db, historiaId, nombrables);
   const propia = await obtenerFicha(db, historiaId, JUGADOR);
   if (mundo && propia) {
     registro.llevas = llevasEnPalabras(propia, mundo.sistema);
@@ -195,6 +202,7 @@ export async function montarContextoNarracion(
     memorias,
     estados: porId,
     registro,
+    conocidos: { nombrables, conocidos },
     ritmo: {
       proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
       lugar: resolucion.escenaNueva?.lugar ?? escenaEnCurso?.lugar ?? '',

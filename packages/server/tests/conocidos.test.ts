@@ -12,6 +12,10 @@ import {
   velarNombres,
 } from '../src/engine/conocidos.js';
 import type { PersonajeNombrable } from '../src/engine/nombres.js';
+import { decisionDeEmergencia } from '@umbral/shared';
+import { mensajeVolatilNarrador, type ContextoNarrador } from '../src/engine/prompts/narrador.js';
+import { montarEntradaDirector } from '../src/engine/precarga.js';
+import { HISTORIA_ID, personajeDePrueba, sembrar } from './ayuda.js';
 
 const p = (id: string, nombre: string, epiteto: string, extra: Partial<PersonajeNombrable> = {}): PersonajeNombrable => ({
   id,
@@ -133,5 +137,48 @@ describe('arreglos de la revisión', () => {
 
   it('una preposición en la línea anterior no se contrae con el epíteto', () => {
     expect(velarNombres('Hablas de\nOrso.', [orso])).toBe('Hablas de\nEl revisor del chaleco gris.');
+  });
+});
+
+describe('el mensaje volátil del Narrador vela a quien no conoces', () => {
+  async function contextoCon(conocidos: Set<string>, presenta: string[] = []): Promise<ContextoNarrador> {
+    const { db } = await sembrar();
+    const { entrada: base } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    await db.cerrar();
+    const entrada = {
+      ...base,
+      enEscenaAhora: ['orso', 'ysolde'],
+      ultimosTurnos: [{ entradaJugador: '', prosa: 'Orso te pide el billete. Ysolde mira por la ventana.' }],
+    };
+    return {
+      ritmo: { proposito: '', lugar: '', minutosDelSalto: 0, etiquetaSalto: '', momento: 'D1', momentoAnterior: '' },
+      entrada,
+      decision: { ...decisionDeEmergencia(['orso', 'ysolde']), presenta },
+      expedientes: [personajeDePrueba('orso', 'Orso Vainbrecht'), personajeDePrueba('ysolde', 'Ysolde Marr')],
+      memorias: [],
+      estados: {},
+      conocidos: { nombrables: [orso, ysolde], conocidos },
+    };
+  }
+
+  it('con Orso presente y no presentado, no aparece su nombre sino su epíteto', async () => {
+    const m = mensajeVolatilNarrador(await contextoCon(new Set()));
+    expect(m).not.toContain('Orso');
+    expect(m).toMatch(/[Ee]l revisor del chaleco gris/);
+  });
+
+  it('si el Director lo presenta, la última línea da el nombre para decirlo en una réplica', async () => {
+    const m = mensajeVolatilNarrador(await contextoCon(new Set(), ['orso']));
+    const ultima = m.trimEnd().split('\n').at(-1)!;
+    expect(ultima).toContain('Orso Vainbrecht');
+    expect(ultima).toContain('réplica');
+  });
+
+  it('con Ysolde presentada, aparece su nombre y «Conocido antes como» la archimaga', async () => {
+    const m = mensajeVolatilNarrador(await contextoCon(new Set(['ysolde'])));
+    expect(m).toContain('Ysolde');
+    const linea = m.split('\n').find((l) => l.includes('Conocido antes como'));
+    expect(linea).toBeDefined();
+    expect(linea).toContain('la archimaga');
   });
 });

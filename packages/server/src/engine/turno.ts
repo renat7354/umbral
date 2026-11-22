@@ -25,6 +25,7 @@ import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { nuevoId } from '../util/id.js';
 import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
 import { guardarTurno } from '../db/repos/turno.js';
+import { aplicarPresentaciones } from '../db/repos/conocidos.js';
 import { abrirEscena, siguienteIndiceDeEscena, turnosEnEscena } from '../db/repos/escena.js';
 import {
   aplicarRitmo,
@@ -277,6 +278,7 @@ export async function* jugarTurno(
   };
 
   await guardarTurno(db, turno);
+  await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, prosa, contexto.conocidos.nombrables);
   await aplicarRitmo(db, turno.id, historiaId, ritmoFinal);
   await fijarTurnoActual(db, historiaId, turno.id);
 

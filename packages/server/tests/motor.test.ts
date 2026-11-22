@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JUGADOR, type DecisionDirector } from '@umbral/shared';
 import { asegurarFichas } from '../src/engine/fichas.js';
 import type { Db } from '../src/db/client.js';
-import { HISTORIA_ID, MUNDO_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
+import { HISTORIA_ID, MUNDO_ID, TURNO_RAIZ, presentarATodos, sembrar } from './ayuda.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
 import type { ResolucionRitmo } from '../src/engine/ritmo.js';
 import { dirigir, sanearDecision } from '../src/engine/director.js';
@@ -42,6 +42,7 @@ let db: Db;
 
 beforeEach(async () => {
   ({ db } = await sembrar());
+  await presentarATodos(db);
 });
 
 afterEach(async () => {

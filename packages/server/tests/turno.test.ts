@@ -21,6 +21,7 @@ import { escenasDe } from '../src/db/repos/escena.js';
 import { registrarCambio, sellarEfectos } from '../src/db/repos/efecto.js';
 import { hermanos, obtenerTurno, ramaHasta } from '../src/db/repos/turno.js';
 import type { EntradaExtraccion as Extraccion } from '../src/engine/postproceso.js';
+import { presentadosDe } from '../src/db/repos/conocidos.js';
 
 let db: Db;
 let proveedor: ProveedorSimulado;
@@ -910,5 +911,26 @@ describe('regresión: continuar una partida anterior a las escenas', () => {
     expect(escenas).toHaveLength(1);
     expect(escenas[0]!.titulo).toBe('El vagón a oscuras');
     expect(escenas[0]!.proposito).toBe('Que retomes el hilo donde lo dejaste');
+  });
+});
+
+describe('las presentaciones se confirman con la prosa guardada (F7)', () => {
+  const conOrso = () =>
+    decision({
+      enEscena: [{ personajeId: 'kaede', motivo: 'sigue en el vagón' }],
+      entran: [{ personajeId: 'orso', motivoDiegetico: 'pasa revisando billetes' }],
+      presenta: ['orso'],
+    });
+
+  it('si el nombre se dice dentro de una réplica, queda presentado', async () => {
+    guionar(conOrso(), '—Soy Orso, el revisor —dice, y te tiende la mano.', extraccion());
+    await turno('Le pregunto quién es.');
+    expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(true);
+  });
+
+  it('si solo lo dice la narración, no queda presentado', async () => {
+    guionar(conOrso(), 'Orso te tiende la mano sin decir nada.', extraccion());
+    await turno('Le pregunto quién es.');
+    expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(false);
   });
 });

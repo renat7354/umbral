@@ -57,6 +57,7 @@ describe('las líneas de menores en los prompts y en la precarga', () => {
       expedientes: [],
       memorias: [],
       estados: {},
+      conocidos: { nombrables: [], conocidos: new Set<string>() },
     } as ContextoNarrador;
     const m = mensajeVolatilNarrador(contexto);
     expect(m).toContain('# Menores en escena');
@@ -73,6 +74,7 @@ describe('las líneas de menores en los prompts y en la precarga', () => {
       expedientes: [],
       memorias: [],
       estados: {},
+      conocidos: { nombrables: [], conocidos: new Set<string>() },
     } as ContextoNarrador;
     expect(mensajeVolatilNarrador(contexto)).toContain('[orso] Orso es menor');
   });
@@ -86,6 +88,7 @@ describe('las líneas de menores en los prompts y en la precarga', () => {
       expedientes: [],
       memorias: [],
       estados: {},
+      conocidos: { nombrables: [], conocidos: new Set<string>() },
     } as ContextoNarrador;
     expect(mensajeVolatilNarrador(contexto)).not.toContain('# Menores en escena');
   });
