@@ -272,6 +272,16 @@ describe('aliasAMarcas', () => {
 });
 
 describe('más campos de texto en la lista blanca', () => {
+  it.each(['afiliacion', 'mensaje', 'etiqueta'])('vela el texto de «%s» (registro, error del stream, salto)', (clave) => {
+    const velado = velarJson({ [clave]: 'Compañero de Orso Vainbrecht.' }, [orso], 'h1') as Record<string, string>;
+    expect(velado[clave]).toBe('Compañero del revisor del chaleco gris.');
+  });
+
+  it('vela «llevas», la lista de objetos del registro', () => {
+    const velado = velarJson({ llevas: ['la carta de Orso', 'un billete'] }, [orso], 'h1');
+    expect(velado.llevas).toEqual(['la carta del revisor del chaleco gris', 'un billete']);
+  });
+
   it.each(['proposito', 'condicionSalida'])('vela el texto de «%s»', (clave) => {
     const velado = velarJson({ [clave]: 'Hablar con Orso Vainbrecht.' }, [orso], 'h1') as Record<string, string>;
     expect(velado[clave]).toBe('Hablar con el revisor del chaleco gris.');

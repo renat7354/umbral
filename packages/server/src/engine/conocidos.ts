@@ -213,6 +213,7 @@ export const CAMPOS_DE_TEXTO: ReadonlySet<string> = new Set([
   'sugerencias', 'descartes', 'situacionActual', 'estado',
   'cita', 'alias', 'anclaVisual', 'lugar', 'ubicacion', 'evidencia', 'medio',
   'proposito', 'condicionSalida', 'rasgos',
+  'afiliacion', 'llevas', 'mensaje', 'etiqueta',
 ]);
 
 export function velarJson<T>(
