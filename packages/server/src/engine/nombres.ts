@@ -41,8 +41,13 @@ function apellidoSuelto(nombre: string): string[] | null {
 }
 
 /** Las formas de su nombre: el completo, el de pila, el apellido suelto y los alias que son nombres (nunca los epítetos). */
+/** El nombre sin lo que va entre paréntesis: «Toshinori Yagi (All Might)» → «Toshinori Yagi». */
+export function nombreSinParentesis(nombre: string): string {
+  return nombre.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 export function formasDelNombre(p: PersonajeNombrable): string[][] {
-  const nombre = p.nombre.replace(/\([^)]*\)/g, ' ').trim();
+  const nombre = nombreSinParentesis(p.nombre);
   const formas = formasDe(
     nombre,
     p.alias.filter((a) => !esAliasEpiteto(a)),

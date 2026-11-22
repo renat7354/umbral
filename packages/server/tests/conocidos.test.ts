@@ -246,6 +246,15 @@ describe('el mensaje volátil del Narrador vela a quien no conoces', () => {
     expect(ultima).toContain('réplica');
   });
 
+  it('la línea de presentación no lleva el paréntesis del nombre', async () => {
+    const contexto = await contextoCon(new Set(), ['orso']);
+    const conParentesis = { ...orso, nombre: 'Orso Vainbrecht (el Viejo)' };
+    const m = mensajeVolatilNarrador({ ...contexto, conocidos: { nombrables: [conParentesis, ysolde], conocidos: new Set() } });
+    const ultima = m.trimEnd().split('\n').at(-1)!;
+    expect(ultima).toContain('se llama Orso Vainbrecht.');
+    expect(ultima).not.toContain('(');
+  });
+
   it('con Ysolde presentada, aparece su nombre y «Conocido antes como» la archimaga', async () => {
     const m = mensajeVolatilNarrador(await contextoCon(new Set(['ysolde'])));
     expect(m).toContain('Ysolde');

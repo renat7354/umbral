@@ -12,7 +12,7 @@
 import { JUGADOR, type DecisionDirector, type EntradaDirector, type Hecho, type Personaje } from '@umbral/shared';
 import { lineasDeMenores } from './menores.js';
 import { esVisible, ocultosDe, velarNombres } from '../conocidos.js';
-import type { PersonajeNombrable } from '../nombres.js';
+import { nombreSinParentesis, type PersonajeNombrable } from '../nombres.js';
 
 export const SISTEMA_NARRADOR = `Eres el Narrador de una novela interactiva en segunda persona.`;
 
@@ -427,7 +427,7 @@ function conConocidos(texto: string, contexto: ContextoNarrador): string {
     const p = nombrables.find((n) => n.id === id);
     if (p && !conocidos.has(id)) {
       extra.push(
-        `**Presentación en este turno:** ${p.epiteto} se llama ${p.nombre}. El nombre se dice dentro de una réplica: lo dice el propio personaje o alguien que le habla. Antes de esa réplica, sigue siendo ${p.epiteto}.`,
+        `**Presentación en este turno:** ${p.epiteto} se llama ${nombreSinParentesis(p.nombre)}. El nombre se dice dentro de una réplica: lo dice el propio personaje o alguien que le habla. Antes de esa réplica, sigue siendo ${p.epiteto}.`,
       );
     }
   }
