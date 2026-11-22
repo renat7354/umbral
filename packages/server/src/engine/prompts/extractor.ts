@@ -8,6 +8,8 @@
  */
 
 import { fijosPublicos, type DecisionDirector, type EntradaDirector, type FijosPersonaje } from '@umbral/shared';
+import { esVisible, nombreVisible, ocultosDe, velarNombres } from '../conocidos.js';
+import type { PersonajeNombrable } from '../nombres.js';
 
 export const SISTEMA_EXTRACTOR = `Extraes memoria estructurada de un pasaje de novela. No escribes ficción.`;
 
@@ -105,8 +107,8 @@ mayoría de los pasajes no se ancla nada.
 
 # Entidades
 
-Los identificadores entre corchetes de los personajes a los que se refiere cada
-hecho. Usa '__jugador__' para el protagonista. Solo identificadores que te haya
+Los identificadores de los personajes a los que se refiere cada hecho: el que
+va en su marca {p:id} o entre corchetes. Usa '__jugador__' para el protagonista. Solo identificadores que te haya
 dado; no inventes ninguno.
 
 # La cita
@@ -252,6 +254,12 @@ export interface ContextoExtractor {
    * y nunca una entrada secreta (`fijosPublicos`).
    */
   reparto: ReadonlyMap<string, FijosPersonaje>;
+  /**
+   * A quién conoce el protagonista (F7). El reparto sale con su marca `{p:id}`
+   * y su nombre o su epíteto, y el mensaje entero se vela: el extractor no ve
+   * el nombre de nadie que no se haya presentado.
+   */
+  conocidos: { nombrables: PersonajeNombrable[]; conocidos: Set<string> };
 }
 
 /** « — también «la princesa»; 28 años; sin parentesco con [oberon] Oberon Kaels», o vacío. */
@@ -269,10 +277,15 @@ function datosFijos(fijos: FijosPersonaje | undefined, nombreDe: (id: string) =>
 
 export function mensajeExtractor(contexto: ContextoExtractor): string {
   const { entrada, decision, prosa, enEscena } = contexto;
+  const { nombrables, conocidos } = contexto.conocidos;
 
   const nombreDe = (id: string) => entrada.elenco.find((e) => e.personajeId === id)?.nombre ?? id;
+  const visibleDe = (id: string) => {
+    const p = nombrables.find((n) => n.id === id);
+    return p ? nombreVisible(p, conocidos) : nombreDe(id);
+  };
   const presentes = enEscena
-    .map((id) => `- [${id}] ${nombreDe(id)}${datosFijos(contexto.reparto.get(id), nombreDe)}`)
+    .map((id) => `- {p:${id}} ${visibleDe(id)}${datosFijos(contexto.reparto.get(id), nombreDe)}`)
     .join('\n');
 
   const yaSabido = entrada.memoriasCandidatas
@@ -303,7 +316,7 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
     ? `\n# El hilo que avanzó\n\n${decision.hiloQueAvanza.paso}\n`
     : '\n# Hilos\n\nNinguno avanzó: devuelve null en siguientePasoDelHilo.\n';
 
-  return `# Contexto
+  const texto = `# Contexto
 
 **Protagonista:** [__jugador__] ${entrada.historia.nombreJugador}
 **Momento antes del pasaje:** ${entrada.historia.momento}
@@ -311,6 +324,11 @@ export function mensajeExtractor(contexto: ContextoExtractor): string {
 ## Quién estuvo en escena
 
 ${presentes || '- (nadie más que el protagonista)'}
+
+Cuando un hecho mencione a un personaje del reparto, escribe su marca {p:id} en
+lugar del nombre o del epíteto: «{p:kaede} esconde la carta». Vale también para
+el siguiente paso del hilo, los motivos y las naturalezas. La cita no: se copia
+del pasaje tal cual, sin marcas.
 
 ## Los ejes del registro en este mundo
 
@@ -339,4 +357,8 @@ ${prosa}
 ---
 
 Extrae la memoria.`;
+
+  // El velado no toca las marcas: las líneas del reparto conservan su {p:id}.
+  const visibles = nombrables.filter((p) => esVisible(p, conocidos));
+  return velarNombres(texto, ocultosDe(nombrables, conocidos), visibles);
 }

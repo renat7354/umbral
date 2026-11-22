@@ -487,7 +487,7 @@ describe('el extractor y los ecos', () => {
       { id: 'e1', hacia: 'kaede', version: 'Mientes' },
       { id: 'e2', hacia: 'orso', version: 'Otra cosa' },
     ];
-    const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [], saben, reparto: new Map() });
+    const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [], saben, reparto: new Map(), conocidos: { nombrables: [], conocidos: new Set() } });
     expect(m).toContain('[e1] Kaede oyó: Mientes');
     expect(m).not.toContain('[e2]');
     expect(bloqueEstableExtractor()).toContain('ecosMencionados');
@@ -498,7 +498,7 @@ describe('el extractor y los ecos', () => {
       elenco: [{ personajeId: 'kaede', nombre: 'Kaede' }],
       entradaJugador: '', historia: { nombreJugador: 'Tú', momento: 'D1' }, memoriasCandidatas: [], ecos: [],
     } as never;
-    const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [], saben: [], reparto: new Map() }).replace(/\s+/g, ' ');
+    const m = mensajeExtractor({ entrada, decision: decisionDeEmergencia(['kaede']), prosa: 'p', enEscena: ['kaede'], ejes: [], saben: [], reparto: new Map(), conocidos: { nombrables: [], conocidos: new Set() } }).replace(/\s+/g, ' ');
     expect(m).not.toContain('El alcance es solo');
     const b = bloqueEstableExtractor().replace(/\s+/g, ' ');
     expect(b).toContain('El alcance es solo para lo que HIZO el protagonista');

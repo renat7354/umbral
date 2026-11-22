@@ -1,5 +1,6 @@
 /** Quién está presentado al protagonista. La columna vive en `personaje_estado`, que ya se rebobina. */
 
+import type { FijosPersonaje } from '@umbral/shared';
 import type { Db } from '../client.js';
 import { registrarCambio } from './efecto.js';
 import { listarPersonajes } from './personaje.js';
@@ -7,15 +8,20 @@ import { ramaHasta } from './turno.js';
 import { esAliasEpiteto, EPITETO_POR_DEFECTO } from '../../worlds/loader.js';
 import { nombreEnReplica, type PersonajeNombrable } from '../../engine/nombres.js';
 
+/** Puro: un personaje con sus datos fijos, como lo usa el velado. */
+export function nombrableDe(id: string, nombre: string, fijos: FijosPersonaje): PersonajeNombrable {
+  return {
+    id,
+    nombre,
+    alias: fijos.alias,
+    epiteto: fijos.epiteto ?? fijos.alias.find(esAliasEpiteto) ?? EPITETO_POR_DEFECTO,
+    nombreEsPalabra: fijos.nombreEsPalabra ?? false,
+    conocidoDesdeElInicio: fijos.conocidoDesdeElInicio ?? false,
+  };
+}
+
 export async function nombrablesDe(db: Db, mundoId: string): Promise<PersonajeNombrable[]> {
-  return (await listarPersonajes(db, mundoId)).map((p) => ({
-    id: p.id,
-    nombre: p.nombre,
-    alias: p.fijos.alias,
-    epiteto: p.fijos.epiteto ?? p.fijos.alias.find(esAliasEpiteto) ?? EPITETO_POR_DEFECTO,
-    nombreEsPalabra: p.fijos.nombreEsPalabra ?? false,
-    conocidoDesdeElInicio: p.fijos.conocidoDesdeElInicio ?? false,
-  }));
+  return (await listarPersonajes(db, mundoId)).map((p) => nombrableDe(p.id, p.nombre, p.fijos));
 }
 
 export async function presentadosDe(db: Db, historiaId: string): Promise<Set<string>> {

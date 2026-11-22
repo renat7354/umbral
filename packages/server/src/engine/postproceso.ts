@@ -52,7 +52,14 @@ import {
   subirUrgenciaPorTiempo,
 } from '../db/repos/hilo.js';
 import { elencoTrasDecision } from './escena.js';
-import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from './prompts/extractor.js';
+import {
+  SISTEMA_EXTRACTOR,
+  bloqueEstableExtractor,
+  mensajeExtractor,
+  type ContextoExtractor,
+} from './prompts/extractor.js';
+import { resolverMarcasEn } from './conocidos.js';
+import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
 import { generarSugerencias } from './sugerencias.js';
 import { fijarMemoria, guardarSugerencias } from '../db/repos/turno.js';
 import { asegurarFichas } from './fichas.js';
@@ -231,6 +238,12 @@ export async function postprocesar(
   // Lo que saben de ti los presentes: lo mismo que el Narrador tuvo como «Ha oído».
   const saben = await ecosQueSabenLosPresentes(db, historiaId, enEscena);
   const base = { historiaId, turnoId };
+  // A quién conoce el protagonista (F7): el extractor y las sugerencias reciben
+  // su mensaje velado, y lo que el extractor marca se resuelve antes de validar.
+  // Va después de `aplicarPresentaciones`: quien se presentó en este turno ya cuenta.
+  const historia = await obtenerHistoria(db, historiaId);
+  const nombrables = historia ? await nombrablesDe(db, historia.mundoId) : [];
+  const conocidos = { nombrables, conocidos: await conocidosDe(db, historiaId, nombrables) };
 
   /*
    * En paralelo: extraer la memoria y pedir las sugerencias.
@@ -239,7 +252,7 @@ export async function postprocesar(
    * cuando el jugador ya está leyendo, así que lo que tarden no se nota.
    */
   const [{ extraccion, memoria, reparto }, sugerencias] = await Promise.all([
-    extraer(opciones, enEscena, saben),
+    extraer(opciones, enEscena, saben, conocidos),
     generarSugerencias(opciones.proveedor, {
       prosa: opciones.prosa,
       proposito: opciones.proposito,
@@ -247,6 +260,7 @@ export async function postprocesar(
         .filter((p) => enEscena.includes(p.personajeId))
         .map((p) => ({ nombre: p.nombre, resena: p.resena })),
       ultimaAccion: opciones.entrada.entradaJugador,
+      conocidos,
     }, { paso: 'sugerencias', ...base }),
     // Las fichas de quien estuvo aquí, en paralelo: lo que se aplica más abajo
     // necesita que existan, y generarlas no depende de la extracción.
@@ -486,6 +500,7 @@ async function extraer(
   opciones: OpcionesPostproceso,
   enEscena: string[],
   saben: Eco[],
+  conocidos: ContextoExtractor['conocidos'],
 ): Promise<{ extraccion: Extraccion; memoria: 'ok' | 'perdida'; reparto: Map<string, PersonajeDelReparto> }> {
   const historia = await obtenerHistoria(opciones.db, opciones.historiaId);
   const mundo = historia ? await obtenerMundo(opciones.db, historia.mundoId) : null;
@@ -502,6 +517,7 @@ async function extraer(
         ejes: (mundo?.sistema.atributos ?? []).map(({ clave, nombre }) => ({ clave, nombre })),
         saben: saben.map((e) => ({ id: e.id, hacia: e.hacia, version: e.version })),
         reparto,
+        conocidos,
       }),
       esquema: ExtraccionEsquema,
       maxTokens: 4000,
@@ -512,7 +528,9 @@ async function extraer(
         repeticion,
       },
     });
-    return valor;
+    // Las marcas {p:id} son solo la interfaz del extractor: se resuelven al nombre
+    // canónico aquí, antes del validador y de cualquier escritura.
+    return resolverMarcasEn(valor, conocidos.nombrables);
   };
 
   /*

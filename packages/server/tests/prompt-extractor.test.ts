@@ -1,7 +1,9 @@
 /** Lo que el prompt del extractor tiene que decir (y dejar de decir) tras F4. */
 
 import { describe, expect, it } from 'vitest';
-import { bloqueEstableExtractor } from '../src/engine/prompts/extractor.js';
+import { decisionDeEmergencia } from '@umbral/shared';
+import { bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
+import type { PersonajeNombrable } from '../src/engine/nombres.js';
 
 const texto = bloqueEstableExtractor().replace(/\s+/g, ' ');
 
@@ -58,5 +60,47 @@ describe('el prompt del extractor', () => {
 
   it('se mantiene la frase de los menores', () => {
     expect(texto).toContain("'romantico' nunca con un menor, el protagonista incluido");
+  });
+});
+
+describe('el mensaje del extractor y los conocidos (F7)', () => {
+  const orso: PersonajeNombrable = {
+    id: 'orso', nombre: 'Orso Vainbrecht', alias: [], epiteto: 'el revisor del chaleco gris',
+    nombreEsPalabra: false, conocidoDesdeElInicio: false,
+  };
+  const ysolde: PersonajeNombrable = {
+    id: 'ysolde', nombre: 'Ysolde Marr', alias: [], epiteto: 'la maga del bastón',
+    nombreEsPalabra: false, conocidoDesdeElInicio: false,
+  };
+  const entrada = {
+    elenco: [
+      { personajeId: 'orso', nombre: 'Orso Vainbrecht', resena: 'Orso revisa billetes.' },
+      { personajeId: 'ysolde', nombre: 'Ysolde Marr', resena: 'Maga.' },
+    ],
+    entradaJugador: 'Le enseño el billete a Orso', historia: { nombreJugador: 'Tú', momento: 'D1' },
+    memoriasCandidatas: [], ecos: [],
+  } as never;
+  const decision = {
+    ...decisionDeEmergencia(['orso', 'ysolde']),
+    reacciones: [{ personajeId: 'orso', hacia: 'se_aleja' as const, aQue: 'Orso desconfía del billete', desde: 'neutral' }],
+  };
+  const mensaje = () =>
+    mensajeExtractor({
+      entrada, decision, prosa: 'El revisor del chaleco gris te pide el billete. Ysolde mira.',
+      enEscena: ['orso', 'ysolde'], ejes: [],
+      saben: [{ id: 'e1', hacia: 'orso', version: 'Orso oyó que viajas sin billete' }],
+      reparto: new Map(),
+      conocidos: { nombrables: [orso, ysolde], conocidos: new Set(['ysolde']) },
+    });
+
+  it('un no presentado sale con su marca y su epíteto, y su nombre no aparece en ninguna parte', () => {
+    const m = mensaje();
+    expect(m).toContain('{p:orso} el revisor del chaleco gris');
+    expect(m).not.toContain('Orso');
+    expect(m).toContain('escribe su marca {p:id}');
+  });
+
+  it('un presentado sale con su marca y su nombre', () => {
+    expect(mensaje()).toContain('{p:ysolde} Ysolde Marr');
   });
 });

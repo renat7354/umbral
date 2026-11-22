@@ -164,6 +164,8 @@ async function elegirTurnos(db: Db, cuantos: number): Promise<TurnoElegido[]> {
           proposito: escenas.find((e) => e.proposito)?.proposito ?? '',
           presentes: presentes.map((p) => ({ nombre: p.nombre, resena: p.resena })),
           ultimaAccion: t.entrada_jugador,
+          // Sin velado: compara modelos sobre los mismos turnos, como antes de F7.
+          conocidos: { nombrables: [], conocidos: new Set<string>() },
         },
       });
     }

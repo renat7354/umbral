@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ProveedorModelo } from '../src/llm/provider.js';
 import { generarSugerencias } from '../src/engine/sugerencias.js';
+import { mensajeSugerencias } from '../src/engine/prompts/sugerencias.js';
+import type { PersonajeNombrable } from '../src/engine/nombres.js';
 
 const contexto = {
   prosa: 'Kaede aparta la mirada y no dice nada.',
   proposito: 'Que descubras que miente',
   presentes: [{ nombre: 'Kaede', resena: 'Orgullosa, miente por costumbre.' }],
   ultimaAccion: 'Le pregunto dónde estuvo anoche',
+  conocidos: { nombrables: [], conocidos: new Set<string>() },
 };
 
 function proveedorQueDevuelve(sugerencias: string[]): ProveedorModelo {
@@ -63,5 +66,24 @@ describe('generarSugerencias', () => {
   it('descarta las vacías en vez de pintar botones en blanco', async () => {
     const proveedor = proveedorQueDevuelve(['Preguntar', '   ', 'Callar']);
     expect(await generarSugerencias(proveedor, contexto, { paso: 'sugerencias' })).toEqual(['Preguntar', 'Callar']);
+  });
+});
+
+describe('mensajeSugerencias y los conocidos (F7)', () => {
+  const orso: PersonajeNombrable = {
+    id: 'orso', nombre: 'Orso Vainbrecht', alias: [], epiteto: 'el revisor del chaleco gris',
+    nombreEsPalabra: false, conocidoDesdeElInicio: false,
+  };
+
+  it('con Orso oculto, el mensaje no contiene «Orso»', () => {
+    const m = mensajeSugerencias({
+      prosa: 'El revisor te mira. Orso Vainbrecht no dice nada.',
+      proposito: 'Que Orso te deje pasar',
+      presentes: [{ nombre: 'Orso Vainbrecht', resena: 'Orso revisa billetes.' }],
+      ultimaAccion: 'Le enseño el billete a Orso',
+      conocidos: { nombrables: [orso], conocidos: new Set() },
+    });
+    expect(m).not.toContain('Orso');
+    expect(m).toContain('el revisor del chaleco gris');
   });
 });

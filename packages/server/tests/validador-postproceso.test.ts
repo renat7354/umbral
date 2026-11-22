@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DecisionDirector } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
-import { HISTORIA_ID, sembrar } from './ayuda.js';
+import { HISTORIA_ID, fijosDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
+import { guardarPersonaje } from '../src/db/repos/personaje.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { ConReintentos } from '../src/llm/index.js';
 import { ConRegistro } from '../src/llm/con-registro.js';
@@ -64,10 +65,53 @@ describe('el mensaje del extractor y los datos fijos', () => {
     const reparto = new Map(contexto.reparto);
     reparto.set('aurelia', { ...reparto.get('aurelia')!, parentescos: [{ con: 'ysolde', relacion: 'primo', secreto: true }] });
     const texto = mensajeExtractor({ ...contexto, reparto });
-    expect(texto).toContain('[aurelia] Aurelia Vantrel — también «la princesa»');
+    expect(texto).toContain('{p:aurelia} Aurelia Vantrel — también «la princesa»');
     expect(texto).toContain('28 años');
     expect(texto).toContain('sin parentesco con [oberon]');
     expect(texto).toContain('se le reconoce por el bastón');
     expect(texto).not.toContain('primo');
+  });
+});
+
+describe('el post-proceso resuelve las marcas del extractor (F7)', () => {
+  let db: Db;
+  beforeEach(async () => {
+    ({ db } = await sembrar());
+    await guardarPersonaje(db, {
+      ...personajeDePrueba('orso', 'Orso Vainbrecht'),
+      fijos: { ...fijosDePrueba(), epiteto: 'el revisor del chaleco gris' },
+    });
+    await abrirHistoria(db, HISTORIA_ID, 'Despiertas.');
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await db.cerrar();
+  });
+
+  it('un hecho con {p:orso} se guarda con el nombre canónico y la regla 2 no lo descarta', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const conOrso: DecisionDirector = { ...decision(), enEscena: [{ personajeId: 'orso', motivo: 'revisa' }] };
+    const extraccion = {
+      ...EXTRACCION_VACIA,
+      hechos: [{
+        texto: '{p:orso} pidió el billete', cita: 'El revisor del chaleco gris te pide el billete',
+        importancia: 3, anclado: false, entidades: ['orso'], alcance: 'ninguno',
+      }],
+    };
+    const prosa = 'El revisor del chaleco gris te pide el billete. Esperas sin moverte.';
+    const sim = new ProveedorSimulado({ guionJson: [conOrso, extraccion], guionTexto: [prosa] });
+    const mensajes: string[] = [];
+    const original = sim.generarJson.bind(sim);
+    sim.generarJson = (async (o: Parameters<typeof original>[0]) => {
+      if (o.etiqueta?.paso === 'extractor') mensajes.push(o.usuario);
+      return original(o);
+    }) as typeof sim.generarJson;
+    const p = new ConReintentos(new ConRegistro(sim, db));
+    await jugarTurnoCompleto({ db, proveedor: p, historiaId: HISTORIA_ID, entradaJugador: 'Espero' });
+    const hechos = (await listarHechos(db, HISTORIA_ID)).filter((h) => h.texto.includes('billete'));
+    expect(hechos.map((h) => h.texto)).toEqual(['Orso Vainbrecht pidió el billete']);
+    expect(error.mock.calls.some((c) => String(c[0]).includes('validador'))).toBe(false);
+    expect(mensajes.length).toBeGreaterThan(0);
+    expect(mensajes.every((m) => !m.includes('Orso'))).toBe(true);
   });
 });

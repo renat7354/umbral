@@ -18,6 +18,7 @@ import {
 } from '@umbral/shared';
 import type { ContextoExtractor } from '../src/engine/prompts/extractor.js';
 import { FijosEsquema } from '../src/worlds/loader.js';
+import { nombrableDe } from '../src/db/repos/conocidos.js';
 import type { PersonajeDelReparto } from '../src/engine/memoria/validar-hechos.js';
 import type { CasoExtractor } from './tipos.js';
 
@@ -130,5 +131,10 @@ export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): Conte
     ejes: mundo.ejes,
     saben: [],
     reparto: mundo.reparto,
+    // Todos conocidos, como antes de F7: los casos con conocidos propios llegan en la Task 10.
+    conocidos: {
+      nombrables: [...mundo.reparto.entries()].map(([id, p]) => nombrableDe(id, p.nombre, p)),
+      conocidos: new Set(mundo.reparto.keys()),
+    },
   };
 }

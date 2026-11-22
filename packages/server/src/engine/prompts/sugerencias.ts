@@ -7,6 +7,9 @@
  * jugador; «Le dices que no confías en ella» ya se la ha quitado.
  */
 
+import { esVisible, ocultosDe, velarNombres } from '../conocidos.js';
+import type { PersonajeNombrable } from '../nombres.js';
+
 export const SISTEMA_SUGERENCIAS =
   'Propones tres formas de seguir una escena. No escribes prosa.';
 
@@ -15,6 +18,8 @@ export interface ContextoSugerencias {
   proposito: string;
   presentes: { nombre: string; resena: string }[];
   ultimaAccion: string;
+  /** A quién conoce el protagonista (F7): el mensaje entero se vela con esto. */
+  conocidos: { nombrables: PersonajeNombrable[]; conocidos: Set<string> };
 }
 
 export function mensajeSugerencias(contexto: ContextoSugerencias): string {
@@ -22,7 +27,7 @@ export function mensajeSugerencias(contexto: ContextoSugerencias): string {
     ? contexto.presentes.map((p) => `- ${p.nombre}: ${p.resena}`).join('\n')
     : '- (nadie: el protagonista está solo)';
 
-  return `Un jugador acaba de leer este pasaje de una novela interactiva en
+  const texto = `Un jugador acaba de leer este pasaje de una novela interactiva en
 segunda persona. Propón tres formas de seguir.
 
 # Quién está delante
@@ -54,4 +59,8 @@ Devuelve exactamente tres. Reglas:
    marcharse. Sin esa regla salen «acepto / me niego / pregunto» en todos los
    turnos y el jugador deja de leerlas.
 4. Nada de decidir lo que el protagonista piensa o siente. Eso es suyo.`;
+
+  const { nombrables, conocidos } = contexto.conocidos;
+  const visibles = nombrables.filter((p) => esVisible(p, conocidos));
+  return velarNombres(texto, ocultosDe(nombrables, conocidos), visibles);
 }
