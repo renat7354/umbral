@@ -34,7 +34,7 @@ function transmitir(trozos: string[]): string {
 
 describe('corteSeguro', () => {
   it('no corta una palabra a medias', () => {
-    expect(corteSeguro('te mira el bil')).toBe('te mira el '.length);
+    expect(corteSeguro('te mira el bil')).toBe('te mira '.length); // «el» también se retiene: puede ir delante de un nombre
   });
   it('se para antes de las palabras con mayúscula y de una preposición', () => {
     expect(corteSeguro('habla con el jefe de Orso ')).toBe('habla con el jefe '.length);
@@ -69,5 +69,46 @@ describe('ProsaVelada', () => {
     const trozos: string[] = [];
     for (let i = 0; i < texto.length; i += 7) trozos.push(texto.slice(i, i + 7));
     expect(transmitir(trozos)).toBe(velar(texto));
+  });
+});
+
+describe('títulos y artículos del tren', () => {
+  it('cortando «Hablas con el señor Pell y con el doctor Bosc.» en cualquier sitio, sale lo mismo que de una vez', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { nombrableDe } = await import('../src/db/repos/conocidos.js');
+    const crudos = JSON.parse(
+      readFileSync(new URL('../../../worlds/el-ultimo-tren/personajes.json', import.meta.url), 'utf8'),
+    ) as { id: string; nombre: string; fijos: Parameters<typeof nombrableDe>[2] }[];
+    const delTren = crudos.map((p) => nombrableDe(p.id, p.nombre, { ...p.fijos, alias: p.fijos.alias ?? [] }));
+    const velarTren = (t: string) => velarNombres(t, delTren);
+    const texto = 'Hablas con el señor Pell y con el doctor Bosc.';
+    const entero = velarTren(texto);
+    expect(entero).not.toMatch(/Pell|Bosc/);
+    for (let i = 1; i < texto.length; i++) {
+      const prosa = new ProsaVelada();
+      const out = prosa.añadir(texto.slice(0, i), velarTren) + prosa.añadir(texto.slice(i), velarTren) + prosa.vaciar(velarTren);
+      expect(out, `corte en ${i}`).toBe(entero);
+    }
+    // Y palabra a palabra.
+    const prosa = new ProsaVelada();
+    let out = '';
+    for (const t of texto.match(/\S+\s*/g)!) out += prosa.añadir(t, velarTren);
+    expect(out + prosa.vaciar(velarTren)).toBe(entero);
+  });
+
+  it('corteSeguro se para antes de un título o un artículo', () => {
+    expect(corteSeguro('hablas con el señor ')).toBe('hablas con '.length);
+    expect(corteSeguro('y con el doctor ')).toBe('y con '.length);
+  });
+});
+
+describe('contexto de blancos', () => {
+  it('si los 40 caracteres anteriores son blancos, el contexto empieza en la palabra de antes', () => {
+    const texto = `la puerta se cierra${' '.repeat(60)}de Orso sale un suspiro.`;
+    const corte = texto.indexOf('de Orso');
+    const prosa = new ProsaVelada();
+    const out = prosa.añadir(texto.slice(0, corte), velar) + prosa.añadir(texto.slice(corte), velar) + prosa.vaciar(velar);
+    expect(out).toBe(velar(texto));
+    expect(out).toContain('del revisor sale');
   });
 });

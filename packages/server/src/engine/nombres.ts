@@ -22,8 +22,9 @@ export interface Tramo {
   fin: number;
 }
 
-const ARTICULOS = new Set(['el', 'la', 'los', 'las']);
-const TITULOS = new Set(['doctor', 'doctora', 'senor', 'senora', 'don', 'dona', 'director', 'directora', 'profesor', 'profesora']);
+/** En forma normalizada (minúsculas, sin tildes), como las palabras de `tokens`. */
+export const ARTICULOS: ReadonlySet<string> = new Set(['el', 'la', 'los', 'las']);
+export const TITULOS: ReadonlySet<string> = new Set(['doctor', 'doctora', 'senor', 'senora', 'don', 'dona', 'director', 'directora', 'profesor', 'profesora']);
 
 /** El apellido suelto: la última palabra («Midoriya»), o la que sigue al título («Bosc»). Un nombre que es descripción («El Afinador») no da nada. */
 function apellidoSuelto(nombre: string): string[] | null {

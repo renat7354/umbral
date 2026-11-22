@@ -600,7 +600,12 @@ async function transmitirTurno(
     }).catch((fallo: unknown) => {
       // Sin velo no se manda el mensaje original: podría llevar un nombre. Se avisa en el log.
       console.warn('  no se pudo velar el error del turno:', fallo instanceof Error ? fallo.message : fallo);
-      escribir({ tipo: 'error', mensaje: 'Algo salió mal generando el turno' });
+      try {
+        escribir({ tipo: 'error', mensaje: 'Algo salió mal generando el turno' });
+      } catch (errorDeEscritura) {
+        // El cliente ya se fue: no hay a quién avisar, y no debe salir de aquí.
+        console.warn('  no se pudo escribir el error del turno:', errorDeEscritura instanceof Error ? errorDeEscritura.message : errorDeEscritura);
+      }
     });
   } finally {
     respuesta.raw.end();

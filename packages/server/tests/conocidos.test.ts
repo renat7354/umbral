@@ -240,3 +240,20 @@ describe('marcasAIds', () => {
     });
   });
 });
+
+describe('más campos de texto en la lista blanca', () => {
+  it.each(['proposito', 'condicionSalida'])('vela el texto de «%s»', (clave) => {
+    const velado = velarJson({ [clave]: 'Hablar con Orso Vainbrecht.' }, [orso], 'h1') as Record<string, string>;
+    expect(velado[clave]).toBe('Hablar con el revisor del chaleco gris.');
+  });
+
+  it('vela los rasgos, como textos sueltos y como objetos con nombre', () => {
+    const velado = velarJson(
+      { rasgos: ['miedo a Orso', 'calma'], otro: { rasgos: [{ nombre: 'lealtad a Orso', base: 6 }] } },
+      [orso],
+      'h1',
+    );
+    expect(velado.rasgos).toEqual(['miedo al revisor del chaleco gris', 'calma']);
+    expect(velado.otro.rasgos[0]).toEqual({ nombre: 'lealtad al revisor del chaleco gris', base: 6 });
+  });
+});

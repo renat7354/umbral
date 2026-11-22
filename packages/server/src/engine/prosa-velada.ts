@@ -8,10 +8,26 @@
  * para la mayúscula de inicio de frase y la contracción «de» + «el» = «del».
  */
 
+import { ARTICULOS, TITULOS } from './nombres.js';
+
 /** El contexto que se le da al tramo nuevo: basta para mirar atrás una frase corta. */
 const CONTEXTO = 40;
 
+
 const esBlanco = (c: string) => /\s/.test(c);
+
+const PREPOSICIONES: ReadonlySet<string> = new Set(['a', 'al', 'de', 'del', 'y', 'e']);
+
+/**
+ * Lo que puede ir delante de un nombre y formar parte de lo que se vela: una
+ * preposición que se contrae con el epíteto, un artículo o un título («el
+ * doctor» + «Bosc», «el señor» + «Pell»). Cortar ahí dejaría el título fuera
+ * del tramo y saldría «el doctor El doctor».
+ */
+function puedeIrDelanteDeUnNombre(palabra: string): boolean {
+  const normal = palabra.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  return PREPOSICIONES.has(normal) || ARTICULOS.has(normal) || TITULOS.has(normal);
+}
 
 /**
  * Dónde se puede partir la prosa sin cortar un nombre: antes de la última
@@ -30,7 +46,7 @@ export function corteSeguro(texto: string): number {
     while (inicio > 0 && !esBlanco(texto[inicio - 1]!)) inicio -= 1;
     if (inicio === finPalabra) return fin;
     const palabra = texto.slice(inicio, finPalabra).replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
-    if (/^\p{Lu}/u.test(palabra) || /^(a|al|de|del|y|e)$/i.test(palabra)) fin = inicio;
+    if (/^\p{Lu}/u.test(palabra) || puedeIrDelanteDeUnNombre(palabra)) fin = inicio;
     else return fin;
   }
 }
@@ -69,15 +85,20 @@ export class ProsaVelada {
   }
 
   /**
-   * Unos caracteres antes del corte, empezando en un blanco (no a media
-   * palabra). Si solo hay blancos, se mira más atrás hasta dar con texto:
-   * si no, el tramo parecería empezar el texto y llevaría mayúscula.
+   * Unos caracteres antes del corte, empezando al principio de una palabra
+   * (no a media palabra). Si solo hay blancos, se mira más atrás hasta la
+   * palabra anterior: si no, el tramo parecería empezar el texto y llevaría
+   * mayúscula.
    */
   private inicioDelContexto(): number {
     if (this.corte === 0) return 0;
     let desde = Math.max(0, this.corte - CONTEXTO);
+    if (this.crudo.slice(desde, this.corte).trim() === '') {
+      // Todo blancos: se salta hacia atrás hasta el final de la palabra anterior.
+      while (desde > 0 && esBlanco(this.crudo[desde - 1]!)) desde -= 1;
+    }
+    // Y se retrocede al principio de esa palabra.
     while (desde > 0 && !esBlanco(this.crudo[desde - 1]!)) desde -= 1;
-    while (desde > 0 && this.crudo.slice(desde, this.corte).trim() === '') desde -= 1;
     return desde;
   }
 }
