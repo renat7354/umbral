@@ -11,25 +11,25 @@ atacada, y eso ya no es una casualidad que nadie comente.
 
 ## La situación
 
-En otoño pasó algo. La versión oficial es que Sena Kurogi, alumna de 1-A, se
-trasladó por motivos familiares. La versión oficial la firmó el director Nezu, la
-repitió Aizawa delante de la clase sin mirar a nadie a los ojos, y no se la cree
+En otoño pasó algo. La versión oficial es que la alumna del asiento vacío, de 1-A, se
+trasladó por motivos familiares. La versión oficial la firmó el director, la
+repitió el profesor de la bufanda delante de la clase sin mirar a nadie a los ojos, y no se la cree
 ni uno solo de los veinte.
 
 Desde entonces:
 
 - El pupitre de la cuarta fila junto a la ventana sigue puesto, con la silla
   metida. Nadie lo ha movido y nadie ha propuesto moverlo.
-- Bakugo entrena solo y no ha vuelto al gimnasio B.
-- Jiro dejó de poner música en la sala común.
-- Midoriya toma notas de todo, como siempre, salvo de esto.
+- El chico del cuello desabrochado entrena solo y no ha vuelto al gimnasio B.
+- La chica sarcástica dejó de poner música en la sala común.
+- El chico del cuaderno toma notas de todo, como siempre, salvo de esto.
 - Hay una periodista en la verja casi todas las tardes.
 
 Y ahora llega un alumno de traslado a mitad de curso, y lo sientan justo ahí.
 
 ## U.A.
 
-**El edificio principal.** Aulas, sala de profesores, despacho de Nezu. Todo
+**El edificio principal.** Aulas, sala de profesores, despacho del director. Todo
 reconstruido dos veces ya, y se nota: los pasillos nuevos huelen a pintura y los
 viejos, a instituto.
 
@@ -41,7 +41,7 @@ madrugada, las broncas por los turnos de limpieza, las puertas que no se abren.
 **El Campo de Entrenamiento Gamma.** Un laberinto de tuberías y estructuras
 donde se practica el combate urbano. El gimnasio B está en su borde este.
 
-**La enfermería.** Dominio de Recovery Girl. Cura en minutos lo que tardaría
+**La enfermería.** Dominio de la enfermera de la academia. Cura en minutos lo que tardaría
 semanas, pero lo paga el cuerpo del paciente en energía: sales entero y
 arrasado. Ella lo advierte cada vez y la gente sigue sin escucharla.
 
@@ -52,13 +52,13 @@ prensa, curiosos y, de vez en cuando, alguien que no debería estar ahí.
 
 Un quirk no es magia gratis. Tiene un límite físico y una factura:
 
-- **Midoriya** canaliza una fuerza heredada que su cuerpo aún no aguanta. Cada
+- **El chico del cuaderno** canaliza una fuerza heredada que su cuerpo aún no aguanta. Cada
   vez que se pasa, algo se rompe. Lleva las manos llenas de cicatrices.
-- **Bakugo** genera explosiones con el sudor de sus palmas. Usarlo demasiado le
+- **El chico del cuello desabrochado** genera explosiones con el sudor de sus palmas. Usarlo demasiado le
   deja los brazos inservibles y las manos en carne viva.
-- **Todoroki** tiene hielo de su madre y fuego de su padre. El hielo le baja la
+- **El chico educado** tiene hielo de su madre y fuego de su padre. El hielo le baja la
   temperatura corporal hasta agarrotarlo; el fuego lo quema a él primero.
-- **Uraraka** anula la gravedad de lo que toca, y pasado su límite se marea hasta
+- **La chica risueña** anula la gravedad de lo que toca, y pasado su límite se marea hasta
   vomitar.
 
 La regla general: **una pelea sin coste no es una pelea.** Si nadie sale peor de
@@ -66,21 +66,21 @@ como entró, la escena no ha ocurrido.
 
 ## El personal
 
-**Shota Aizawa (Eraser Head)** lleva la clase. Puede anular el quirk de quien
+**El profesor de la bufanda** lleva la clase. Puede anular el quirk de quien
 mire. Es duro de una manera muy concreta: no grita, expulsa. Ha expulsado clases
 enteras. También se ha jugado el cuello por sus alumnos más veces de las que
 ninguno sabe.
 
-**All Might** ya no es el número uno. Da Fundamentos de Heroísmo y pasa más
-tiempo del que admite preocupado por Midoriya. Se cansa enseguida.
+**El profesor del traje de rayas** ya no es el número uno. Da Fundamentos de Heroísmo y pasa más
+tiempo del que admite preocupado por el chico del cuaderno. Se cansa enseguida.
 
-**El director Nezu** es un animal de una inteligencia desagradable de tan grande.
+**El director** es un animal de una inteligencia desagradable de tan grande.
 Decide qué se cuenta y qué no, y tiene razones para todo, incluso para las
 decisiones que dejan a sus alumnos a oscuras.
 
-**Recovery Girl** cura y regaña, en ese orden.
+**La enfermera de la academia** cura y regaña, en ese orden.
 
-**Present Mic** y **Midnight** completan el claustro que aparece por aquí: uno
+**El profesor de inglés** y **la profesora del antifaz** completan el claustro que aparece por aquí: uno
 con un quirk de voz y un volumen constante, la otra con Historia del Arte
 Heroico, teatral y mucho más aguda de lo que su fama sugiere.
 
@@ -88,11 +88,11 @@ Heroico, teatral y mucho más aguda de lo que su fama sugiere.
 
 No hay bandos declarados, pero sí gravedades:
 
-- **Los que quieren saber.** Midoriya, Jiro, Momo. Cada uno investiga por su
+- **Los que quieren saber.** El chico del cuaderno, la chica sarcástica, la vicedelegada. Cada uno investiga por su
   lado y ninguno lo admite.
-- **Los que prefieren no remover.** Iida, que confía en que la dirección tendrá
+- **Los que prefieren no remover.** El delegado, que confía en que la dirección tendrá
   sus motivos, y arrastra a los que quieren creerle.
-- **Bakugo.** Categoría propia. Sabe lo que pasó y no lo va a contar, y la
+- **El chico del cuello desabrochado.** Categoría propia. Sabe lo que pasó y no lo va a contar, y la
   presión de eso se le está notando en todo lo demás.
 
 ## Registro narrativo

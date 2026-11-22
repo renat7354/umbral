@@ -3,7 +3,7 @@
     "id": "orso",
     "nombre": "Orso Vainbrecht",
     "resena": "Revisor. Pide billetes que nadie puede enseñar. Cortés, inflexible, aterrado por debajo del uniforme.",
-    "fijos": { "menor": false, "edad": null },
+    "fijos": { "menor": false, "epiteto": "el revisor", "edad": null },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "rigidez", "base": 8 },
@@ -23,7 +23,7 @@
     "id": "mira",
     "nombre": "Mira Tallon",
     "resena": "Subió hace tres semanas: la pasajera más reciente. Recuerda el exterior, y eso la hace valiosa y peligrosa.",
-    "fijos": { "menor": false, "edad": null },
+    "fijos": { "menor": false, "epiteto": "la mujer de la chaqueta de exterior", "nombreEsPalabra": true, "edad": null },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "desconfianza", "base": 8 },
@@ -41,7 +41,7 @@
     "id": "bosc",
     "nombre": "Doctor Bosc",
     "resena": "Cura heridas con un botiquín que nunca se agota, y eso le preocupa más de lo que tranquiliza a nadie.",
-    "fijos": { "menor": false, "edad": null, "alias": ["el doctor"] },
+    "fijos": { "menor": false, "epiteto": "el doctor", "edad": null, "alias": ["el doctor"] },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "escepticismo", "base": 8 },
@@ -60,7 +60,7 @@
     "id": "sabel",
     "nombre": "Sabel",
     "resena": "Parece una niña. Lleva a bordo más que nadie y no envejece. Es amable, y eso es lo que incomoda.",
-    "fijos": { "menor": true, "edad": null },
+    "fijos": { "menor": true, "epiteto": "la niña del vestido gris", "edad": null },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "calma", "base": 9 },
@@ -79,7 +79,7 @@
     "id": "nuno",
     "nombre": "Nuño Barral",
     "resena": "Cabecilla del vagón nueve. Quiere llegar a la locomotora y parar el tren. Buen orador; mal plan.",
-    "fijos": { "menor": false, "edad": null },
+    "fijos": { "menor": false, "epiteto": "el cabecilla del vagón nueve", "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "convicción", "base": 9 },
@@ -96,7 +96,7 @@
     "id": "hanne",
     "nombre": "Hanne",
     "resena": "Perdió a su hermano en una hora lenta. Jura que se bajó. Nadie la cree y ha dejado de necesitar que la crean.",
-    "fijos": { "menor": false, "edad": 30 },
+    "fijos": { "menor": false, "epiteto": "la mujer del abrigo grande", "edad": 30 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "obstinación", "base": 9 },
@@ -113,7 +113,7 @@
     "id": "teodor",
     "nombre": "Teodor Grau",
     "resena": "Cocina en el vagón restaurante con una despensa que no se vacía. Jamás ha preguntado de dónde sale.",
-    "fijos": { "menor": false, "edad": 60 },
+    "fijos": { "menor": false, "epiteto": "el cocinero", "edad": 60 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "buen humor", "base": 8 },
@@ -130,7 +130,7 @@
     "id": "ilse",
     "nombre": "Ilse Vanter",
     "resena": "Subió en lo que ella llama 1911. Escribe un diario en un idioma que nadie sabe leer. No se lo enseña a nadie.",
-    "fijos": { "menor": false, "edad": null },
+    "fijos": { "menor": false, "epiteto": "la anciana del camafeo", "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "reserva", "base": 9 },
@@ -147,7 +147,7 @@
     "id": "vasi",
     "nombre": "Vasi Kollen",
     "resena": "Mantiene los enganches entre vagones. El único que ha estado fuera del tren en marcha y ha vuelto.",
-    "fijos": { "menor": false, "edad": null },
+    "fijos": { "menor": false, "epiteto": "el hombre del arnés", "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "temeridad", "base": 8 },
@@ -164,7 +164,7 @@
     "id": "rosalind",
     "nombre": "Rosalind Ache",
     "resena": "Comercia con favores. Sabe quién debe qué a quién en todo el tren, y lo cobra con paciencia.",
-    "fijos": { "menor": false, "edad": 50 },
+    "fijos": { "menor": false, "epiteto": "la mujer de los guantes sin dedos", "edad": 50 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "cálculo", "base": 9 },
@@ -181,7 +181,7 @@
     "id": "afinador",
     "nombre": "El Afinador",
     "resena": "Afina un instrumento que no está ahí. Inofensivo, dice todo el mundo, sin acabar de creérselo.",
-    "fijos": { "menor": true, "edad": null },
+    "fijos": { "menor": true, "epiteto": "el que afina el aire", "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "abstracción", "base": 10 },
@@ -198,7 +198,7 @@
     "id": "pell",
     "nombre": "El señor Pell",
     "resena": "Dice ser el secretario del maquinista. Reparte los avisos. Nadie lo ha visto nunca escribir uno.",
-    "fijos": { "menor": false, "edad": null, "alias": ["el secretario del maquinista"] },
+    "fijos": { "menor": false, "epiteto": "el secretario del maquinista", "edad": null, "alias": ["el secretario del maquinista"] },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "cortesía", "base": 9 },

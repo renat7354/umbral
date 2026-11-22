@@ -30,7 +30,10 @@ import { guardarMundo, listarMundos, obtenerMundo } from '../src/db/repos/mundo.
 import { crearHistoria, obtenerHistoria } from '../src/db/repos/historia.js';
 import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
 import { HISTORIA_ID, MUNDO_ID, historiaDePrueba, mundoDePrueba, sembrar } from './ayuda.js';
-import { FORMATO_ECOS_POR_DEFECTO, PARENTESCOS, TIPOS_VINCULO } from '@umbral/shared';
+import { FORMATO_ECOS_POR_DEFECTO, PARENTESCOS, TIPOS_VINCULO, type EntradaDirector } from '@umbral/shared';
+import { bloqueEstableNarrador } from '../src/engine/prompts/narrador.js';
+import { normalizar } from '../src/engine/memoria/validar-hechos.js';
+import { formasDelNombre, tramosDeNombres, type PersonajeNombrable } from '../src/engine/nombres.js';
 
 const EL_TREN = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
 
@@ -516,5 +519,72 @@ describe('epítetos (F7)', () => {
     const { personajes } = await leerMundoDeDisco(carpeta);
     expect(personajes.map((p) => p.fijos.epiteto)).toEqual([EPITETO_POR_DEFECTO, EPITETO_POR_DEFECTO]);
     expect(EPITETO_POR_DEFECTO).toBe('una persona desconocida');
+  });
+});
+
+describe('bloque estable neutro (F7)', () => {
+  const MUNDOS_F7 = ['el-ultimo-tren', 'la-septima-invocacion', 'ua-el-asiento-vacio'];
+
+  const nombrable = (p: MundoEnDisco['personajes'][number]): PersonajeNombrable => ({
+    id: p.id,
+    nombre: p.nombre,
+    alias: p.fijos.alias ?? [],
+    epiteto: p.fijos.epiteto ?? EPITETO_POR_DEFECTO,
+    nombreEsPalabra: p.fijos.nombreEsPalabra ?? false,
+    conocidoDesdeElInicio: p.fijos.conocidoDesdeElInicio ?? false,
+  });
+
+  /** Palabras de un nombre que pueden ir sueltas sin delatar a nadie: artículos, títulos y palabras comunes. */
+  const PALABRAS_COMUNES = new Set([
+    'el', 'la', 'los', 'las', 'del', 'de', 'sin', 'hombre', 'sombra', 'senor', 'senora', 'doctor', 'director',
+  ]);
+
+  it.each(MUNDOS_F7)('el bloque estable de %s no nombra a quien el protagonista no conoce', async (mundoId) => {
+    const { mundo, personajes } = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, mundoId));
+    const bloque = bloqueEstableNarrador({ mundo } as unknown as EntradaDirector);
+    const texto = ` ${normalizar(bloque)} `;
+    for (const p of personajes.map(nombrable).filter((x) => !x.conocidoDesdeElInicio)) {
+      // Las formas del nombre, con la misma regla que usa el velado (nombreEsPalabra incluida).
+      expect(formasDelNombre(p).length, p.id).toBeGreaterThan(0);
+      const tramos = tramosDeNombres(bloque, [p]).map((t) => bloque.slice(t.inicio, t.fin));
+      expect(tramos, `${mundoId}: el bloque estable nombra a ${p.id}`).toEqual([]);
+      // Y cada palabra suelta del nombre (un apellido también delata), salvo las comunes.
+      const palabras = normalizar([p.nombre, ...p.alias.filter((a) => !esAliasEpiteto(a))].join(' ')).split(' ');
+      const pila = normalizar(p.nombre).split(' ')[0];
+      for (const w of palabras) {
+        if (PALABRAS_COMUNES.has(w) || (p.nombreEsPalabra && w === pila)) continue;
+        expect(texto.includes(` ${w} `), `${mundoId}: el bloque estable dice «${w}» (${p.id})`).toBe(false);
+      }
+    }
+  });
+
+  it('todos los personajes de los tres mundos tienen un epíteto escrito a mano', async () => {
+    for (const mundoId of MUNDOS_F7) {
+      const crudos = await personajesCrudos(mundoId);
+      const { personajes } = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, mundoId));
+      const todos = personajes.map(nombrable);
+      for (const p of personajes) {
+        const crudo = crudos.find((c) => c.id === p.id) as { fijos?: { epiteto?: unknown } } | undefined;
+        expect(typeof crudo?.fijos?.epiteto, `${mundoId}/${p.id}: sin epíteto en personajes.json`).toBe('string');
+        const e = p.fijos.epiteto!;
+        expect(e, `${mundoId}/${p.id}`).not.toBe(EPITETO_POR_DEFECTO);
+        expect(e, `${mundoId}/${p.id}: con artículo`).toMatch(/^(el|la|los|las) \S/);
+        // En minúscula salvo los nombres de lugar o de institución que lleve dentro («la 1-B», «el Gremio»).
+        expect(e.split(' ').slice(0, 2).join(' '), `${mundoId}/${p.id}: en minúscula`).toBe(e.split(' ').slice(0, 2).join(' ').toLowerCase());
+        expect(tramosDeNombres(e, todos), `${mundoId}/${p.id}: el epíteto «${e}» dice un nombre`).toEqual([]);
+      }
+    }
+  });
+
+  it('las marcas: nombreEsPalabra en Mira y Mina; nadie conocido desde el inicio', async () => {
+    const marcados: string[] = [];
+    for (const mundoId of MUNDOS_F7) {
+      const { personajes } = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, mundoId));
+      for (const p of personajes) {
+        expect(p.fijos.conocidoDesdeElInicio, `${mundoId}/${p.id}`).toBe(false);
+        if (p.fijos.nombreEsPalabra) marcados.push(`${mundoId}/${p.id}`);
+      }
+    }
+    expect(marcados.sort()).toEqual(['el-ultimo-tren/mira', 'ua-el-asiento-vacio/mina']);
   });
 });

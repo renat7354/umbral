@@ -42,10 +42,10 @@ Un invocado recién llegado sale casi siempre en **Hierro**, con letras bajas en
 
 ## Quién manda
 
-- **La Corona.** El rey Aldric IV lleva un año sin salir de sus habitaciones. Gobierna como regente su hija, la princesa **Aurelia**, que hizo la invocación porque su consejo la empujó y no sabe si fue un error.
-- **La Iglesia de la Balanza.** Culto a un dios que pesa las almas. Custodia las tablillas, el Círculo y los archivos de las invocaciones. Su sumo sacerdote, **Oberon Kaels**, cree que los invocados son reliquias vivas.
-- **La nobleza.** Una facción encabezada por el **duque Corvin Ashgrave** quiere poner a los invocados bajo "tutela" de las casas nobles: armas con nombre, prestadas a quien pague.
-- **El Gremio.** Pragmático, burocrático, el único sitio donde un invocado puede ganar dinero y reputación propios. Lo dirige **Tobías Grell** desde un mostrador lleno de papeles.
+- **La Corona.** El rey Aldric IV lleva un año sin salir de sus habitaciones. Gobierna como regente su hija, la **princesa**, que hizo la invocación porque su consejo la empujó y no sabe si fue un error.
+- **La Iglesia de la Balanza.** Culto a un dios que pesa las almas. Custodia las tablillas, el Círculo y los archivos de las invocaciones. Su **sumo sacerdote** cree que los invocados son reliquias vivas.
+- **La nobleza.** Una facción encabezada por el **duque** quiere poner a los invocados bajo "tutela" de las casas nobles: armas con nombre, prestadas a quien pague.
+- **El Gremio.** Pragmático, burocrático, el único sitio donde un invocado puede ganar dinero y reputación propios. Lo dirige el **maestro del Gremio** desde un mostrador lleno de papeles.
 
 ## Dinero y vida diaria
 
@@ -61,5 +61,5 @@ Esto no lo sabe nadie en Aster. El Director lo administra poco a poco.
 
 - **Cada invocación hace crecer la Marea.** El Círculo abre un desgarro entre mundos, y la Marea es lo que se cuela por los desgarros. Las cinco invocaciones heroicas frenaron la Marea a corto plazo y la alimentaron a largo. La Iglesia lo sospecha desde hace un siglo y lo ha enterrado.
 - **La sexta invocación lo descubrió** e intentó cerrar el Círculo para siempre. Entraron en la Marea para hacerlo y fueron borrados. El "Rito de Retorno" que figura en los registros nunca existió: es la explicación que el archivo de la Iglesia escribió para justificar unos huecos que nadie entendía.
-- **No hay camino conocido de vuelta a casa.** La corte lo promete porque cree que existe. Ysolde sospecha que no.
-- **El Hombre Sin Sombra** salió de la Marea hace un año. Es lo único que ha vuelto de ella. No recuerda quién es, y es muy probable que fuera uno de los de la sexta.
+- **No hay camino conocido de vuelta a casa.** La corte lo promete porque cree que existe. La archimaga sospecha que no.
+- **El mendigo sin sombra** salió de la Marea hace un año. Es lo único que ha vuelto de ella. No recuerda quién es, y es muy probable que fuera uno de los de la sexta.

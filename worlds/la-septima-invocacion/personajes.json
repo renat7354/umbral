@@ -3,7 +3,7 @@
     "id": "aurelia",
     "nombre": "Aurelia Vantrel",
     "resena": "Princesa regente de Aster, veintiocho años. Hizo la invocación empujada por su consejo y no sabe si fue un crimen. Promete lo que cree verdad.",
-    "fijos": { "menor": false, "edad": 28, "alias": ["la princesa"], "sinParentesco": [{ "con": "oberon" }] },
+    "fijos": { "menor": false, "epiteto": "la princesa", "edad": 28, "alias": ["la princesa"], "sinParentesco": [{ "con": "oberon" }] },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "sentido del deber", "base": 9 },
@@ -24,7 +24,7 @@
     "id": "ysolde",
     "nombre": "Ysolde Marr",
     "resena": "Archimaga de la corte, sesenta y tantos. Abrió el Círculo y lo pagó con años de vida. Sospecha que el Rito de Retorno no existe y no lo dice.",
-    "fijos": { "menor": false, "edad": null, "alias": ["la archimaga"], "rasgos": ["el bastón"] },
+    "fijos": { "menor": false, "epiteto": "la archimaga", "edad": null, "alias": ["la archimaga"], "rasgos": ["el bastón"] },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "culpa", "base": 8 },
@@ -44,7 +44,7 @@
     "id": "haruto",
     "nombre": "Haruto Ishikawa",
     "resena": "Invocado. Oficinista japonés de treinta y cuatro años, fan de las novelas isekai. Cree saber cómo van estas historias y se equivoca en casi todo.",
-    "fijos": { "menor": false, "edad": 34 },
+    "fijos": { "menor": false, "epiteto": "el hombre de la corbata floja", "edad": 34 },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "entusiasmo", "base": 8 },
@@ -64,7 +64,7 @@
     "id": "valentina",
     "nombre": "Valentina Rojas",
     "resena": "Invocada. Enfermera de urgencias chilena, veintisiete años, en mitad de un turno de noche. Pragmática, mandona, la primera en comprobar que todos respiran.",
-    "fijos": { "menor": false, "edad": 27 },
+    "fijos": { "menor": false, "epiteto": "la mujer del pijama sanitario", "edad": 27 },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "pragmatismo", "base": 9 },
@@ -84,7 +84,7 @@
     "id": "marcus",
     "nombre": "Marcus Adeyemi",
     "resena": "Invocado. Exmilitar nigeriano-británico de cuarenta y un años, ahora profesor de historia en Londres. Desconfía de la corte desde el primer minuto.",
-    "fijos": { "menor": false, "edad": 41, "alias": ["el exmilitar"] },
+    "fijos": { "menor": false, "epiteto": "el exmilitar", "edad": 41, "alias": ["el exmilitar"] },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "desconfianza", "base": 8 },
@@ -105,7 +105,7 @@
     "id": "oberon",
     "nombre": "Oberon Kaels",
     "resena": "Sumo sacerdote de la Iglesia de la Balanza. Custodia las tablillas, el Círculo y los archivos. Ve en los invocados reliquias vivas, no personas.",
-    "fijos": { "menor": false, "edad": null, "alias": ["el sumo sacerdote"], "sinParentesco": [{ "con": "aurelia" }] },
+    "fijos": { "menor": false, "epiteto": "el sumo sacerdote", "edad": null, "alias": ["el sumo sacerdote"], "sinParentesco": [{ "con": "aurelia" }] },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "fe", "base": 9 },
@@ -126,7 +126,7 @@
     "id": "lin",
     "nombre": "Lin Yuwei",
     "resena": "Invocada. Estudiante de violín taiwanesa, diecinueve años, la más joven del grupo. Callada, observa todo. Llevaba el estuche del violín al ser llamada.",
-    "fijos": { "menor": false, "edad": 19 },
+    "fijos": { "menor": false, "epiteto": "la joven del violín", "edad": 19 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "timidez", "base": 8 },
@@ -143,7 +143,7 @@
     "id": "dmitri",
     "nombre": "Dmitri Volkov",
     "resena": "Invocado. Ingeniero de minas ruso jubilado, cincuenta y dos años, que ya había bebido cuando le llamaron. Amable, ruidoso, más listo de lo que aparenta.",
-    "fijos": { "menor": false, "edad": 52 },
+    "fijos": { "menor": false, "epiteto": "el hombre del gorro de lana", "edad": 52 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "humor", "base": 8 },
@@ -160,7 +160,7 @@
     "id": "elise",
     "nombre": "Élise Fontaine",
     "resena": "Invocada. Influencer de viajes francesa, veintitrés años, grabando un directo cuando la llamaron. Quiere ser la heroína de la historia, y en público.",
-    "fijos": { "menor": false, "edad": 23 },
+    "fijos": { "menor": false, "epiteto": "la joven del palo selfi", "edad": 23 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "vanidad", "base": 7 },
@@ -177,7 +177,7 @@
     "id": "brenna",
     "nombre": "Brenna Holt",
     "resena": "Capitana de la guardia real, cuarenta años, rango Oro. Ruda, honrada, protege a los invocados aunque la orden sea vigilarlos. Odia la política.",
-    "fijos": { "menor": false, "edad": 40 },
+    "fijos": { "menor": false, "epiteto": "la capitana de la guardia", "edad": 40 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "honradez", "base": 9 },
@@ -195,7 +195,7 @@
     "id": "pip",
     "nombre": "Pip Abernathy",
     "resena": "Criado del palacio desde niño, cuarenta y tantos. Sabe dónde está todo y quién duerme con quién. Guarda un mechero de metal que nadie sabe de dónde salió.",
-    "fijos": { "menor": false, "edad": null },
+    "fijos": { "menor": false, "epiteto": "el criado de librea", "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "discreción", "base": 8 },
@@ -212,7 +212,7 @@
     "id": "corvin",
     "nombre": "Corvin Ashgrave",
     "resena": "Duque y cabeza de la facción noble. Encantador, rico, paciente. Quiere a los invocados bajo tutela de las casas nobles: armas con nombre, en alquiler.",
-    "fijos": { "menor": false, "edad": 50, "alias": ["el duque"] },
+    "fijos": { "menor": false, "epiteto": "el duque", "edad": 50, "alias": ["el duque"] },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "ambición", "base": 9 },
@@ -229,7 +229,7 @@
     "id": "kestrel",
     "nombre": "Kestrel",
     "resena": "Aventurera del Gremio, rango Oro, treinta y tantos. Mercenaria cínica contratada para enseñar a sobrevivir a los invocados. Cobra por adelantado.",
-    "fijos": { "menor": false, "edad": null },
+    "fijos": { "menor": false, "epiteto": "la aventurera de los dos cuchillos", "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "cinismo", "base": 8 },
@@ -246,7 +246,7 @@
     "id": "tobias",
     "nombre": "Tobías Grell",
     "resena": "Maestro del Gremio de Aventureros en Vellanora. Burócrata hasta los huesos, tablillas y formularios, pero justo: en su mostrador un invocado vale lo que demuestra.",
-    "fijos": { "menor": false, "edad": 60 },
+    "fijos": { "menor": false, "epiteto": "el maestro del Gremio", "edad": 60 },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "rigor", "base": 9 },
@@ -264,7 +264,7 @@
     "id": "sin-sombra",
     "nombre": "El Hombre Sin Sombra",
     "resena": "Salió de la Marea hace un año. No recuerda su nombre ni de dónde viene, y no proyecta sombra. Vive en los muelles y a veces habla en una lengua que nadie entiende.",
-    "fijos": { "menor": false, "edad": null },
+    "fijos": { "menor": false, "epiteto": "el mendigo sin sombra", "edad": null },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "desconcierto", "base": 9 },

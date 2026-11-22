@@ -80,8 +80,8 @@ protagonista, a qué y hacia dónde se mueve. Enséñalo con el cuerpo:
 - **Un gesto físico que el protagonista pueda ver u oír.** Una cara que se
   afloja, una sonrisa que se le escapa a alguien, un paso hacia él, un silencio
   justo donde tocaba el insulto de siempre.
-- **No nombres la emoción ni expliques lo que significa.** "A Ashido se le
-  escapa una sonrisa" sí. "Se sintió valorada por primera vez" no. "En su
+- **No nombres la emoción ni expliques lo que significa.** "A la del fondo se
+  le escapa una sonrisa" sí. "Se sintió valorada por primera vez" no. "En su
   idioma, aquello era aprobación", nunca: si el gesto necesita traducción, el
   gesto está mal elegido.
 - **Cada personaje con sus propias señas**, sacadas de su expediente. No todos
