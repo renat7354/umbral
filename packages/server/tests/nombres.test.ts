@@ -1,0 +1,96 @@
+/** Buscar nombres con posiciones y saber si se dijeron dentro de una réplica (F7). */
+
+import { describe, expect, it } from 'vitest';
+import {
+  inicioDeFrase,
+  nombreEnReplica,
+  segmentosDeReplica,
+  tramosDeNombres,
+  type PersonajeNombrable,
+} from '../src/engine/nombres.js';
+
+const ysolde: PersonajeNombrable = {
+  id: 'ysolde',
+  nombre: 'Ysolde Marr',
+  alias: ['la archimaga'],
+  epiteto: 'la archimaga',
+  nombreEsPalabra: false,
+  conocidoDesdeElInicio: false,
+};
+const mira: PersonajeNombrable = {
+  id: 'mira',
+  nombre: 'Mira Tallon',
+  alias: [],
+  epiteto: 'la mujer del abrigo gris',
+  nombreEsPalabra: true,
+  conocidoDesdeElInicio: false,
+};
+const allmight: PersonajeNombrable = {
+  id: 'allmight',
+  nombre: 'Toshinori Yagi',
+  alias: ['All Might'],
+  epiteto: 'el profesor del traje de rayas',
+  nombreEsPalabra: false,
+  conocidoDesdeElInicio: false,
+};
+
+describe('tramosDeNombres', () => {
+  it('encuentra el nombre completo, el de pila y los alias que son nombres, con sus posiciones', () => {
+    const texto = 'Ysolde Marr te mira. Luego Ysolde sonríe y All Might tose.';
+    const t = tramosDeNombres(texto, [ysolde, allmight]);
+    expect(t.map((x) => texto.slice(x.inicio, x.fin))).toEqual(['Ysolde Marr', 'Ysolde', 'All Might']);
+  });
+
+  it('no toma un alias epíteto como nombre', () => {
+    expect(tramosDeNombres('La archimaga calla.', [ysolde])).toEqual([]);
+  });
+
+  it('un nombre que es palabra solo cuenta con mayúscula y fuera del inicio de frase', () => {
+    expect(tramosDeNombres('Mira, ahí viene. Te mira.', [mira])).toEqual([]);
+    const texto = 'Saludas a Mira Tallon y luego a Mira.';
+    expect(tramosDeNombres(texto, [mira]).map((x) => texto.slice(x.inicio, x.fin))).toEqual([
+      'Mira Tallon',
+      'Mira',
+    ]);
+  });
+});
+
+describe('inicioDeFrase', () => {
+  it('reconoce el inicio de texto, de frase, de párrafo y de réplica', () => {
+    const t = 'Hola. Adiós\n—Ven';
+    expect(inicioDeFrase(t, 0)).toBe(true);
+    expect(inicioDeFrase(t, 6)).toBe(true);
+    expect(inicioDeFrase(t, 13)).toBe(true);
+    expect(inicioDeFrase('dijo Ysolde', 5)).toBe(false);
+  });
+});
+
+describe('segmentosDeReplica', () => {
+  it('separa lo que dice el personaje del inciso del narrador', () => {
+    const p = '—Gracias, Ysolde —dice el guardia—. Ahora vete.';
+    expect(segmentosDeReplica(p).map((s) => p.slice(s.inicio, s.fin).trim())).toEqual([
+      'Gracias, Ysolde',
+      '. Ahora vete.',
+    ]);
+  });
+
+  it('incluye lo que va entre comillas angulares', () => {
+    const p = 'Lees en la puerta: «Aquí vive Ysolde».';
+    expect(segmentosDeReplica(p).map((s) => p.slice(s.inicio, s.fin))).toEqual(['Aquí vive Ysolde']);
+  });
+
+  it('un párrafo de narración no tiene réplicas', () => {
+    expect(segmentosDeReplica('Ysolde te mira.')).toEqual([]);
+  });
+});
+
+describe('nombreEnReplica', () => {
+  it('el nombre dicho dentro de una réplica cuenta', () => {
+    expect(nombreEnReplica('El guardia se aparta.\n—Gracias, Ysolde —dice.', ysolde)).toBe(true);
+  });
+
+  it('el nombre en el inciso o en la narración no cuenta', () => {
+    expect(nombreEnReplica('—Pasa —dice Ysolde.', ysolde)).toBe(false);
+    expect(nombreEnReplica('Ysolde te cierra el paso.', ysolde)).toBe(false);
+  });
+});

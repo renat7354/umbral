@@ -58,13 +58,13 @@ export const UMBRAL_CITA = 0.8;
 // --- Texto ------------------------------------------------------------------
 
 /** Una palabra normalizada y dónde estaba en el texto original. */
-interface Token {
+export interface Token {
   palabra: string;
   inicio: number;
   fin: number;
 }
 
-function tokens(texto: string): Token[] {
+export function tokens(texto: string): Token[] {
   const out: Token[] = [];
   for (const m of texto.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
     const palabra = m[0].normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -383,13 +383,13 @@ interface Mencion {
  * contracción: «acuso al sumo sacerdote», «la túnica del sumo sacerdote». La
  * forma original va primero; no se añaden formas sin el artículo.
  */
-function conContracciones(forma: string[]): string[][] {
+export function conContracciones(forma: string[]): string[][] {
   if (forma.length < 2 || forma[0] !== 'el') return [forma];
   const resto = forma.slice(1);
   return [forma, ['al', ...resto], ['del', ...resto]];
 }
 
-function formasDe(nombre: string, alias: readonly string[]): string[][] {
+export function formasDe(nombre: string, alias: readonly string[]): string[][] {
   const completo = palabrasDe(nombre);
   const formas = [...conContracciones(completo)];
   if (completo.length > 1 && !ARTICULOS_Y_TITULOS.has(completo[0]!)) formas.push([completo[0]!]);

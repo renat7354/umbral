@@ -1,0 +1,101 @@
+/**
+ * Dónde aparece un nombre en un texto, con sus posiciones en el original, y si
+ * se dijo dentro de una réplica. Reutiliza el buscador del validador de hechos
+ * (`tokens`, `formasDe`) para que no haya dos maneras de reconocer un nombre.
+ */
+
+import { formasDe, tokens } from './memoria/validar-hechos.js';
+import { esAliasEpiteto } from '../worlds/loader.js';
+
+export interface PersonajeNombrable {
+  id: string;
+  nombre: string;
+  alias: string[];
+  epiteto: string;
+  nombreEsPalabra: boolean;
+  conocidoDesdeElInicio: boolean;
+}
+
+export interface Tramo {
+  id: string;
+  inicio: number;
+  fin: number;
+}
+
+/** Las formas de su nombre: el completo, el de pila y los alias que son nombres (nunca los epítetos). */
+export function formasDelNombre(p: PersonajeNombrable): string[][] {
+  return formasDe(
+    p.nombre,
+    p.alias.filter((a) => !esAliasEpiteto(a)),
+  );
+}
+
+/** Si en `pos` empieza una frase: inicio de texto o de línea, tras un signo final, una raya o una comilla de apertura. */
+export function inicioDeFrase(texto: string, pos: number): boolean {
+  const antes = texto.slice(0, pos);
+  if (/(^|\n)\s*$/.test(antes)) return true;
+  return /[.!?…—―«¿¡:]\s*$/.test(antes);
+}
+
+export function tramosDeNombres(texto: string, personajes: PersonajeNombrable[]): Tramo[] {
+  const ts = tokens(texto);
+  const ps = ts.map((t) => t.palabra);
+  const candidatos: (Tramo & { palabras: number })[] = [];
+  for (let i = 0; i < ps.length; i++) {
+    for (const p of personajes) {
+      for (const forma of formasDelNombre(p)) {
+        if (!forma.every((w, k) => ps[i + k] === w)) continue;
+        const inicio = ts[i]!.inicio;
+        const fin = ts[i + forma.length - 1]!.fin;
+        if (p.nombreEsPalabra && forma.length === 1) {
+          const primera = texto[inicio] ?? '';
+          const conMayuscula = primera !== primera.toLowerCase();
+          if (!conMayuscula || inicioDeFrase(texto, inicio)) continue;
+        }
+        candidatos.push({ id: p.id, inicio, fin, palabras: forma.length });
+      }
+    }
+  }
+  candidatos.sort((a, b) => a.inicio - b.inicio || b.palabras - a.palabras);
+  const out: Tramo[] = [];
+  for (const c of candidatos) {
+    const ultimo = out[out.length - 1];
+    if (!ultimo || c.inicio >= ultimo.fin) out.push({ id: c.id, inicio: c.inicio, fin: c.fin });
+  }
+  return out;
+}
+
+/**
+ * Los tramos de un párrafo que dice un personaje. En un párrafo de diálogo
+ * (empieza por raya), las partes entre rayas alternan: la 1.ª, 3.ª… las dice el
+ * personaje; la 2.ª, 4.ª… son incisos del narrador. Lo que va entre «» también
+ * es una réplica, esté donde esté.
+ */
+export function segmentosDeReplica(parrafo: string): { inicio: number; fin: number }[] {
+  const out: { inicio: number; fin: number }[] = [];
+  const sangria = parrafo.length - parrafo.trimStart().length;
+  if (/^[—―]/.test(parrafo.trimStart())) {
+    const rayas = [...parrafo.matchAll(/[—―]/g)].map((m) => m.index);
+    for (let k = 0; k < rayas.length; k += 2) {
+      const inicio = rayas[k]! + 1;
+      const fin = k + 1 < rayas.length ? rayas[k + 1]! : parrafo.length;
+      if (inicio >= sangria && fin > inicio) out.push({ inicio, fin });
+    }
+  }
+  for (const m of parrafo.matchAll(/«([^»]*)»/g)) {
+    out.push({ inicio: m.index + 1, fin: m.index + 1 + m[1]!.length });
+  }
+  return out.sort((a, b) => a.inicio - b.inicio);
+}
+
+/** Si la prosa dice el nombre de `p` dentro de una réplica (nunca en un inciso ni en la narración). */
+export function nombreEnReplica(prosa: string, p: PersonajeNombrable): boolean {
+  for (const parrafo of prosa.split('\n')) {
+    const segmentos = segmentosDeReplica(parrafo);
+    if (segmentos.length === 0) continue;
+    for (const t of tramosDeNombres(parrafo, [p])) {
+      if (segmentos.some((s) => t.inicio >= s.inicio && t.fin <= s.fin)) return true;
+    }
+  }
+  return false;
+}
