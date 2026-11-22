@@ -58,7 +58,18 @@ export const FijosEsquema = z.object({
   sinParentesco: z
     .array(z.object({ con: z.string().min(1), secreto: z.boolean().default(false) }))
     .default([]),
+  epiteto: z.string().min(1).optional(),
+  nombreEsPalabra: z.boolean().default(false),
+  conocidoDesdeElInicio: z.boolean().default(false),
 });
+
+/** Un alias en minúscula o que empieza por artículo es un epíteto («el doctor»); si no, es un nombre («All Might»). */
+export function esAliasEpiteto(alias: string): boolean {
+  const t = alias.trim();
+  return /^(el|la|los|las|un|una)\s/i.test(t) || t === t.toLowerCase();
+}
+
+export const EPITETO_POR_DEFECTO = 'una persona desconocida';
 
 const PersonajeEsquema = z.object({
   id: z.string().min(1),
@@ -204,6 +215,21 @@ export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
     anclaVisual: p.anclaVisual ?? null,
     fijos: p.fijos,
   }));
+
+  // Todo personaje lleva epíteto: el suyo, el primer alias que lo sea o el de por defecto.
+  for (const p of personajes) {
+    p.fijos.epiteto ??= p.fijos.alias.find(esAliasEpiteto) ?? EPITETO_POR_DEFECTO;
+  }
+  // Dos personajes no comparten epíteto (salvo el de por defecto, que aún nadie ha escrito).
+  const dueños = new Map<string, string>();
+  for (const p of personajes) {
+    const e = p.fijos.epiteto!;
+    if (e === EPITETO_POR_DEFECTO) continue;
+    const clave = e.toLowerCase().trim();
+    const otro = dueños.get(clave);
+    if (otro !== undefined) throw new Error(`epíteto repetido en ${meta.id}: «${e}» (${otro}, ${p.id})`);
+    dueños.set(clave, p.id);
+  }
 
   const { hilosIniciales, ...resto } = meta;
   const ids = new Set(crudos.map((p) => p.id));

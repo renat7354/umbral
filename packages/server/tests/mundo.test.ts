@@ -16,7 +16,9 @@ import { crearDbDePrueba } from '../src/db/client.js';
 import { migrar } from '../src/db/migrate.js';
 import {
   DIRECTORIO_MUNDOS,
+  EPITETO_POR_DEFECTO,
   cargarMundosDeDisco,
+  esAliasEpiteto,
   guardarMundoEnDb,
   leerMundoDeDisco,
   sembrarVinculosIniciales,
@@ -439,6 +441,7 @@ describe('los datos fijos en el cargador y en la base', () => {
     const marcus = (await listarPersonajes(db, 'la-septima-invocacion')).find((p) => p.id === 'marcus');
     expect(marcus?.fijos).toEqual({
       menor: false, edad: 41, alias: ['el exmilitar'], rasgos: [], parentescos: [], sinParentesco: [],
+      epiteto: 'el exmilitar', nombreEsPalabra: false, conocidoDesdeElInicio: false,
     });
     expect((await obtenerMundo(db, 'la-septima-invocacion'))?.protagonista).toEqual({ menor: 'no' });
     expect((await listarMundos(db)).find((m) => m.id === 'la-septima-invocacion')?.protagonista)
@@ -468,5 +471,50 @@ describe('los datos fijos en el cargador y en la base', () => {
     await crearHistoria(db, { ...historiaDePrueba(), id: 'otra', protagonistaMenor: null });
     expect((await obtenerHistoria(db, 'otra'))?.protagonistaMenor).toBeNull();
     await db.cerrar();
+  });
+});
+
+describe('epítetos (F7)', () => {
+  it('un alias en minúscula o con artículo es un epíteto; uno con mayúscula, un nombre', () => {
+    expect(esAliasEpiteto('el doctor')).toBe(true);
+    expect(esAliasEpiteto('la archimaga')).toBe(true);
+    expect(esAliasEpiteto('All Might')).toBe(false);
+    expect(esAliasEpiteto('Eraser Head')).toBe(false);
+  });
+
+  it('el cargador pone como epíteto el primer alias que lo es si falta', async () => {
+    const carpeta = await carpetaDeMundoDePrueba({
+      personajes: [
+        { id: 'y', nombre: 'Ysolde Marr', resena: 'x', fijos: { menor: false, alias: ['Ysolde', 'la archimaga'] } },
+      ],
+    });
+    const { personajes } = await leerMundoDeDisco(carpeta);
+    expect(personajes[0]!.fijos.epiteto).toBe('la archimaga');
+  });
+
+  it('el cargador da error si dos epítetos de un mundo coinciden', async () => {
+    const carpeta = await carpetaDeMundoDePrueba({
+      personajes: [
+        { id: 'a', nombre: 'A', resena: 'x', fijos: { menor: false, epiteto: 'el revisor' } },
+        { id: 'b', nombre: 'B', resena: 'y', fijos: { menor: false, epiteto: 'el revisor' } },
+      ],
+    });
+    const error = await leerMundoDeDisco(carpeta).then(() => null, (e: Error) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error!.message).toContain('epíteto repetido');
+    expect(error!.message).toContain('a');
+    expect(error!.message).toContain('b');
+  });
+
+  it('un personaje sin epíteto ni alias epíteto recibe EPITETO_POR_DEFECTO', async () => {
+    const carpeta = await carpetaDeMundoDePrueba({
+      personajes: [
+        { id: 'a', nombre: 'A', resena: 'x', fijos: { menor: false, alias: ['All Might'] } },
+        { id: 'b', nombre: 'B', resena: 'y', fijos: { menor: false } },
+      ],
+    });
+    const { personajes } = await leerMundoDeDisco(carpeta);
+    expect(personajes.map((p) => p.fijos.epiteto)).toEqual([EPITETO_POR_DEFECTO, EPITETO_POR_DEFECTO]);
+    expect(EPITETO_POR_DEFECTO).toBe('una persona desconocida');
   });
 });

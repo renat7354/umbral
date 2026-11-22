@@ -139,6 +139,16 @@ export interface FijosPersonaje {
   parentescos: { con: string; relacion: Parentesco; secreto: boolean }[];
   /** Personajes con los que el texto deja claro que no hay parentesco. */
   sinParentesco: { con: string; secreto: boolean }[];
+  /**
+   * Cómo lo nombra el protagonista hasta que se presenta («el revisor del
+   * chaleco gris»). El cargador siempre lo rellena; en la base puede faltar en
+   * personajes antiguos.
+   */
+  epiteto?: string;
+  /** Su nombre es también una palabra común («Mira»): solo cuenta con mayúscula fuera del inicio de frase. */
+  nombreEsPalabra?: boolean;
+  /** El protagonista lo conoce por la premisa del mundo: nunca se vela. */
+  conocidoDesdeElInicio?: boolean;
 }
 
 /**
