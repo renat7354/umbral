@@ -78,6 +78,34 @@ export function resolverMarcas(texto: string, personajes: PersonajeNombrable[]):
   return texto.replace(MARCA, (_, id: string) => porId.get(id)?.nombre ?? 'alguien');
 }
 
+/** Como `resolverMarcas`, pero con lo que vería el jugador: el nombre si conoce al personaje, su epíteto si no. */
+export function resolverMarcasVisibles(
+  texto: string,
+  personajes: PersonajeNombrable[],
+  conocidos: ReadonlySet<string>,
+): string {
+  const porId = new Map(personajes.map((p) => [p.id, p]));
+  return texto.replace(MARCA, (_, id: string) => {
+    const p = porId.get(id);
+    return p ? nombreVisible(p, conocidos) : 'alguien';
+  });
+}
+
+export function resolverMarcasVisiblesEn<T>(
+  valor: T,
+  personajes: PersonajeNombrable[],
+  conocidos: ReadonlySet<string>,
+): T {
+  if (typeof valor === 'string') return resolverMarcasVisibles(valor, personajes, conocidos) as T;
+  if (Array.isArray(valor)) return valor.map((v) => resolverMarcasVisiblesEn(v, personajes, conocidos)) as T;
+  if (valor && typeof valor === 'object') {
+    return Object.fromEntries(
+      Object.entries(valor).map(([k, v]) => [k, resolverMarcasVisiblesEn(v, personajes, conocidos)]),
+    ) as T;
+  }
+  return valor;
+}
+
 const MARCA_SOLA = /^\{p:([a-z0-9_-]+)\}$/;
 
 /** Los campos de id de la extracción: los que acaban en `Id`, las entidades y los ecos mencionados. */

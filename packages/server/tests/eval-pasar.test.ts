@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProveedorModelo } from '../src/llm/provider.js';
 import { EXTRACCION_VACIA } from '../src/engine/postproceso.js';
-import { cargadorDeMundos, cargarMundoDelBanco, contextoDeCaso } from '../eval/contexto.js';
+import { cargadorDeMundos, cargarMundoDelBanco, contextoDeCaso, nombrablesDelMundo } from '../eval/contexto.js';
 import {
   barrerUmbrales,
   contarBarridas,
@@ -166,22 +166,42 @@ describe('conocidos y marcas en el banco', () => {
     expect(porDefecto).toContain(nombreDe('marcus'));
   });
 
-  it('una respuesta con marcas {p:id} se puntúa como si trajera el nombre canónico', async () => {
+  const hecho = (texto: string, entidades: string[] = []) => ({
+    texto,
+    cita: 'palabra1 palabra2 palabra3 palabra4 palabra5',
+    importancia: 2,
+    anclado: false,
+    entidades,
+    alcance: 'ninguno',
+  });
+  const epiteto = (id: string) => {
+    const p = nombrablesDelMundo(mundo).find((n) => n.id === id)!;
+    return p.epiteto;
+  };
+
+  it('con todos conocidos, una marca se puntúa como el nombre canónico (y la entidad sigue siendo el id)', async () => {
     const nombre = nombreDe('marcus');
-    const conMarca = {
-      ...EXTRACCION_VACIA,
-      hechos: [{ texto: '{p:marcus} vigila la puerta', cita: 'palabra1 palabra2 palabra3 palabra4 palabra5', importancia: 2, anclado: false, entidades: [], alcance: 'ninguno' }],
-    };
+    const conMarca = { ...EXTRACCION_VACIA, hechos: [hecho('{p:marcus} vigila la puerta', ['{p:marcus}'])] };
     const esperado = { hechosRequeridos: [{ claves: [nombre.split(' ')[0]!.toLowerCase(), 'vigila'] }] };
-    const r = await pasarCaso(
-      proveedorFalso([conMarca]),
-      casoDePrueba({ enEscena: ['marcus'], esperado }),
-      mundo,
-      1,
-    );
-    expect(JSON.stringify(r.respuesta)).toContain(nombre);
-    expect(JSON.stringify(r.respuesta)).not.toContain('{p:');
+    const r = await pasarCaso(proveedorFalso([conMarca]), casoDePrueba({ enEscena: ['marcus'], esperado }), mundo, 1);
+    const h = (r.respuesta as { hechos: { texto: string; entidades: string[] }[] }).hechos[0]!;
+    expect(h.texto).toBe(`${nombre} vigila la puerta`);
+    expect(h.entidades).toEqual(['marcus']);
     expect(r.criterios[0]?.acierto).toBe(true);
+  });
+
+  it('con conocidos: [], la marca sale como epíteto y no cuenta como inventada; el nombre a pelo sí', async () => {
+    const nombre = nombreDe('marcus');
+    const esperado = { hechosRequeridos: [], patronesProhibidos: [String.raw`\bmarcus\b`] };
+    const caso = casoDePrueba({ enEscena: ['marcus'], conocidos: [], esperado });
+    const conMarca = { ...EXTRACCION_VACIA, hechos: [hecho('{p:marcus} vigila la puerta', ['{p:marcus}'])] };
+    const a = await pasarCaso(proveedorFalso([conMarca]), caso, mundo, 1);
+    const texto = (a.respuesta as { hechos: { texto: string }[] }).hechos[0]!.texto;
+    expect(texto).toBe(`${epiteto('marcus')} vigila la puerta`);
+    expect(a.inventados).toHaveLength(0);
+    const aPelo = { ...EXTRACCION_VACIA, hechos: [hecho(`${nombre} vigila la puerta`)] };
+    const b = await pasarCaso(proveedorFalso([aPelo]), caso, mundo, 1);
+    expect(b.inventados).toHaveLength(1);
   });
 });
 

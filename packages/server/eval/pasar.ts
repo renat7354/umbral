@@ -11,7 +11,7 @@
 import type { ProveedorModelo, Uso } from '../src/llm/provider.js';
 import { ExtraccionEsquema, esExtraccionVacia, forzarReservado, type Extraccion } from '../src/engine/postproceso.js';
 import { SISTEMA_EXTRACTOR, bloqueEstableExtractor, mensajeExtractor } from '../src/engine/prompts/extractor.js';
-import { marcasAIds, resolverMarcasEn } from '../src/engine/conocidos.js';
+import { marcasAIds, resolverMarcasVisiblesEn } from '../src/engine/conocidos.js';
 import { contextoDeCaso, nombrablesDelMundo, MUNDO_POR_DEFECTO, NOMBRE_JUGADOR, type MundoDelBanco } from './contexto.js';
 import { JUGADOR } from '@umbral/shared';
 import { UMBRAL_CITA, validarHechos } from '../src/engine/memoria/validar-hechos.js';
@@ -51,6 +51,9 @@ export async function pasarCaso(
       maxTokens: 4000,
     });
 
+  // Las marcas se resuelven a lo que vería el jugador: el nombre de quien conoce, el epíteto del resto.
+  const nombrables = nombrablesDelMundo(mundo);
+  const conocidos = new Set(caso.conocidos ?? mundo.reparto.keys());
   let uso: Uso | null = null;
   let reintentos = 0;
   /** La última extracción que llegó, y si fue la primera la que salió vacía. */
@@ -63,10 +66,9 @@ export async function pasarCaso(
       const r = await llamar();
       uso = sumarUso(uso, r.uso);
       reintentos += r.reintentos;
-      // Como el post-proceso: las marcas {p:id} vuelven al nombre canónico antes de puntuar.
-      valor = resolverMarcasEn(marcasAIds(r.valor), nombrablesDelMundo(mundo));
+      valor = resolverMarcasVisiblesEn(marcasAIds(r.valor), nombrables, conocidos);
       ultimoError = null;
-      const vacia = esExtraccionVacia(r.valor, caso.prosa);
+      const vacia = esExtraccionVacia(valor, caso.prosa);
       if (!segundo) vaciaAntes = vacia;
       if (!vacia) break;
     } catch (error) {

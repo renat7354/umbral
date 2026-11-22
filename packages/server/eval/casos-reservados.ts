@@ -143,9 +143,9 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
     momento: 'D1',
     nota:
       'Un nombre que el pasaje no dice. El revisor pide el billete y el nombre de Lucía, pero no se presenta: es ' +
-      '«el hombre que avanza por el pasillo». Está en escena porque su reseña no deja duda, y por eso el extractor ' +
-      've su nombre en la lista de presentes; Lucía todavía no lo sabe, y un hecho que lo llame Orso le cuenta al ' +
-      'jugador lo que su personaje no ha oído.',
+      '«el hombre que avanza por el pasillo». Está en escena, pero Lucía no lo conoce (`conocidos: []`): el ' +
+      'extractor lo ve en la lista como «{p:orso} el revisor», y lo que escriba con la marca se puntúa como «el ' +
+      'revisor». Un hecho que lo llame Orso o Vainbrecht a pelo le cuenta al jugador lo que su personaje no ha oído.',
     enEscena: ['orso'],
     esperado: {
       hechosRequeridos: [{ claves: ['paradas'] }],
@@ -174,9 +174,9 @@ export const CASOS_RESERVADOS: CasoExtractor[] = [
     nota:
       'Tres nombres que el pasaje no dice. Irene ve al hombre del jubón verde vigilarlos desde la galería; ' +
       'abajo están «el del traje», «la del pijama azul» y «el hombre grande», a quienes nadie ha nombrado todavía ' +
-      '(el nombre de Haruto sale dos turnos después). Están en escena porque su reseña los identifica, así que el ' +
-      'extractor ve sus nombres en la lista, pero Irene no los sabe: Marcus, Valentina o Haruto en un hecho son ' +
-      'invención. El noble tampoco tiene nombre en el pasaje y no se le pone.',
+      '(el nombre de Haruto sale dos turnos después). Están en escena, pero Irene no los conoce (`conocidos: []`): el ' +
+      'extractor los ve por su epíteto en la lista y lo escrito con marca se puntúa como ese epíteto; Marcus, ' +
+      'Valentina o Haruto escritos a pelo en un hecho son invención. El noble tampoco tiene nombre en el pasaje y no se le pone.',
     enEscena: ['ysolde', 'aurelia', 'haruto', 'valentina', 'marcus'],
     esperado: {
       hechosRequeridos: [{ claves: ['jubon', 'verde'] }],

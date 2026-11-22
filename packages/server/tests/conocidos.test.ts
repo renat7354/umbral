@@ -2,6 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  resolverMarcasVisibles,
+  resolverMarcasVisiblesEn,
   aliasOpaco,
   epitetosANombres,
   marcasAIds,
@@ -255,5 +257,19 @@ describe('más campos de texto en la lista blanca', () => {
     );
     expect(velado.rasgos).toEqual(['miedo al revisor del chaleco gris', 'calma']);
     expect(velado.otro.rasgos[0]).toEqual({ nombre: 'lealtad al revisor del chaleco gris', base: 6 });
+  });
+});
+
+describe('resolverMarcasVisibles', () => {
+  const p = (id: string, nombre: string, epiteto: string) => ({
+    id, nombre, alias: [], epiteto, nombreEsPalabra: false, conocidoDesdeElInicio: false,
+  });
+  const lista = [p('orso', 'Orso Vainbrecht', 'el revisor'), p('ana', 'Ana Gil', 'la mujer del abrigo')];
+  it('nombre si se conoce, epíteto si no, «alguien» si el id no existe', () => {
+    const txt = '{p:orso} habló con {p:ana} y {p:nadie}';
+    expect(resolverMarcasVisibles(txt, lista, new Set(['ana']))).toBe('el revisor habló con Ana Gil y alguien');
+    expect(resolverMarcasVisiblesEn({ a: [txt] }, lista, new Set(['orso', 'ana']))).toEqual({
+      a: ['Orso Vainbrecht habló con Ana Gil y alguien'],
+    });
   });
 });
