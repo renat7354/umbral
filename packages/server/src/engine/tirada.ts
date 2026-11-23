@@ -45,8 +45,8 @@ export interface ContextoTirada {
 
 /** Lo que cuesta una tirada a medias o fallida si el mundo no dice otra cosa para esa clave. */
 const COSTE_POR_DEFECTO = {
-  exitoConCoste: { tipo: 'cansado', turnos: 2, resta: -1 },
-  fallo: { tipo: 'herido', turnos: 3, resta: -1 },
+  exitoConCoste: { tipo: 'cansado', turnos: 2, resta: 1 },
+  fallo: { tipo: 'herido', turnos: 3, resta: 1 },
 } as const;
 
 /** Los primeros 4 bytes de sha256(turnoId + clave), como uint32. */

@@ -127,16 +127,16 @@ describe('costes', () => {
       ...CONFIG,
       costesPorClave: {
         fuerza: {
-          exitoConCoste: { tipo: 'magullado', turnos: 4, claves: ['fuerza', 'destreza'], resta: -2 },
-          fallo: { tipo: 'roto', turnos: 5, claves: ['fuerza'], resta: -3 },
+          exitoConCoste: { tipo: 'magullado', turnos: 4, claves: ['fuerza', 'destreza'], resta: 2 },
+          fallo: { tipo: 'roto', turnos: 5, claves: ['fuerza'], resta: 3 },
         },
       },
     };
     expect(fallo(cfg).costes).toEqual([
-      { tipo: 'condicion', condicion: 'roto', turnos: 5, claves: ['fuerza'], resta: -3 },
+      { tipo: 'condicion', condicion: 'roto', turnos: 5, claves: ['fuerza'], resta: 3 },
     ]);
     expect(fallo().costes).toEqual([
-      { tipo: 'condicion', condicion: 'herido', turnos: 3, claves: ['fuerza'], resta: -1 },
+      { tipo: 'condicion', condicion: 'herido', turnos: 3, claves: ['fuerza'], resta: 1 },
     ]);
     let medio;
     for (let s = 0; s < 200 && !medio; s++) {
@@ -144,7 +144,7 @@ describe('costes', () => {
       if (r.resultado === 'exito_con_coste') medio = r;
     }
     expect(medio!.costes).toEqual([
-      { tipo: 'condicion', condicion: 'cansado', turnos: 2, claves: ['fuerza'], resta: -1 },
+      { tipo: 'condicion', condicion: 'cansado', turnos: 2, claves: ['fuerza'], resta: 1 },
     ]);
   });
   it('la relación solo con clave social y oponente personaje', () => {
@@ -168,14 +168,14 @@ describe('textoDeResultado', () => {
       resultado: 'exito_con_coste' as const,
       modificador: 0,
       dados: [3, 4] as [number, number],
-      costes: [{ tipo: 'condicion' as const, condicion: 'cansado', turnos: 2, claves: ['fuerza'], resta: -1 }],
+      costes: [{ tipo: 'condicion' as const, condicion: 'cansado', turnos: 2, claves: ['fuerza'], resta: 1 }],
     },
     {
       resultado: 'fallo' as const,
       modificador: -2,
       dados: [1, 2] as [number, number],
       costes: [
-        { tipo: 'condicion' as const, condicion: 'herido', turnos: 3, claves: ['fuerza'], resta: -1 },
+        { tipo: 'condicion' as const, condicion: 'herido', turnos: 3, claves: ['fuerza'], resta: 1 },
         { tipo: 'relacion' as const, con: 'Brann' },
       ],
     },

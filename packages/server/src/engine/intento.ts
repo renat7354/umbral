@@ -133,8 +133,8 @@ export async function aplicarIntento(db: Db, o: OpcionesIntento): Promise<void> 
   for (const coste of resultado.costes) {
     if (coste.tipo === 'condicion') {
       const causa = await hechoDelMotor(`{p:${JUGADOR}} quedó ${coste.condicion}.`);
-      // La duración la da el coste, no el catálogo. La resta se guarda en positivo:
-      // `restaEn` la suma y la tirada la resta.
+      // La duración la da el coste, no el catálogo. La resta es positiva (el cargador
+      // lo exige): `restaEn` la suma y la tirada la resta.
       await abrirCondicion(db, turnoId, {
         historiaId,
         entidad: JUGADOR,
@@ -144,7 +144,7 @@ export async function aplicarIntento(db: Db, o: OpcionesIntento): Promise<void> 
         cita: intento.acto,
         causa,
         claves: coste.claves,
-        resta: Math.abs(coste.resta),
+        resta: coste.resta,
       });
     } else if (coste.tipo === 'relacion') {
       const movidas = await aplicarRelaciones(

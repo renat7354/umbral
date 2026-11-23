@@ -116,16 +116,16 @@ describe('aplicarIntento', () => {
     expect(activas[0]!.causa).toBe(hechos[0]!.id);
   });
 
-  it('una resta negativa en el coste se guarda como resta positiva', async () => {
+  it('la resta de la condición es la del coste', async () => {
     const resultado: ResultadoTirada = {
       resultado: 'exito_con_coste',
       modificador: 0,
       dados: [3, 4],
-      costes: [{ tipo: 'condicion', condicion: 'cansado', turnos: 2, claves: ['cuerpo'], resta: -1 }],
+      costes: [{ tipo: 'condicion', condicion: 'cansado', turnos: 2, claves: ['cuerpo'], resta: 2 }],
     };
     await aplicarIntento(db, { ...BASE, intento: intento(), resultado });
     const [c] = await condicionesActivas(db, HISTORIA_ID, JUGADOR, 1, [TURNO_RAIZ]);
-    expect(c!.resta).toBe(1);
+    expect(c!.resta).toBe(2);
   });
 
   it('pierde el objeto, baja la relación y rebobinar lo deshace todo', async () => {
