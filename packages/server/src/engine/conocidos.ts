@@ -270,3 +270,16 @@ export function velarJson<T>(
   };
   return andar(valor, '') as T;
 }
+
+/**
+ * Los hechos que sabe el protagonista: los que presenció (`__jugador__` entre
+ * los testigos) y los que le llegaron por un eco registrado. Nadie sabe lo que
+ * hizo o le pasó a otro salvo quien lo vio o lo oyó, y el protagonista tampoco.
+ */
+export function hechosQueSabeElJugador<H extends { id: string; testigos: string[] }>(
+  hechos: H[],
+  ecos: { hechoId: string; alJugadorEn: number | null }[],
+): H[] {
+  const oidos = new Set(ecos.filter((e) => e.alJugadorEn !== null).map((e) => e.hechoId));
+  return hechos.filter((h) => h.testigos.includes(JUGADOR) || oidos.has(h.id));
+}

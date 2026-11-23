@@ -41,6 +41,7 @@ import { resumirFicha } from './registro-texto.js';
 import { esMenor } from './menores.js';
 import type { ContextoArbitro } from './arbitro.js';
 import { aliadosEntre } from './intento.js';
+import { hechosQueSabeElJugador } from './conocidos.js';
 
 /** Más rumores que esto en el prompt del Director es ruido. */
 const MAX_ECOS_AL_DIRECTOR = 10;
@@ -182,7 +183,8 @@ export async function montarEntradaDirector(
 
   // Los rumores que ya sabe alguien del elenco y que aún no han llegado al jugador.
   const idsElenco = new Set(personajes.map((p) => p.id));
-  const ecos = (await listarEcos(db, historia.id))
+  const todosLosEcos = await listarEcos(db, historia.id);
+  const ecos = todosLosEcos
     .filter((e) => e.aplicado && e.alJugadorEn === null && idsElenco.has(e.hacia))
     .sort((a, b) => b.llegaEn - a.llegaEn || a.id.localeCompare(b.id))
     .slice(0, MAX_ECOS_AL_DIRECTOR)
@@ -260,7 +262,12 @@ export async function montarEntradaDirector(
       .filter((p) => enEscenaAhora.includes(p.personajeId))
       .map((p) => ({ id: p.personajeId, nombre: p.nombre, resena: p.resena, conBandas: bandas.has(p.personajeId) })),
     obstaculos: mundo.sistema.obstaculos,
-    hechos: candidatos.map((h) => ({ id: h.id, texto: h.texto, entidades: h.entidades })),
+    // Solo lo que sabe el protagonista: un factor no puede apoyarse en lo que su personaje no vio ni oyó.
+    hechos: hechosQueSabeElJugador(candidatos, todosLosEcos).map((h) => ({
+      id: h.id,
+      texto: h.texto,
+      entidades: h.entidades,
+    })),
     aliados: elenco.filter((p) => aliados.has(p.personajeId)).map((p) => p.nombre),
   };
 

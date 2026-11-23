@@ -12,7 +12,8 @@ import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, sembrar }
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { abrirHistoria, jugarTurno, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { activarTurno, rebobinar, variantesDe } from '../src/engine/rebobinado.js';
-import { listarHechos } from '../src/db/repos/memoria.js';
+import { guardarHecho, listarHechos } from '../src/db/repos/memoria.js';
+import { guardarEco } from '../src/db/repos/eco.js';
 import { guardarPersonaje, listarEstados, listarPersonajes, rasgosEnPartida } from '../src/db/repos/personaje.js';
 import { listarHilos, arcoDe, guardarHilo, guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
 import { montarFichaPersonaje } from '../src/servicios/historia.js';
@@ -1074,6 +1075,63 @@ describe('la tirada en el turno (F8)', () => {
       expect(tirada?.modificador).toBeLessThan(5);
       expect(tirada?.dados).toEqual(dadosDe(t.id));
     }
+  });
+
+  describe('los hechos de apoyo son solo los que sabe el protagonista', () => {
+    /** Un hecho anclado sobre Kaede (entra siempre en los candidatos) con estos testigos. */
+    async function hechoSobreKaede(id: string, testigos: string[]) {
+      await guardarHecho(db, {
+        id, historiaId: HISTORIA_ID, turnoOrigenId: null, texto: 'Kaede le teme al fuego.', cita: null,
+        importancia: 5, anclado: true, superadoPor: null, entidades: ['kaede'], testigos,
+        alcance: null, ecosRevisado: true, creadoEn: new Date().toISOString(),
+      });
+    }
+
+    /** Juega la tirada contra Kaede con una debilidad apoyada en ese hecho; devuelve los factores y lo que vio el árbitro. */
+    async function tirarConDebilidad(hechoId: string) {
+      await kaedeImbatible();
+      const vistos: string[] = [];
+      proveedor = new ProveedorSimulado({
+        alArbitrar: (o) => {
+          vistos.push(o.usuario);
+          return {
+            intento: {
+              ...INTENTO,
+              factores: [{ tipo: 'debilidad_conocida', a_favor: true, apoyo: { hechoId, cita: null } }],
+            },
+          };
+        },
+      });
+      guionar(decision(), 'La puerta no cede.', extraccion());
+      const t = await turno(ENTRADA);
+      return { factores: t.decisionDirector?.tirada?.factores, alArbitro: vistos[0]! };
+    }
+
+    it('un hecho que el protagonista no presenció no apoya un factor ni llega al árbitro', async () => {
+      await hechoSobreKaede('h-ajeno', ['kaede']);
+      const { factores, alArbitro } = await tirarConDebilidad('h-ajeno');
+      expect(factores).toEqual([]);
+      expect(alArbitro).not.toContain('h-ajeno');
+    });
+
+    it('uno que presenció sí', async () => {
+      await hechoSobreKaede('h-visto', ['kaede', JUGADOR]);
+      const { factores, alArbitro } = await tirarConDebilidad('h-visto');
+      expect(factores).toEqual([{ tipo: 'debilidad_conocida', aFavor: true, anula: true }]);
+      expect(alArbitro).toContain('h-visto');
+    });
+
+    it('y uno que le llegó por un eco registrado, también', async () => {
+      await hechoSobreKaede('h-oido', ['kaede']);
+      await guardarEco(db, {
+        id: 'eco-oido', historiaId: HISTORIA_ID, hechoId: 'h-oido', turnoOrigenId: null, desde: 'kaede',
+        hacia: JUGADOR, salto: 1, version: 'Dicen que Kaede le teme al fuego.', fiel: true, motivo: 'm',
+        tipoMotivo: 'chisme', medio: 'habladurías', reaccion: 'baja', naturaleza: 'recelo', llegaEn: 0,
+        aplicado: true, alJugadorEn: 0, alJugadorMedio: 'habladurías', alJugadorQuien: null,
+      });
+      const { factores } = await tirarConDebilidad('h-oido');
+      expect(factores).toHaveLength(1);
+    });
   });
 
   it('si el árbitro falla, el turno es válido y sin tirada', async () => {

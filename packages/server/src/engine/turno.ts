@@ -522,7 +522,7 @@ async function resolverTirada(
   c: { historiaId: string; turnoId: string; indice: number; ramaIds: string[] },
 ): Promise<TiradaResuelta | null> {
   try {
-    const { entrada, sistema, bandas, candidatos } = precarga;
+    const { entrada, sistema, bandas, contextoArbitro } = precarga;
     const presentes = [
       ...new Set([...entrada.enEscenaAhora, ...decision.entran.map((e) => e.personajeId)]),
     ].filter((id) => id !== JUGADOR);
@@ -533,7 +533,8 @@ async function resolverTirada(
       conBandas: new Set(presentes.filter((id) => bandas.has(id))),
       obstaculos: new Set(sistema.obstaculos.map((o) => o.id)),
       entradaJugador: entrada.entradaJugador,
-      hechosVivos: new Map(candidatos.map((h) => [h.id, h.entidades])),
+      // Los mismos que vio el árbitro: solo lo que sabe el protagonista, comprobado aquí aunque el prompt falle.
+      hechosVivos: new Map(contextoArbitro.hechos.map((h) => [h.id, h.entidades])),
       aliadosPresentes: (await aliadosEntre(db, c.historiaId, presentes)).length,
     });
     for (const d of descartes) console.log(`  árbitro: ${d}`);
