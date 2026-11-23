@@ -31,6 +31,7 @@ Antes de construir, E2 mide en las partidas de Umbral cuánto ocurre cada fallo,
 *   F6, medir (sin API);
 *   F7, conocidos del protagonista (§11);
 *   F8, la tirada (§12);
+*   F8b, personajes nuevos (§12b);
 *   F9, la puerta de salida (§13);
 *   F10, lo resuelto y los bucles (§14 y §15);
 *   F11, el aviso de gasto (§16).
@@ -446,6 +447,26 @@ Un factor que no cumple se descarta y deja una línea en el log.
 
 **El jugador** ve una línea en la pestaña Registro con la letra, la dificultad en palabras y el resultado.
 
+### §12b. Personajes nuevos (F8b)
+
+Retoma §7.5 del diseño original (`docs/superpowers/specs/2026-09-17-motor-rol-narrativo-design.md`), que nunca se construyó: además del elenco inicial, la historia puede necesitar a alguien nuevo con un papel propio. Por ejemplo, un rival, un aliado, o en *La séptima invocación* la princesa de un reino vecino que llega para evaluar si los invocados son una amenaza.
+
+*   **La señal.** El Director lo pide con un valor nuevo de una enumeración que ya existe (`compas: 'pide_personaje'`, o el campo que se elija al planear), junto con el papel en `notaParaNarrador` o en un campo de texto ya presente.
+    *   **Por qué no un campo nuevo:** el esquema del Director está en el límite de gramática de la API (comentario en `shared/src/types/director.ts`). El campo `personajeNuevoNecesario` se quitó en F7 para que cupiera `presenta`.
+    *   **Medido el 2026-11-22:** tres valores más en `compas` siguen cabiendo, porque los valores de una enumeración no cuentan en la gramática.
+*   **El reparto, en una llamada aparte.** Solo corre los turnos en que el Director lo pide.
+    1.  **Antes de inventar, buscar en el elenco** (regla obligatoria de §7.5). Si un personaje dormido puede cubrir el papel, se despierta.
+    2.  Si no, se inventa uno encajado en la biblia, el tono y la geografía del mundo, sin contradecir nada.
+*   **Lo que valida el motor** (el modelo dice QUÉ, el motor comprueba):
+    *   edad y marca de menor salen de los datos, y lo desconocido cuenta como menor (`engine/menores.ts`);
+    *   en U.A. se aplican las mismas reglas de contenido;
+    *   nombre único en el mundo;
+    *   epíteto obligatorio y único, porque el personaje nuevo entra como desconocido (§11) y solo se nombra cuando se presenta;
+    *   nada de secretos en los campos que ve el jugador; el expediente queda aparte.
+*   **Rebobinar lo deshace todo:** la creación del personaje pasa por `registrarCambio`.
+*   **Si el reparto falla, el turno sigue siendo válido.** El papel se queda pedido y el Director puede volver a pedirlo.
+*   **Coste:** una llamada solo cuando se pide; se mide con `npm run coste` (paso propio).
+
 ### §13. La puerta de salida (F9)
 
 **Dónde va:** entre `narrar()` y el `yield` de `turno.ts:207-215`. Retiene el texto hasta el final de cada frase, la comprueba y solo entonces la suelta.
@@ -736,6 +757,7 @@ Las decisiones del brainstorm están en [concepts_brief.md](../../concepts_brief
 | 2026-11-21 | Tras F6: F7, F8, F10 y F11 se construyen enteras; F9 en modo medida (registra lo que cortaría, no corta) | F9, §13 |
 | 2026-11-21 | Todas las cifras marcadas *(propuesta)* en este documento quedan confirmadas tal cual | Glosario, Goals, §12, §13 |
 | 2026-11-21 | Los datos completos se escriben para *La séptima invocación*, que permite probar mejor las tiradas | Non-Goals, F7, F8 |
+| 2026-11-22 | Recuperar los personajes nuevos con papel (§7.5 del diseño original) como fase propia después de F8 | §12b, F8b |
 
 ## Non-Functional Requirements
 
@@ -805,6 +827,9 @@ Cada fase termina con `npm run typecheck` y `npx vitest run <las pruebas de la f
 - **F8, la tirada y las condiciones activas:** puntos 48 a 52, y la parte de F8 del punto 64.
   - **Criterio de paso:** la simulación de 10 000 tiradas por modificador dentro de ±1 punto de la fórmula, y las pruebas del punto 52.
   - **En la partida real:** al menos un coste que sigue activo `K` turnos después y llega al Narrador, y 0 cifras en el contexto del Narrador.
+- **F8b, personajes nuevos:** §12b. Los puntos se numeran al planear la fase.
+  - **Criterio de paso:** en pruebas, la búsqueda en el elenco dormido antes de inventar, las validaciones del motor (menores, epíteto, nombre único, sin secretos visibles) y el rebobinado de una creación.
+  - **En la partida real:** al menos un personaje nuevo pedido por el Director, que entra por su epíteto, juega su papel y sin fugas de nombre; y el esquema del Director compilado por la API.
 - **F9, la puerta de salida:** puntos 53 a 56.
   - **Modo medida** (decisión del autor tras F6, 2026-11-21).
     - **Qué cambia:** la puerta valida cada frase y guarda en `turno.puerta` la regla y el motivo de lo que cortaría, pero suelta el texto entero.
