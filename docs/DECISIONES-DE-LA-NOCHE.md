@@ -725,7 +725,7 @@ Gasto del cierre: unos 1,05 USD (el reservado y la partida final).
   - cualquier campo más no cabe, sea escalar, array o campo dentro de un elemento de array;
   - quitar un escalar no deja sitio; quitar un array o un objeto anulable de primer nivel, sí.
 - **Arreglo (3b32cf0):**
-  - se quita `personajeNuevoNecesario`: el motor no lo leía, el prompt no lo pedía y solo lo mostraba «¿Por qué?»;
+  - se quita `personajeNuevoNecesario`. Era el enganche de §7.5 del diseño original (personajes nuevos que entran con un papel: un rival, un aliado, la princesa del reino vecino), previsto para el «elenco vivo» y nunca construido. El motor no lo leía y solo lo mostraba «¿Por qué?». **La función sigue pendiente;** la propuesta es una señal en un enum (gratis en la gramática) y una llamada aparte de reparto;
   - el esquema lleva un comentario de presupuesto;
   - una prueba falla si crece el número de campos.
 - **Lo que hay que llevar a F8-F11:** cada campo nuevo del Director necesita quitar otro y probarse contra la API antes de unir. Es el riesgo principal de F8 (tiradas) y F10.
