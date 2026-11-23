@@ -9,6 +9,7 @@ import {
   type IntentoPropuesto,
 } from '../src/engine/arbitro.js';
 import { ConRegistro } from '../src/llm/con-registro.js';
+import { mensajeArbitro } from '../src/engine/prompts/arbitro.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import type { ProveedorModelo } from '../src/llm/provider.js';
 import { sembrar } from './ayuda.js';
@@ -119,6 +120,14 @@ describe('sanearIntento', () => {
     expect(r.intento?.factores.map((f) => f.anula)).toEqual([true, true]);
   });
 
+  it('un factor en contra no anula, aunque su hecho trate del oponente', () => {
+    const r = sanearIntento(
+      intento({ factores: [factor('debilidad_conocida', { hechoId: 'h-gorm', cita: null }, false)] }),
+      ctx(),
+    );
+    expect(r.intento?.factores).toEqual([{ tipo: 'debilidad_conocida', aFavor: false, anula: false }]);
+  });
+
   it('un factor que anula no vale si la oposición pasó a normal', () => {
     const r = sanearIntento(
       intento({ oposicion: 'luz', factores: [factor('fortaleza_anulada', { hechoId: 'h-otro', cita: null })] }),
@@ -195,6 +204,7 @@ const CONTEXTO: ContextoArbitro = {
   presentes: [{ id: 'gorm', nombre: 'Gorm', resena: 'Un guardia.', conBandas: true }],
   obstaculos: [],
   hechos: [],
+  aliados: [],
 };
 
 describe('arbitrar', () => {
@@ -225,13 +235,30 @@ describe('arbitrar', () => {
     expect((await arbitrar(new ProveedorSimulado({}), CONTEXTO, { paso: 'arbitro' })).intento).toBeNull();
   });
 
-  it('el prompt lleva la entrada y los ejes, y nunca cifras', async () => {
+  it('el prompt lleva la entrada y los ejes', async () => {
     let usuario = '';
     const proveedor = new ProveedorSimulado({ alArbitrar: (o) => { usuario = o.usuario; return { intento: null }; } });
     await arbitrar(proveedor, CONTEXTO, { paso: 'arbitro' });
     expect(usuario).toContain(ENTRADA);
     expect(usuario).toContain('cuerpo');
     expect(usuario).toContain('[gorm]');
+  });
+
+  it('el mensaje nunca lleva cifras, letras de banda ni la clase del obstáculo', () => {
+    const mensaje = mensajeArbitro({
+      ...CONTEXTO,
+      presentes: [{ id: 'gorm', nombre: 'Gorm', resena: 'Un guardia fuerte.', conBandas: true }],
+      obstaculos: [{ id: 'puerta-vieja', nombre: 'Puerta vieja', lugar: 'el sótano', clase: 'extremo' }],
+    });
+    expect(mensaje).toContain('puerta-vieja');
+    expect(mensaje).not.toMatch(/\d/);
+    expect(mensaje).not.toMatch(/(?<![\p{L}\d])[A-E][+-]?(?![\p{L}\d])/u);
+    expect(mensaje).not.toMatch(/extremo|dificil|facil/i);
+  });
+
+  it('el mensaje dice quién va con el protagonista, o que nadie', () => {
+    expect(mensajeArbitro({ ...CONTEXTO, aliados: ['Kaede', 'Orso'] })).toContain('Van contigo: Kaede, Orso.');
+    expect(mensajeArbitro({ ...CONTEXTO, aliados: [] })).toContain('Nadie va contigo.');
   });
 });
 

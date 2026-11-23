@@ -40,6 +40,8 @@ export interface ContextoArbitro {
   presentes: { id: string; nombre: string; resena: string; conBandas: boolean }[];
   obstaculos: SistemaMundo['obstaculos'];
   hechos: { id: string; texto: string; entidades: string[] }[];
+  /** Nombres de los presentes con amistad o familia >= 55 con el protagonista. Lo rellena quien monta el contexto. */
+  aliados: string[];
 }
 
 /** Nunca lanza: si el árbitro falla, el turno sigue sin tirada. */
@@ -126,7 +128,8 @@ export function sanearIntento(
           descartes.push(`Factor ${f.tipo} descartado: el hecho «${hechoId}» no trata del oponente`);
           continue;
         }
-        anula = true;
+        // Solo la táctica a favor anula; en contra, el factor cuenta pero no sube el suelo.
+        anula = f.a_favor;
       }
     } else {
       if (ANULAN.has(f.tipo)) {

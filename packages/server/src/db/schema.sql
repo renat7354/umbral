@@ -395,7 +395,6 @@ CREATE TABLE IF NOT EXISTS llamada_modelo (
   serie           bigserial,
   historia_id     text,
   turno_id        text,
-  -- Repite PASOS_LLAMADA de llm/provider.ts; una prueba lo comprueba.
   paso            text NOT NULL,
   modelo          text NOT NULL,
   intento         integer NOT NULL DEFAULT 1,
@@ -409,6 +408,7 @@ CREATE TABLE IF NOT EXISTS llamada_modelo (
   ms              integer NOT NULL DEFAULT 0,
   creado_en       timestamptz NOT NULL DEFAULT now()
 );
+-- Repite PASOS_LLAMADA de llm/provider.ts; una prueba lo comprueba.
 -- La restricción lleva nombre para poder cambiarla en una base existente (F8: 'arbitro').
 ALTER TABLE llamada_modelo DROP CONSTRAINT IF EXISTS llamada_modelo_paso_check;
 ALTER TABLE llamada_modelo ADD CONSTRAINT llamada_modelo_paso_check CHECK (paso IN

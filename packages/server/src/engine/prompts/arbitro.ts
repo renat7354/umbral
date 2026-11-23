@@ -72,6 +72,7 @@ export function mensajeArbitro(ctx: ContextoArbitro): string {
   const hechos = ctx.hechos.length
     ? ctx.hechos.map((h) => `- [${h.id}] ${h.texto} (trata de: ${h.entidades.join(', ') || 'nadie'})`).join('\n')
     : '(ninguno)';
+  const aliados = ctx.aliados.length ? `Van contigo: ${ctx.aliados.join(', ')}.` : 'Nadie va contigo.';
   return `## Ejes
 
 ${ejes}
@@ -83,6 +84,10 @@ ${presentes}
 ## Obstáculos
 
 ${obstaculos}
+
+## Aliados
+
+${aliados}
 
 ## Hechos que el protagonista conoce
 
