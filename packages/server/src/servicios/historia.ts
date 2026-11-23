@@ -123,11 +123,22 @@ export async function montarHistoriaCompleta(
       })),
   ];
 
+  // Cuándo EMPIEZA cada pasaje: el cierre del anterior, salvo que abra una
+  // escena que no es la primera, que aterriza donde dice su `minutoInicio`
+  // (un salto de tiempo no es el cierre del pasaje anterior).
+  const inicios = rama.map((turno, i) => {
+    const anterior = rama[i - 1];
+    const escena = turno.escenaId ? porEscena.get(turno.escenaId) : undefined;
+    const abre = turno.escenaId !== anterior?.escenaId;
+    if (abre && escena) return escena.minutoInicio;
+    return anterior?.minuto ?? escena?.minutoInicio ?? null;
+  });
+
   const cabeceras: HistoriaCompleta['cabeceras'] = {};
   rama.forEach((turno, i) => {
     const anterior = rama[i - 1];
     const escena = turno.escenaId ? porEscena.get(turno.escenaId) : undefined;
-    const inicio = anterior?.minuto ?? escena?.minutoInicio;
+    const inicio = inicios[i];
     if (inicio === null || inicio === undefined) return;
 
     const abreEscena = turno.escenaId !== anterior?.escenaId;
@@ -136,13 +147,14 @@ export async function montarHistoriaCompleta(
       lugar = anterior.lugarFinal;
     }
 
+    const inicioAnterior = inicios[i - 1];
     const diaNuevo =
-      anterior?.minuto !== null && anterior?.minuto !== undefined
-        ? diasEntre(mundo.calendario, anterior.minuto, inicio) > 0
+      inicioAnterior !== null && inicioAnterior !== undefined
+        ? diasEntre(mundo.calendario, inicioAnterior, inicio) > 0
         : false;
     const avisos: string[] = [];
     if (abreEscena || diaNuevo) {
-      const proximas = conocidas(i)
+      const proximas = conocidas(i - 1)
         .map((f) => ({ f, dias: diasEntre(mundo.calendario, inicio, f.minuto) }))
         .filter((x) => x.dias === 0 || x.dias === 1)
         .sort((a, b) => a.f.minuto - b.f.minuto)

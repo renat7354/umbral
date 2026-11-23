@@ -304,8 +304,8 @@ export function Lector({
                       {cabecera.lugar ? ` · ${cabecera.lugar}` : ''}
                     </p>
                   ) : null}
-                  {cabecera?.avisos.map((aviso) => (
-                    <p key={aviso} className="aviso-fecha">
+                  {cabecera?.avisos.map((aviso, n) => (
+                    <p key={`${aviso}-${n}`} className="aviso-fecha">
                       {aviso}
                     </p>
                   ))}

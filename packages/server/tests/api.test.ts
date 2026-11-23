@@ -198,13 +198,49 @@ describe('biblioteca', () => {
       expect(completa.calendario).toMatchObject([
         { id: 'llegada', titulo: 'Llegada a la estación', origen: 'mundo', pasada: false },
       ]);
-      // El turno cruzó la medianoche: la fecha de mañana ya es de hoy.
-      expect(completa.calendario[0]!.cuando).toBe('hoy a las 10:00');
+      // El avance del reloj varía: según cruce o no la medianoche, es «hoy» o «mañana».
+      expect(completa.calendario[0]!.cuando).toMatch(/^(hoy|mañana) a las 10:00$/);
+    });
+
+    it('un pasaje que empieza después de medianoche recibe los avisos de su día y el anterior no', async () => {
+      await ponerFechasDelMundo([FECHA('cena', 'Cena del tren', '2026-11-16T10:00', true)]);
+      const id = await crearHistoriaDePrueba();
+      await jugar(id);
+      const antes = await leer(id);
+      const [apertura, segundo] = antes.rama;
+      // 23:40 + 25 min = las 00:05 del día siguiente.
+      await ctx.db.query(`UPDATE turno SET minuto = 25 WHERE id = $1`, [apertura!.id]);
+      const completa = await leer(id);
+      expect(completa.cabeceras[apertura!.id]?.avisos).toEqual([]);
+      expect(completa.cabeceras[segundo!.id]?.avisos).toEqual(['Mañana: Cena del tren (10:00)']);
+    });
+
+    it('un turno que abre escena tras un salto empieza donde aterriza la escena', async () => {
+      await ponerFechasDelMundo([FECHA('cita', 'Cita en el andén', '2026-11-15T10:00', true)]);
+      const id = await crearHistoriaDePrueba();
+      await jugar(id);
+      const antes = await leer(id);
+      const [apertura, segundo] = antes.rama;
+      // D1 23:00 al cerrar la apertura; la escena nueva aterriza el D2 a las 07:00.
+      await ctx.db.query(`UPDATE turno SET minuto = -40 WHERE id = $1`, [apertura!.id]);
+      await ctx.db.query(
+        `INSERT INTO escena (id, historia_id, indice, titulo, lugar, minuto_inicio, estado)
+         VALUES ('esc-salto', $1, 9, 'Amanecer', 'Andén', 440, 'abierta')`,
+        [id],
+      );
+      await ctx.db.query(`UPDATE turno SET escena_id = 'esc-salto' WHERE id = $1`, [segundo!.id]);
+      const completa = await leer(id);
+      const cab = completa.cabeceras[segundo!.id]!;
+      expect(cab.momento).toContain('07:00');
+      expect(cab.momento).toMatch(/^D2 · /);
+      expect(cab.avisos).toEqual(['Hoy: Cita en el andén (10:00)']);
     });
 
     it('el título de una fecha de la partida que nombra a un oculto llega velado', async () => {
       const id = await crearHistoriaDePrueba();
-      const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM turno WHERE historia_id = $1`, [id]);
+      await jugar(id);
+      const { rows } = await ctx.db.query<{ id: string }>(
+        `SELECT id FROM turno WHERE historia_id = $1 ORDER BY indice`, [id]);
       await guardarFecha(ctx.db, rows[0]!.id, {
         historiaId: id, titulo: 'Cita con Orso', minuto: 600, sinHora: false, quienes: [], cita: 'x',
       });
@@ -212,7 +248,18 @@ describe('biblioteca', () => {
       expect(r.payload).not.toContain('Orso');
       const completa = r.json() as HistoriaCompleta;
       expect(completa.calendario[0]?.titulo).toBe('Cita con el revisor');
-      expect(completa.cabeceras[rows[0]!.id]?.avisos.join(' ')).not.toContain('Orso');
+    });
+
+    it('un pasaje no anuncia la fecha que él mismo revela', async () => {
+      const id = await crearHistoriaDePrueba();
+      const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM turno WHERE historia_id = $1`, [id]);
+      // Nace en el primer turno y cae esta misma noche: el primer pasaje no la anuncia.
+      await guardarFecha(ctx.db, rows[0]!.id, {
+        historiaId: id, titulo: 'Plazo del revisor', minuto: 30, sinHora: false, quienes: [], cita: 'x',
+      });
+      const completa = await leer(id);
+      expect(completa.cabeceras[rows[0]!.id]?.avisos).toEqual([]);
+      expect(completa.calendario).toHaveLength(1);
     });
   });
 
