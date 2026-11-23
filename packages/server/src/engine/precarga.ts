@@ -23,6 +23,8 @@ import type { Db } from '../db/client.js';
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
+import { fechasDeLaRama } from '../db/repos/fecha.js';
+import { fechasParaDirector } from './calendario.js';
 import { listarEstados, listarPersonajes } from '../db/repos/personaje.js';
 import { listarHilos, listarVinculosEntre } from '../db/repos/hilo.js';
 import { escenaAbierta, turnosEnEscena } from '../db/repos/escena.js';
@@ -184,6 +186,13 @@ export async function montarEntradaDirector(
       medio: e.medio,
     }));
 
+  const fechas = fechasParaDirector(
+    mundo.calendario,
+    historia.relojMinuto,
+    mundo.fechas,
+    await fechasDeLaRama(db, historia.id, rama.map((t) => t.id)),
+  );
+
   const entrada: EntradaDirector = {
     mundo: {
       nombre: mundo.nombre,
@@ -219,6 +228,7 @@ export async function montarEntradaDirector(
       .slice(-6)
       .map((t) => t.decisionDirector?.compas)
       .filter((c): c is NonNullable<typeof c> => Boolean(c)),
+    fechas,
     memoriasCandidatas: candidatos,
     entradaJugador: opciones.entradaJugador,
     notaDelJugador: opciones.notaDelJugador ?? null,

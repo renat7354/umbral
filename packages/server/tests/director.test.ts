@@ -175,6 +175,28 @@ describe('el compás no puede ser siempre el mismo', () => {
   });
 });
 
+describe('las fechas en el mensaje del Director', () => {
+  it('con fechas, saca la sección con una línea por fecha y marca la secreta', async () => {
+    const entrada = await entradaDePrueba();
+    const mensaje = mensajeVolatilDirector({
+      ...entrada,
+      fechas: [
+        { titulo: 'El examen', cuando: 'mañana a las 09:00', origen: 'mundo', secreta: false },
+        { titulo: 'La visita', cuando: 'hoy a las 20:00', origen: 'mundo', secreta: true },
+      ],
+    });
+    expect(mensaje).toContain('## Fechas');
+    expect(mensaje).toContain('- El examen: mañana a las 09:00\n');
+    expect(mensaje).toContain('- La visita: hoy a las 20:00 (el protagonista no lo sabe)');
+    expect(mensaje.indexOf('## Esta escena')).toBeLessThan(mensaje.indexOf('## Fechas'));
+  });
+
+  it('sin fechas, no sale la sección', async () => {
+    const entrada = await entradaDePrueba();
+    expect(mensajeVolatilDirector({ ...entrada, fechas: [] })).not.toContain('## Fechas');
+  });
+});
+
 describe('la presión de escena sube de tono con los turnos', () => {
   /*
    * Con un contador a secas el Director leía lo mismo en el turno tres que en

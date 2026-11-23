@@ -304,6 +304,11 @@ export interface EntradaDirector {
    * razonable por separado mientras la lectura entera se vuelve agotadora.
    */
   compasesRecientes: Compas[];
+  /**
+   * Las fechas cercanas, ya en palabras («mañana a las 09:00»). Las secretas
+   * del mundo solo llegan el día en que ocurren. El Director las hace ocurrir.
+   */
+  fechas: { titulo: string; cuando: string; origen: 'mundo' | 'partida'; secreta: boolean }[];
   /** Candidatos de memoria. Generosos a propósito: filtrar es tarea del Director. */
   memoriasCandidatas: Hecho[];
   entradaJugador: string;

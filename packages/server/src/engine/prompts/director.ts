@@ -143,6 +143,10 @@ ficción.
 - No escribas prosa narrativa en ningún campo. Los motivos son notas de
   trabajo, breves y concretas.
 
+# Las fechas
+
+Si una fecha cae hoy, haz que ocurra: el evento empieza, la cita llega, el plazo vence. Si el protagonista falta a una cita o deja vencer un plazo, el mundo responde (alguien le espera, se enfada, sigue sin él). Una fecha que el protagonista no sabe solo la ves el día que ocurre: llega como noticia o como suceso, nunca como algo que él ya esperaba. Usa las fechas próximas para medir el ritmo: si mañana hay algo importante, la noche de hoy puede cerrarse antes.
+
 # El ritmo: cuándo cortar
 
 Cada turno decides si la escena **continúa** o si **cortas**.
@@ -447,13 +451,21 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
       ].join('\n')
     : '## Esta escena\n\n(ninguna abierta todavía: abre una cortando)';
 
+  const fechas = entrada.fechas.length
+    ? '## Fechas\n\n' +
+      entrada.fechas
+        .map((f) => `- ${f.titulo}: ${f.cuando}${f.secreta ? ' (el protagonista no lo sabe)' : ''}`)
+        .join('\n') +
+      '\n\n'
+    : '';
+
   return `# Momento
 
 **Protagonista:** ${entrada.historia.nombreJugador} — ${entrada.historia.descripcionJugador}
 **Cuándo:** ${entrada.historia.momento}
 
 ${escena}
-${compases}
+${fechas ? '\n' + fechas.trimEnd() + '\n' : ''}${compases}
 ## Ahora mismo en escena
 
 ${enEscena}

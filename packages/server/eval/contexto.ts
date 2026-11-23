@@ -116,6 +116,7 @@ export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): Conte
     hilos: [],
     ultimosTurnos: [],
     compasesRecientes: [],
+    fechas: [],
     memoriasCandidatas: [],
     entradaJugador: caso.entradaJugador,
     notaDelJugador: null,

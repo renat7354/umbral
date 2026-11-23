@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CALENDARIO_POR_DEFECTO as C } from '../src/engine/reloj.js';
-import { describirCuando, diasEntre, minutoDeIso, minutoRelativo } from '../src/engine/calendario.js';
+import { describirCuando, diasEntre, fechasParaDirector, minutoDeIso, minutoRelativo } from '../src/engine/calendario.js';
+import type { FechaDelMundo } from '@umbral/shared';
+import type { FechaDePartida } from '../src/db/repos/fecha.js';
 
 // El calendario por defecto empieza el martes 7 de abril a las 08:20: el minuto 0.
 const HOY_10 = 100; // 10:00 del día 1
@@ -57,3 +59,70 @@ describe('diasEntre', () => {
   });
 });
 function m0(iso: string) { return minutoDeIso(C, iso); }
+
+describe('fechasParaDirector', () => {
+  const AHORA = minutoDeIso(C, '2026-04-08T10:00');
+  const delMundo = (id: string, cuando: string, publica: boolean): FechaDelMundo => ({
+    id,
+    titulo: `Fecha ${id}`,
+    cuando,
+    sinHora: false,
+    publica,
+    descripcion: '',
+  });
+  const dePartida = (titulo: string, cuando: string): FechaDePartida => ({
+    id: titulo,
+    historiaId: 'h',
+    turnoId: 't',
+    titulo,
+    minuto: minutoDeIso(C, cuando),
+    sinHora: false,
+    quienes: [],
+    cita: '',
+  });
+
+  it('una pública a 3 días entra, en palabras; una a 10 días no', () => {
+    const r = fechasParaDirector(
+      C,
+      AHORA,
+      [delMundo('a', '2026-04-11T18:00', true), delMundo('b', '2026-04-18T18:00', true)],
+      [],
+    );
+    expect(r).toHaveLength(1);
+    expect(r[0]!.origen).toBe('mundo');
+    expect(r[0]!.secreta).toBe(false);
+    expect(r[0]!.cuando).toContain('dentro de 3 días');
+  });
+
+  it('una secreta a 2 días no entra', () => {
+    const r = fechasParaDirector(C, AHORA, [delMundo('s', '2026-04-10T18:00', false)], []);
+    expect(r).toEqual([]);
+  });
+
+  it('una secreta el mismo día entra, marcada como secreta', () => {
+    const r = fechasParaDirector(C, AHORA, [delMundo('s', '2026-04-08T20:00', false)], []);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.secreta).toBe(true);
+  });
+
+  it('una secreta de ayer, a menos de 24 h, entra; de hace dos días no', () => {
+    const entra = fechasParaDirector(C, AHORA, [delMundo('s', '2026-04-07T18:00', false)], []);
+    expect(entra).toHaveLength(1);
+    const noEntra = fechasParaDirector(C, AHORA, [delMundo('s', '2026-04-06T18:00', false)], []);
+    expect(noEntra).toEqual([]);
+  });
+
+  it('una de la partida de ayer entra como «ayer»', () => {
+    const r = fechasParaDirector(C, AHORA, [], [dePartida('Cita con Lía', '2026-04-07T18:00')]);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ titulo: 'Cita con Lía', cuando: 'ayer', origen: 'partida', secreta: false });
+  });
+
+  it('se ordenan por minuto y se quedan en 8', () => {
+    const muchas = Array.from({ length: 10 }, (_, i) => dePartida(`F${i}`, `2026-04-1${i % 5}T1${i % 5}:00`));
+    const r = fechasParaDirector(C, AHORA, [], muchas);
+    expect(r).toHaveLength(8);
+    const minutos = r.map((f) => muchas.find((m) => m.titulo === f.titulo)!.minuto);
+    expect(minutos).toEqual([...minutos].sort((a, b) => a - b));
+  });
+});

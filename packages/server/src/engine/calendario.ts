@@ -6,7 +6,8 @@
  * lista cerrada («mañana», «por la tarde») y aquí se hace la cuenta, igual que
  * con las bandas de avance del reloj.
  */
-import type { Calendario } from '@umbral/shared';
+import type { Calendario, EntradaDirector, FechaDelMundo } from '@umbral/shared';
+import type { FechaDePartida } from '../db/repos/fecha.js';
 import { DIAS_ES, MESES_ES, formatearHora, momentoDe } from './reloj.js';
 
 export type Cuando = 'hoy' | 'manana' | 'pasado_manana' | 'en_dias';
@@ -75,4 +76,48 @@ export function describirCuando(calendario: Calendario, ahora: number, minuto: n
   if (d === 2) return `pasado mañana${hora}`;
   if (d > 2) return `dentro de ${d} días (${fechaCorta(calendario, minuto)})`;
   return d === -1 ? 'ayer' : `hace ${-d} días`;
+}
+
+const MAX_FECHAS_DIRECTOR = 8;
+const VENTANA_ATRAS = MIN_DIA;
+const VENTANA_ADELANTE = 7 * MIN_DIA;
+
+/**
+ * Las fechas cercanas que ve el Director, ya en palabras.
+ *
+ * Las públicas entran de 24 h atrás a 7 días adelante. Las secretas del mundo
+ * solo el día en que ocurren, o hasta 24 h después: antes, el Director las
+ * trataría como algo esperado. Se ordenan por minuto, máximo 8.
+ */
+export function fechasParaDirector(
+  calendario: Calendario,
+  ahora: number,
+  delMundo: FechaDelMundo[],
+  deLaPartida: FechaDePartida[],
+): EntradaDirector['fechas'] {
+  const candidatas: { minuto: number; fecha: EntradaDirector['fechas'][number] }[] = [];
+  const enVentana = (minuto: number) => minuto >= ahora - VENTANA_ATRAS && minuto <= ahora + VENTANA_ADELANTE;
+
+  for (const f of delMundo) {
+    const minuto = minutoDeIso(calendario, f.cuando);
+    const entra = f.publica
+      ? enVentana(minuto)
+      : diasEntre(calendario, ahora, minuto) === 0 || (minuto < ahora && ahora - minuto <= VENTANA_ATRAS);
+    if (!entra) continue;
+    candidatas.push({
+      minuto,
+      fecha: { titulo: f.titulo, cuando: describirCuando(calendario, ahora, minuto, f.sinHora), origen: 'mundo', secreta: !f.publica },
+    });
+  }
+  for (const f of deLaPartida) {
+    if (!enVentana(f.minuto)) continue;
+    candidatas.push({
+      minuto: f.minuto,
+      fecha: { titulo: f.titulo, cuando: describirCuando(calendario, ahora, f.minuto, f.sinHora), origen: 'partida', secreta: false },
+    });
+  }
+  return candidatas
+    .sort((a, b) => a.minuto - b.minuto)
+    .slice(0, MAX_FECHAS_DIRECTOR)
+    .map((c) => c.fecha);
 }
