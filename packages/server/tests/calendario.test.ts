@@ -32,6 +32,14 @@ describe('minutoRelativo', () => {
     const r = minutoRelativo(C, minutoDeIso(C, '2026-04-07T23:30'), 'hoy', 0, 'noche');
     expect(r.minuto).toBe(minutoDeIso(C, '2026-04-08T00:30'));
   });
+  it('sin_hora ya pasada se queda en hoy, sin inventar una hora', () => {
+    const ahora = minutoDeIso(C, '2026-04-07T15:00');
+    const r = minutoRelativo(C, ahora, 'hoy', 0, 'sin_hora');
+    expect(r.minuto).toBe(ahora);
+    expect(r.sinHora).toBe(true);
+    const tarde = minutoDeIso(C, '2026-04-07T23:30');
+    expect(minutoRelativo(C, tarde, 'hoy', 0, 'sin_hora').minuto).toBe(tarde);
+  });
   it('en_dias acota los días entre 3 y 60', () => {
     expect(minutoRelativo(C, HOY_10, 'en_dias', 1, 'manana').minuto).toBe(minutoDeIso(C, '2026-04-10T09:00'));
     expect(minutoRelativo(C, HOY_10, 'en_dias', 400, 'manana').minuto).toBe(minutoDeIso(C, '2026-06-06T09:00'));
@@ -49,6 +57,22 @@ describe('describirCuando', () => {
   it('lo que ya pasó', () => {
     expect(describirCuando(C, HOY_10, m('2026-04-07T09:00'), false)).toBe('hoy, a las 09:00 (ya pasó la hora)');
     expect(describirCuando(C, m('2026-04-09T10:00'), m('2026-04-07T18:00'), false)).toBe('hace 2 días');
+  });
+  it('lo de hoy que ya pasó y no tiene hora es solo «hoy», sin coma colgando', () => {
+    expect(describirCuando(C, HOY_10, m('2026-04-07T09:00'), true)).toBe('hoy');
+  });
+  it('ayer', () => {
+    expect(describirCuando(C, m('2026-04-08T10:00'), m('2026-04-07T18:00'), false)).toBe('ayer');
+  });
+  it('con un calendario de nombres propios, «dentro de n días» usa sus nombres', () => {
+    const propio = {
+      ...C,
+      diasSemana: ['Solis', 'Lunar', 'Marcial', 'Mercurial', 'Jovial', 'Venerial', 'Saturnal'],
+      meses: ['Uno', 'Dos', 'Tres', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo', 'Noveno', 'Décimo', 'Undécimo', 'Duodécimo'],
+    };
+    // El 12 de abril de 2026 es domingo: el primer nombre de la lista.
+    expect(describirCuando(propio, HOY_10, minutoDeIso(propio, '2026-04-12T12:00'), true))
+      .toBe('dentro de 5 días (Solis 12 de Cuarto)');
   });
 });
 

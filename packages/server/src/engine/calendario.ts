@@ -56,8 +56,11 @@ export function minutoRelativo(
   const adelante =
     cuando === 'hoy' ? 0 : cuando === 'manana' ? 1 : cuando === 'pasado_manana' ? 2 : Math.min(60, Math.max(3, Math.round(dias)));
   const minuto = medianocheDe(calendario, ahora) + adelante * MIN_DIA + HORA_DE_FRANJA[franja];
-  // «Hoy por la noche» dicho a las 23:30: no puede quedar en el pasado.
-  return { minuto: minuto < ahora ? ahora + 60 : minuto, sinHora: franja === 'sin_hora' };
+  const sinHora = franja === 'sin_hora';
+  if (minuto >= ahora) return { minuto, sinHora };
+  // Sin hora, lo de hoy se queda hoy: no se inventa una hora que el jugador vería.
+  // «Hoy por la noche» dicho a las 23:30, en cambio, no puede quedar en el pasado.
+  return { minuto: sinHora ? ahora : ahora + 60, sinHora };
 }
 
 function fechaCorta(calendario: Calendario, minuto: number): string {
@@ -71,7 +74,7 @@ function fechaCorta(calendario: Calendario, minuto: number): string {
 export function describirCuando(calendario: Calendario, ahora: number, minuto: number, sinHora: boolean): string {
   const d = diasEntre(calendario, ahora, minuto);
   const hora = sinHora ? '' : ` a las ${formatearHora(calendario, minuto)}`;
-  if (d === 0) return minuto >= ahora ? `hoy${hora}` : `hoy,${hora} (ya pasó la hora)`;
+  if (d === 0) return minuto >= ahora || sinHora ? `hoy${hora}` : `hoy,${hora} (ya pasó la hora)`;
   if (d === 1) return `mañana${hora}`;
   if (d === 2) return `pasado mañana${hora}`;
   if (d > 2) return `dentro de ${d} días (${fechaCorta(calendario, minuto)})`;
