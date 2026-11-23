@@ -17,6 +17,9 @@ import {
 } from '../db/repos/personaje.js';
 import { arcoDe, listarHilos, listarVinculosEntre } from '../db/repos/hilo.js';
 import { escenasDe } from '../db/repos/escena.js';
+import { fechasDeLaRama } from '../db/repos/fecha.js';
+import { describirCuando, diasEntre, minutoDeIso } from '../engine/calendario.js';
+import { mismoLugar } from '../engine/lugar.js';
 import { formatearHora, formatearMomento } from '../engine/reloj.js';
 import { elencoTrasDecision, motivosDeEscena } from '../engine/escena.js';
 import { nivelDeRelacion } from '../engine/economia.js';
@@ -102,26 +105,77 @@ export async function montarHistoriaCompleta(
   }
 
   /*
-   * La hora de cada pasaje, para la línea pequeña que llevan los que no abren
-   * escena.
-   *
-   * Es la hora a la que EMPIEZA el pasaje —la de cierre del anterior—, porque
-   * se pinta encima, como una cabecera: un entrenamiento de una hora tiene que
-   * decir a qué hora empezó, no a cuál acabó. Los turnos escritos antes de
-   * guardar el minuto no tienen, y simplemente no la muestran.
+   * La cabecera de cada pasaje: cuándo empieza, dónde está y qué fechas
+   * tocan. Todo sale de datos guardados, nunca del modelo.
    */
-  const horas: Record<string, string> = {};
+  const delMundo = mundo.fechas.filter((f) => f.publica);
+  const deLaPartida = await fechasDeLaRama(db, historiaId, rama.map((t) => t.id));
+  const posicion = new Map(rama.map((t, i) => [t.id, i]));
+  const conocidas = (hasta: number) => [
+    ...delMundo.map((f) => ({
+      id: f.id, titulo: f.titulo, minuto: minutoDeIso(mundo.calendario, f.cuando), sinHora: f.sinHora,
+      origen: 'mundo' as const,
+    })),
+    ...deLaPartida
+      .filter((f) => (posicion.get(f.turnoId) ?? Infinity) <= hasta)
+      .map((f) => ({
+        id: f.id, titulo: f.titulo, minuto: f.minuto, sinHora: f.sinHora, origen: 'partida' as const,
+      })),
+  ];
+
+  const cabeceras: HistoriaCompleta['cabeceras'] = {};
   rama.forEach((turno, i) => {
-    const inicio = rama[i - 1]?.minuto;
+    const anterior = rama[i - 1];
+    const escena = turno.escenaId ? porEscena.get(turno.escenaId) : undefined;
+    const inicio = anterior?.minuto ?? escena?.minutoInicio;
     if (inicio === null || inicio === undefined) return;
-    horas[turno.id] = formatearHora(mundo.calendario, inicio);
+
+    const abreEscena = turno.escenaId !== anterior?.escenaId;
+    let lugar = escena?.lugar ?? '';
+    if (!abreEscena && anterior?.lugarFinal && !mismoLugar(anterior.lugarFinal, lugar)) {
+      lugar = anterior.lugarFinal;
+    }
+
+    const diaNuevo =
+      anterior?.minuto !== null && anterior?.minuto !== undefined
+        ? diasEntre(mundo.calendario, anterior.minuto, inicio) > 0
+        : false;
+    const avisos: string[] = [];
+    if (abreEscena || diaNuevo) {
+      const proximas = conocidas(i)
+        .map((f) => ({ f, dias: diasEntre(mundo.calendario, inicio, f.minuto) }))
+        .filter((x) => x.dias === 0 || x.dias === 1)
+        .sort((a, b) => a.f.minuto - b.f.minuto)
+        .slice(0, 2);
+      for (const { f, dias } of proximas) {
+        const hora = f.sinHora ? '' : ` (${formatearHora(mundo.calendario, f.minuto)})`;
+        avisos.push(`${dias === 0 ? 'Hoy' : 'Mañana'}: ${f.titulo}${hora}`);
+      }
+    }
+
+    cabeceras[turno.id] = {
+      momento: formatearMomento(mundo.calendario, inicio, ''),
+      lugar,
+      avisos,
+    };
   });
+
+  const calendario: HistoriaCompleta['calendario'] = conocidas(rama.length)
+    .sort((a, b) => a.minuto - b.minuto)
+    .map((f) => ({
+      id: f.id,
+      titulo: f.titulo,
+      cuando: describirCuando(mundo.calendario, historia.relojMinuto, f.minuto, f.sinHora),
+      origen: f.origen,
+      pasada: f.minuto < historia.relojMinuto,
+    }));
 
   return {
     historia,
     escenas,
     momentos,
-    horas,
+    cabeceras,
+    calendario,
     registroNovedad: await hayNovedadEnRegistro(db, historiaId, ultimo?.indice ?? 0),
     ecosNovedad: ultimo
       ? (await ecosAlJugador(db, historiaId)).some(

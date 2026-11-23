@@ -287,6 +287,7 @@ export function Lector({
               // La marca sale al cambiar de escena, que es lo que arrastra
               // consigo el cambio de sitio y el de día.
               const cambia = Boolean(escena) && turno.escenaId !== historia.rama[i - 1]?.escenaId;
+              const cabecera = historia.cabeceras?.[turno.id];
 
               return (
                 <div key={turno.id}>
@@ -295,14 +296,19 @@ export function Lector({
                       momento={historia.momentos[turno.id] ?? ''}
                       lugar={escena?.lugar ?? ''}
                     />
-                  ) : historia.horas?.[turno.id] ? (
-                    // Dentro de la escena, solo la hora y el sitio, en pequeño:
+                  ) : cabecera ? (
+                    // Dentro de la escena, solo el momento y el sitio, en pequeño:
                     // que se vea correr el tiempo sin repetir la cabecera.
                     <p className="hora-pasaje">
-                      {historia.horas[turno.id]}
-                      {escena?.lugar ? ` · ${escena.lugar}` : ''}
+                      {cabecera.momento}
+                      {cabecera.lugar ? ` · ${cabecera.lugar}` : ''}
                     </p>
                   ) : null}
+                  {cabecera?.avisos.map((aviso) => (
+                    <p key={aviso} className="aviso-fecha">
+                      {aviso}
+                    </p>
+                  ))}
                   <Pasaje
                     turno={turno}
                     esActual={turno.id === ultimoId && !ocupado}

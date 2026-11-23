@@ -83,10 +83,22 @@ export interface HistoriaCompleta {
    */
   momentos: Record<string, string>;
   /**
-   * La hora al cerrar cada pasaje ("15:20"), para la línea pequeña que llevan
-   * los pasajes que no abren escena. Falta en los turnos antiguos.
+   * La línea de cada pasaje: cuándo empieza (día, fecha y hora, sin clima),
+   * dónde, y las fechas conocidas de hoy o mañana (solo al abrir escena o al
+   * empezar un día). Falta en los turnos sin minuto conocido.
    */
-  horas: Record<string, string>;
+  cabeceras: Record<string, { momento: string; lugar: string; avisos: string[] }>;
+  /**
+   * Las fechas que el jugador conoce: las públicas del mundo y las de su
+   * partida. Las secretas no viajan nunca.
+   */
+  calendario: {
+    id: string;
+    titulo: string;
+    cuando: string;
+    origen: 'mundo' | 'partida';
+    pasada: boolean;
+  }[];
   /**
    * El reloj vivo, ahora mismo.
    *

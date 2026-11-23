@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { EcoVisible, FichaPersonaje, FijosPersonaje, HistoriaCompleta, MundoResumen } from '@umbral/shared';
+import { guardarFecha } from '../src/db/repos/fecha.js';
 import { guardarEco } from '../src/db/repos/eco.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
 import { crearServidor } from '../src/index.js';
@@ -131,24 +132,88 @@ describe('biblioteca', () => {
     expect(completa.momentoActual).toContain('23:40');
   });
 
-  it('cada pasaje lleva la hora a la que empieza, que es la de cierre del anterior', async () => {
-    const id = await crearHistoriaDePrueba();
-
-    await app.inject({
-      method: 'POST',
-      url: `/api/historias/${id}/turnos`,
-      headers: auth(),
-      payload: { entradaJugador: 'Miro por la ventanilla' },
+  describe('la cabecera y el calendario (F7b)', () => {
+    const FECHA = (id: string, titulo: string, cuando: string, publica: boolean) => ({
+      id, titulo, cuando, sinHora: false, publica, descripcion: 'x',
     });
 
-    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
-    const completa = r.json() as HistoriaCompleta;
+    async function ponerFechasDelMundo(fechas: unknown[]) {
+      await ctx.db.query(`UPDATE mundo SET fechas = $1 WHERE id = 'el-ultimo-tren'`, [JSON.stringify(fechas)]);
+    }
+    async function leer(id: string): Promise<HistoriaCompleta> {
+      const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+      return r.json() as HistoriaCompleta;
+    }
+    async function jugar(id: string) {
+      await app.inject({
+        method: 'POST', url: `/api/historias/${id}/turnos`, headers: auth(),
+        payload: { entradaJugador: 'Miro por la ventanilla' },
+      });
+    }
 
-    const [apertura, segundo] = completa.rama;
-    // La apertura no tiene pasaje anterior del que tomar la hora.
-    expect(completa.horas[apertura!.id]).toBeUndefined();
-    // El segundo empieza cuando cerró la apertura: las 23:40 del tren.
-    expect(completa.horas[segundo!.id]).toBe('23:40');
+    afterEach(async () => {
+      await ponerFechasDelMundo([]);
+    });
+
+    it('el segundo pasaje empieza cuando acabó el primero', async () => {
+      const id = await crearHistoriaDePrueba();
+      await jugar(id);
+      const completa = await leer(id);
+      const [apertura, segundo] = completa.rama;
+      expect(completa.cabeceras[apertura!.id]?.momento).toContain('23:40');
+      expect(completa.cabeceras[apertura!.id]?.momento).not.toMatch(/lluvia|niebla|despejado/i);
+      expect(completa.cabeceras[segundo!.id]?.momento).toMatch(/^D1 · /);
+      expect(completa.cabeceras[segundo!.id]?.momento).toContain('23:40');
+    });
+
+    it('el lugar final del turno anterior manda si no es el de la escena', async () => {
+      const id = await crearHistoriaDePrueba();
+      await jugar(id);
+      const antes = await leer(id);
+      const [apertura, segundo] = antes.rama;
+      expect(antes.cabeceras[segundo!.id]?.lugar).toBe(antes.escenas[0]!.lugar);
+      await ctx.db.query(`UPDATE turno SET lugar_final = 'Cocinas' WHERE id = $1`, [apertura!.id]);
+      const despues = await leer(id);
+      expect(despues.cabeceras[segundo!.id]?.lugar).toBe('Cocinas');
+    });
+
+    it('una fecha secreta del mundo no sale ni en el calendario ni en los avisos', async () => {
+      await ponerFechasDelMundo([FECHA('trampa', 'Emboscada del revisor', '2026-11-15T10:00', false)]);
+      const id = await crearHistoriaDePrueba();
+      const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+      expect(r.payload).not.toContain('Emboscada');
+      const completa = r.json() as HistoriaCompleta;
+      expect(completa.calendario).toEqual([]);
+    });
+
+    it('una fecha pública de mañana sale como aviso en el turno que abre escena y en el calendario', async () => {
+      await ponerFechasDelMundo([FECHA('llegada', 'Llegada a la estación', '2026-11-15T10:00', true)]);
+      const id = await crearHistoriaDePrueba();
+      await jugar(id);
+      const completa = await leer(id);
+      const [apertura, segundo] = completa.rama;
+      expect(completa.cabeceras[apertura!.id]?.avisos).toEqual(['Mañana: Llegada a la estación (10:00)']);
+      // Dentro de la escena y sin día nuevo, no se repite.
+      expect(completa.cabeceras[segundo!.id]?.avisos).toEqual([]);
+      expect(completa.calendario).toMatchObject([
+        { id: 'llegada', titulo: 'Llegada a la estación', origen: 'mundo', pasada: false },
+      ]);
+      // El turno cruzó la medianoche: la fecha de mañana ya es de hoy.
+      expect(completa.calendario[0]!.cuando).toBe('hoy a las 10:00');
+    });
+
+    it('el título de una fecha de la partida que nombra a un oculto llega velado', async () => {
+      const id = await crearHistoriaDePrueba();
+      const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM turno WHERE historia_id = $1`, [id]);
+      await guardarFecha(ctx.db, rows[0]!.id, {
+        historiaId: id, titulo: 'Cita con Orso', minuto: 600, sinHora: false, quienes: [], cita: 'x',
+      });
+      const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+      expect(r.payload).not.toContain('Orso');
+      const completa = r.json() as HistoriaCompleta;
+      expect(completa.calendario[0]?.titulo).toBe('Cita con el revisor');
+      expect(completa.cabeceras[rows[0]!.id]?.avisos.join(' ')).not.toContain('Orso');
+    });
   });
 
   it('se puede pedir un turno que solo salta, sin escribir nada', async () => {

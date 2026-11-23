@@ -3,8 +3,9 @@ import type { FichaPersonaje, Hecho, HistoriaCompleta, RegistroVisible } from '@
 import { api } from '../lib/api.js';
 import { VistaRegistro } from './Registro.js';
 import { Ecos } from './Ecos.js';
+import { Calendario } from './Calendario.js';
 
-export type Pestana = 'escena' | 'hilos' | 'memoria' | 'registro' | 'ecos';
+export type Pestana = 'escena' | 'hilos' | 'memoria' | 'registro' | 'ecos' | 'calendario';
 
 export function PanelEscena({
   historia,
@@ -27,7 +28,7 @@ export function PanelEscena({
   return (
     <>
       <div className="panel__pestanas" role="tablist">
-        {(['escena', 'hilos', 'memoria', 'registro', 'ecos'] as const).map((p) => (
+        {(['escena', 'hilos', 'calendario', 'memoria', 'registro', 'ecos'] as const).map((p) => (
           <button
             key={p}
             role="tab"
@@ -52,6 +53,7 @@ export function PanelEscena({
           <Escena historia={historia} historiaId={historiaId} alAbrirFicha={setFicha} />
         ) : null}
         {pestana === 'hilos' ? <Hilos historia={historia} /> : null}
+        {pestana === 'calendario' ? <Calendario historia={historia} /> : null}
         {pestana === 'memoria' ? (
           <Memoria historiaId={historiaId} alRecargar={alRecargar} />
         ) : null}

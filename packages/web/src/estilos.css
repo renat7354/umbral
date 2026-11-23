@@ -936,6 +936,16 @@ fieldset.campo input[type='radio'] {
   color: var(--tinta-tenue);
 }
 
+/* Las fechas de hoy y de mañana, bajo la línea del pasaje. */
+.aviso-fecha {
+  margin: 0 0 var(--paso-2);
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  font-style: italic;
+  color: var(--tinta-tenue);
+}
+
 /* ---------------------------------------------------------------------------
    El corte: la oferta del Director y el salto del jugador
    --------------------------------------------------------------------------- */
