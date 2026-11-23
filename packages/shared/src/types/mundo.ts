@@ -168,6 +168,12 @@ export interface FijosPersonaje {
   nombreEsPalabra?: boolean;
   /** El protagonista lo conoce por la premisa del mundo: nunca se vela. */
   conocidoDesdeElInicio?: boolean;
+  /**
+   * Cuánto vale en cada clave del mundo, en letra («B+»). Solo lo usa el motor
+   * cuando este personaje se opone a una tirada; nunca viaja al jugador ni al
+   * Narrador. Sin banda en una clave, el motor usa la letra de la clase del obstáculo.
+   */
+  bandas?: Record<string, string>;
 }
 
 /**
@@ -175,8 +181,10 @@ export interface FijosPersonaje {
  * servidor hacia el jugador: lo que no se manda no se puede pintar por error.
  */
 export function fijosPublicos(fijos: FijosPersonaje): FijosPersonaje {
+  // Las bandas son del motor: ni el jugador ni un prompt las necesitan.
+  const { bandas: _bandas, ...visibles } = fijos;
   return {
-    ...fijos,
+    ...visibles,
     parentescos: fijos.parentescos.filter((p) => !p.secreto),
     sinParentesco: fijos.sinParentesco.filter((p) => !p.secreto),
   };

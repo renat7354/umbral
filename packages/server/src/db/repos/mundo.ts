@@ -1,6 +1,7 @@
 import {
   FORMATO_ECOS_POR_DEFECTO,
   SISTEMA_POR_DEFECTO,
+  conTiradaPorDefecto,
   type FormatoEcos,
   type Calendario,
   type EstiloVisual,
@@ -53,7 +54,7 @@ function aMundo(fila: FilaMundo): Mundo {
     // calendario por defecto en vez de dejar que reviente el formateo.
     calendario: fila.calendario ?? CALENDARIO_POR_DEFECTO,
     // Igual que el calendario: un mundo sin sistema no se queda sin ficha.
-    sistema: fila.sistema ?? SISTEMA_POR_DEFECTO,
+    sistema: conTiradaPorDefecto(fila.sistema ?? SISTEMA_POR_DEFECTO),
     ecos: fila.ecos ?? FORMATO_ECOS_POR_DEFECTO,
     protagonista: fila.protagonista ?? { menor: 'libre' },
     fechas: fila.fechas ?? [],

@@ -30,7 +30,7 @@ import { guardarMundo, listarMundos, obtenerMundo } from '../src/db/repos/mundo.
 import { crearHistoria, obtenerHistoria } from '../src/db/repos/historia.js';
 import { CALENDARIO_POR_DEFECTO } from '../src/engine/reloj.js';
 import { HISTORIA_ID, MUNDO_ID, historiaDePrueba, mundoDePrueba, sembrar } from './ayuda.js';
-import { FORMATO_ECOS_POR_DEFECTO, PARENTESCOS, TIPOS_VINCULO, type EntradaDirector } from '@umbral/shared';
+import { FORMATO_ECOS_POR_DEFECTO, PARENTESCOS, fijosPublicos, TIPOS_VINCULO, type EntradaDirector } from '@umbral/shared';
 import { bloqueEstableNarrador } from '../src/engine/prompts/narrador.js';
 import { normalizar, tokens } from '../src/engine/memoria/validar-hechos.js';
 import { formasDelNombre, inicioDeFrase, tramosDeNombres, type PersonajeNombrable } from '../src/engine/nombres.js';
@@ -712,5 +712,169 @@ describe('fechas del mundo (F7b)', () => {
     const { mundo } = mundos.find(([c]) => c === 'la-septima-invocacion')![1];
     expect(mundo.fechas.map((f) => f.id)).toEqual(['audiencia-invocados', 'consejo-tutela', 'marea-pueblo']);
     expect(mundo.fechas.find((f) => f.id === 'marea-pueblo')!.publica).toBe(false);
+  });
+});
+
+describe('los datos de la tirada (F8)', () => {
+  const COSTE = { tipo: 'cansado', turnos: 2, claves: ['nervio'], resta: 1 };
+  const TIRADA_DEFECTO = {
+    cortes: { exito: 10, exitoConCoste: 7 },
+    margen: 5,
+    topeFactores: 3,
+    sueloAnula: -2,
+    clases: { facil: 'E', normal: 'D', dificil: 'C', extremo: 'B' },
+    clavesSociales: [],
+  };
+
+  /** El mundo del tren con campos de `sistema` puestos a mano y, si se pide, un personaje con `fijos.bandas`. */
+  async function carpetaConTirada(
+    sistema: Record<string, unknown>,
+    bandasDelPersonaje?: Record<string, string>,
+  ): Promise<string> {
+    const personajes =
+      bandasDelPersonaje === undefined
+        ? []
+        : [{ id: 'rival', nombre: 'Rival', resena: 'Un rival.', fijos: { menor: false, edad: 30, bandas: bandasDelPersonaje } }];
+    const carpeta = await carpetaDeMundoDePrueba({ personajes });
+    const meta = JSON.parse(await readFile(join(EL_TREN, 'mundo.json'), 'utf8'));
+    meta.sistema = { ...meta.sistema, ...sistema };
+    await writeFile(join(carpeta, 'mundo.json'), JSON.stringify(meta));
+    return carpeta;
+  }
+
+  it('un mundo sin estos campos carga con los defaults', async () => {
+    const { mundo } = await leerMundoDeDisco(await carpetaConTirada({}));
+    expect(mundo.sistema.tirada).toEqual(TIRADA_DEFECTO);
+    expect(mundo.sistema.costesPorClave).toEqual({});
+    expect(mundo.sistema.obstaculos).toEqual([]);
+    expect(mundo.sistema.condiciones).toEqual([]);
+  });
+
+  it('una tirada parcial conserva lo declarado y rellena lo demás', async () => {
+    const { mundo } = await leerMundoDeDisco(await carpetaConTirada({ tirada: { margen: 4, clavesSociales: ['labia'] } }));
+    expect(mundo.sistema.tirada).toEqual({ ...TIRADA_DEFECTO, margen: 4, clavesSociales: ['labia'] });
+  });
+
+  it('los datos de la tirada llegan a la base y vuelven; una fila antigua recibe los defaults', async () => {
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    const sistema = {
+      costesPorClave: { nervio: { exitoConCoste: COSTE, fallo: { ...COSTE, tipo: 'herido', turnos: 4 } } },
+      obstaculos: [{ id: 'puerta', nombre: 'La puerta', lugar: 'Vagón 3', clase: 'dificil' }],
+      condiciones: [{ tipo: 'cansado', duracion: 2, resta: 1 }],
+    };
+    const enDisco = await leerMundoDeDisco(await carpetaConTirada(sistema, { nervio: 'C+' }));
+    await guardarMundoEnDb(db, enDisco);
+    const leido = (await obtenerMundo(db, enDisco.mundo.id))!;
+    expect(leido.sistema.costesPorClave).toEqual(sistema.costesPorClave);
+    expect(leido.sistema.obstaculos).toEqual(sistema.obstaculos);
+    expect(leido.sistema.condiciones).toEqual(sistema.condiciones);
+    expect((await obtenerPersonaje(db, 'rival'))!.fijos.bandas).toEqual({ nervio: 'C+' });
+    // Una fila guardada antes de F8: el sistema no trae los campos nuevos.
+    const antiguo: Record<string, unknown> = { ...leido.sistema };
+    for (const k of ['tirada', 'costesPorClave', 'obstaculos', 'condiciones']) delete antiguo[k];
+    await db.query(`UPDATE mundo SET sistema = $2 WHERE id = $1`, [enDisco.mundo.id, JSON.stringify(antiguo)]);
+    const viejo = (await obtenerMundo(db, enDisco.mundo.id))!;
+    expect(viejo.sistema.tirada).toEqual(TIRADA_DEFECTO);
+    expect(viejo.sistema.costesPorClave).toEqual({});
+    expect(viejo.sistema.obstaculos).toEqual([]);
+    expect(viejo.sistema.condiciones).toEqual([]);
+  });
+
+  it('las bandas nunca salen en los fijos públicos', () => {
+    const base = { menor: false, edad: 30, alias: [], rasgos: [], parentescos: [], sinParentesco: [] };
+    const publicos = fijosPublicos({ ...base, bandas: { nervio: 'C+' } });
+    expect('bandas' in publicos).toBe(false);
+    expect(publicos).toEqual(base);
+  });
+
+  it('se acepta una banda con signo cuya letra existe', async () => {
+    const { personajes } = await leerMundoDeDisco(await carpetaConTirada({}, { nervio: 'B+', mana: 'F-' }));
+    expect(personajes[0]!.fijos.bandas).toEqual({ nervio: 'B+', mana: 'F-' });
+  });
+
+  it('se rechaza una letra de fijos.bandas que no existe en sistema.bandas', async () => {
+    const carpeta = await carpetaConTirada({}, { nervio: 'Z+' });
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/rival.*Z\+/);
+  });
+
+  it('se rechaza una clave de fijos.bandas que no es un eje', async () => {
+    const carpeta = await carpetaConTirada({}, { fuerza: 'C' });
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/rival.*fuerza/);
+  });
+
+  it('se rechaza una letra de tirada.clases que no existe en sistema.bandas', async () => {
+    const carpeta = await carpetaConTirada({ tirada: { clases: { facil: 'E', normal: 'D', dificil: 'C', extremo: 'Q' } } });
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/clases.*Q/);
+  });
+
+  it('se rechaza una clave de costesPorClave que no es un eje', async () => {
+    const carpeta = await carpetaConTirada({ costesPorClave: { fuerza: { exitoConCoste: COSTE, fallo: COSTE } } });
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/costesPorClave.*fuerza/);
+  });
+
+  it('se rechaza un costesPorClave[...].claves con claves que no son ejes', async () => {
+    const carpeta = await carpetaConTirada({
+      costesPorClave: { nervio: { exitoConCoste: COSTE, fallo: { ...COSTE, claves: ['nervio', 'fuerza'] } } },
+    });
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/costesPorClave.*nervio.*fuerza/);
+  });
+
+  it('se rechaza una clave social que no es un eje', async () => {
+    const carpeta = await carpetaConTirada({ tirada: { clavesSociales: ['carisma'] } });
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/clavesSociales.*carisma/);
+  });
+
+  it('se rechaza una condición con duración 0 y un obstáculo repetido', async () => {
+    await expect(
+      leerMundoDeDisco(await carpetaConTirada({ condiciones: [{ tipo: 'cansado', duracion: 0, resta: 1 }] })),
+    ).rejects.toThrow();
+    const o = { id: 'puerta', nombre: 'La puerta', lugar: 'Vagón 3', clase: 'normal' };
+    await expect(leerMundoDeDisco(await carpetaConTirada({ obstaculos: [o, o] }))).rejects.toThrow(/puerta/);
+  });
+
+  it('La séptima invocación: costes de §12 para sus cuatro claves, condiciones, obstáculos y bandas', () => {
+    const { mundo, personajes } = mundos.find(([c]) => c === 'la-septima-invocacion')![1];
+    const s = mundo.sistema;
+    expect(s.costesPorClave).toEqual({
+      cuerpo: {
+        exitoConCoste: { tipo: 'cansado', turnos: 2, claves: ['cuerpo'], resta: 1 },
+        fallo: { tipo: 'herido', turnos: 4, claves: ['cuerpo', 'destreza'], resta: 1 },
+      },
+      destreza: {
+        exitoConCoste: { tipo: 'cansado', turnos: 2, claves: ['destreza'], resta: 1 },
+        fallo: { tipo: 'herido', turnos: 3, claves: ['destreza'], resta: 1 },
+      },
+      mana: {
+        exitoConCoste: { tipo: 'agotado', turnos: 2, claves: ['mana'], resta: 1 },
+        fallo: { tipo: 'agotado', turnos: 4, claves: ['mana'], resta: 2 },
+      },
+      espiritu: {
+        exitoConCoste: { tipo: 'turbado', turnos: 2, claves: ['espiritu'], resta: 1 },
+        fallo: { tipo: 'turbado', turnos: 4, claves: ['espiritu', 'mana'], resta: 1 },
+      },
+    });
+    expect(s.condiciones).toEqual([
+      { tipo: 'cansado', duracion: 2, resta: 1 },
+      { tipo: 'herido', duracion: 4, resta: 1 },
+      { tipo: 'agotado', duracion: 3, resta: 1 },
+      { tipo: 'turbado', duracion: 3, resta: 1 },
+    ]);
+    expect(s.obstaculos.length).toBeGreaterThanOrEqual(2);
+    expect(s.tirada).toEqual(TIRADA_DEFECTO);
+    const conBandas = personajes.filter((p) => Object.keys(p.fijos.bandas ?? {}).length > 0);
+    expect(conBandas.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(carpetas)('%s: toda condición de los costes existe en el catálogo y los obstáculos tienen lugar', (mundoId) => {
+    const { mundo } = mundos.find(([c]) => c === mundoId)![1];
+    const s = mundo.sistema;
+    if (Object.keys(s.costesPorClave).length === 0) return;
+    const tipos = new Set(s.condiciones.map((c) => c.tipo));
+    for (const [clave, c] of Object.entries(s.costesPorClave)) {
+      expect(tipos.has(c.exitoConCoste.tipo), `${mundoId}/${clave}`).toBe(true);
+      expect(tipos.has(c.fallo.tipo), `${mundoId}/${clave}`).toBe(true);
+    }
+    for (const o of s.obstaculos) expect(o.lugar.length, `${mundoId}/${o.id}`).toBeGreaterThan(0);
   });
 });

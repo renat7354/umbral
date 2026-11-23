@@ -20,6 +20,8 @@ import {
   PARENTESCOS,
   SISTEMA_POR_DEFECTO,
   TIPOS_VINCULO,
+  TIRADA_POR_DEFECTO,
+  type SistemaMundo,
   type Mundo,
   type Personaje,
   type TipoVinculo,
@@ -62,6 +64,8 @@ export const FijosEsquema = z.object({
   epiteto: z.string().min(1).optional(),
   nombreEsPalabra: z.boolean().default(false),
   conocidoDesdeElInicio: z.boolean().default(false),
+  /** Clave del mundo → letra con signo opcional («B+»). Se valida contra el sistema al cargar. */
+  bandas: z.record(z.string().min(1), z.string().min(1)).optional(),
 });
 
 /** Un alias en minúscula o que empieza por artículo es un epíteto («el doctor»); si no, es un nombre («All Might»). */
@@ -110,6 +114,36 @@ const CalendarioEsquema = z.object({
   diasSemana: z.array(z.string()).length(7).nullable().default(null),
 });
 
+const ClaseObstaculoEsquema = z.enum(['facil', 'normal', 'dificil', 'extremo']);
+
+const CosteCondicionEsquema = z.object({
+  tipo: z.string().min(1),
+  turnos: z.number().int().min(1),
+  claves: z.array(z.string().min(1)).min(1),
+  resta: z.number().int().min(1),
+});
+
+const TiradaEsquema = z.object({
+  cortes: z
+    .object({
+      exito: z.number().int().default(TIRADA_POR_DEFECTO.cortes.exito),
+      exitoConCoste: z.number().int().default(TIRADA_POR_DEFECTO.cortes.exitoConCoste),
+    })
+    .default(TIRADA_POR_DEFECTO.cortes),
+  margen: z.number().int().min(0).default(TIRADA_POR_DEFECTO.margen),
+  topeFactores: z.number().int().min(0).default(TIRADA_POR_DEFECTO.topeFactores),
+  sueloAnula: z.number().int().max(0).default(TIRADA_POR_DEFECTO.sueloAnula),
+  clases: z
+    .object({
+      facil: z.string().min(1).default(TIRADA_POR_DEFECTO.clases.facil),
+      normal: z.string().min(1).default(TIRADA_POR_DEFECTO.clases.normal),
+      dificil: z.string().min(1).default(TIRADA_POR_DEFECTO.clases.dificil),
+      extremo: z.string().min(1).default(TIRADA_POR_DEFECTO.clases.extremo),
+    })
+    .default(TIRADA_POR_DEFECTO.clases),
+  clavesSociales: z.array(z.string().min(1)).default([]),
+});
+
 const SistemaEsquema = z.object({
   atributos: z
     .array(z.object({ clave: z.string().min(1), nombre: z.string().min(1), descripcion: z.string() }))
@@ -135,6 +169,29 @@ const SistemaEsquema = z.object({
     )
     .min(2)
     .optional(),
+  tirada: TiradaEsquema.default(TIRADA_POR_DEFECTO),
+  costesPorClave: z
+    .record(z.string().min(1), z.object({ exitoConCoste: CosteCondicionEsquema, fallo: CosteCondicionEsquema }))
+    .default({}),
+  obstaculos: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-z0-9-]+$/),
+        nombre: z.string().min(1),
+        lugar: z.string().min(1),
+        clase: ClaseObstaculoEsquema,
+      }),
+    )
+    .default([]),
+  condiciones: z
+    .array(
+      z.object({
+        tipo: z.string().min(1),
+        duracion: z.number().int().min(1).nullable(),
+        resta: z.number().int().min(1),
+      }),
+    )
+    .default([]),
 });
 
 const FechaDelMundoEsquema = z.object({
@@ -176,6 +233,61 @@ const MundoEsquema = z.object({
   protagonista: z.object({ menor: z.enum(['si', 'no', 'libre']) }).default({ menor: 'libre' }),
   fechas: z.array(FechaDelMundoEsquema).default([]),
 });
+
+/** La letra de una banda sin su signo: «B+» → «B», «SS» → «SS». */
+function letraSinSigno(banda: string): string {
+  return banda.replace(/[+-]$/, '');
+}
+
+/**
+ * Los datos de la tirada apuntan a ejes y letras que existen en este mundo.
+ * Un error aquí es fatal y nombra el mundo: un coste sobre un eje que no
+ * existe se descubriría a mitad de una partida.
+ */
+function validarTirada(mundoId: string, sistema: SistemaMundo, personajes: Personaje[]): void {
+  const ejes = new Set(sistema.atributos.map((a) => a.clave));
+  const letras = new Set(sistema.bandas.map((b) => b.letra));
+  const quePasa = (donde: string, detalle: string) => new Error(`Mundo "${mundoId}", ${donde}: ${detalle}`);
+
+  const { cortes } = sistema.tirada;
+  if (cortes.exitoConCoste >= cortes.exito) {
+    throw quePasa('tirada.cortes', `exitoConCoste (${cortes.exitoConCoste}) tiene que ser menor que exito (${cortes.exito})`);
+  }
+  for (const [clase, banda] of Object.entries(sistema.tirada.clases)) {
+    if (!letras.has(letraSinSigno(banda))) {
+      throw quePasa(`tirada.clases.${clase}`, `la letra «${banda}» no existe en sistema.bandas`);
+    }
+  }
+  for (const clave of sistema.tirada.clavesSociales) {
+    if (!ejes.has(clave)) throw quePasa('tirada.clavesSociales', `«${clave}» no es un eje del mundo`);
+  }
+  for (const [clave, coste] of Object.entries(sistema.costesPorClave)) {
+    if (!ejes.has(clave)) throw quePasa('costesPorClave', `«${clave}» no es un eje del mundo`);
+    for (const [cual, c] of Object.entries(coste)) {
+      for (const k of c.claves) {
+        if (!ejes.has(k)) throw quePasa(`costesPorClave.${clave}.${cual}.claves`, `«${k}» no es un eje del mundo`);
+      }
+    }
+  }
+  const idsDeObstaculo = new Set<string>();
+  for (const o of sistema.obstaculos) {
+    if (idsDeObstaculo.has(o.id)) throw quePasa('obstaculos', `id repetido: «${o.id}»`);
+    idsDeObstaculo.add(o.id);
+  }
+  const tipos = new Set<string>();
+  for (const c of sistema.condiciones) {
+    if (tipos.has(c.tipo)) throw quePasa('condiciones', `tipo repetido: «${c.tipo}»`);
+    tipos.add(c.tipo);
+  }
+  for (const p of personajes) {
+    for (const [clave, banda] of Object.entries(p.fijos.bandas ?? {})) {
+      if (!ejes.has(clave)) throw quePasa(`personaje "${p.id}", fijos.bandas`, `«${clave}» no es un eje del mundo`);
+      if (!letras.has(letraSinSigno(banda))) {
+        throw quePasa(`personaje "${p.id}", fijos.bandas.${clave}`, `la letra «${banda}» no existe en sistema.bandas`);
+      }
+    }
+  }
+}
 
 export interface VinculoInicial {
   deId: string;
@@ -260,6 +372,8 @@ export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
     if (idsDeFecha.has(f.id)) throw new Error(`Mundo "${meta.id}": id de fecha repetido: «${f.id}»`);
     idsDeFecha.add(f.id);
   }
+
+  validarTirada(meta.id, meta.sistema, personajes);
 
   const { hilosIniciales, ...resto } = meta;
   const ids = new Set(crudos.map((p) => p.id));

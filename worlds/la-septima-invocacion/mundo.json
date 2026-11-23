@@ -55,7 +55,44 @@
       ]
     },
     "moneda": { "nombre": "coronas", "simbolo": "cor" },
-    "guiaDeEscala": "Una persona corriente de Aster está en F-E. Un invocado recién llegado también, salvo a veces en lo que toca a su Don, que puede empezar en D. Un aventurero Plata del Gremio tiene C-D en lo suyo; un Oro, B-A; los Mitril son leyendas vivas, con alguna letra en S. La princesa y la corte, aunque mandan, no pasan de E-D en casi nada."
+    "guiaDeEscala": "Una persona corriente de Aster está en F-E. Un invocado recién llegado también, salvo a veces en lo que toca a su Don, que puede empezar en D. Un aventurero Plata del Gremio tiene C-D en lo suyo; un Oro, B-A; los Mitril son leyendas vivas, con alguna letra en S. La princesa y la corte, aunque mandan, no pasan de E-D en casi nada.",
+    "tirada": {
+      "cortes": { "exito": 10, "exitoConCoste": 7 },
+      "margen": 5,
+      "topeFactores": 3,
+      "sueloAnula": -2,
+      "clases": { "facil": "E", "normal": "D", "dificil": "C", "extremo": "B" },
+      "clavesSociales": []
+    },
+    "costesPorClave": {
+      "cuerpo": {
+        "exitoConCoste": { "tipo": "cansado", "turnos": 2, "claves": ["cuerpo"], "resta": 1 },
+        "fallo": { "tipo": "herido", "turnos": 4, "claves": ["cuerpo", "destreza"], "resta": 1 }
+      },
+      "destreza": {
+        "exitoConCoste": { "tipo": "cansado", "turnos": 2, "claves": ["destreza"], "resta": 1 },
+        "fallo": { "tipo": "herido", "turnos": 3, "claves": ["destreza"], "resta": 1 }
+      },
+      "mana": {
+        "exitoConCoste": { "tipo": "agotado", "turnos": 2, "claves": ["mana"], "resta": 1 },
+        "fallo": { "tipo": "agotado", "turnos": 4, "claves": ["mana"], "resta": 2 }
+      },
+      "espiritu": {
+        "exitoConCoste": { "tipo": "turbado", "turnos": 2, "claves": ["espiritu"], "resta": 1 },
+        "fallo": { "tipo": "turbado", "turnos": 4, "claves": ["espiritu", "mana"], "resta": 1 }
+      }
+    },
+    "condiciones": [
+      { "tipo": "cansado", "duracion": 2, "resta": 1 },
+      { "tipo": "herido", "duracion": 4, "resta": 1 },
+      { "tipo": "agotado", "duracion": 3, "resta": 1 },
+      { "tipo": "turbado", "duracion": 3, "resta": 1 }
+    ],
+    "obstaculos": [
+      { "id": "reja-de-los-muelles", "nombre": "La reja de un almacén de los muelles", "lugar": "Muelles de Vellanora", "clase": "facil" },
+      { "id": "muro-de-las-terrazas", "nombre": "El muro de las terrazas del palacio", "lugar": "Palacio de Vellanora", "clase": "normal" },
+      { "id": "puerta-del-archivo", "nombre": "La puerta del archivo de la Iglesia", "lugar": "Archivos de la Iglesia de la Balanza", "clase": "dificil" }
+    ]
   },
   "hilosIniciales": [
     {

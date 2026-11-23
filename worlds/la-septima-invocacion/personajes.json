@@ -24,7 +24,7 @@
     "id": "ysolde",
     "nombre": "Ysolde Marr",
     "resena": "Archimaga de la corte, sesenta y tantos. Abrió el Círculo y lo pagó con años de vida. Sospecha que el Rito de Retorno no existe y no lo dice.",
-    "fijos": { "menor": false, "epiteto": "la archimaga", "edad": null, "alias": ["la archimaga"], "rasgos": ["el bastón"] },
+    "fijos": { "menor": false, "epiteto": "la archimaga", "edad": null, "alias": ["la archimaga"], "rasgos": ["el bastón"], "bandas": { "cuerpo": "E", "destreza": "E+", "mana": "A+", "espiritu": "B" } },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "culpa", "base": 8 },
@@ -105,7 +105,7 @@
     "id": "oberon",
     "nombre": "Oberon Kaels",
     "resena": "Sumo sacerdote de la Iglesia de la Balanza. Custodia las tablillas, el Círculo y los archivos. Ve en los invocados reliquias vivas, no personas.",
-    "fijos": { "menor": false, "epiteto": "el sumo sacerdote", "edad": null, "alias": ["el sumo sacerdote"], "sinParentesco": [{ "con": "aurelia" }] },
+    "fijos": { "menor": false, "epiteto": "el sumo sacerdote", "edad": null, "alias": ["el sumo sacerdote"], "sinParentesco": [{ "con": "aurelia" }], "bandas": { "cuerpo": "E-", "destreza": "E", "mana": "D+", "espiritu": "C+" } },
     "situacion": "despierto",
     "rasgos": [
       { "nombre": "fe", "base": 9 },
@@ -177,7 +177,7 @@
     "id": "brenna",
     "nombre": "Brenna Holt",
     "resena": "Capitana de la guardia real, cuarenta años, rango Oro. Ruda, honrada, protege a los invocados aunque la orden sea vigilarlos. Odia la política.",
-    "fijos": { "menor": false, "epiteto": "la capitana de la guardia", "edad": 40 },
+    "fijos": { "menor": false, "epiteto": "la capitana de la guardia", "edad": 40, "bandas": { "cuerpo": "B+", "destreza": "B", "mana": "E", "espiritu": "B-" } },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "honradez", "base": 9 },
@@ -212,7 +212,7 @@
     "id": "corvin",
     "nombre": "Corvin Ashgrave",
     "resena": "Duque y cabeza de la facción noble. Encantador, rico, paciente. Quiere a los invocados bajo tutela de las casas nobles: armas con nombre, en alquiler.",
-    "fijos": { "menor": false, "epiteto": "el duque", "edad": 50, "alias": ["el duque"] },
+    "fijos": { "menor": false, "epiteto": "el duque", "edad": 50, "alias": ["el duque"], "bandas": { "cuerpo": "E", "destreza": "D", "espiritu": "D+" } },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "ambición", "base": 9 },
@@ -229,7 +229,7 @@
     "id": "kestrel",
     "nombre": "Kestrel",
     "resena": "Aventurera del Gremio, rango Oro, treinta y tantos. Mercenaria cínica contratada para enseñar a sobrevivir a los invocados. Cobra por adelantado.",
-    "fijos": { "menor": false, "epiteto": "la aventurera de los dos cuchillos", "edad": null },
+    "fijos": { "menor": false, "epiteto": "la aventurera de los dos cuchillos", "edad": null, "bandas": { "cuerpo": "B", "destreza": "A-", "mana": "E+", "espiritu": "C" } },
     "situacion": "dormido",
     "rasgos": [
       { "nombre": "cinismo", "base": 8 },

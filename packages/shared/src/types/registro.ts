@@ -43,6 +43,60 @@ export const NIVELES_RELACION_POR_DEFECTO: NivelRelacion[] = [
   { hasta: 100, nombre: 'Vínculo', trato: 'Eres de las personas que más le importan: arriesgaría algo por ti y tu opinión le pesa como pocas.' },
 ];
 
+/** La clase de un obstáculo: de ella sale su letra con `sistema.tirada.clases`. */
+export type ClaseObstaculo = 'facil' | 'normal' | 'dificil' | 'extremo';
+export const CLASES_OBSTACULO: readonly ClaseObstaculo[] = ['facil', 'normal', 'dificil', 'extremo'];
+
+/** Los números de la tirada de 2d6. Los pone el mundo; el motor los aplica. */
+export interface TiradaMundo {
+  /** Con `exito` o más, éxito; de `exitoConCoste` a `exito - 1`, éxito con coste; por debajo, fallo. */
+  cortes: { exito: number; exitoConCoste: number };
+  /** Cuánto pesa la diferencia de letras entre la clave y la oposición. */
+  margen: number;
+  /** Máximo de los factores que propone el árbitro, en valor absoluto. */
+  topeFactores: number;
+  /** Suelo del modificador de una táctica que anula la oposición. */
+  sueloAnula: number;
+  /** La letra de cada clase de obstáculo. */
+  clases: Record<ClaseObstaculo, string>;
+  /** Claves cuyo fallo contra un personaje daña la relación con él. */
+  clavesSociales: string[];
+}
+
+/** Lo que deja una tirada que sale con coste: una condición sobre una o varias claves. */
+export interface CosteCondicion {
+  /** Una condición del catálogo (`sistema.condiciones`). */
+  tipo: string;
+  turnos: number;
+  /** Las claves a las que resta mientras dura. */
+  claves: string[];
+  resta: number;
+}
+
+/** Una cosa del mundo que se resiste a ser abierta, cruzada o forzada. */
+export interface ObstaculoMundo {
+  id: string;
+  nombre: string;
+  lugar: string;
+  clase: ClaseObstaculo;
+}
+
+/** Una condición del catálogo. `duracion` null: dura hasta que algo la quite. */
+export interface CondicionMundo {
+  tipo: string;
+  duracion: number | null;
+  resta: number;
+}
+
+export const TIRADA_POR_DEFECTO: TiradaMundo = {
+  cortes: { exito: 10, exitoConCoste: 7 },
+  margen: 5,
+  topeFactores: 3,
+  sueloAnula: -2,
+  clases: { facil: 'E', normal: 'D', dificil: 'C', extremo: 'B' },
+  clavesSociales: [],
+};
+
 export interface SistemaMundo {
   /** Los ejes. Cada personaje tiene un talento y un atributo por eje. */
   atributos: EjeAtributo[];
@@ -57,6 +111,13 @@ export interface SistemaMundo {
   guiaDeEscala: string;
   /** Los niveles de relación, si el mundo los renombra. Si no, los de por defecto. */
   nivelesRelacion?: NivelRelacion[];
+  /** La tirada de 2d6 (F8). El cargador y la lectura de la base rellenan lo que falte. */
+  tirada: TiradaMundo;
+  /** Qué cuesta un éxito con coste y un fallo, según la clave. Vacío: el motor usa el coste genérico. */
+  costesPorClave: Record<string, { exitoConCoste: CosteCondicion; fallo: CosteCondicion }>;
+  obstaculos: ObstaculoMundo[];
+  /** El catálogo de condiciones que existen en el mundo. */
+  condiciones: CondicionMundo[];
 }
 
 export const SISTEMA_POR_DEFECTO: SistemaMundo = {
@@ -88,7 +149,22 @@ export const SISTEMA_POR_DEFECTO: SistemaMundo = {
   guiaDeEscala:
     'F-E: alguien corriente o que empieza. D-C: un profesional competente. ' +
     'B-A: de los mejores en lo suyo. S-SS: leyendas.',
+  tirada: TIRADA_POR_DEFECTO,
+  costesPorClave: {},
+  obstaculos: [],
+  condiciones: [],
 };
+
+/** Un sistema guardado antes de F8 no trae los campos de la tirada: se le dan los de por defecto. */
+export function conTiradaPorDefecto(sistema: SistemaMundo): SistemaMundo {
+  return {
+    ...sistema,
+    tirada: { ...TIRADA_POR_DEFECTO, ...sistema.tirada },
+    costesPorClave: sistema.costesPorClave ?? {},
+    obstaculos: sistema.obstaculos ?? [],
+    condiciones: sistema.condiciones ?? [],
+  };
+}
 
 export interface CabeceraFicha {
   historiaId: string;
