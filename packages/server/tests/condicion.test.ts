@@ -5,7 +5,7 @@ import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
 import { abrirCondicion, condicionesActivas, restaEn } from '../src/db/repos/condicion.js';
 import type { Condicion } from '../src/db/repos/condicion.js';
-import { deshacerEfectos, sellarEfectos } from '../src/db/repos/efecto.js';
+import { deshacerEfectos, rehacerEfectos, sellarEfectos } from '../src/db/repos/efecto.js';
 import { guardarTurno } from '../src/db/repos/turno.js';
 import { TABLAS_ESPERADAS } from '../src/db/migrate.js';
 
@@ -53,6 +53,16 @@ describe('condicion', () => {
     await deshacerEfectos(db, 't5');
     const { rows } = await db.query(`SELECT id FROM condicion`);
     expect(rows).toEqual([]);
+  });
+
+  it('volver a la rama la rehace igual que estaba', async () => {
+    const c = await abrirCondicion(db, 't5', base);
+    await sellarEfectos(db, 't5');
+    await deshacerEfectos(db, 't5');
+    await rehacerEfectos(db, 't5');
+    const activas = await condicionesActivas(db, HISTORIA_ID, '__jugador__', 5, ['t5']);
+    expect(activas).toHaveLength(1);
+    expect(activas[0]).toMatchObject({ id: c.id, tipo: 'herido', claves: ['fuerza'], resta: 2, duracion: 3 });
   });
 
   it('una condición abierta en otra rama no cuenta', async () => {
