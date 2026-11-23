@@ -19,6 +19,23 @@ export interface EstiloVisual {
   paleta: string;
 }
 
+/**
+ * Una fecha fija del mundo: un festival, un acto, un suceso.
+ *
+ * `cuando` va en ISO local `AAAA-MM-DDTHH:MM`, con el mismo formato que
+ * `calendario.inicio`. Una fecha no pública solo la conoce el Director, y solo
+ * el día en que ocurre: nunca viaja al jugador ni al Narrador.
+ */
+export interface FechaDelMundo {
+  id: string;
+  titulo: string;
+  cuando: string;
+  /** Solo importa el día: la hora de `cuando` es de relleno. */
+  sinHora: boolean;
+  publica: boolean;
+  descripcion: string;
+}
+
 export interface Mundo {
   id: string;
   nombre: string;
@@ -69,6 +86,8 @@ export interface Mundo {
   ecos: FormatoEcos;
   /** Si el protagonista es menor en este mundo. Un mundo sin declaración es 'libre'. */
   protagonista: { menor: ProtagonistaMenorDelMundo };
+  /** Fechas fijas del mundo (festivales, actos, sucesos). Vacío si no declara ninguna. */
+  fechas: FechaDelMundo[];
 }
 
 /**

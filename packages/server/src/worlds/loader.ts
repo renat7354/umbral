@@ -26,6 +26,7 @@ import {
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { romanceProhibidoCon } from '../engine/menores.js';
+import { minutoDeIso } from '../engine/calendario.js';
 import { guardarMundo } from '../db/repos/mundo.js';
 import { guardarPersonaje } from '../db/repos/personaje.js';
 import { guardarHilo } from '../db/repos/hilo.js';
@@ -136,6 +137,16 @@ const SistemaEsquema = z.object({
     .optional(),
 });
 
+const FechaDelMundoEsquema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  titulo: z.string().min(1),
+  cuando: z.string(),
+  sinHora: z.boolean().default(false),
+  /** false: solo la conoce el Director, y solo el día en que ocurre. */
+  publica: z.boolean().default(true),
+  descripcion: z.string().default(''),
+});
+
 const MundoEsquema = z.object({
   id: z.string().min(1),
   nombre: z.string().min(1),
@@ -163,6 +174,7 @@ const MundoEsquema = z.object({
     .object({ titulo: z.string().min(1), medios: z.array(z.string().min(1)).min(1) })
     .default(FORMATO_ECOS_POR_DEFECTO),
   protagonista: z.object({ menor: z.enum(['si', 'no', 'libre']) }).default({ menor: 'libre' }),
+  fechas: z.array(FechaDelMundoEsquema).default([]),
 });
 
 export interface VinculoInicial {
@@ -229,6 +241,24 @@ export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
     const otro = dueños.get(clave);
     if (otro !== undefined) throw new Error(`epíteto repetido en ${meta.id}: «${e}» (${otro}, ${p.id})`);
     dueños.set(clave, p.id);
+  }
+
+  // Las fechas caen en un formato válido, no antes del inicio y sin ids repetidos.
+  const idsDeFecha = new Set<string>();
+  for (const f of meta.fechas) {
+    let minuto: number;
+    try {
+      minuto = minutoDeIso(meta.calendario, f.cuando);
+    } catch {
+      throw new Error(`Mundo "${meta.id}", fecha "${f.id}": «${f.cuando}» no tiene el formato AAAA-MM-DDTHH:MM`);
+    }
+    if (minuto < 0) {
+      throw new Error(
+        `Mundo "${meta.id}", fecha "${f.id}": «${f.cuando}» es anterior al inicio del calendario (${meta.calendario.inicio})`,
+      );
+    }
+    if (idsDeFecha.has(f.id)) throw new Error(`Mundo "${meta.id}": id de fecha repetido: «${f.id}»`);
+    idsDeFecha.add(f.id);
   }
 
   const { hilosIniciales, ...resto } = meta;

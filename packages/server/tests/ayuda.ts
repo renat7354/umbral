@@ -43,6 +43,7 @@ export function mundoDePrueba(): Mundo {
     sistema: SISTEMA_POR_DEFECTO,
     ecos: FORMATO_ECOS_POR_DEFECTO,
     protagonista: { menor: 'no' },
+    fechas: [],
   };
 }
 

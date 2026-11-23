@@ -96,6 +96,32 @@
     }
   ],
   "protagonista": { "menor": "no" },
+  "fechas": [
+    {
+      "id": "audiencia-invocados",
+      "titulo": "La audiencia de los invocados ante la corte",
+      "cuando": "1021-03-16T11:00",
+      "sinHora": false,
+      "publica": true,
+      "descripcion": "La regente y el consejo reciben a los invocados en la galería del palacio, a la vista de la corte."
+    },
+    {
+      "id": "lectura-de-los-invocados",
+      "titulo": "La Lectura de los invocados en la Iglesia de la Balanza",
+      "cuando": "1021-03-21T12:00",
+      "sinHora": true,
+      "publica": true,
+      "descripcion": "La Iglesia de la Balanza, que custodia las tablillas, lee a cada invocado: cuatro letras y un rango de metal, delante de quien quiera mirar."
+    },
+    {
+      "id": "marea-pueblo",
+      "titulo": "La Marea se traga un pueblo de las Marcas",
+      "cuando": "1021-03-19T06:00",
+      "sinHora": false,
+      "publica": false,
+      "descripcion": "Al amanecer, la niebla gris perla cubre un pueblo de las Marcas y lo borra. Nadie en Aster lo recordará; solo los invocados sentirán el hueco."
+    }
+  ],
   "ecos": {
     "titulo": "Lo que se dice en palacio",
     "medios": ["habladurías de las cocinas", "una nota bajo la puerta", "cuchicheos en la galería", "lo que cuentan los guardias"]

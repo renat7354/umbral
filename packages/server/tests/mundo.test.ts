@@ -35,6 +35,7 @@ import { bloqueEstableNarrador } from '../src/engine/prompts/narrador.js';
 import { normalizar, tokens } from '../src/engine/memoria/validar-hechos.js';
 import { formasDelNombre, inicioDeFrase, tramosDeNombres, type PersonajeNombrable } from '../src/engine/nombres.js';
 import { velarNombres } from '../src/engine/conocidos.js';
+import { minutoDeIso } from '../src/engine/calendario.js';
 
 const EL_TREN = join(DIRECTORIO_MUNDOS, 'el-ultimo-tren');
 
@@ -634,5 +635,82 @@ describe('ids de personaje frente a otros ids (velado de I2)', () => {
       const { personajes } = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, mundoId));
       for (const p of personajes) expect(protegidos.has(p.id), `${mundoId}/${p.id}`).toBe(false);
     }
+  });
+});
+
+describe('fechas del mundo (F7b)', () => {
+  const FECHA = {
+    id: 'audiencia',
+    titulo: 'La audiencia',
+    cuando: '2026-11-15T11:00',
+    sinHora: false,
+    publica: true,
+    descripcion: 'Una audiencia.',
+  };
+
+  /** Un mundo de prueba (el del tren) con `fechas` puestas a mano en su mundo.json. */
+  async function carpetaConFechas(fechas: unknown): Promise<string> {
+    const carpeta = await carpetaDeMundoDePrueba({ personajes: [] });
+    const meta = JSON.parse(await readFile(join(EL_TREN, 'mundo.json'), 'utf8'));
+    if (fechas !== undefined) meta.fechas = fechas;
+    await writeFile(join(carpeta, 'mundo.json'), JSON.stringify(meta));
+    return carpeta;
+  }
+
+  it('un mundo con fechas válidas las conserva', async () => {
+    const { mundo } = await leerMundoDeDisco(await carpetaConFechas([FECHA]));
+    expect(mundo.fechas).toEqual([FECHA]);
+  });
+
+  it('un mundo sin fechas se carga con []', async () => {
+    const { mundo } = await leerMundoDeDisco(await carpetaConFechas(undefined));
+    expect(mundo.fechas).toEqual([]);
+  });
+
+  it('las fechas llegan a la base y vuelven', async () => {
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    const enDisco = await leerMundoDeDisco(await carpetaConFechas([FECHA]));
+    await guardarMundoEnDb(db, enDisco);
+    expect((await obtenerMundo(db, enDisco.mundo.id))!.fechas).toEqual([FECHA]);
+  });
+
+  it('se rechaza un cuando mal escrito', async () => {
+    const carpeta = await carpetaConFechas([{ ...FECHA, cuando: '8 de abril' }]);
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/audiencia/);
+  });
+
+  it('se rechaza un cuando anterior al inicio del calendario', async () => {
+    const carpeta = await carpetaConFechas([{ ...FECHA, cuando: '2026-11-14T23:39' }]);
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/anterior/);
+  });
+
+  it('se rechazan dos fechas con el mismo id', async () => {
+    const carpeta = await carpetaConFechas([FECHA, { ...FECHA, cuando: '2026-11-16T11:00' }]);
+    await expect(leerMundoDeDisco(carpeta)).rejects.toThrow(/repetid/);
+  });
+
+  it.each(carpetas)('las fechas de %s son válidas y las secretas no nombran a nadie', (mundoId) => {
+    const enDisco = mundos.find(([c]) => c === mundoId)![1];
+    const todos = enDisco.personajes.map((p) => ({
+      id: p.id,
+      nombre: p.nombre,
+      alias: p.fijos.alias ?? [],
+      epiteto: p.fijos.epiteto ?? EPITETO_POR_DEFECTO,
+      nombreEsPalabra: p.fijos.nombreEsPalabra ?? false,
+      conocidoDesdeElInicio: p.fijos.conocidoDesdeElInicio ?? false,
+    }));
+    for (const f of enDisco.mundo.fechas) {
+      expect(minutoDeIso(enDisco.mundo.calendario, f.cuando), `${mundoId}/${f.id}`).toBeGreaterThanOrEqual(0);
+      for (const texto of [f.titulo, f.descripcion]) {
+        expect(velarNombres(texto, todos), `${mundoId}/${f.id}: nombra a un personaje`).toBe(texto);
+      }
+    }
+  });
+
+  it('La séptima invocación declara sus tres fechas', () => {
+    const { mundo } = mundos.find(([c]) => c === 'la-septima-invocacion')![1];
+    expect(mundo.fechas.map((f) => f.id)).toEqual(['audiencia-invocados', 'lectura-de-los-invocados', 'marea-pueblo']);
+    expect(mundo.fechas.find((f) => f.id === 'marea-pueblo')!.publica).toBe(false);
   });
 });

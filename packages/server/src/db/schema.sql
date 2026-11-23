@@ -426,6 +426,8 @@ ALTER TABLE relacion ADD COLUMN IF NOT EXISTS tipo text NOT NULL DEFAULT 'otro'
 ALTER TABLE personaje ADD COLUMN IF NOT EXISTS fijos jsonb;
 -- E1: si el protagonista es menor en este mundo ('si', 'no', 'libre').
 ALTER TABLE mundo ADD COLUMN IF NOT EXISTS protagonista jsonb;
+-- F7b: las fechas fijas del mundo (festivales, actos, sucesos). Nulo = ninguna.
+ALTER TABLE mundo ADD COLUMN IF NOT EXISTS fechas jsonb;
 -- E1: si el protagonista de la partida es menor. Nulo cuenta como menor; el
 -- arranque lo rellena en las partidas existentes (rellenarProtagonistaMenor).
 ALTER TABLE historia ADD COLUMN IF NOT EXISTS protagonista_menor boolean;

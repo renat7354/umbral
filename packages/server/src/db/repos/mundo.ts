@@ -4,6 +4,7 @@ import {
   type FormatoEcos,
   type Calendario,
   type EstiloVisual,
+  type FechaDelMundo,
   type Mundo,
   type MundoResumen,
   type ProtagonistaMenorDelMundo,
@@ -30,6 +31,7 @@ interface FilaMundo {
   sistema: SistemaMundo | null;
   ecos: FormatoEcos | null;
   protagonista: { menor: ProtagonistaMenorDelMundo } | null;
+  fechas: FechaDelMundo[] | null;
 }
 
 function aMundo(fila: FilaMundo): Mundo {
@@ -54,6 +56,7 @@ function aMundo(fila: FilaMundo): Mundo {
     sistema: fila.sistema ?? SISTEMA_POR_DEFECTO,
     ecos: fila.ecos ?? FORMATO_ECOS_POR_DEFECTO,
     protagonista: fila.protagonista ?? { menor: 'libre' },
+    fechas: fila.fechas ?? [],
   };
 }
 
@@ -62,8 +65,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
     `INSERT INTO mundo (id, nombre, premisa, biblia, tono, estilo_visual,
                         escena_inicial, ejemplo_jugador, elenco_inicial, lugar_inicial, reglas_narrativas,
                         calendario, proposito_inicial, condicion_salida_inicial, sistema, ecos,
-                        protagonista)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+                        protagonista, fechas)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        premisa = EXCLUDED.premisa,
@@ -80,7 +83,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
        condicion_salida_inicial = EXCLUDED.condicion_salida_inicial,
        sistema = EXCLUDED.sistema,
        ecos = EXCLUDED.ecos,
-       protagonista = EXCLUDED.protagonista`,
+       protagonista = EXCLUDED.protagonista,
+       fechas = EXCLUDED.fechas`,
     [
       mundo.id,
       mundo.nombre,
@@ -99,6 +103,7 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
       JSON.stringify(mundo.sistema),
       JSON.stringify(mundo.ecos),
       JSON.stringify(mundo.protagonista),
+      JSON.stringify(mundo.fechas ?? []),
     ],
   );
 }
