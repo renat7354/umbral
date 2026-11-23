@@ -7,7 +7,7 @@ import { asegurarFichas } from '../src/engine/fichas.js';
 import { HISTORIA_ID, sembrar } from './ayuda.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
 import { guardarRelacion } from '../src/db/repos/hilo.js';
-import { mensajeVolatilDirector } from '../src/engine/prompts/director.js';
+import { bloqueEstableDirector, mensajeVolatilDirector } from '../src/engine/prompts/director.js';
 import { sanearDecision } from '../src/engine/director.js';
 import { guardarEco } from '../src/db/repos/eco.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
@@ -414,6 +414,13 @@ describe('presenta (F7)', () => {
     const r = DecisionGuardadaEsquema.safeParse(vieja);
     expect(r.success).toBe(true);
     if (r.success) expect(r.data.presenta).toEqual([]);
+  });
+});
+
+describe('las reglas de tiempo del bloque fijo del Director (F7b)', () => {
+  it('una fecha que el protagonista no sabe no se anuncia en la nota antes de que ocurra', async () => {
+    const bloque = bloqueEstableDirector(await entradaDePrueba());
+    expect(bloque).toContain('no la anuncies en la nota para el Narrador antes de que ocurra');
   });
 });
 

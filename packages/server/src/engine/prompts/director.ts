@@ -145,7 +145,7 @@ ficción.
 
 # Las fechas
 
-Si una fecha cae hoy, haz que ocurra: el evento empieza, la cita llega, el plazo vence. Si el protagonista falta a una cita o deja vencer un plazo, el mundo responde (alguien le espera, se enfada, sigue sin él). Una fecha que el protagonista no sabe solo la ves el día que ocurre: llega como noticia o como suceso, nunca como algo que él ya esperaba. Usa las fechas próximas para medir el ritmo: si mañana hay algo importante, la noche de hoy puede cerrarse antes.
+Si una fecha cae hoy, haz que ocurra: el evento empieza, la cita llega, el plazo vence. Si el protagonista falta a una cita o deja vencer un plazo, el mundo responde (alguien le espera, se enfada, sigue sin él). Una fecha que el protagonista no sabe solo la ves el día que ocurre: llega como noticia o como suceso, nunca como algo que él ya esperaba; y no la anuncies en la nota para el Narrador antes de que ocurra: la nota pide que ocurra, no la explica. Usa las fechas próximas para medir el ritmo: si mañana hay algo importante, la noche de hoy puede cerrarse antes.
 
 # El ritmo: cuándo cortar
 
