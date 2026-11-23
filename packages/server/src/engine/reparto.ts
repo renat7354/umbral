@@ -254,19 +254,36 @@ export function validarPersonajeNuevo(
   };
 }
 
+/** Lo que necesita la guardia de menores para un existente. */
+export interface GuardiaReparto {
+  /** El papel que pidió el Director. */
+  papel: string;
+  /**
+   * Los ids del elenco que son menores, con la regla de `menores.ts`
+   * (`esMenor`: lo desconocido cuenta como menor). Lo calcula quien llama.
+   */
+  menores: ReadonlySet<string>;
+}
+
 /**
  * La elección del modelo, resuelta por el motor. Un `existenteId` válido gana
  * y se ignora `nuevo`; si no vale, se valida `nuevo`; si nada vale, los dos null.
+ * Un existente menor no se lleva un papel romántico: se descarta y se intenta
+ * `nuevo`, que pasa por su propia red.
  */
 export function resolverEleccion(
   eleccion: EleccionReparto,
   elenco: ContextoReparto['elenco'],
   ctx: ContextoValidacion,
+  guardia: GuardiaReparto,
 ): { existenteId: string | null; personaje: PersonajeNuevoValido | null; descartes: string[] } {
   const descartes: string[] = [];
   const existenteId = elegirExistente(eleccion.existenteId, elenco);
-  if (existenteId !== null) return { existenteId, personaje: null, descartes };
-  if (eleccion.existenteId !== null) {
+  const enLaRed = existenteId !== null && guardia.menores.has(existenteId) ? naturalezaRomantica(guardia.papel) : null;
+  if (existenteId !== null && enLaRed === null) return { existenteId, personaje: null, descartes };
+  if (existenteId !== null) {
+    descartes.push(`Existente «${existenteId}» descartado: es menor y el papel es romántico («${enLaRed}»)`);
+  } else if (eleccion.existenteId !== null) {
     descartes.push(`Existente «${eleccion.existenteId}» descartado: no está en el elenco, ya está en escena o está retirado`);
   }
   if (eleccion.nuevo === null) return { existenteId: null, personaje: null, descartes };

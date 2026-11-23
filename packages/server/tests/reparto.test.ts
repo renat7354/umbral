@@ -213,24 +213,60 @@ describe('elegirExistente', () => {
 });
 
 describe('resolverEleccion', () => {
+  const guardia = { papel: 'una mensajera del puerto', menores: new Set<string>() };
+
   it('un existenteId válido gana y se ignora el nuevo', () => {
-    const r = resolverEleccion({ existenteId: 'luz', nuevo: nuevo(), motivo: '' }, ELENCO, ctx());
+    const r = resolverEleccion({ existenteId: 'luz', nuevo: nuevo(), motivo: '' }, ELENCO, ctx(), guardia);
     expect(r.existenteId).toBe('luz');
     expect(r.personaje).toBeNull();
   });
 
+  it('en U.A., un estudiante del elenco con el papel «el novio de Kaito» se descarta y se intenta el nuevo', () => {
+    const elenco: ContextoReparto['elenco'] = [
+      { id: 'ren', nombre: 'Ren Aoki', resena: 'Alumno de la clase 1-A.', situacion: 'dormido', enEscena: false },
+    ];
+    const ua = ctx({ mundoId: 'ua-el-asiento-vacio' });
+    const papel = 'el novio de Kaito';
+    const r = resolverEleccion({ existenteId: 'ren', nuevo: null, motivo: '' }, elenco, ua, {
+      papel,
+      menores: new Set(['ren']),
+    });
+    expect(r.existenteId).toBeNull();
+    expect(r.personaje).toBeNull();
+    expect(r.descartes[0]).toMatch(/ren.*menor/);
+
+    // Con un nuevo adulto de reserva, entra el nuevo.
+    const s = resolverEleccion({ existenteId: 'ren', nuevo: nuevo({ papel: 'el vecino del barrio' }), motivo: '' }, elenco, ctx(), {
+      papel,
+      menores: new Set(['ren']),
+    });
+    expect(s.existenteId).toBeNull();
+    expect(s.personaje!.nombre).toBe('Ilse Varga');
+  });
+
+  it('un mayor del elenco con un papel romántico sí se elige; un menor con un papel no romántico, también', () => {
+    expect(
+      resolverEleccion({ existenteId: 'luz', nuevo: null, motivo: '' }, ELENCO, ctx(), { papel: 'la novia del capitán', menores: new Set() })
+        .existenteId,
+    ).toBe('luz');
+    expect(
+      resolverEleccion({ existenteId: 'luz', nuevo: null, motivo: '' }, ELENCO, ctx(), { papel: 'una testigo', menores: new Set(['luz']) })
+        .existenteId,
+    ).toBe('luz');
+  });
+
   it('con un existenteId que no vale, se valida el nuevo', () => {
-    const r = resolverEleccion({ existenteId: 'gorm', nuevo: nuevo(), motivo: '' }, ELENCO, ctx());
+    const r = resolverEleccion({ existenteId: 'gorm', nuevo: nuevo(), motivo: '' }, ELENCO, ctx(), guardia);
     expect(r.existenteId).toBeNull();
     expect(r.personaje!.nombre).toBe('Ilse Varga');
     expect(r.descartes[0]).toMatch(/gorm/);
   });
 
   it('si no queda ninguno, los dos null', () => {
-    const r = resolverEleccion({ existenteId: 'sero', nuevo: nuevo({ nombre: 'Gorm' }), motivo: '' }, ELENCO, ctx());
+    const r = resolverEleccion({ existenteId: 'sero', nuevo: nuevo({ nombre: 'Gorm' }), motivo: '' }, ELENCO, ctx(), guardia);
     expect(r.existenteId).toBeNull();
     expect(r.personaje).toBeNull();
-    expect(resolverEleccion({ existenteId: null, nuevo: null, motivo: '' }, ELENCO, ctx())).toMatchObject({
+    expect(resolverEleccion({ existenteId: null, nuevo: null, motivo: '' }, ELENCO, ctx(), guardia)).toMatchObject({
       existenteId: null,
       personaje: null,
     });
