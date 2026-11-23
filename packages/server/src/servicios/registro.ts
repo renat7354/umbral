@@ -21,7 +21,7 @@ import type { Db } from '../db/client.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { ramaHasta } from '../db/repos/turno.js';
-import { letraDeDificultad } from '../engine/intento.js';
+import { letraDeDificultad, valorCentralDeLetra } from '../engine/intento.js';
 import { formatearMomento } from '../engine/reloj.js';
 import { listarPersonajes } from '../db/repos/personaje.js';
 import { listarRelaciones, obtenerRelacion } from '../db/repos/hilo.js';
@@ -34,6 +34,18 @@ export const TURNOS_DE_NOVEDAD = 3;
 /** Los tres umbrales de lo que se ve de alguien. */
 const SOLO_IMPRESION = 25;
 const LETRAS_APROXIMADAS = 60;
+
+/**
+ * Lo que se ve de las letras de alguien según cuánto lo conoces: nada (solo
+ * la impresión), la letra sin signo o la letra entera. La propia, entera.
+ * Es la regla de la ficha ajena; la pestaña de tiradas la usa igual, para que
+ * no sea una puerta lateral a la letra de quien no conoces.
+ */
+function visibilidadDeLetras(conocimiento: number, propio: boolean): 'nada' | 'aproximada' | 'entera' {
+  if (propio) return 'entera';
+  if (conocimiento <= SOLO_IMPRESION) return 'nada';
+  return conocimiento <= LETRAS_APROXIMADAS ? 'aproximada' : 'entera';
+}
 
 export async function montarRegistro(
   db: Db,
@@ -51,9 +63,9 @@ export async function montarRegistro(
   const cambio = (ultimo: number | null, direccion: Cambio = 'sube'): Cambio =>
     ultimo !== null && ultimo > indice - TURNOS_DE_NOVEDAD ? direccion : null;
 
-  const conocimiento = propio ? 100 : ficha.cabecera.conocimiento;
-  const nada = conocimiento <= SOLO_IMPRESION;
-  const aproximada = !propio && conocimiento <= LETRAS_APROXIMADAS;
+  const visibilidad = visibilidadDeLetras(ficha.cabecera.conocimiento, propio);
+  const nada = visibilidad === 'nada';
+  const aproximada = visibilidad === 'aproximada';
 
   const letra = (valor: number) =>
     aproximada ? letraAproximada(valor, sistema.bandas) : letraDe(valor, sistema.bandas);
@@ -140,7 +152,7 @@ export async function montarRegistro(
           cambio: cambio(suya.ultimoCambio, suya.ultimaDireccion),
         }
       : null,
-    tiradas: propio ? await tiradasDeLaRama(db, historia.turnoActualId, mundo, personajes) : [],
+    tiradas: propio ? await tiradasDeLaRama(db, historiaId, historia.turnoActualId, mundo, personajes) : [],
   };
 }
 
@@ -160,12 +172,15 @@ const RESULTADO_EN_PALABRAS = {
 /**
  * Las tiradas de la rama activa, de la más reciente a la más antigua.
  *
- * Al jugador le llegan la letra (o la dificultad en palabras si es un
- * obstáculo) y el resultado; los dados, el modificador y el valor no salen de
- * aquí. El nombre del oponente va tal cual: la ruta lo vela como a todo texto.
+ * Al jugador le llega el resultado y contra quién o qué. La letra de un
+ * personaje sigue la regla de la ficha ajena con lo que hoy sabe de él (nada,
+ * sin signo o entera); un obstáculo o «normal» va siempre en palabras. Los
+ * dados, el modificador y el valor no salen de aquí. El nombre del oponente va
+ * tal cual: la ruta lo vela como a todo texto.
  */
 async function tiradasDeLaRama(
   db: Db,
+  historiaId: string,
   hojaId: string | null,
   mundo: Mundo,
   personajes: { id: string; nombre: string; fijos: { bandas?: Record<string, string> } }[],
@@ -173,19 +188,29 @@ async function tiradasDeLaRama(
   if (!hojaId) return [];
   const { sistema } = mundo;
   const lineas: TiradaVisible[] = [];
+  /** La letra con la que se tiró, recortada a lo que el jugador sabe hoy de esa persona. */
+  const letraVisibleDe = async (
+    oponente: { id: string; fijos: { bandas?: Record<string, string> } },
+    clave: string,
+  ): Promise<string | null> => {
+    const exacta = letraDeDificultad(oponente.id, [{ id: oponente.id, bandas: oponente.fijos.bandas }], sistema, clave);
+    const conocimiento = (await obtenerFicha(db, historiaId, oponente.id))?.cabecera.conocimiento ?? 0;
+    const visibilidad = visibilidadDeLetras(conocimiento, false);
+    if (visibilidad === 'nada') return null;
+    return visibilidad === 'aproximada'
+      ? letraAproximada(valorCentralDeLetra(exacta, sistema.bandas), sistema.bandas)
+      : exacta;
+  };
   for (const turno of await ramaHasta(db, hojaId)) {
     const t = turno.decisionDirector?.tirada;
     if (!t) continue;
     const oponente = personajes.find((p) => p.id === t.oposicion);
     const obstaculo = oponente ? undefined : sistema.obstaculos.find((o) => o.id === t.oposicion);
-    const letra = letraDeDificultad(
-      t.oposicion,
-      personajes.map((p) => ({ id: p.id, bandas: p.fijos.bandas })),
-      sistema,
-      t.clave,
-    );
+    const letra = oponente ? await letraVisibleDe(oponente, t.clave) : null;
     const contra = oponente
-      ? `${oponente.nombre} (${letra})`
+      ? letra
+        ? `${oponente.nombre} (${letra})`
+        : oponente.nombre
       : obstaculo
         ? `${obstaculo.nombre} (${PALABRA_DE_CLASE[obstaculo.clase]})`
         : `lo que se te opone (${PALABRA_DE_CLASE.normal})`;

@@ -4,6 +4,7 @@ import type { EcoVisible, FichaPersonaje, FijosPersonaje, HistoriaCompleta, Mund
 import { guardarFecha } from '../src/db/repos/fecha.js';
 import { guardarEco } from '../src/db/repos/eco.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
+import { crearCabeceraSiFalta } from '../src/db/repos/registro.js';
 import { crearServidor } from '../src/index.js';
 import { cargarMundosDeDisco } from '../src/worlds/loader.js';
 import { aliasOpaco } from '../src/engine/conocidos.js';
@@ -795,7 +796,29 @@ describe('el registro por la API', () => {
       return r;
     }
 
-    it('trae una línea por tirada: clave, contra quién con su letra, resultado y coste, sin dados', async () => {
+    it('la letra del oponente sigue la regla de la ficha ajena: nada hasta 25, sin signo hasta 60, entera después', async () => {
+      const id = await crearHistoriaDePrueba();
+      await ctx.db.query(
+        `UPDATE personaje SET fijos = jsonb_set(fijos, '{bandas}', '{"mana":"B+"}') WHERE id = 'orso'`,
+      );
+      await jugarConTirada(id, TIRADA);
+      await crearCabeceraSiFalta(ctx.db, {
+        historiaId: id, personajeId: 'orso', titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+      });
+      const contraCon = async (conocimiento: number) => {
+        await ctx.db.query(
+          `UPDATE ficha SET conocimiento = $3 WHERE historia_id = $1 AND personaje_id = $2`,
+          [id, 'orso', conocimiento],
+        );
+        return ((await registro(id)).json() as { tiradas: { contra: string }[] }).tiradas[0]!.contra;
+      };
+      expect(await contraCon(25)).toBe('El revisor');
+      expect(await contraCon(26)).toBe('El revisor (B)');
+      expect(await contraCon(60)).toBe('El revisor (B)');
+      expect(await contraCon(61)).toBe('El revisor (B+)');
+    });
+
+    it('trae una línea por tirada: clave, contra quién, resultado y coste, sin dados', async () => {
       const id = await crearHistoriaDePrueba();
       await ctx.db.query(
         `UPDATE personaje SET fijos = jsonb_set(fijos, '{bandas}', '{"mana":"B"}') WHERE id = 'orso'`,
@@ -810,7 +833,7 @@ describe('el registro por la API', () => {
       expect(tiradas[0]).toMatchObject({
         turnoId,
         clave: 'Maña',
-        contra: 'El revisor (B)',
+        contra: 'El revisor',
         resultado: 'éxito con coste',
         coste: 'quedas agotado',
       });
