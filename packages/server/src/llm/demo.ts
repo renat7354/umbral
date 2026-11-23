@@ -124,7 +124,6 @@ export function decisionDeDemostracion(opciones: OpcionesJson<unknown>): unknown
       : { accion: 'continua' as const, salto: null, nueva: null },
     avance: (['instante', 'breve', 'escena', 'largo'] as const)[accion.length % 4]!,
     clima: null,
-    ofertaDeSalto: null,
     presenta: [],
   };
 }

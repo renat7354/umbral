@@ -87,6 +87,10 @@ const RelacionDelHiloEsquema = z.object({
  * sin que ninguna prueba lo note (el proveedor simulado no compila nada).
  * Para meter `presenta` (F7) se quitó `personajeNuevoNecesario`, que el motor
  * no leía. Antes de añadir un campo: probarlo contra la API y quitar otro.
+ *
+ * `ofertaDeSalto` (y la `tirada` de F8) salieron de esta gramática: las escribe
+ * el motor, no el modelo, y viven en `DecisionTurnoEsquema`, la decisión que
+ * se guarda con el turno.
  */
 export const DecisionDirectorEsquema = z.object({
   /** Quién sigue en escena y por qué. */
@@ -197,19 +201,6 @@ export const DecisionDirectorEsquema = z.object({
   clima: z.string().nullable(),
 
   /**
-   * El salto que el motor NO ejecutó porque cruzaba de día.
-   *
-   * Lo escribe el motor, no el modelo. Viaja dentro de la decisión porque la
-   * decisión ya se guarda con el turno: así la oferta sobrevive a recargar,
-   * desaparece sola cuando se escribe el turno siguiente, y el rebobinado la
-   * devuelve sin necesidad de una sola columna nueva.
-   */
-  ofertaDeSalto: z
-    .object({ hasta: DestinoSaltoEsquema, etiqueta: z.string().min(1) })
-    .nullable()
-    .default(null),
-
-  /**
    * Un rumor que alcanza al protagonista en esta escena (una nota, un
    * cuchicheo). El id sale de `entrada.ecos`; el saneado lo anula si no existe.
    * Con default para que las decisiones guardadas antes sigan validando.
@@ -232,11 +223,71 @@ export const DecisionDirectorEsquema = z.object({
 
 export type DecisionDirector = z.infer<typeof DecisionDirectorEsquema>;
 
+/** Los factores que puede apuntar el árbitro de la tirada. */
+export const TIPOS_FACTOR = [
+  'preparacion',
+  'debilidad_conocida',
+  'fortaleza_anulada',
+  'terreno',
+  'sorpresa',
+  'numero',
+] as const;
+export type TipoFactor = (typeof TIPOS_FACTOR)[number];
+
+/** Un factor tal y como lo guarda el motor, ya saneado. */
+export const FactorEsquema = z.object({
+  tipo: z.enum(TIPOS_FACTOR),
+  aFavor: z.boolean(),
+  /** La táctica anula la ventaja del oponente (fortaleza_anulada, debilidad_conocida). */
+  anula: z.boolean(),
+});
+export type Factor = z.infer<typeof FactorEsquema>;
+
+/**
+ * La tirada de un turno, tal y como la guarda el motor. Nada de esto sale del
+ * modelo: el árbitro propone clave, oposición, acto y factores; el código
+ * calcula el modificador, los dados, el resultado y el coste.
+ */
+export const TiradaGuardadaEsquema = z.object({
+  clave: z.string().min(1),
+  oposicion: z.string().min(1),
+  acto: z.string().min(1),
+  factores: z.array(FactorEsquema),
+  modificador: z.number().int(),
+  /** `null` cuando el resultado es determinista y no se tiran dados. */
+  dados: z.tuple([z.number().int(), z.number().int()]).nullable(),
+  resultado: z.enum(['exito', 'exito_con_coste', 'fallo']),
+  /** El coste, en palabras. `null` si no lo hay. */
+  coste: z.string().nullable(),
+});
+export type TiradaGuardada = z.infer<typeof TiradaGuardadaEsquema>;
+
+/**
+ * La decisión que se guarda con el turno y viaja en los eventos: lo que
+ * devolvió el modelo más lo que escribe el motor. Nunca sale de un modelo.
+ */
+export const DecisionTurnoEsquema = DecisionDirectorEsquema.extend({
+  /**
+   * El salto que el motor NO ejecutó porque cruzaba de día. Viaja dentro de la
+   * decisión porque ya se guarda con el turno: la oferta sobrevive a recargar,
+   * desaparece sola cuando se escribe el turno siguiente, y el rebobinado la
+   * devuelve sin una sola columna nueva.
+   */
+  ofertaDeSalto: z
+    .object({ hasta: DestinoSaltoEsquema, etiqueta: z.string().min(1) })
+    .nullable()
+    .default(null),
+  /** La tirada del turno, si el jugador declaró una acción incierta. */
+  tirada: TiradaGuardadaEsquema.nullable().default(null),
+});
+
+export type DecisionTurno = z.infer<typeof DecisionTurnoEsquema>;
+
 /**
  * Para LEER decisiones ya guardadas, nunca para el modelo. Las anteriores a
  * E1 no traen `tipo` en relacionesDelHilo: se les pone 'otro' antes de validar.
  */
-export const DecisionGuardadaEsquema = DecisionDirectorEsquema.extend({
+export const DecisionGuardadaEsquema = DecisionTurnoEsquema.extend({
   relacionesDelHilo: z
     .array(
       z.preprocess(
@@ -365,7 +416,6 @@ export function decisionDeEmergencia(enEscenaAhora: string[]): DecisionDirector 
     escena: { accion: 'continua', salto: null, nueva: null },
     avance: 'breve',
     clima: null,
-    ofertaDeSalto: null,
     ecoAlJugador: null,
     presenta: [],
   };

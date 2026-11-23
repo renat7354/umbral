@@ -28,7 +28,7 @@ const decision = (): DecisionDirector => ({
   hiloQueAvanza: null, compas: 'tension', reacciones: [], relacionesDelHilo: [], formativo: [],
   notaParaNarrador: 'Breve.',
   escena: { accion: 'continua', salto: null, nueva: null }, avance: 'breve', clima: null,
-  ofertaDeSalto: null, ecoAlJugador: null, presenta: [],
+  ecoAlJugador: null, presenta: [],
 });
 /** La prosa que narra el simulado: cada hecho guionado se cita con una de sus frases. */
 const PROSA = 'Kaede esconde la carta. Kaede tose. Kaede ríe.';

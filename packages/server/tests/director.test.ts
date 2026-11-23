@@ -1,7 +1,7 @@
 /** El contrato del Director: las dos acciones de escena y la banda de avance. */
 
 import { describe, expect, it } from 'vitest';
-import { DecisionDirectorEsquema, DecisionGuardadaEsquema, JUGADOR, decisionDeEmergencia } from '@umbral/shared';
+import { DecisionDirectorEsquema, DecisionGuardadaEsquema, DecisionTurnoEsquema, JUGADOR, decisionDeEmergencia } from '@umbral/shared';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { asegurarFichas } from '../src/engine/fichas.js';
 import { HISTORIA_ID, sembrar } from './ayuda.js';
@@ -30,7 +30,7 @@ describe('la decisión de emergencia', () => {
     expect(decision.escena.salto).toBeNull();
     expect(decision.avance).toBe('breve');
     expect(decision.clima).toBeNull();
-    expect(decision.ofertaDeSalto).toBeNull();
+    expect('ofertaDeSalto' in decision).toBe(false);
   });
 
   it('sigue validando contra el esquema', () => {
@@ -79,11 +79,8 @@ describe('el esquema de la escena', () => {
     expect(resultado.success).toBe(false);
   });
 
-  it('la oferta de salto la pone el motor, así que el modelo puede omitirla', () => {
-    const { ofertaDeSalto, ...sinOferta } = decisionDeEmergencia([]);
-    void ofertaDeSalto;
-    const resultado = DecisionDirectorEsquema.safeParse(sinOferta);
-    expect(resultado.success).toBe(true);
+  it('la oferta de salto la pone el motor: el esquema del modelo no la tiene y al guardar da null', () => {
+    const resultado = DecisionTurnoEsquema.safeParse(decisionDeEmergencia([]));
     expect(resultado.success && resultado.data.ofertaDeSalto).toBeNull();
   });
 });

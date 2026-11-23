@@ -3,6 +3,9 @@ import { z } from 'zod';
 import {
   DecisionDirectorEsquema,
   DecisionGuardadaEsquema,
+  DecisionTurnoEsquema,
+  TiradaGuardadaEsquema,
+  TIPOS_FACTOR,
   decisionDeEmergencia,
   type DecisionDirector,
 } from '../src/types/director.js';
@@ -23,7 +26,6 @@ function decisionValida(): DecisionDirector {
     escena: { accion: 'continua' as const, salto: null, nueva: null },
     avance: 'breve' as const,
     clima: null,
-    ofertaDeSalto: null,
     ecoAlJugador: null,
     presenta: [],
   };
@@ -98,7 +100,7 @@ describe('presupuesto de gramática del Director', () => {
   it('no crece sin medirlo contra la API (ver el comentario del esquema)', () => {
     // Si esto falla porque has añadido un campo: comprueba que la API compila
     // el esquema (400 «compiled grammar is too large») y quita otro antes.
-    expect(Object.keys(DecisionDirectorEsquema.shape)).toHaveLength(16);
+    expect(Object.keys(DecisionDirectorEsquema.shape)).toHaveLength(15);
     expect(Object.keys(DecisionDirectorEsquema.shape.enEscena.element.shape)).toHaveLength(2);
   });
 
@@ -139,7 +141,6 @@ describe('presupuesto de gramática del Director', () => {
       'escena.nueva.condicionSalida', 'escena.laPideElJugador',
       'avance',
       'clima',
-      'ofertaDeSalto', 'ofertaDeSalto.hasta', 'ofertaDeSalto.etiqueta',
       'ecoAlJugador', 'ecoAlJugador.ecoId', 'ecoAlJugador.medio',
       'presenta',
     ]);
@@ -182,5 +183,39 @@ describe('DecisionGuardadaEsquema', () => {
     expect(
       DecisionGuardadaEsquema.safeParse({ ...decisionValida(), relacionesDelHilo: [{ ...sinTipo, tipo: 'amoroso' }] }).success,
     ).toBe(false);
+  });
+});
+
+describe('DecisionTurnoEsquema y lo que escribe el motor', () => {
+  const oferta = { hasta: 'dia_siguiente', etiqueta: 'a la mañana siguiente' };
+
+  it('el esquema del modelo no trae ofertaDeSalto ni tirada', () => {
+    expect(Object.keys(DecisionDirectorEsquema.shape)).not.toContain('ofertaDeSalto');
+    expect(Object.keys(DecisionDirectorEsquema.shape)).not.toContain('tirada');
+  });
+
+  it('una decisión antigua con ofertaDeSalto la conserva al leerla', () => {
+    const r = DecisionGuardadaEsquema.parse({ ...decisionValida(), ofertaDeSalto: oferta });
+    expect(r.ofertaDeSalto).toEqual(oferta);
+    expect(r.tirada).toBeNull();
+  });
+
+  it('una decisión guardada sin ofertaDeSalto da null', () => {
+    const r = DecisionGuardadaEsquema.parse(decisionValida());
+    expect(r.ofertaDeSalto).toBeNull();
+    expect(r.tirada).toBeNull();
+  });
+
+  it('DecisionTurnoEsquema guarda una tirada completa', () => {
+    const tirada = {
+      clave: 'sigilo', oposicion: 'normal', acto: 'cruzar el vagón sin ser visto',
+      factores: [{ tipo: 'preparacion', aFavor: true, anula: false }],
+      modificador: 2, dados: [3, 4], resultado: 'exito_con_coste', coste: 'te ve el revisor',
+    };
+    const r = DecisionTurnoEsquema.parse({ ...decisionValida(), tirada });
+    expect(r.tirada?.resultado).toBe('exito_con_coste');
+    expect(TIPOS_FACTOR).toContain('sorpresa');
+    expect(TiradaGuardadaEsquema.safeParse({ ...tirada, dados: null, coste: null }).success).toBe(true);
+    expect(TiradaGuardadaEsquema.safeParse({ ...tirada, factores: [{ tipo: 'suerte', aFavor: true, anula: false }] }).success).toBe(false);
   });
 });

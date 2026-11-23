@@ -1,6 +1,6 @@
 /** Contratos de la API entre el servidor y el lector. */
 
-import type { DecisionDirector } from './director.js';
+import type { DecisionTurno } from './director.js';
 import type { Hecho, Hilo } from './memoria.js';
 import type { Escena, Historia, Turno } from './historia.js';
 import type { EstiloVisual, Personaje, ProtagonistaMenorDelMundo, Rasgo } from './mundo.js';
@@ -229,7 +229,7 @@ export interface PeticionRebobinar {
 /** Eventos del stream SSE mientras se genera un turno. */
 export type EventoTurno =
   | { tipo: 'pensando'; fase: 'director' | 'narrador' }
-  | { tipo: 'decision'; decision: DecisionDirector }
+  | { tipo: 'decision'; decision: DecisionTurno }
   | { tipo: 'fragmento'; texto: string }
   | { tipo: 'fin'; turno: Turno }
   | { tipo: 'listo' }

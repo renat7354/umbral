@@ -22,7 +22,7 @@ const decision = (): DecisionDirector => ({
   hiloQueAvanza: null, compas: 'tension', reacciones: [], relacionesDelHilo: [], formativo: [],
   notaParaNarrador: 'Breve.',
   escena: { accion: 'continua', salto: null, nueva: null }, avance: 'breve', clima: null,
-  ofertaDeSalto: null, ecoAlJugador: null, presenta: [],
+  ecoAlJugador: null, presenta: [],
 });
 
 const PROSA = 'Kaede esconde la carta bajo el abrigo. Luego mira por la ventanilla sin decir nada.';

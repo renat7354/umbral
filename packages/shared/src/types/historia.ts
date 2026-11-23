@@ -5,7 +5,7 @@
  * abre una rama hermana. `turnoActualId` apunta a la hoja de la rama activa.
  */
 
-import type { DecisionDirector } from './director.js';
+import type { DecisionTurno } from './director.js';
 
 export interface Historia {
   id: string;
@@ -64,7 +64,7 @@ export interface Turno {
   /** El pasaje narrado. */
   prosa: string;
   /** Qué decidió el Director y por qué. Se guarda para poder depurar el motor. */
-  decisionDirector: DecisionDirector | null;
+  decisionDirector: DecisionTurno | null;
   /** La nota del "así no", si este turno se generó dirigiendo al Director. */
   notaDelJugador: string | null;
   /** Coste en tokens, para vigilar el gasto por turno. */

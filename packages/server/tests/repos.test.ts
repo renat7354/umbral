@@ -26,7 +26,7 @@ import {
   obtenerRelacion,
   subirUrgenciaDeIgnorados,
 } from '../src/db/repos/hilo.js';
-import { JUGADOR, decisionDeEmergencia, type DecisionDirector, type Eco } from '@umbral/shared';
+import { JUGADOR, decisionDeEmergencia, type DecisionTurno, type Eco } from '@umbral/shared';
 import {
   ecosAlJugador,
   ecosLlegadosA,
@@ -154,7 +154,7 @@ describe('árbol de turnos', () => {
     };
     await guardarTurno(db, {
       id: 't-viejo', historiaId: HISTORIA_ID, padreId: TURNO_RAIZ, indice: 1, entradaJugador: '', prosa: 'x',
-      decisionDirector: vieja as unknown as DecisionDirector, notaDelJugador: null, coste: null, escenaId: null,
+      decisionDirector: vieja as unknown as DecisionTurno, notaDelJugador: null, coste: null, escenaId: null,
       sugerencias: [], memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
     });
     expect((await obtenerTurno(db, 't-viejo'))?.decisionDirector?.relacionesDelHilo[0]?.tipo).toBe('otro');

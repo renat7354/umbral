@@ -6,7 +6,7 @@ import { conocidosDe, nombrablesDe, presentadosDe, presentar, rellenarPresentaci
 import { guardarTurno } from '../src/db/repos/turno.js';
 import { rebobinar } from '../src/engine/rebobinado.js';
 import type { Db } from '../src/db/client.js';
-import { decisionDeEmergencia, type DecisionDirector } from '@umbral/shared';
+import { decisionDeEmergencia, type DecisionTurno } from '@umbral/shared';
 
 async function turnoHijo(
   db: Db,
@@ -14,7 +14,7 @@ async function turnoHijo(
   padreId: string,
   indice: number,
   prosa: string,
-  decisionDirector: DecisionDirector | null = null,
+  decisionDirector: DecisionTurno | null = null,
 ) {
   await guardarTurno(db, {
     id,
@@ -90,9 +90,9 @@ describe('presentaciones', () => {
     const { db, historiaId, turnoRaizId } = await sembrar();
     // Anterior a F7: decisión guardada sin la clave `presenta`.
     const { presenta: _, ...vieja } = decisionDeEmergencia(['kaede']);
-    await turnoHijo(db, 'hijo-1', turnoRaizId, 1, '—Hola, Kaede —dice alguien.', vieja as DecisionDirector);
+    await turnoHijo(db, 'hijo-1', turnoRaizId, 1, '—Hola, Kaede —dice alguien.', vieja as unknown as DecisionTurno);
     // Con F7: el Director no lo presentó; que la prosa lo nombre no lo presenta, ni ahora ni al arrancar.
-    await turnoHijo(db, 'hijo-2', 'hijo-1', 2, '—Hola, Orso —dice alguien.', decisionDeEmergencia(['orso']));
+    await turnoHijo(db, 'hijo-2', 'hijo-1', 2, '—Hola, Orso —dice alguien.', { ...decisionDeEmergencia(['orso']), ofertaDeSalto: null, tirada: null });
 
     expect(await rellenarPresentaciones(db)).toBe(1);
     expect([...(await presentadosDe(db, historiaId))]).toEqual(['kaede']);

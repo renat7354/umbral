@@ -6,7 +6,7 @@
  * arrepiente.
  */
 
-import { DecisionGuardadaEsquema, type CosteTurno, type DecisionDirector, type Turno } from '@umbral/shared';
+import { DecisionGuardadaEsquema, type CosteTurno, type DecisionTurno, type Turno } from '@umbral/shared';
 import type { Db } from '../client.js';
 
 interface FilaTurno {
@@ -16,7 +16,7 @@ interface FilaTurno {
   indice: number;
   entrada_jugador: string;
   prosa: string;
-  decision_director: DecisionDirector | null;
+  decision_director: DecisionTurno | null;
   nota_del_jugador: string | null;
   coste: CosteTurno | null;
   escena_id: string | null;
@@ -32,7 +32,7 @@ interface FilaTurno {
  * reciben 'otro' en el tipo de sus relaciones del hilo. Si una decisión muy
  * vieja no valida por otra cosa, se devuelve tal cual, como antes.
  */
-function leerDecision(cruda: DecisionDirector | null): DecisionDirector | null {
+function leerDecision(cruda: DecisionTurno | null): DecisionTurno | null {
   if (!cruda) return null;
   const leida = DecisionGuardadaEsquema.safeParse(cruda);
   return leida.success ? leida.data : cruda;

@@ -15,6 +15,7 @@
 import type {
   CosteTurno,
   DecisionDirector,
+  DecisionTurno,
   DestinoSalto,
   Escena,
   Turno,
@@ -59,7 +60,7 @@ export interface OpcionesTurno {
 
 export type EventoMotor =
   | { tipo: 'pensando'; fase: 'director' | 'narrador' }
-  | { tipo: 'decision'; decision: DecisionDirector; descartes: string[] }
+  | { tipo: 'decision'; decision: DecisionTurno; descartes: string[] }
   | { tipo: 'fragmento'; texto: string }
   | { tipo: 'fin'; turno: Turno }
   | {
@@ -131,7 +132,8 @@ export async function* jugarTurno(
     turnoId,
   });
   cronometro.director = marcar();
-  yield { tipo: 'decision', decision, descartes };
+  // Lo que escribe el motor (oferta, tirada) aún no existe: se rellena al final del turno.
+  yield { tipo: 'decision', decision: { ...decision, ofertaDeSalto: null, tirada: null }, descartes };
 
   yield { tipo: 'pensando', fase: 'narrador' };
 
@@ -267,7 +269,7 @@ export async function* jugarTurno(
     prosa,
     // La oferta de salto la pone el motor, no el modelo: es lo que el Director
     // pidió y el motor decidió preguntar antes de hacer.
-    decisionDirector: { ...decision, ofertaDeSalto: ritmoFinal.ofertaDeSalto },
+    decisionDirector: { ...decision, ofertaDeSalto: ritmoFinal.ofertaDeSalto, tirada: null },
     notaDelJugador: opciones.notaDelJugador ?? null,
     coste: sumarCoste(usoDirector, usoNarrador),
     escenaId: ritmoFinal.escenaId,

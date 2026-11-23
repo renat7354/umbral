@@ -1,11 +1,11 @@
-import type { DecisionDirector, Turno } from '@umbral/shared';
+import type { DecisionTurno, Turno } from '@umbral/shared';
 
 /** Los eventos que el servidor emite mientras se genera un turno. */
 export type EventoMotor =
   | { tipo: 'pensando'; fase: 'director' | 'narrador' }
   | {
       tipo: 'decision';
-      decision: DecisionDirector;
+      decision: DecisionTurno;
       descartes: string[];
       /** De id o alias a lo que el jugador puede leer. */
       etiquetas?: Record<string, string>;
