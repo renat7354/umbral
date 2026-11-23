@@ -1,4 +1,4 @@
-import type { Turno } from '@umbral/shared';
+import type { TurnoDelJugador } from '@umbral/shared';
 
 /**
  * Lo que decidió el Director, presentado como uno de los avisos
@@ -7,7 +7,7 @@ import type { Turno } from '@umbral/shared';
  * Es la herramienta con la que se afina el motor: cuando una escena salga rara,
  * aquí se ve si el fallo fue del reparto, de la memoria elegida o de la prosa.
  */
-export function PorQue({ turno, etiquetas }: { turno: Turno; etiquetas?: Record<string, string> | undefined }) {
+export function PorQue({ turno, etiquetas }: { turno: TurnoDelJugador; etiquetas?: Record<string, string> | undefined }) {
   // Quien no está presentado llega con alias: se pinta su epíteto, nunca el alias.
   const quien = (id: string) => etiquetas?.[id] ?? id;
   const d = turno.decisionDirector;

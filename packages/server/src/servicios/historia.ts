@@ -4,7 +4,17 @@
  * Vive aparte de las rutas para que las rutas sean HTTP y nada más.
  */
 
-import { JUGADOR, fijosPublicos, type FichaPersonaje, type HistoriaCompleta, type PersonajeEnEscena } from '@umbral/shared';
+import {
+  JUGADOR,
+  fijosPublicos,
+  type DecisionDelJugador,
+  type DecisionTurno,
+  type FichaPersonaje,
+  type HistoriaCompleta,
+  type PersonajeEnEscena,
+  type Turno,
+  type TurnoDelJugador,
+} from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
@@ -31,6 +41,26 @@ import {
   indiceDeTurno,
   montarRegistro,
 } from './registro.js';
+
+/**
+ * La decisión tal y como sale hacia el jugador: la tirada se queda en la
+ * clave, el resultado y el coste. Los dados, el modificador, los factores, la
+ * oposición y el acto no salen del servidor: con el modificador y su propio
+ * valor, el jugador despejaría la letra de quien no conoce. La base y el motor
+ * siguen teniendo la tirada entera.
+ */
+export function decisionParaElJugador(decision: DecisionTurno): DecisionDelJugador {
+  const t = decision.tirada;
+  return { ...decision, tirada: t ? { clave: t.clave, resultado: t.resultado, coste: t.coste } : null };
+}
+
+/** El turno tal y como sale hacia el jugador. Ver `decisionParaElJugador`. */
+export function turnoParaElJugador(turno: Turno): TurnoDelJugador {
+  return {
+    ...turno,
+    decisionDirector: turno.decisionDirector ? decisionParaElJugador(turno.decisionDirector) : null,
+  };
+}
 
 export async function montarHistoriaCompleta(
   db: Db,
@@ -211,7 +241,7 @@ export async function montarHistoriaCompleta(
       premisa: mundo.premisa,
       estiloVisual: mundo.estiloVisual,
     },
-    rama,
+    rama: rama.map(turnoParaElJugador),
     enEscena,
     hilos: hilos.filter((h) => h.estado !== 'cerrado'),
     variantes,

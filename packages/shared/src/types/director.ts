@@ -284,6 +284,17 @@ export const DecisionTurnoEsquema = DecisionDirectorEsquema.extend({
 export type DecisionTurno = z.infer<typeof DecisionTurnoEsquema>;
 
 /**
+ * La tirada tal y como sale hacia el jugador: la clave, el resultado y el coste
+ * en palabras. Los dados, el modificador, los factores, la oposición y el acto
+ * se quedan en el servidor: con el modificador y su propio valor, el jugador
+ * despejaría la letra de un oponente al que no conoce.
+ */
+export type TiradaDelJugador = Pick<TiradaGuardada, 'clave' | 'resultado' | 'coste'>;
+
+/** La decisión del turno tal y como sale hacia el jugador (API y SSE). */
+export type DecisionDelJugador = Omit<DecisionTurno, 'tirada'> & { tirada: TiradaDelJugador | null };
+
+/**
  * Para LEER decisiones ya guardadas, nunca para el modelo. Las anteriores a
  * E1 no traen `tipo` en relacionesDelHilo: se les pone 'otro' antes de validar.
  */

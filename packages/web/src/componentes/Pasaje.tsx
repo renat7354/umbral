@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Turno } from '@umbral/shared';
+import type { TurnoDelJugador } from '@umbral/shared';
 import { PorQue } from './PorQue.js';
 
 /** La prosa llega con saltos de línea: se pinta como párrafos, no como un bloque. */
@@ -35,7 +35,7 @@ export function Pasaje({
   ocupado,
   etiquetas,
 }: {
-  turno: Turno;
+  turno: TurnoDelJugador;
   esActual: boolean;
   variantes?: { total: number; posicion: number; ids: string[] } | undefined;
   acciones: AccionesPasaje;

@@ -32,7 +32,12 @@ import {
 import { obtenerTurno } from './db/repos/turno.js';
 import { abrirHistoria, esperarPostproceso, jugarTurno } from './engine/turno.js';
 import { activarTurno, rebobinar } from './engine/rebobinado.js';
-import { montarFichaPersonaje, montarHistoriaCompleta } from './servicios/historia.js';
+import {
+  decisionParaElJugador,
+  montarFichaPersonaje,
+  montarHistoriaCompleta,
+  turnoParaElJugador,
+} from './servicios/historia.js';
 import { montarRegistro } from './servicios/registro.js';
 import { listarEcosVisibles } from './servicios/ecos.js';
 import { asegurarFicha } from './engine/fichas.js';
@@ -585,7 +590,14 @@ async function transmitirTurno(
     const v = velo!;
     const resto = prosa.vaciar((t) => velarNombres(t, v.ocultos, v.visibles));
     if (resto) escribir({ tipo: 'fragmento', texto: resto });
-    const velado = velar(evento, v);
+    // La tirada sale sin sus números, igual que en GET /api/historias/:id.
+    const paraElJugador =
+      evento.tipo === 'decision'
+        ? { ...evento, decision: decisionParaElJugador(evento.decision) }
+        : evento.tipo === 'fin'
+          ? { ...evento, turno: turnoParaElJugador(evento.turno) }
+          : evento;
+    const velado = velar(paraElJugador, v);
     escribir(evento.tipo === 'decision' ? { ...velado, etiquetas: etiquetasDe(v) } : velado);
   };
 

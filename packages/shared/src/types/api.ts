@@ -1,8 +1,8 @@
 /** Contratos de la API entre el servidor y el lector. */
 
-import type { DecisionTurno } from './director.js';
+import type { DecisionDelJugador } from './director.js';
 import type { Hecho, Hilo } from './memoria.js';
-import type { Escena, Historia, Turno } from './historia.js';
+import type { Escena, Historia, TurnoDelJugador } from './historia.js';
 import type { EstiloVisual, Personaje, ProtagonistaMenorDelMundo, Rasgo } from './mundo.js';
 
 /** Lo que muestra la biblioteca de portada. */
@@ -62,7 +62,7 @@ export interface HistoriaCompleta {
   historia: Historia;
   mundo: { id: string; nombre: string; premisa: string; estiloVisual: EstiloVisual };
   /** La rama activa, de la raíz a la hoja. */
-  rama: Turno[];
+  rama: TurnoDelJugador[];
   enEscena: PersonajeEnEscena[];
   hilos: Hilo[];
   /**
@@ -249,9 +249,9 @@ export interface PeticionRebobinar {
 /** Eventos del stream SSE mientras se genera un turno. */
 export type EventoTurno =
   | { tipo: 'pensando'; fase: 'director' | 'narrador' }
-  | { tipo: 'decision'; decision: DecisionTurno }
+  | { tipo: 'decision'; decision: DecisionDelJugador }
   | { tipo: 'fragmento'; texto: string }
-  | { tipo: 'fin'; turno: Turno }
+  | { tipo: 'fin'; turno: TurnoDelJugador }
   | { tipo: 'listo' }
   | { tipo: 'error'; mensaje: string };
 

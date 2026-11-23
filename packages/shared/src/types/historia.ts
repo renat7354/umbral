@@ -5,7 +5,7 @@
  * abre una rama hermana. `turnoActualId` apunta a la hoja de la rama activa.
  */
 
-import type { DecisionTurno } from './director.js';
+import type { DecisionDelJugador, DecisionTurno } from './director.js';
 
 export interface Historia {
   id: string;
@@ -87,6 +87,11 @@ export interface Turno {
   lugarFinal: string | null;
   creadoEn: string;
 }
+
+/** Un turno tal y como sale hacia el jugador: la tirada, sin sus números. */
+export type TurnoDelJugador = Omit<Turno, 'decisionDirector'> & {
+  decisionDirector: DecisionDelJugador | null;
+};
 
 export interface CosteTurno {
   tokensEntradaDirector: number;

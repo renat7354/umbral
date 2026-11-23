@@ -1,17 +1,17 @@
-import type { DecisionTurno, Turno } from '@umbral/shared';
+import type { DecisionDelJugador, TurnoDelJugador } from '@umbral/shared';
 
 /** Los eventos que el servidor emite mientras se genera un turno. */
 export type EventoMotor =
   | { tipo: 'pensando'; fase: 'director' | 'narrador' }
   | {
       tipo: 'decision';
-      decision: DecisionTurno;
+      decision: DecisionDelJugador;
       descartes: string[];
       /** De id o alias a lo que el jugador puede leer. */
       etiquetas?: Record<string, string>;
     }
   | { tipo: 'fragmento'; texto: string }
-  | { tipo: 'fin'; turno: Turno }
+  | { tipo: 'fin'; turno: TurnoDelJugador }
   | {
       /**
        * El post-proceso ha terminado.

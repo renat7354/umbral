@@ -444,6 +444,65 @@ describe('jugar un turno por SSE', () => {
   });
 });
 
+describe('la tirada que llega al jugador (F8)', () => {
+  const ENTRADA = 'Fuerzo la cerradura del compartimento.';
+  const CRUDAS = ['"dados"', '"modificador"', '"factores"', '"oposicion"', '"acto"'];
+
+  /** Un turno con tirada contra «normal», jugado por SSE. Devuelve el stream. */
+  async function jugarConTiradaPorSse(id: string): Promise<string> {
+    const original = ctx.proveedor;
+    ctx.proveedor = new ProveedorSimulado({
+      alGenerarJson: (o) => jsonDeDemostracion(o),
+      alArbitrar: () => ({
+        intento: { clave: 'mana', oposicion: 'normal', acto: 'Fuerzo la cerradura del compartimento', factores: [] },
+      }),
+    });
+    try {
+      const r = await app.inject({
+        method: 'POST',
+        url: `/api/historias/${id}/turnos`,
+        headers: auth(),
+        payload: { entradaJugador: ENTRADA },
+      });
+      expect(r.statusCode).toBe(200);
+      return r.payload;
+    } finally {
+      ctx.proveedor = original;
+    }
+  }
+
+  it('el SSE lleva la clave, el resultado y el coste, y nada más de la tirada', async () => {
+    const id = await crearHistoriaDePrueba();
+    const payload = await jugarConTiradaPorSse(id);
+    // La base sí la guarda entera: el turno tuvo tirada de verdad.
+    const { rows } = await ctx.db.query<{ tirada: Record<string, unknown> | null }>(
+      `SELECT decision_director->'tirada' AS tirada FROM turno WHERE historia_id = $1 ORDER BY indice DESC LIMIT 1`,
+      [id],
+    );
+    expect(rows[0]!.tirada).toHaveProperty('modificador');
+
+    const eventos = eventosDe(payload);
+    const decision = eventos.find((e) => e.tipo === 'decision') as { decision: { tirada: unknown } };
+    const fin = eventos.find((e) => e.tipo === 'fin') as { turno: { decisionDirector: { tirada: unknown } } };
+    for (const tirada of [decision.decision.tirada, fin.turno.decisionDirector.tirada]) {
+      expect(Object.keys(tirada as object).sort()).toEqual(['clave', 'coste', 'resultado']);
+      expect(tirada).toMatchObject({ clave: 'mana' });
+    }
+    for (const cruda of CRUDAS) expect(payload).not.toContain(cruda);
+  });
+
+  it('GET /api/historias/:id no lleva los dados, el modificador ni los factores', async () => {
+    const id = await crearHistoriaDePrueba();
+    await jugarConTiradaPorSse(id);
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    expect(r.statusCode).toBe(200);
+    const completa = r.json() as HistoriaCompleta;
+    const tirada = completa.rama[completa.rama.length - 1]!.decisionDirector!.tirada;
+    expect(Object.keys(tirada!).sort()).toEqual(['clave', 'coste', 'resultado']);
+    for (const cruda of CRUDAS) expect(r.payload).not.toContain(cruda);
+  });
+});
+
 describe('rebobinar por la API', () => {
   it('retrocede y deja la rama con un turno menos', async () => {
     const id = await crearHistoriaDePrueba();
