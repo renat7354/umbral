@@ -4,11 +4,12 @@ import { listarLlamadas } from '../src/db/repos/llamada.js';
 import {
   elegirExistente,
   repartir,
+  resolverEleccion,
   validarPersonajeNuevo,
   type ContextoReparto,
   type PersonajeNuevoPropuesto,
 } from '../src/engine/reparto.js';
-import { mensajeReparto } from '../src/engine/prompts/reparto.js';
+import { INSTRUCCIONES_REPARTO, mensajeReparto } from '../src/engine/prompts/reparto.js';
 import type { PersonajeNombrable } from '../src/engine/nombres.js';
 import { ConRegistro } from '../src/llm/con-registro.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
@@ -135,14 +136,55 @@ describe('validarPersonajeNuevo', () => {
     expect(r.personaje!.fijos.menor).toBe(true);
   });
 
-  it('una reseña con cifras se descarta; un rasgo con cifras se cae', () => {
-    const r = validarPersonajeNuevo(nuevo({ resena: 'Fuerza 8, destreza 6.' }), ctx());
-    expect(r.personaje).toBeNull();
-    expect(r.descartes[0]).toMatch(/cifras/);
+  it('una reseña con cifras no descarta al personaje; un rasgo con cifras se cae', () => {
+    const r = validarPersonajeNuevo(nuevo({ resena: 'Mensajera de unos 40 años.' }), ctx());
+    expect(r.personaje).not.toBeNull();
+    expect(r.personaje!.resena).toBe('Mensajera de unos 40 años.');
 
     const s = validarPersonajeNuevo(nuevo({ rasgos: ['astucia', 'fuerza 8', ''] }), ctx());
     expect(s.personaje!.rasgos.map((x) => x.nombre)).toEqual(['astucia']);
     expect(s.descartes).toHaveLength(1);
+  });
+
+  it('en U.A., la afiliación «clase 1-A» con edad dieciocho da menor', () => {
+    const r = validarPersonajeNuevo(
+      nuevo({ edad: 18, papel: 'una chica callada', resena: 'Lleva el uniforme del instituto.', afiliacion: 'clase 1-A' }),
+      ctx({ mundoId: 'ua-el-asiento-vacio' }),
+    );
+    expect(r.personaje!.fijos.menor).toBe(true);
+  });
+
+  it('en U.A., el expediente que dice «compañero de clase» o «curso» da menor', () => {
+    for (const expediente of ['Es compañero de clase del protagonista.', 'Repite curso y lo esconde.', 'Va a la 1-B.']) {
+      const r = validarPersonajeNuevo(
+        nuevo({ edad: 18, papel: 'un chico serio', resena: 'Siempre llega tarde.', afiliacion: 'nadie', expediente }),
+        ctx({ mundoId: 'ua-el-asiento-vacio' }),
+      );
+      expect(r.personaje!.fijos.menor, expediente).toBe(true);
+    }
+  });
+
+  it('fuera de U.A., «clase» no cambia la edad', () => {
+    const r = validarPersonajeNuevo(nuevo({ edad: 30, afiliacion: 'clase alta' }), ctx());
+    expect(r.personaje!.fijos.menor).toBe(false);
+  });
+
+  it('un menor con un papel romántico se descarta entero', () => {
+    const r = validarPersonajeNuevo(
+      nuevo({ nombre: 'Aiko Mori', epiteto: 'la chica del lazo rojo', edad: null, papel: 'la novia de Kaito' }),
+      ctx({ mundoId: 'ua-el-asiento-vacio' }),
+    );
+    expect(r.personaje).toBeNull();
+    expect(r.descartes[0]).toMatch(/menor/);
+  });
+
+  it('un adulto con un papel romántico pasa', () => {
+    expect(validarPersonajeNuevo(nuevo({ papel: 'la antigua amante del capitán' }), ctx()).personaje).not.toBeNull();
+  });
+
+  it('si el id choca siempre, lanza un error claro', () => {
+    const nombrables = [...NOMBRABLES, nombrable({ id: 'pp-aaaaaaaa', nombre: 'Otro Nuevo' })];
+    expect(() => validarPersonajeNuevo(nuevo(), ctx({ nombrables, hex: () => 'aaaaaaaa' }))).toThrow(/id/);
   });
 
   it('sin reseña o sin expediente se descarta', () => {
@@ -170,6 +212,31 @@ describe('elegirExistente', () => {
   });
 });
 
+describe('resolverEleccion', () => {
+  it('un existenteId válido gana y se ignora el nuevo', () => {
+    const r = resolverEleccion({ existenteId: 'luz', nuevo: nuevo(), motivo: '' }, ELENCO, ctx());
+    expect(r.existenteId).toBe('luz');
+    expect(r.personaje).toBeNull();
+  });
+
+  it('con un existenteId que no vale, se valida el nuevo', () => {
+    const r = resolverEleccion({ existenteId: 'gorm', nuevo: nuevo(), motivo: '' }, ELENCO, ctx());
+    expect(r.existenteId).toBeNull();
+    expect(r.personaje!.nombre).toBe('Ilse Varga');
+    expect(r.descartes[0]).toMatch(/gorm/);
+  });
+
+  it('si no queda ninguno, los dos null', () => {
+    const r = resolverEleccion({ existenteId: 'sero', nuevo: nuevo({ nombre: 'Gorm' }), motivo: '' }, ELENCO, ctx());
+    expect(r.existenteId).toBeNull();
+    expect(r.personaje).toBeNull();
+    expect(resolverEleccion({ existenteId: null, nuevo: null, motivo: '' }, ELENCO, ctx())).toMatchObject({
+      existenteId: null,
+      personaje: null,
+    });
+  });
+});
+
 const CONTEXTO: ContextoReparto = {
   mundo: { nombre: 'Mundo de prueba', premisa: 'Una ciudad portuaria.', biblia: 'BIBLIA-SECRETA del puerto.', tono: 'sobrio' },
   papel: 'una mensajera del puerto',
@@ -177,6 +244,7 @@ const CONTEXTO: ContextoReparto = {
   escena: { titulo: 'El muelle', lugar: 'el muelle viejo', proposito: 'llega una carta' },
   elenco: ELENCO,
   menoresDelMundo: 'Un personaje sin edad cuenta como menor.',
+  epitetosOcupados: ['el guardia del portón', 'la boticaria'],
 };
 
 describe('repartir', () => {
@@ -219,6 +287,14 @@ describe('repartir', () => {
     expect(m).toContain('Sero');
     expect(m).toContain('Gorm Halvard');
     expect(m).toContain('Un personaje sin edad cuenta como menor.');
+  });
+
+  it('el mensaje lleva los epítetos ocupados y las instrucciones piden otro distinto', () => {
+    const m = mensajeReparto(CONTEXTO);
+    expect(m).toContain('# Epítetos ocupados');
+    expect(m).toContain('- el guardia del portón');
+    expect(m).toContain('- la boticaria');
+    expect(INSTRUCCIONES_REPARTO).toContain('distinto de todos los de la lista');
   });
 });
 

@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { Personaje, Rasgo, SituacionPersonaje } from '@umbral/shared';
 import { USO_CERO, type EtiquetaLlamada, type ProveedorModelo, type Uso } from '../llm/provider.js';
 import { normalizar, tokens } from './memoria/validar-hechos.js';
+import { naturalezaRomantica } from './menores.js';
 import { formasDelNombre, type PersonajeNombrable } from './nombres.js';
 import { INSTRUCCIONES_REPARTO, SISTEMA_REPARTO, mensajeReparto } from './prompts/reparto.js';
 
@@ -52,6 +53,8 @@ export interface ContextoReparto {
   elenco: { id: string; nombre: string; resena: string; situacion: SituacionPersonaje; enEscena: boolean }[];
   /** Una línea con la regla de menores del mundo. */
   menoresDelMundo: string;
+  /** Los epítetos del mundo y de la partida: el nuevo tiene que ser distinto. */
+  epitetosOcupados: string[];
 }
 
 /** Nunca lanza: si el reparto falla, el turno sigue sin personaje nuevo. */
@@ -112,6 +115,8 @@ export const MAYORIA_DE_EDAD = 18;
 const MUNDOS_ESTUDIANTES_MENORES: ReadonlySet<string> = new Set(['ua-el-asiento-vacio']);
 const PALABRAS_DE_ESTUDIANTE: ReadonlySet<string> = new Set([
   'estudiante', 'estudiantes', 'alumno', 'alumna', 'alumnos', 'alumnas',
+  // «compañero/compañera de clase» queda cubierto por «clase».
+  'clase', 'clases', 'curso', 'cursos',
 ]);
 
 const RASGO_BASE = 5;
@@ -123,9 +128,12 @@ function edadValida(edad: number | null): number | null {
   return edad;
 }
 
+/** Nombres de clase como «1-A» o «2 B». */
+const NOMBRE_DE_CLASE = /(?<![\p{L}\p{N}])\d\s*-?\s*[A-Za-z](?![\p{L}\p{N}])/u;
+
 function esEstudiante(nuevo: PersonajeNuevoPropuesto): boolean {
-  const texto = `${nuevo.papel} ${nuevo.resena} ${nuevo.epiteto}`;
-  return tokens(texto).some((t) => PALABRAS_DE_ESTUDIANTE.has(t.palabra));
+  const texto = `${nuevo.papel} ${nuevo.resena} ${nuevo.epiteto} ${nuevo.afiliacion} ${nuevo.expediente}`;
+  return tokens(texto).some((t) => PALABRAS_DE_ESTUDIANTE.has(t.palabra)) || NOMBRE_DE_CLASE.test(texto);
 }
 
 function contieneForma(texto: string, forma: string[]): boolean {
@@ -136,11 +144,14 @@ function contieneForma(texto: string, forma: string[]): boolean {
   return false;
 }
 
+const INTENTOS_DE_ID = 20;
+
 function nuevoId(ocupados: ReadonlySet<string>, hex: () => string): string {
-  for (;;) {
+  for (let i = 0; i < INTENTOS_DE_ID; i++) {
     const id = `pp-${hex()}`;
     if (!ocupados.has(id)) return id;
   }
+  throw new Error(`No se encontró un id libre para el personaje nuevo tras ${INTENTOS_DE_ID} intentos`);
 }
 
 /**
@@ -182,7 +193,6 @@ export function validarPersonajeNuevo(
 
   const resena = nuevo.resena.trim();
   if (resena === '') return descartar(`Personaje nuevo descartado: «${nombre}» sin reseña`);
-  if (TIENE_CIFRAS.test(resena)) return descartar(`Personaje nuevo descartado: la reseña de «${nombre}» lleva cifras`);
   const expediente = nuevo.expediente.trim();
   if (expediente === '') return descartar(`Personaje nuevo descartado: «${nombre}» sin expediente`);
 
@@ -204,6 +214,14 @@ export function validarPersonajeNuevo(
     edad === null ||
     edad < MAYORIA_DE_EDAD ||
     (MUNDOS_ESTUDIANTES_MENORES.has(ctx.mundoId) && esEstudiante(nuevo));
+
+  // Nada romántico con un menor: la misma red de palabras de `menores.ts`.
+  if (menor) {
+    const enLaRed = naturalezaRomantica(`${nuevo.papel} ${resena} ${epiteto} ${expediente}`);
+    if (enLaRed) {
+      return descartar(`Personaje nuevo descartado: «${nombre}» es menor y su papel es romántico («${enLaRed}»)`);
+    }
+  }
 
   const ocupados = new Set(ctx.nombrables.map((p) => p.id));
   const id = nuevoId(ocupados, ctx.hex ?? (() => randomBytes(4).toString('hex')));
@@ -234,4 +252,24 @@ export function validarPersonajeNuevo(
     },
     descartes,
   };
+}
+
+/**
+ * La elección del modelo, resuelta por el motor. Un `existenteId` válido gana
+ * y se ignora `nuevo`; si no vale, se valida `nuevo`; si nada vale, los dos null.
+ */
+export function resolverEleccion(
+  eleccion: EleccionReparto,
+  elenco: ContextoReparto['elenco'],
+  ctx: ContextoValidacion,
+): { existenteId: string | null; personaje: PersonajeNuevoValido | null; descartes: string[] } {
+  const descartes: string[] = [];
+  const existenteId = elegirExistente(eleccion.existenteId, elenco);
+  if (existenteId !== null) return { existenteId, personaje: null, descartes };
+  if (eleccion.existenteId !== null) {
+    descartes.push(`Existente «${eleccion.existenteId}» descartado: no está en el elenco, ya está en escena o está retirado`);
+  }
+  if (eleccion.nuevo === null) return { existenteId: null, personaje: null, descartes };
+  const r = validarPersonajeNuevo(eleccion.nuevo, ctx);
+  return { existenteId: null, personaje: r.personaje, descartes: [...descartes, ...r.descartes] };
 }

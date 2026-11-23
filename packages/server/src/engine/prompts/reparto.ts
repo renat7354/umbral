@@ -33,8 +33,8 @@ poderes, cargos ni parentescos que la biblia no permita.
   «Nombres ocupados», también de sus nombres de pila y apellidos.
 - **epiteto:** cómo lo vería el protagonista sin conocerle, por lo que se ve:
   «la joven del estandarte de un reino vecino», «el viejo de las manos
-  manchadas de tinta». En minúscula, con artículo y SIN su nombre. Que no
-  sirva para nadie más de la escena.
+  manchadas de tinta». En minúscula, con artículo y SIN su nombre. Tiene que
+  ser distinto de todos los de la lista «Epítetos ocupados».
 - **edad:** un número entero, en años.
 - **papel:** el papel que encarna, en pocas palabras.
 - **resena:** lo que se ve y se sabe de él en público, entre cuarenta y ochenta
@@ -68,6 +68,7 @@ export function mensajeReparto(ctx: ContextoReparto): string {
     : '(nadie)';
   const enEscena = ctx.elenco.filter((p) => p.enEscena).map((p) => p.nombre);
   const ocupados = ctx.elenco.map((p) => p.nombre).join(', ') || '(ninguno)';
+  const epitetos = ctx.epitetosOcupados.length ? ctx.epitetosOcupados.map((e) => `- ${e}`).join('\n') : '(ninguno)';
   const motivo = {
     escena: 'La escena lo necesita.',
     mundo: 'El mundo se mueve y alguien nuevo cruza la historia.',
@@ -106,6 +107,10 @@ ${lista}
 # Nombres ocupados
 
 ${ocupados}
+
+# Epítetos ocupados
+
+${epitetos}
 
 # El papel que pide el Director
 
