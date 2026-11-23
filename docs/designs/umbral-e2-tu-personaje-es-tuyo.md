@@ -388,6 +388,14 @@ Propuesta del autor tras jugar F7 (2026-11-22). Las transiciones de lugar no que
 
 ### §12. La tirada (F8)
 
+> **Cambio del 2026-11-23 (decisión del autor). Prevalece sobre lo que dice esta sección y sobre los puntos 48 y 64 del plan.**
+> `intento` no cabe en la gramática de salida del Director. Se probó contra la API en 8 variantes: con `ofertaDeSalto`, `clima` y `formativo` quitados, y con `enEscena`, `entran` y `salen` fusionados en un solo array. Solo cabe como esquema propio. Por eso:
+> - **El árbitro.** Lo propone una llamada aparte, con el paso `arbitro` y el modelo del Director (Sonnet). Corre **en paralelo** con el Director, así que no añade espera.
+>   - Recibe la entrada del jugador, los presentes con sus bandas, los ejes, los obstáculos, los hechos candidatos con su id y los aliados.
+>   - Devuelve `{ intento }`, con la forma de esta sección, o `null` si no hay acción incierta.
+>   - Las comprobaciones de `sanearDecision` pasan a `sanearIntento`, también pura. Comprueba la presencia del oponente con el reparto ya decidido por el Director: los presentes del turno más los que entran.
+> - **Los campos que escribe el motor salen del esquema del modelo.** `ofertaDeSalto` y `tirada` (y `senales` en F10) van en el esquema de la decisión guardada, con `.default(null)`, nunca en la gramática del Director. Esto deja además sitio para F8b y F10.
+> - **Coste:** una llamada más por turno, que casi siempre devuelve `null` y cuesta alrededor de un céntimo.
 **Lo que propone el Director.** Un campo obligatorio y nullable en `DecisionDirector`, `intento`. Vale null si el jugador no ha declarado ninguna acción incierta. Si la ha declarado, es `{ clave, oposicion, acto, factores[] }`:
 *   **`clave`:** una cadena que tiene que ser un eje del mundo. El esquema es fijo y lo comprueba `sanearDecision`.
 *   **`oposicion`:** el id de un personaje presente con bandas fijas, el id de un obstáculo del mundo o `normal`.
@@ -784,6 +792,7 @@ Las decisiones del brainstorm están en [concepts_brief.md](../../concepts_brief
 | 2026-11-21 | Tras F6: F7, F8, F10 y F11 se construyen enteras; F9 en modo medida (registra lo que cortaría, no corta) | F9, §13 |
 | 2026-11-21 | Todas las cifras marcadas *(propuesta)* en este documento quedan confirmadas tal cual | Glosario, Goals, §12, §13 |
 | 2026-11-21 | Los datos completos se escriben para *La séptima invocación*, que permite probar mejor las tiradas | Non-Goals, F7, F8 |
+| 2026-11-23 | La tirada la propone un árbitro aparte, en paralelo con el Director (no cabe en su gramática); los campos del motor salen del esquema del modelo | §12 |
 | 2026-11-22 | Cabecera en cada turno (fecha, hora y lugar); calendario con fechas del mundo y de la partida que el Director conoce; fase propia antes de F8 | §11b, F7b |
 | 2026-11-22 | Recuperar los personajes nuevos con papel (§7.5 del diseño original) como fase propia después de F8 | §12b, F8b |
 | 2026-11-22 | Personajes nuevos: los provocan la escena, el mundo o el jugador (si encaja); libres dentro de la biblia; se quedan en el elenco con ficha; sin límite fijo, se mide | §12b |
