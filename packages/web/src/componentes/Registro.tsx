@@ -66,6 +66,20 @@ export function VistaRegistro({ registro }: { registro: RegistroVisible }) {
         </Seccion>
       ) : null}
 
+      {registro.tiradas.length ? (
+        <Seccion titulo="Tiradas">
+          {registro.tiradas.map((t) => (
+            <Fila
+              key={t.turnoId}
+              izquierda={t.clave}
+              derecha={`contra ${t.contra} · ${t.resultado}`}
+              cambio={null}
+              motivo={t.coste ? `${t.momento} · ${t.coste}` : t.momento}
+            />
+          ))}
+        </Seccion>
+      ) : null}
+
       {registro.contigo ? (
         <Seccion titulo="Contigo">
           <Fila

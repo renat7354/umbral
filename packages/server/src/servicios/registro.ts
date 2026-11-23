@@ -10,13 +10,19 @@
 import {
   JUGADOR,
   type Cambio,
+  type ClaseObstaculo,
   type LineaRegistro,
+  type Mundo,
   type RegistroVisible,
   type SistemaMundo,
+  type TiradaVisible,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
+import { ramaHasta } from '../db/repos/turno.js';
+import { letraDeDificultad } from '../engine/intento.js';
+import { formatearMomento } from '../engine/reloj.js';
 import { listarPersonajes } from '../db/repos/personaje.js';
 import { listarRelaciones, obtenerRelacion } from '../db/repos/hilo.js';
 import { listarAtributos, obtenerFicha } from '../db/repos/registro.js';
@@ -134,7 +140,65 @@ export async function montarRegistro(
           cambio: cambio(suya.ultimoCambio, suya.ultimaDireccion),
         }
       : null,
+    tiradas: propio ? await tiradasDeLaRama(db, historia.turnoActualId, mundo, personajes) : [],
   };
+}
+
+const PALABRA_DE_CLASE: Record<ClaseObstaculo, string> = {
+  facil: 'fácil',
+  normal: 'normal',
+  dificil: 'difícil',
+  extremo: 'extremo',
+};
+
+const RESULTADO_EN_PALABRAS = {
+  exito: 'éxito',
+  exito_con_coste: 'éxito con coste',
+  fallo: 'fallo',
+} as const;
+
+/**
+ * Las tiradas de la rama activa, de la más reciente a la más antigua.
+ *
+ * Al jugador le llegan la letra (o la dificultad en palabras si es un
+ * obstáculo) y el resultado; los dados, el modificador y el valor no salen de
+ * aquí. El nombre del oponente va tal cual: la ruta lo vela como a todo texto.
+ */
+async function tiradasDeLaRama(
+  db: Db,
+  hojaId: string | null,
+  mundo: Mundo,
+  personajes: { id: string; nombre: string; fijos: { bandas?: Record<string, string> } }[],
+): Promise<TiradaVisible[]> {
+  if (!hojaId) return [];
+  const { sistema } = mundo;
+  const lineas: TiradaVisible[] = [];
+  for (const turno of await ramaHasta(db, hojaId)) {
+    const t = turno.decisionDirector?.tirada;
+    if (!t) continue;
+    const oponente = personajes.find((p) => p.id === t.oposicion);
+    const obstaculo = oponente ? undefined : sistema.obstaculos.find((o) => o.id === t.oposicion);
+    const letra = letraDeDificultad(
+      t.oposicion,
+      personajes.map((p) => ({ id: p.id, bandas: p.fijos.bandas })),
+      sistema,
+      t.clave,
+    );
+    const contra = oponente
+      ? `${oponente.nombre} (${letra})`
+      : obstaculo
+        ? `${obstaculo.nombre} (${PALABRA_DE_CLASE[obstaculo.clase]})`
+        : `lo que se te opone (${PALABRA_DE_CLASE.normal})`;
+    lineas.push({
+      turnoId: turno.id,
+      momento: formatearMomento(mundo.calendario, turno.minuto ?? 0, ''),
+      clave: sistema.atributos.find((e) => e.clave === t.clave)?.nombre ?? t.clave,
+      contra,
+      resultado: RESULTADO_EN_PALABRAS[t.resultado],
+      coste: t.coste,
+    });
+  }
+  return lineas.reverse();
 }
 
 /** "Claramente por encima de ti": lo único que se ve de un desconocido. */

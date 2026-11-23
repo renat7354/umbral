@@ -162,6 +162,24 @@ export interface RelacionVisible {
 }
 
 /**
+ * Una tirada tal y como la ve el jugador: la clave, contra quién o qué (con la
+ * letra o la dificultad en palabras), el resultado y el coste en palabras.
+ * Nunca los dados, el modificador ni el valor.
+ */
+export interface TiradaVisible {
+  turnoId: string;
+  /** "D3 · 15:20" del turno en que se tiró. */
+  momento: string;
+  /** "Maná". */
+  clave: string;
+  /** "la archimaga (B)" o "la puerta de la cripta (difícil)". */
+  contra: string;
+  /** "éxito", "éxito con coste" o "fallo". */
+  resultado: string;
+  coste: string | null;
+}
+
+/**
  * El registro que ve el jugador.
  *
  * El propio, exacto. El ajeno, filtrado en el servidor según lo que sabe de
@@ -185,6 +203,8 @@ export interface RegistroVisible {
   relaciones: RelacionVisible[];
   /** En la ajena: cómo te ve esa persona, sin cifra. */
   contigo: { nivel: string; naturaleza: string; cambio: Cambio } | null;
+  /** Las tiradas de la rama activa, de la más reciente a la más antigua. Solo en la propia. */
+  tiradas: TiradaVisible[];
 }
 
 /**

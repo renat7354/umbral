@@ -700,6 +700,102 @@ describe('el registro por la API', () => {
     ).json() as HistoriaCompleta;
     expect(completa.registroNovedad).toBe(false);
   });
+
+  describe('las tiradas del registro (F8)', () => {
+    const TIRADA = {
+      clave: 'mana',
+      oposicion: 'orso',
+      acto: 'Intentas apagar la lámpara con un conjuro',
+      factores: [],
+      modificador: 2,
+      dados: [4, 6],
+      resultado: 'exito_con_coste',
+      coste: 'quedas agotado',
+    };
+
+    async function jugarConTirada(id: string, tirada: unknown): Promise<string> {
+      await app.inject({
+        method: 'POST',
+        url: `/api/historias/${id}/turnos`,
+        headers: auth(),
+        payload: { entradaJugador: 'Miro por la ventanilla' },
+      });
+      const { rows } = await ctx.db.query<{ id: string }>(
+        `SELECT id FROM turno WHERE historia_id = $1 ORDER BY indice DESC LIMIT 1`,
+        [id],
+      );
+      await ctx.db.query(
+        `UPDATE turno SET decision_director = jsonb_set(decision_director, '{tirada}', $2::jsonb) WHERE id = $1`,
+        [rows[0]!.id, JSON.stringify(tirada)],
+      );
+      return rows[0]!.id;
+    }
+
+    async function registro(id: string) {
+      const r = await app.inject({ method: 'GET', url: `/api/historias/${id}/registro`, headers: auth() });
+      return r;
+    }
+
+    it('trae una línea por tirada: clave, contra quién con su letra, resultado y coste, sin dados', async () => {
+      const id = await crearHistoriaDePrueba();
+      await ctx.db.query(
+        `UPDATE personaje SET fijos = jsonb_set(fijos, '{bandas}', '{"mana":"B"}') WHERE id = 'orso'`,
+      );
+      const turnoId = await jugarConTirada(id, TIRADA);
+      const r = await registro(id);
+      expect(r.statusCode).toBe(200);
+      const { tiradas } = r.json() as {
+        tiradas: { turnoId: string; momento: string; clave: string; contra: string; resultado: string; coste: string | null }[];
+      };
+      expect(tiradas).toHaveLength(1);
+      expect(tiradas[0]).toMatchObject({
+        turnoId,
+        clave: 'Maña',
+        contra: 'El revisor (B)',
+        resultado: 'éxito con coste',
+        coste: 'quedas agotado',
+      });
+      expect(tiradas[0]!.momento).not.toBe('');
+      // Nunca los dados, el modificador ni el valor.
+      expect(JSON.stringify(tiradas)).not.toMatch(/dados|modificador|"valor"|\[4,6\]/);
+      // El nombre de un oponente no presentado llega como su epíteto.
+      expect(r.payload).not.toContain('Orso');
+    });
+
+    it('un obstáculo llega con su dificultad en palabras, y un fallo sin coste lleva coste null', async () => {
+      const id = await crearHistoriaDePrueba();
+      await ctx.db.query(
+        `UPDATE mundo SET sistema = jsonb_set(
+           COALESCE(sistema, '{}'::jsonb), '{obstaculos}',
+           '[{"id":"puerta-archivo","nombre":"la puerta del archivo","lugar":"Archivo","clase":"dificil"}]'
+         ) WHERE id = 'el-ultimo-tren'`,
+      );
+      await jugarConTirada(id, {
+        ...TIRADA,
+        clave: 'nervio',
+        oposicion: 'puerta-archivo',
+        resultado: 'fallo',
+        coste: null,
+      });
+      const { tiradas } = (await registro(id)).json() as {
+        tiradas: { clave: string; contra: string; resultado: string; coste: string | null }[];
+      };
+      expect(tiradas[0]).toMatchObject({ contra: 'la puerta del archivo (difícil)', resultado: 'fallo', coste: null });
+    });
+
+    it('sin tirada, la lista va vacía; y el registro de otro personaje no la lleva', async () => {
+      const id = await crearHistoriaDePrueba();
+      expect(((await registro(id)).json() as { tiradas: unknown[] }).tiradas).toEqual([]);
+      await jugarConTirada(id, TIRADA);
+      const ficha = await app.inject({
+        method: 'GET',
+        url: `/api/historias/${id}/personajes/orso`,
+        headers: auth(),
+      });
+      const registroAjeno = (ficha.json() as { registro: { tiradas: unknown[] } | null }).registro;
+      if (registroAjeno) expect(registroAjeno.tiradas).toEqual([]);
+    });
+  });
 });
 
 describe('lo que se dice por la API', () => {

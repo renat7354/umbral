@@ -37,14 +37,24 @@ export function dificultadDe(
   sistema: SistemaMundo,
   clave: string,
 ): number {
-  const letra =
+  return indiceDeLetra(letraDeDificultad(oposicion, presentes, sistema, clave), sistema.bandas);
+}
+
+/** La letra de la dificultad, antes de pasarla a índice. Es lo que el jugador puede ver. */
+export function letraDeDificultad(
+  oposicion: string,
+  presentes: { id: string; bandas?: Record<string, string> }[],
+  sistema: SistemaMundo,
+  clave: string,
+): string {
+  return (
     presentes.find((p) => p.id === oposicion)?.bandas?.[clave] ??
     (() => {
       const obstaculo = sistema.obstaculos.find((o) => o.id === oposicion);
       return obstaculo ? sistema.tirada.clases[obstaculo.clase] : undefined;
     })() ??
-    sistema.tirada.clases.normal;
-  return indiceDeLetra(letra, sistema.bandas);
+    sistema.tirada.clases.normal
+  );
 }
 
 /**
