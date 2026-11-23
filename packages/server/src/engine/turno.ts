@@ -141,7 +141,9 @@ export async function* jugarTurno(
   // El árbitro corre a la vez que el Director, con la misma entrada: no añade espera.
   const [{ decision, uso: usoDirector, descartes }, arbitraje] = await Promise.all([
     dirigir(proveedor, entrada, { paso: 'director', historiaId, turnoId }),
-    arbitrar(proveedor, precarga.contextoArbitro, { paso: 'arbitro', historiaId, turnoId }),
+    precarga.contextoArbitro
+      ? arbitrar(proveedor, precarga.contextoArbitro, { paso: 'arbitro', historiaId, turnoId })
+      : Promise.resolve({ intento: null, uso: USO_CERO }),
   ]);
   cronometro.director = marcar();
 
@@ -534,7 +536,7 @@ async function resolverTirada(
       obstaculos: new Set(sistema.obstaculos.map((o) => o.id)),
       entradaJugador: entrada.entradaJugador,
       // Los mismos que vio el árbitro: solo lo que sabe el protagonista, comprobado aquí aunque el prompt falle.
-      hechosVivos: new Map(contextoArbitro.hechos.map((h) => [h.id, h.entidades])),
+      hechosVivos: new Map((contextoArbitro?.hechos ?? []).map((h) => [h.id, h.entidades])),
       aliadosPresentes: (await aliadosEntre(db, c.historiaId, presentes)).length,
     });
     for (const d of descartes) console.log(`  árbitro: ${d}`);

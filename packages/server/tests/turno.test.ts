@@ -5,7 +5,7 @@
  * rebobinar deja la partida exactamente como estaba, memoria incluida.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JUGADOR, MULTITUD, SISTEMA_POR_DEFECTO, type DecisionDirector } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
@@ -33,8 +33,14 @@ import {
   listarObjetos,
 } from '../src/db/repos/registro.js';
 import { mulberry32, semillaDe } from '../src/engine/tirada.js';
-import { valorCentralDeLetra } from '../src/engine/intento.js';
+import { aliadosEntre, valorCentralDeLetra } from '../src/engine/intento.js';
 import { bandaIndice, indiceDeLetra } from '../src/engine/economia.js';
+
+// aliadosEntre pasa por la original; una prueba la hace fallar una vez.
+vi.mock('../src/engine/intento.js', async (original) => {
+  const m = await original<typeof import('../src/engine/intento.js')>();
+  return { ...m, aliadosEntre: vi.fn(m.aliadosEntre) };
+});
 
 let db: Db;
 let proveedor: ProveedorSimulado;
@@ -1132,6 +1138,22 @@ describe('la tirada en el turno (F8)', () => {
       const { factores } = await tirarConDebilidad('h-oido');
       expect(factores).toHaveLength(1);
     });
+  });
+
+  it('si montar el contexto del árbitro falla, no hay árbitro ese turno y el turno sigue', async () => {
+    let llamadas = 0;
+    proveedor = new ProveedorSimulado({
+      alArbitrar: () => {
+        llamadas++;
+        return { intento: INTENTO };
+      },
+    });
+    vi.mocked(aliadosEntre).mockRejectedValueOnce(new Error('la base se cae al leer aliados'));
+    guionar(decision(), 'La puerta cede.', extraccion());
+    const t = await turno(ENTRADA);
+    expect(t.prosa).toBe('La puerta cede.');
+    expect(t.decisionDirector?.tirada).toBeNull();
+    expect(llamadas).toBe(0);
   });
 
   it('si el árbitro falla, el turno es válido y sin tirada', async () => {

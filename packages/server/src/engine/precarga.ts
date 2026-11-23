@@ -73,8 +73,8 @@ export interface ResultadoPrecarga {
   sistema: SistemaMundo;
   /** Las bandas fijas de cada personaje que las tiene. Solo para el motor. */
   bandas: Map<string, Record<string, string>>;
-  /** Lo que ve el árbitro (F8), montado de la misma entrada que el Director. */
-  contextoArbitro: ContextoArbitro;
+  /** Lo que ve el árbitro (F8), montado de la misma entrada que el Director. Null si no se pudo montar: ese turno no hay árbitro. */
+  contextoArbitro: ContextoArbitro | null;
 }
 
 export async function montarEntradaDirector(
@@ -254,22 +254,28 @@ export async function montarEntradaDirector(
   for (const p of personajes) {
     if (p.fijos.bandas && Object.keys(p.fijos.bandas).length > 0) bandas.set(p.id, p.fijos.bandas);
   }
-  const aliados = new Set(await aliadosEntre(db, historia.id, enEscenaAhora));
-  const contextoArbitro: ContextoArbitro = {
-    entradaJugador: opciones.entradaJugador,
-    ejes: mundo.sistema.atributos.map((a) => ({ clave: a.clave, nombre: a.nombre, descripcion: a.descripcion })),
-    presentes: elenco
-      .filter((p) => enEscenaAhora.includes(p.personajeId))
-      .map((p) => ({ id: p.personajeId, nombre: p.nombre, resena: p.resena, conBandas: bandas.has(p.personajeId) })),
-    obstaculos: mundo.sistema.obstaculos,
-    // Solo lo que sabe el protagonista: un factor no puede apoyarse en lo que su personaje no vio ni oyó.
-    hechos: hechosQueSabeElJugador(candidatos, todosLosEcos).map((h) => ({
-      id: h.id,
-      texto: h.texto,
-      entidades: h.entidades,
-    })),
-    aliados: elenco.filter((p) => aliados.has(p.personajeId)).map((p) => p.nombre),
-  };
+  // Si montar lo del árbitro falla, ese turno no hay árbitro: el turno sigue, como si el árbitro fallara.
+  let contextoArbitro: ContextoArbitro | null = null;
+  try {
+    const aliados = new Set(await aliadosEntre(db, historia.id, enEscenaAhora));
+    contextoArbitro = {
+      entradaJugador: opciones.entradaJugador,
+      ejes: mundo.sistema.atributos.map((a) => ({ clave: a.clave, nombre: a.nombre, descripcion: a.descripcion })),
+      presentes: elenco
+        .filter((p) => enEscenaAhora.includes(p.personajeId))
+        .map((p) => ({ id: p.personajeId, nombre: p.nombre, resena: p.resena, conBandas: bandas.has(p.personajeId) })),
+      obstaculos: mundo.sistema.obstaculos,
+      // Solo lo que sabe el protagonista: un factor no puede apoyarse en lo que su personaje no vio ni oyó.
+      hechos: hechosQueSabeElJugador(candidatos, todosLosEcos).map((h) => ({
+        id: h.id,
+        texto: h.texto,
+        entidades: h.entidades,
+      })),
+      aliados: elenco.filter((p) => aliados.has(p.personajeId)).map((p) => p.nombre),
+    };
+  } catch (error) {
+    console.error('[arbitro] no se pudo montar su contexto; este turno va sin tirada:', error instanceof Error ? error.message : error);
+  }
 
   return {
     entrada,
