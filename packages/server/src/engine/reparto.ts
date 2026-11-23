@@ -1,0 +1,237 @@
+/**
+ * El reparto (F8b).
+ *
+ * Cuando el Director pide un personaje con un papel, esta llamada elige a
+ * alguien del elenco que encaje (`existenteId`) o inventa uno dentro de la
+ * biblia (`nuevo`). El modelo propone QUÉ; el motor comprueba lo que importa:
+ * `elegirExistente` y `validarPersonajeNuevo` son puras y no se fían de nada.
+ */
+
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import type { Personaje, Rasgo, SituacionPersonaje } from '@umbral/shared';
+import { USO_CERO, type EtiquetaLlamada, type ProveedorModelo, type Uso } from '../llm/provider.js';
+import { normalizar, tokens } from './memoria/validar-hechos.js';
+import { formasDelNombre, type PersonajeNombrable } from './nombres.js';
+import { INSTRUCCIONES_REPARTO, SISTEMA_REPARTO, mensajeReparto } from './prompts/reparto.js';
+
+/*
+ * Todos los campos obligatorios dentro de cada objeto: un campo opcional, el
+ * modelo lo omite casi siempre. Es la forma medida que cabe en la gramática.
+ */
+export const RepartoEsquema = z.object({
+  eleccion: z.object({
+    existenteId: z.string().nullable(),
+    nuevo: z
+      .object({
+        nombre: z.string(),
+        epiteto: z.string(),
+        edad: z.number().int().nullable(),
+        papel: z.string(),
+        resena: z.string(),
+        expediente: z.string(),
+        rasgos: z.array(z.string()),
+        anclaVisual: z.string(),
+        afiliacion: z.string(),
+      })
+      .nullable(),
+    motivo: z.string(),
+  }),
+});
+
+export type EleccionReparto = z.infer<typeof RepartoEsquema>['eleccion'];
+export type PersonajeNuevoPropuesto = NonNullable<EleccionReparto['nuevo']>;
+
+export interface ContextoReparto {
+  /** La biblia nunca viaja al jugador: solo a esta llamada. */
+  mundo: { nombre: string; premisa: string; biblia: string; tono: string };
+  papel: string;
+  motivo: 'escena' | 'mundo' | 'jugador';
+  escena: { titulo: string; lugar: string; proposito: string };
+  /** Reseñas, nunca expedientes. */
+  elenco: { id: string; nombre: string; resena: string; situacion: SituacionPersonaje; enEscena: boolean }[];
+  /** Una línea con la regla de menores del mundo. */
+  menoresDelMundo: string;
+}
+
+/** Nunca lanza: si el reparto falla, el turno sigue sin personaje nuevo. */
+export async function repartir(
+  proveedor: ProveedorModelo,
+  contexto: ContextoReparto,
+  etiqueta: EtiquetaLlamada,
+): Promise<{ eleccion: EleccionReparto | null; uso: Uso }> {
+  try {
+    const { valor, uso } = await proveedor.generarJson({
+      sistema: SISTEMA_REPARTO,
+      usuario: mensajeReparto(contexto),
+      esquema: RepartoEsquema,
+      bloqueCacheado: INSTRUCCIONES_REPARTO,
+      maxTokens: 3000,
+      etiqueta: { ...etiqueta, paso: 'reparto' },
+    });
+    return { eleccion: valor.eleccion, uso };
+  } catch (error) {
+    console.error('[reparto] falló y el turno sigue sin personaje:', error instanceof Error ? error.message : error);
+    return { eleccion: null, uso: USO_CERO };
+  }
+}
+
+/** El id elegido si es del elenco, no está en escena y no está retirado; si no, null. */
+export function elegirExistente(existenteId: string | null, elenco: ContextoReparto['elenco']): string | null {
+  if (existenteId === null) return null;
+  const p = elenco.find((e) => e.id === existenteId);
+  if (!p || p.enEscena || p.situacion === 'retirado') return null;
+  return p.id;
+}
+
+/** Lo que el motor da por bueno: listo para `crearPersonajeDePartida`. */
+export type PersonajeNuevoValido = Omit<Personaje, 'historiaId'> & {
+  situacion: 'despierto';
+  expediente: string;
+  papel: string;
+  afiliacion: string;
+};
+
+export interface ContextoValidacion {
+  /** Todos los que ya tienen nombre en la partida: los del mundo y los de esta partida. */
+  nombrables: PersonajeNombrable[];
+  /** Los epítetos del mundo y de la partida. */
+  epitetos: string[];
+  mundoId: string;
+  /** Solo para las pruebas: ocho caracteres hexadecimales. */
+  hex?: () => string;
+}
+
+/** La mayoría de edad. Ningún mundo declara otra en sus datos ni en `menores.ts`. */
+export const MAYORIA_DE_EDAD = 18;
+
+/**
+ * Mundos donde un estudiante es menor siempre, diga lo que diga el modelo
+ * de su edad (CLAUDE.md: en U.A. los estudiantes son menores).
+ */
+const MUNDOS_ESTUDIANTES_MENORES: ReadonlySet<string> = new Set(['ua-el-asiento-vacio']);
+const PALABRAS_DE_ESTUDIANTE: ReadonlySet<string> = new Set([
+  'estudiante', 'estudiantes', 'alumno', 'alumna', 'alumnos', 'alumnas',
+]);
+
+const RASGO_BASE = 5;
+const MAX_RASGOS = 4;
+const TIENE_CIFRAS = /\p{Nd}/u;
+
+function edadValida(edad: number | null): number | null {
+  if (edad === null || !Number.isInteger(edad) || edad < 0 || edad > 150) return null;
+  return edad;
+}
+
+function esEstudiante(nuevo: PersonajeNuevoPropuesto): boolean {
+  const texto = `${nuevo.papel} ${nuevo.resena} ${nuevo.epiteto}`;
+  return tokens(texto).some((t) => PALABRAS_DE_ESTUDIANTE.has(t.palabra));
+}
+
+function contieneForma(texto: string, forma: string[]): boolean {
+  const ps = tokens(texto).map((t) => t.palabra);
+  for (let i = 0; i + forma.length <= ps.length; i++) {
+    if (forma.every((w, k) => ps[i + k] === w)) return true;
+  }
+  return false;
+}
+
+function nuevoId(ocupados: ReadonlySet<string>, hex: () => string): string {
+  for (;;) {
+    const id = `pp-${hex()}`;
+    if (!ocupados.has(id)) return id;
+  }
+}
+
+/**
+ * Las reglas del motor sobre el personaje que propone el modelo: nombre y
+ * epíteto únicos, la edad (lo desconocido cuenta como menor), sin cifras en
+ * lo público y un id opaco que nunca deja ver el nombre.
+ */
+export function validarPersonajeNuevo(
+  nuevo: PersonajeNuevoPropuesto,
+  ctx: ContextoValidacion,
+): { personaje: PersonajeNuevoValido | null; descartes: string[] } {
+  const descartes: string[] = [];
+  const descartar = (motivo: string) => ({ personaje: null, descartes: [...descartes, motivo] });
+
+  const nombre = nuevo.nombre.trim();
+  if (normalizar(nombre) === '') return descartar('Personaje nuevo descartado: sin nombre');
+
+  const propio: PersonajeNombrable = {
+    id: '', nombre, alias: [], epiteto: '', nombreEsPalabra: false, conocidoDesdeElInicio: false,
+  };
+  const formas = formasDelNombre(propio);
+  const claves = new Set(formas.map((f) => f.join(' ')));
+  for (const otro of ctx.nombrables) {
+    const choque = formasDelNombre(otro).find((f) => claves.has(f.join(' ')));
+    if (choque) {
+      return descartar(`Personaje nuevo descartado: el nombre «${nombre}» choca con «${otro.nombre}» («${choque.join(' ')}»)`);
+    }
+  }
+
+  const epiteto = nuevo.epiteto.trim();
+  const epitetoNormal = normalizar(epiteto);
+  if (epitetoNormal === '') return descartar(`Personaje nuevo descartado: «${nombre}» sin epíteto`);
+  if (ctx.epitetos.some((e) => normalizar(e) === epitetoNormal)) {
+    return descartar(`Personaje nuevo descartado: el epíteto «${epiteto}» ya es de otro`);
+  }
+  if (formas.some((f) => contieneForma(epiteto, f))) {
+    return descartar(`Personaje nuevo descartado: el epíteto «${epiteto}» contiene su nombre`);
+  }
+
+  const resena = nuevo.resena.trim();
+  if (resena === '') return descartar(`Personaje nuevo descartado: «${nombre}» sin reseña`);
+  if (TIENE_CIFRAS.test(resena)) return descartar(`Personaje nuevo descartado: la reseña de «${nombre}» lleva cifras`);
+  const expediente = nuevo.expediente.trim();
+  if (expediente === '') return descartar(`Personaje nuevo descartado: «${nombre}» sin expediente`);
+
+  const rasgos: Rasgo[] = [];
+  for (const r of nuevo.rasgos) {
+    const n = r.trim();
+    if (n === '') continue;
+    if (TIENE_CIFRAS.test(n)) {
+      descartes.push(`Rasgo «${n}» descartado: lleva cifras`);
+      continue;
+    }
+    if (rasgos.length >= MAX_RASGOS || rasgos.some((x) => normalizar(x.nombre) === normalizar(n))) continue;
+    rasgos.push({ nombre: n, base: RASGO_BASE, actual: RASGO_BASE, estado: 'estable', nota: null, turnoGrieta: null });
+  }
+
+  // Lo desconocido cuenta como menor; en U.A., un estudiante es menor siempre.
+  const edad = edadValida(nuevo.edad);
+  const menor =
+    edad === null ||
+    edad < MAYORIA_DE_EDAD ||
+    (MUNDOS_ESTUDIANTES_MENORES.has(ctx.mundoId) && esEstudiante(nuevo));
+
+  const ocupados = new Set(ctx.nombrables.map((p) => p.id));
+  const id = nuevoId(ocupados, ctx.hex ?? (() => randomBytes(4).toString('hex')));
+
+  return {
+    personaje: {
+      id,
+      mundoId: ctx.mundoId,
+      nombre,
+      resena,
+      expediente,
+      situacion: 'despierto',
+      rasgos,
+      anclaVisual: nuevo.anclaVisual.trim() || null,
+      fijos: {
+        menor,
+        edad,
+        alias: [],
+        rasgos: [],
+        parentescos: [],
+        sinParentesco: [],
+        epiteto,
+        nombreEsPalabra: false,
+        conocidoDesdeElInicio: false,
+      },
+      papel: nuevo.papel.trim(),
+      afiliacion: nuevo.afiliacion.trim(),
+    },
+    descartes,
+  };
+}

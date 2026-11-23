@@ -409,10 +409,10 @@ CREATE TABLE IF NOT EXISTS llamada_modelo (
   creado_en       timestamptz NOT NULL DEFAULT now()
 );
 -- Repite PASOS_LLAMADA de llm/provider.ts; una prueba lo comprueba.
--- La restricción lleva nombre para poder cambiarla en una base existente (F8: 'arbitro').
+-- La restricción lleva nombre para poder cambiarla en una base existente (F8: 'arbitro'; F8b: 'reparto').
 ALTER TABLE llamada_modelo DROP CONSTRAINT IF EXISTS llamada_modelo_paso_check;
 ALTER TABLE llamada_modelo ADD CONSTRAINT llamada_modelo_paso_check CHECK (paso IN
-  ('director','narrador','extractor','sugerencias','fichas','rumores','arbitro','otro'));
+  ('director','narrador','extractor','sugerencias','fichas','rumores','arbitro','reparto','otro'));
 CREATE INDEX IF NOT EXISTS idx_llamada_creado ON llamada_modelo(creado_en);
 CREATE INDEX IF NOT EXISTS idx_llamada_turno  ON llamada_modelo(turno_id);
 

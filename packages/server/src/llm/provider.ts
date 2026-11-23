@@ -21,7 +21,7 @@ export interface Uso {
 export const USO_CERO: Uso = { entrada: 0, salida: 0, cacheados: 0, escrituraCache: 0 };
 
 export const PASOS_LLAMADA = [
-  'director', 'narrador', 'extractor', 'sugerencias', 'fichas', 'rumores', 'arbitro', 'otro',
+  'director', 'narrador', 'extractor', 'sugerencias', 'fichas', 'rumores', 'arbitro', 'reparto', 'otro',
 ] as const;
 export type PasoLlamada = (typeof PASOS_LLAMADA)[number];
 

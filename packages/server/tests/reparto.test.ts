@@ -1,0 +1,240 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Db } from '../src/db/client.js';
+import { listarLlamadas } from '../src/db/repos/llamada.js';
+import {
+  elegirExistente,
+  repartir,
+  validarPersonajeNuevo,
+  type ContextoReparto,
+  type PersonajeNuevoPropuesto,
+} from '../src/engine/reparto.js';
+import { mensajeReparto } from '../src/engine/prompts/reparto.js';
+import type { PersonajeNombrable } from '../src/engine/nombres.js';
+import { ConRegistro } from '../src/llm/con-registro.js';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import type { ProveedorModelo } from '../src/llm/provider.js';
+import { sembrar } from './ayuda.js';
+
+const nombrable = (extra: Partial<PersonajeNombrable> & { id: string; nombre: string }): PersonajeNombrable => ({
+  alias: [],
+  epiteto: `el de ${extra.id}`,
+  nombreEsPalabra: false,
+  conocidoDesdeElInicio: false,
+  ...extra,
+});
+
+const NOMBRABLES: PersonajeNombrable[] = [
+  nombrable({ id: 'gorm', nombre: 'Gorm Halvard', epiteto: 'el guardia del portón' }),
+  nombrable({ id: 'luz', nombre: 'Luz Marín', alias: ['Lucecita'], epiteto: 'la boticaria' }),
+];
+
+function nuevo(extra: Partial<PersonajeNuevoPropuesto> = {}): PersonajeNuevoPropuesto {
+  return {
+    nombre: 'Ilse Varga',
+    epiteto: 'la mujer del abrigo remendado',
+    edad: 34,
+    papel: 'una mensajera del puerto',
+    resena: 'Mensajera del puerto, de paso rápido y mirada desconfiada.',
+    expediente: 'Lleva cartas que no son suyas y vende lo que lee.',
+    rasgos: ['desconfianza', 'astucia'],
+    anclaVisual: 'abrigo gris remendado, pelo corto',
+    afiliacion: 'el gremio de mensajeros',
+    ...extra,
+  };
+}
+
+const ctx = (extra: Partial<Parameters<typeof validarPersonajeNuevo>[1]> = {}) => ({
+  nombrables: NOMBRABLES,
+  epitetos: ['el guardia del portón', 'la boticaria', 'el forastero de la capa roja'],
+  mundoId: 'mundo-prueba',
+  ...extra,
+});
+
+describe('validarPersonajeNuevo', () => {
+  it('uno válido pasa, despierto, con las fijos del motor', () => {
+    const { personaje, descartes } = validarPersonajeNuevo(nuevo(), ctx());
+    expect(descartes).toEqual([]);
+    expect(personaje).not.toBeNull();
+    expect(personaje!.nombre).toBe('Ilse Varga');
+    expect(personaje!.situacion).toBe('despierto');
+    expect(personaje!.mundoId).toBe('mundo-prueba');
+    expect(personaje!.expediente).toBe('Lleva cartas que no son suyas y vende lo que lee.');
+    expect(personaje!.fijos).toMatchObject({
+      edad: 34,
+      menor: false,
+      epiteto: 'la mujer del abrigo remendado',
+      alias: [],
+      parentescos: [],
+      sinParentesco: [],
+      conocidoDesdeElInicio: false,
+      nombreEsPalabra: false,
+    });
+    expect(personaje!.rasgos.map((r) => r.nombre)).toEqual(['desconfianza', 'astucia']);
+  });
+
+  it('el id es pp- y ocho hexadecimales, sin el nombre', () => {
+    const { personaje } = validarPersonajeNuevo(nuevo(), ctx());
+    expect(personaje!.id).toMatch(/^pp-[0-9a-f]{8}$/);
+    expect(personaje!.id).not.toMatch(/ilse|varga/i);
+  });
+
+  it('si el id choca con uno existente, genera otro', () => {
+    const salidas = ['aaaaaaaa', 'aaaaaaaa', 'bbbbbbbb'];
+    const nombrables = [...NOMBRABLES, nombrable({ id: 'pp-aaaaaaaa', nombre: 'Otro Nuevo' })];
+    const { personaje } = validarPersonajeNuevo(nuevo(), ctx({ nombrables, hex: () => salidas.shift()! }));
+    expect(personaje!.id).toBe('pp-bbbbbbbb');
+  });
+
+  it('un nombre vacío se descarta', () => {
+    const r = validarPersonajeNuevo(nuevo({ nombre: '  ' }), ctx());
+    expect(r.personaje).toBeNull();
+    expect(r.descartes[0]).toMatch(/nombre/i);
+  });
+
+  it('un nombre repetido, o que comparte una forma con otro, se descarta', () => {
+    for (const nombre of ['Gorm Halvard', 'Gorm', 'Pedro Halvard', 'Lucecita', 'luz marin']) {
+      const r = validarPersonajeNuevo(nuevo({ nombre }), ctx());
+      expect(r.personaje, nombre).toBeNull();
+      expect(r.descartes[0]).toMatch(/nombre/i);
+    }
+  });
+
+  it('un epíteto vacío o repetido se descarta', () => {
+    for (const epiteto of ['', 'La boticaria', 'el forastero de la capa roja']) {
+      const r = validarPersonajeNuevo(nuevo({ epiteto }), ctx());
+      expect(r.personaje, epiteto).toBeNull();
+      expect(r.descartes[0]).toMatch(/epíteto/i);
+    }
+  });
+
+  it('un epíteto que contiene el nombre se descarta', () => {
+    for (const epiteto of ['la mensajera Ilse', 'la señora Varga del puerto']) {
+      const r = validarPersonajeNuevo(nuevo({ epiteto }), ctx());
+      expect(r.personaje, epiteto).toBeNull();
+      expect(r.descartes[0]).toMatch(/epíteto/i);
+    }
+  });
+
+  it('la edad null da menor; menos de dieciocho, menor; dieciocho, mayor', () => {
+    expect(validarPersonajeNuevo(nuevo({ edad: null }), ctx()).personaje!.fijos).toMatchObject({ edad: null, menor: true });
+    expect(validarPersonajeNuevo(nuevo({ edad: 17 }), ctx()).personaje!.fijos.menor).toBe(true);
+    expect(validarPersonajeNuevo(nuevo({ edad: 18 }), ctx()).personaje!.fijos.menor).toBe(false);
+  });
+
+  it('una edad imposible cuenta como desconocida: menor', () => {
+    for (const edad of [-3, 500, 12.5]) {
+      expect(validarPersonajeNuevo(nuevo({ edad }), ctx()).personaje!.fijos, String(edad)).toMatchObject({ edad: null, menor: true });
+    }
+  });
+
+  it('en U.A., un estudiante es menor aunque el modelo diga dieciocho', () => {
+    const r = validarPersonajeNuevo(
+      nuevo({ edad: 19, papel: 'un estudiante de otra clase', resena: 'Un alumno de la clase B, callado.' }),
+      ctx({ mundoId: 'ua-el-asiento-vacio' }),
+    );
+    expect(r.personaje!.fijos.menor).toBe(true);
+  });
+
+  it('una reseña con cifras se descarta; un rasgo con cifras se cae', () => {
+    const r = validarPersonajeNuevo(nuevo({ resena: 'Fuerza 8, destreza 6.' }), ctx());
+    expect(r.personaje).toBeNull();
+    expect(r.descartes[0]).toMatch(/cifras/);
+
+    const s = validarPersonajeNuevo(nuevo({ rasgos: ['astucia', 'fuerza 8', ''] }), ctx());
+    expect(s.personaje!.rasgos.map((x) => x.nombre)).toEqual(['astucia']);
+    expect(s.descartes).toHaveLength(1);
+  });
+
+  it('sin reseña o sin expediente se descarta', () => {
+    expect(validarPersonajeNuevo(nuevo({ resena: '' }), ctx()).personaje).toBeNull();
+    expect(validarPersonajeNuevo(nuevo({ expediente: ' ' }), ctx()).personaje).toBeNull();
+  });
+});
+
+const ELENCO: ContextoReparto['elenco'] = [
+  { id: 'gorm', nombre: 'Gorm Halvard', resena: 'Guardia.', situacion: 'despierto', enEscena: true },
+  { id: 'luz', nombre: 'Luz Marín', resena: 'Boticaria.', situacion: 'dormido', enEscena: false },
+  { id: 'sero', nombre: 'Sero', resena: 'Muerto en el puente.', situacion: 'retirado', enEscena: false },
+];
+
+describe('elegirExistente', () => {
+  it('acepta a alguien del elenco que no está en escena', () => {
+    expect(elegirExistente('luz', ELENCO)).toBe('luz');
+  });
+
+  it('descarta a quien está en escena, a un retirado, a un desconocido y null', () => {
+    expect(elegirExistente('gorm', ELENCO)).toBeNull();
+    expect(elegirExistente('sero', ELENCO)).toBeNull();
+    expect(elegirExistente('nadie', ELENCO)).toBeNull();
+    expect(elegirExistente(null, ELENCO)).toBeNull();
+  });
+});
+
+const CONTEXTO: ContextoReparto = {
+  mundo: { nombre: 'Mundo de prueba', premisa: 'Una ciudad portuaria.', biblia: 'BIBLIA-SECRETA del puerto.', tono: 'sobrio' },
+  papel: 'una mensajera del puerto',
+  motivo: 'escena',
+  escena: { titulo: 'El muelle', lugar: 'el muelle viejo', proposito: 'llega una carta' },
+  elenco: ELENCO,
+  menoresDelMundo: 'Un personaje sin edad cuenta como menor.',
+};
+
+describe('repartir', () => {
+  let errores: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    errores = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => errores.mockRestore());
+
+  it('con un proveedor que lanza, devuelve null y registra el error', async () => {
+    const proveedor = {
+      nombre: 'roto', esReal: true,
+      generarJson: async () => { throw new Error('caído'); },
+      generarStream: () => (async function* () {})(),
+    } as unknown as ProveedorModelo;
+    const r = await repartir(proveedor, CONTEXTO, { paso: 'reparto' });
+    expect(r.eleccion).toBeNull();
+    expect(errores).toHaveBeenCalled();
+  });
+
+  it('devuelve la elección que propone el modelo', async () => {
+    const eleccion = { existenteId: null, nuevo: nuevo(), motivo: 'nadie del elenco encaja' };
+    const proveedor = new ProveedorSimulado({ alRepartir: () => ({ eleccion }) });
+    expect((await repartir(proveedor, CONTEXTO, { paso: 'reparto' })).eleccion).toEqual(eleccion);
+  });
+
+  it('por defecto el simulado no elige a nadie', async () => {
+    const r = await repartir(new ProveedorSimulado({}), CONTEXTO, { paso: 'reparto' });
+    expect(r.eleccion).toEqual({ existenteId: null, nuevo: null, motivo: '' });
+  });
+
+  it('el mensaje lleva la biblia, el papel y el elenco, pero no a los retirados como candidatos', () => {
+    const m = mensajeReparto(CONTEXTO);
+    expect(m).toContain('BIBLIA-SECRETA');
+    expect(m).toContain('una mensajera del puerto');
+    expect(m).toContain('[luz]');
+    expect(m).not.toContain('[sero]');
+    expect(m).not.toContain('[gorm]');
+    // Los nombres de todos, para no repetirlos.
+    expect(m).toContain('Sero');
+    expect(m).toContain('Gorm Halvard');
+    expect(m).toContain('Un personaje sin edad cuenta como menor.');
+  });
+});
+
+describe('el paso reparto', () => {
+  let db: Db;
+  beforeEach(async () => {
+    ({ db } = await sembrar());
+  });
+  afterEach(async () => {
+    await db.cerrar();
+  });
+
+  it('queda en llamada_modelo', async () => {
+    const proveedor = new ConRegistro(new ProveedorSimulado({}), db);
+    await repartir(proveedor, CONTEXTO, { paso: 'reparto', historiaId: 'h', turnoId: 't' });
+    const filas = await listarLlamadas(db);
+    expect(filas.map((f) => [f.paso, f.ok, f.historiaId, f.turnoId])).toEqual([['reparto', true, 'h', 't']]);
+  });
+});

@@ -43,6 +43,8 @@ export interface OpcionesSimulado {
   alProponerEcos?: (opciones: OpcionesJson<unknown>) => unknown;
   /** Qué proponer en el árbitro (F8). Sin esto: `{ intento: null }`. */
   alArbitrar?: (opciones: OpcionesJson<unknown>) => unknown;
+  /** Qué elegir en el reparto (F8b). Sin esto: nadie del elenco y nadie nuevo. */
+  alRepartir?: (opciones: OpcionesJson<unknown>) => unknown;
 }
 
 /** Una ficha sin nada: el generador la rellena con valores neutros. */
@@ -107,6 +109,19 @@ export class ProveedorSimulado implements ProveedorModelo {
       const valor = this.opciones.alArbitrar
         ? this.opciones.alArbitrar(opciones as OpcionesJson<unknown>)
         : { intento: null };
+      return {
+        valor: (opciones.esquema as ZodType<T>).parse(valor),
+        uso: usoEstimado(opciones.usuario, ''),
+        reintentos: 0,
+        modelo: 'simulado',
+      };
+    }
+
+    // El reparto (F8b) tampoco toca la cola: por defecto no elige a nadie.
+    if (opciones.etiqueta?.paso === 'reparto') {
+      const valor = this.opciones.alRepartir
+        ? this.opciones.alRepartir(opciones as OpcionesJson<unknown>)
+        : { eleccion: { existenteId: null, nuevo: null, motivo: '' } };
       return {
         valor: (opciones.esquema as ZodType<T>).parse(valor),
         uso: usoEstimado(opciones.usuario, ''),
