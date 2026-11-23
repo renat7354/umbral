@@ -82,7 +82,7 @@ export async function pasadaDeEcos(
     const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
     if (!historia || !mundo) return { guardados: 0, descartes: [] };
 
-    const personajes = await listarPersonajes(db, mundo.id);
+    const personajes = await listarPersonajes(db, mundo.id, historiaId);
     const validos = new Set(personajes.filter((p) => p.situacion !== 'retirado').map((p) => p.id));
     const cabeceras = await listarCabeceras(db, historiaId);
     const conFicha = cabeceras.map((c) => c.personajeId).filter((id) => id !== JUGADOR);

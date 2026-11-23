@@ -120,7 +120,7 @@ export async function listarMundos(db: Db): Promise<MundoResumen[]> {
     FilaMundo & { total_personajes: string; historias_abiertas: string }
   >(
     `SELECT m.*,
-            (SELECT count(*) FROM personaje p WHERE p.mundo_id = m.id) AS total_personajes,
+            (SELECT count(*) FROM personaje p WHERE p.mundo_id = m.id AND p.historia_id IS NULL) AS total_personajes,
             (SELECT count(*) FROM historia h WHERE h.mundo_id = m.id) AS historias_abiertas
        FROM mundo m
       ORDER BY m.nombre`,

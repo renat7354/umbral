@@ -20,8 +20,16 @@ export function nombrableDe(id: string, nombre: string, fijos: FijosPersonaje): 
   };
 }
 
-export async function nombrablesDe(db: Db, mundoId: string): Promise<PersonajeNombrable[]> {
-  return (await listarPersonajes(db, mundoId)).map((p) => nombrableDe(p.id, p.nombre, p.fijos));
+/**
+ * Los que se velan en esta partida: los del mundo más los que nacieron en ella
+ * (F8b). Si un personaje de la partida faltara aquí, su nombre saldría sin velar.
+ */
+export async function nombrablesDe(
+  db: Db,
+  mundoId: string,
+  historiaId: string | null,
+): Promise<PersonajeNombrable[]> {
+  return (await listarPersonajes(db, mundoId, historiaId)).map((p) => nombrableDe(p.id, p.nombre, p.fijos));
 }
 
 export async function presentadosDe(db: Db, historiaId: string): Promise<Set<string>> {
@@ -83,7 +91,7 @@ export async function rellenarPresentaciones(db: Db): Promise<number> {
     const deF7 = new Set(conF7.map((r) => r.id));
     const rama = (await ramaHasta(db, h.turno_actual_id)).filter((t) => !deF7.has(t.id));
     if (rama.length === 0) continue;
-    const nombrables = await nombrablesDe(db, h.mundo_id);
+    const nombrables = await nombrablesDe(db, h.mundo_id, h.id);
     const ya = await presentadosDe(db, h.id);
     for (const p of nombrables) {
       if (p.conocidoDesdeElInicio || ya.has(p.id)) continue;

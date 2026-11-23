@@ -67,7 +67,7 @@ describe('presentaciones', () => {
     const { db, historiaId, turnoRaizId } = await sembrar();
     await turnoHijo(db, 'hijo-1', turnoRaizId, 1, 'Pasa el tiempo.');
     await presentar(db, 'hijo-1', historiaId, 'orso');
-    const nombrables = (await nombrablesDe(db, 'mundo-prueba')).map((p) =>
+    const nombrables = (await nombrablesDe(db, 'mundo-prueba', null)).map((p) =>
       p.id === 'kaede' ? { ...p, conocidoDesdeElInicio: true } : p,
     );
     const conocidos = await conocidosDe(db, historiaId, nombrables);

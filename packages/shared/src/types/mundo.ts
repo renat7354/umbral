@@ -196,6 +196,8 @@ export type ProtagonistaMenorDelMundo = 'si' | 'no' | 'libre';
 export interface Personaje {
   id: string;
   mundoId: string;
+  /** Null si es del mundo; el id de la partida si nació jugando en ella (F8b). */
+  historiaId: string | null;
   nombre: string;
   /** Una línea, ~20 palabras. SIEMPRE presente en el contexto del Director. */
   resena: string;

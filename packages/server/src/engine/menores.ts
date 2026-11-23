@@ -14,18 +14,18 @@
 import { JUGADOR, type TipoVinculo } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
-import { obtenerPersonaje } from '../db/repos/personaje.js';
+import { esDeLaPartida, obtenerPersonaje } from '../db/repos/personaje.js';
 
 /**
  * El protagonista, de la historia; el resto, de `fijos.menor`. Sin dato, sin
- * historia o con un personaje de otro mundo: menor.
+ * historia o con un personaje de otro mundo o de otra partida: menor.
  */
 export async function esMenor(db: Db, historiaId: string, id: string): Promise<boolean> {
   const historia = await obtenerHistoria(db, historiaId);
   if (!historia) return true;
   if (id === JUGADOR) return historia.protagonistaMenor !== false;
   const personaje = await obtenerPersonaje(db, id);
-  if (!personaje || personaje.mundoId !== historia.mundoId) return true;
+  if (!personaje || personaje.mundoId !== historia.mundoId || !esDeLaPartida(personaje, historiaId)) return true;
   return personaje.fijos.menor !== false;
 }
 

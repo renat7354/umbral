@@ -445,7 +445,7 @@ describe('rebobinado', () => {
     const hechos = await listarHechos(db, HISTORIA_ID);
     const estados = await listarEstados(db, HISTORIA_ID);
     const hilos = await listarHilos(db, HISTORIA_ID);
-    const personajes = await listarPersonajes(db, 'mundo-prueba');
+    const personajes = await listarPersonajes(db, 'mundo-prueba', null);
     return {
       hechos: hechos.map((h) => `${h.texto}|${h.anclado}`).sort(),
       estados: estados.map((e) => `${e.personajeId}|${e.ubicacion}|${e.ultimaAparicion}`).sort(),

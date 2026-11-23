@@ -18,7 +18,7 @@ import type { EtiquetaLlamada, ProveedorModelo } from '../llm/provider.js';
 import { nuevoId } from '../util/id.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
-import { obtenerPersonaje } from '../db/repos/personaje.js';
+import { esDeLaPartida, obtenerPersonaje } from '../db/repos/personaje.js';
 import { guardarRelacion, obtenerRelacion } from '../db/repos/hilo.js';
 import {
   crearCabeceraSiFalta,
@@ -100,7 +100,8 @@ export async function asegurarFicha(o: OpcionesFicha): Promise<boolean> {
 
   const esJugador = personajeId === JUGADOR;
   const personaje = esJugador ? null : await obtenerPersonaje(db, personajeId);
-  if (!esJugador && !personaje) return false;
+  // El de otra partida no existe en esta (F8b).
+  if (!esJugador && (!personaje || !esDeLaPartida(personaje, historiaId))) return false;
 
   /*
    * Lo que ya pasó con esta persona. En una partida nueva no hay nada; en una

@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     for (const h of historias) {
       if (!h.turno_actual_id) continue;
       const rama = await ramaHasta(db, h.turno_actual_id);
-      const personajes = await listarPersonajes(db, h.mundo_id);
+      const personajes = await listarPersonajes(db, h.mundo_id, h.id);
       const efectos = await efectosDe(
         db,
         rama.map((t) => t.id),

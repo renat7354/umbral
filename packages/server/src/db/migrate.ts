@@ -38,7 +38,8 @@ export async function migrar(db: Db): Promise<void> {
     'rasgos-por-partida',
     `UPDATE personaje_estado pe SET rasgos = p.rasgos
        FROM personaje p
-      WHERE pe.personaje_id = p.id AND pe.rasgos IS NULL;`,
+      WHERE pe.personaje_id = p.id AND pe.rasgos IS NULL
+        AND (p.historia_id IS NULL OR p.historia_id = pe.historia_id);`,
   );
 
   /*

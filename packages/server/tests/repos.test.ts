@@ -51,13 +51,13 @@ describe('repositorio de personajes', () => {
   // cuatro de siempre — exactamente el defecto que este proyecto existe para
   // evitar.
   it('lista TODOS los personajes del mundo, dormidos incluidos', async () => {
-    const todos = await listarPersonajes(db, MUNDO_ID);
+    const todos = await listarPersonajes(db, MUNDO_ID, null);
     expect(todos).toHaveLength(4);
     expect(todos.filter((p) => p.situacion === 'dormido')).toHaveLength(2);
   });
 
   it('los dormidos tienen reseña pero no expediente', async () => {
-    const todos = await listarPersonajes(db, MUNDO_ID);
+    const todos = await listarPersonajes(db, MUNDO_ID, null);
     const dormidos = todos.filter((p) => p.situacion === 'dormido');
     for (const p of dormidos) {
       expect(p.resena.length).toBeGreaterThan(0);
@@ -286,7 +286,7 @@ describe('personajes de otro mundo', () => {
        VALUES ('otro', 'Otro', 'p', 'b', 't', 'e')`,
     );
     await guardarPersonaje(db, { ...personajeDePrueba('ajeno', 'Ajeno'), mundoId: 'otro' });
-    const delTren = await listarPersonajes(db, MUNDO_ID);
+    const delTren = await listarPersonajes(db, MUNDO_ID, null);
     expect(delTren.map((p) => p.id)).not.toContain('ajeno');
   });
 });

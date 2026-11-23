@@ -60,6 +60,7 @@ export function personajeDePrueba(
   return {
     id,
     mundoId: MUNDO_ID,
+    historiaId: null,
     nombre,
     resena: `${nombre} — alguien que viaja en el tren.`,
     expediente: situacion === 'dormido' ? null : `Expediente largo de ${nombre}.`,

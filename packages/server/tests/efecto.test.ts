@@ -63,7 +63,7 @@ afterEach(async () => {
 async function fotografia() {
   const hechos = await listarHechos(db, HISTORIA_ID);
   const hilos = await listarHilos(db, HISTORIA_ID);
-  const personajes = await listarPersonajes(db, 'mundo-prueba');
+  const personajes = await listarPersonajes(db, 'mundo-prueba', null);
   const estado = await obtenerEstado(db, HISTORIA_ID, 'kaede');
   return {
     hechos: hechos.map((h) => `${h.id}:${h.texto}:${h.anclado}`).sort(),
@@ -200,7 +200,7 @@ describe('actualizaciones', () => {
     ]);
 
     await deshacerEfectos(db, TURNO);
-    const [kaede] = (await listarPersonajes(db, 'mundo-prueba')).filter((p) => p.id === 'kaede');
+    const [kaede] = (await listarPersonajes(db, 'mundo-prueba', null)).filter((p) => p.id === 'kaede');
     expect(kaede?.rasgos[0]?.actual).toBe(7);
     expect(kaede?.rasgos[0]?.estado).toBe('estable');
     expect(await fotografia()).toEqual(antes);
@@ -215,7 +215,7 @@ describe('actualizaciones', () => {
     );
 
     await deshacerEfectos(db, TURNO);
-    const [mira] = (await listarPersonajes(db, 'mundo-prueba')).filter((p) => p.id === 'mira');
+    const [mira] = (await listarPersonajes(db, 'mundo-prueba', null)).filter((p) => p.id === 'mira');
     expect(mira?.situacion).toBe('dormido');
     expect(mira?.expediente).toBeNull();
     expect(await fotografia()).toEqual(antes);

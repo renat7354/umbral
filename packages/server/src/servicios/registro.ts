@@ -88,7 +88,7 @@ export async function montarRegistro(
 
   const propia = propio ? ficha : await obtenerFicha(db, historiaId, JUGADOR);
 
-  const personajes = await listarPersonajes(db, historia.mundoId);
+  const personajes = await listarPersonajes(db, historia.mundoId, historiaId);
   const nombreDe = (id: string) => personajes.find((p) => p.id === id)?.nombre ?? id;
 
   const relaciones = propio

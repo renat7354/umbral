@@ -265,7 +265,7 @@ export async function postprocesar(
   // su mensaje velado, y lo que el extractor marca se resuelve antes de validar.
   // Va después de `aplicarPresentaciones`: quien se presentó en este turno ya cuenta.
   const historia = await obtenerHistoria(db, historiaId);
-  const nombrables = historia ? await nombrablesDe(db, historia.mundoId) : [];
+  const nombrables = historia ? await nombrablesDe(db, historia.mundoId, historiaId) : [];
   const conocidos = { nombrables, conocidos: await conocidosDe(db, historiaId, nombrables), historiaId };
 
   /*
@@ -545,7 +545,7 @@ async function fijarBandasEnFichas(
   if (!mundo) return;
   const { bandas } = mundo.sistema;
   const ejes = new Set(mundo.sistema.atributos.map((a) => a.clave));
-  const personajes = new Map((await listarPersonajes(db, mundo.id)).map((p) => [p.id, p]));
+  const personajes = new Map((await listarPersonajes(db, mundo.id, historiaId)).map((p) => [p.id, p]));
 
   for (const id of enEscena) {
     const fijas = personajes.get(id)?.fijos.bandas;
@@ -561,10 +561,17 @@ async function fijarBandasEnFichas(
   }
 }
 
-/** Todo el reparto del mundo con sus datos fijos: el validador reconoce también a los ausentes. */
-async function repartoDelMundo(db: Db, mundoId: string | undefined): Promise<Map<string, PersonajeDelReparto>> {
+/**
+ * Todo el reparto del mundo y de esta partida con sus datos fijos: el validador
+ * reconoce también a los ausentes y a los que nacieron jugando (F8b).
+ */
+async function repartoDelMundo(
+  db: Db,
+  mundoId: string | undefined,
+  historiaId: string,
+): Promise<Map<string, PersonajeDelReparto>> {
   if (!mundoId) return new Map();
-  const personajes = await listarPersonajes(db, mundoId);
+  const personajes = await listarPersonajes(db, mundoId, historiaId);
   return new Map(personajes.map((p) => [p.id, { ...p.fijos, nombre: p.nombre }]));
 }
 
@@ -634,7 +641,7 @@ async function extraer(
 ): Promise<{ extraccion: Extraccion; memoria: 'ok' | 'perdida'; reparto: Map<string, PersonajeDelReparto> }> {
   const historia = await obtenerHistoria(opciones.db, opciones.historiaId);
   const mundo = historia ? await obtenerMundo(opciones.db, historia.mundoId) : null;
-  const reparto = await repartoDelMundo(opciones.db, historia?.mundoId);
+  const reparto = await repartoDelMundo(opciones.db, historia?.mundoId, opciones.historiaId);
   const pedir = async (repeticion: boolean) => {
     const { valor } = await opciones.proveedor.generarJson({
       sistema: SISTEMA_EXTRACTOR,

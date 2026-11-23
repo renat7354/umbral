@@ -473,3 +473,10 @@ CREATE TABLE IF NOT EXISTS condicion (
   resta         integer NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS idx_condicion_entidad ON condicion(historia_id, entidad);
+
+-- F8b: los personajes que nacen jugando son de una partida. Nulo = del mundo.
+-- Cada partida ve los del mundo más los suyos, nunca los de otra; rebobinar el
+-- turno que lo creó lo borra (efecto_turno). Borrar la partida se los lleva.
+ALTER TABLE personaje ADD COLUMN IF NOT EXISTS historia_id text
+  REFERENCES historia(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_personaje_mundo_historia ON personaje(mundo_id, historia_id);

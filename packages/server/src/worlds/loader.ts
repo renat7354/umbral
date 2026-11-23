@@ -322,6 +322,7 @@ export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
   const personajes: Personaje[] = crudos.map((p) => ({
     id: p.id,
     mundoId: meta.id,
+    historiaId: null,
     nombre: p.nombre,
     resena: p.resena,
     // Un dormido nunca lleva expediente, aunque el fichero traiga uno: es lo

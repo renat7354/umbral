@@ -156,7 +156,7 @@ export async function montarContextoNarracion(
   const historia = await obtenerHistoria(db, historiaId);
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
   // A quién conoce el protagonista: el resto llega al Narrador con su epíteto (F7).
-  const nombrables = historia ? await nombrablesDe(db, historia.mundoId) : [];
+  const nombrables = historia ? await nombrablesDe(db, historia.mundoId, historiaId) : [];
   const conocidos = await conocidosDe(db, historiaId, nombrables);
   const propia = await obtenerFicha(db, historiaId, JUGADOR);
   if (mundo && propia) {

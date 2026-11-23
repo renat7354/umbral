@@ -1,9 +1,11 @@
 import type { EstadoPersonaje, FijosPersonaje, Personaje, Rasgo, SituacionPersonaje } from '@umbral/shared';
 import type { Db } from '../client.js';
+import { registrarCambio } from './efecto.js';
 
 interface FilaPersonaje {
   id: string;
   mundo_id: string;
+  historia_id: string | null;
   nombre: string;
   resena: string;
   expediente: string | null;
@@ -22,6 +24,7 @@ function aPersonaje(fila: FilaPersonaje): Personaje {
   return {
     id: fila.id,
     mundoId: fila.mundo_id,
+    historiaId: fila.historia_id ?? null,
     nombre: fila.nombre,
     resena: fila.resena,
     expediente: fila.expediente,
@@ -35,8 +38,8 @@ function aPersonaje(fila: FilaPersonaje): Personaje {
 export async function guardarPersonaje(db: Db, p: Personaje): Promise<void> {
   await db.query(
     `INSERT INTO personaje (id, mundo_id, nombre, resena, expediente, situacion,
-                            rasgos, ancla_visual, fijos)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                            rasgos, ancla_visual, fijos, historia_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        resena = EXCLUDED.resena,
@@ -55,23 +58,67 @@ export async function guardarPersonaje(db: Db, p: Personaje): Promise<void> {
       JSON.stringify(p.rasgos),
       p.anclaVisual,
       JSON.stringify(p.fijos),
+      p.historiaId,
     ],
   );
 }
 
 /**
- * TODOS los personajes del mundo, dormidos incluidos.
+ * TODOS los personajes del mundo, dormidos incluidos, más los que nacieron en
+ * esta partida (F8b). Con `historiaId` null, solo los del mundo. Nunca los de
+ * otra partida: un personaje de una partida no existe en ninguna otra.
  *
  * Esta consulta es la que impide que el Director sea ciego a nadie. Si alguna
  * vez alguien le añade un `WHERE situacion = 'despierto'`, el motor vuelve a
  * tener el defecto de Character.ai: solo aparecen los de siempre.
  */
-export async function listarPersonajes(db: Db, mundoId: string): Promise<Personaje[]> {
+export async function listarPersonajes(
+  db: Db,
+  mundoId: string,
+  historiaId: string | null,
+): Promise<Personaje[]> {
   const { rows } = await db.query<FilaPersonaje>(
-    `SELECT * FROM personaje WHERE mundo_id = $1 ORDER BY nombre`,
-    [mundoId],
+    `SELECT * FROM personaje
+      WHERE mundo_id = $1 AND (historia_id IS NULL OR historia_id = $2)
+      ORDER BY nombre`,
+    [mundoId, historiaId],
   );
   return rows.map(aPersonaje);
+}
+
+/**
+ * Un personaje que nace en esta partida (F8b). Se registra antes de escribir:
+ * rebobinar el turno lo borra. El motor ya ha comprobado nombre, epíteto y edad.
+ */
+export async function crearPersonajeDePartida(
+  db: Db,
+  turnoId: string,
+  historiaId: string,
+  p: Omit<Personaje, 'historiaId'>,
+): Promise<void> {
+  await registrarCambio(db, turnoId, 'personaje', [p.id]);
+  await db.query(
+    `INSERT INTO personaje (id, mundo_id, historia_id, nombre, resena, expediente,
+                            situacion, rasgos, ancla_visual, fijos)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [
+      p.id,
+      p.mundoId,
+      historiaId,
+      p.nombre,
+      p.resena,
+      p.expediente,
+      p.situacion,
+      JSON.stringify(p.rasgos),
+      p.anclaVisual,
+      JSON.stringify(p.fijos),
+    ],
+  );
+}
+
+/** Si una partida puede ver a este personaje: es del mundo o nació en ella (F8b). */
+export function esDeLaPartida(p: Pick<Personaje, 'historiaId'>, historiaId: string): boolean {
+  return p.historiaId === null || p.historiaId === historiaId;
 }
 
 export async function obtenerPersonaje(db: Db, id: string): Promise<Personaje | null> {

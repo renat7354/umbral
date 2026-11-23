@@ -108,7 +108,7 @@ export async function montarEntradaDirector(
   const indiceActual = turnoPadre ? turnoPadre.indice : -1;
 
   const [personajes, estados, hilos] = await Promise.all([
-    listarPersonajes(db, mundo.id),
+    listarPersonajes(db, mundo.id, historia.id),
     listarEstados(db, historia.id),
     listarHilos(db, historia.id),
   ]);

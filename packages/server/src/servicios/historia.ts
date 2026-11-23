@@ -23,6 +23,7 @@ import {
   listarEstados,
   obtenerExpedientes,
   obtenerPersonaje,
+  esDeLaPartida,
   rasgosEnPartida,
 } from '../db/repos/personaje.js';
 import { arcoDe, listarHilos, listarVinculosEntre } from '../db/repos/hilo.js';
@@ -255,7 +256,8 @@ export async function montarFichaPersonaje(
   personajeId: string,
 ): Promise<FichaPersonaje | null> {
   const personaje = await obtenerPersonaje(db, personajeId);
-  if (!personaje) return null;
+  // El de otra partida no existe en esta (F8b).
+  if (!personaje || !esDeLaPartida(personaje, historiaId)) return null;
 
   const [sucesos, estados, rasgos] = await Promise.all([
     arcoDe(db, historiaId, personajeId),

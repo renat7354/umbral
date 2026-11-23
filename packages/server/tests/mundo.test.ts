@@ -65,7 +65,7 @@ describe('el mundo de pruebas', () => {
     expect(mundo?.nombre).toBe('El último tren');
     expect(mundo?.elencoInicial).toEqual(['orso']);
 
-    const personajes = await listarPersonajes(db, 'el-ultimo-tren');
+    const personajes = await listarPersonajes(db, 'el-ultimo-tren', null);
     expect(personajes.length).toBeGreaterThanOrEqual(12);
 
     await db.cerrar();
@@ -443,7 +443,7 @@ describe('los datos fijos en el cargador y en la base', () => {
     const db = await crearDbDePrueba();
     await migrar(db);
     await guardarMundoEnDb(db, await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, 'la-septima-invocacion')));
-    const marcus = (await listarPersonajes(db, 'la-septima-invocacion')).find((p) => p.id === 'marcus');
+    const marcus = (await listarPersonajes(db, 'la-septima-invocacion', null)).find((p) => p.id === 'marcus');
     expect(marcus?.fijos).toEqual({
       menor: false, edad: 41, alias: ['el exmilitar'], rasgos: [], parentescos: [], sinParentesco: [],
       epiteto: 'el exmilitar', nombreEsPalabra: false, conocidoDesdeElInicio: false,

@@ -88,7 +88,7 @@ async function veloDe(
   if (!lista) {
     const historia = await obtenerHistoria(db, historiaId);
     if (!historia) return null;
-    lista = await nombrablesDe(db, historia.mundoId);
+    lista = await nombrablesDe(db, historia.mundoId, historiaId);
   }
   const conocidos = await conocidosDe(db, historiaId, lista);
   return {
@@ -220,7 +220,8 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     const { id } = peticion.params as { id: string };
     // El expediente guarda secretos que el jugador no debe ver: se recorta aquí.
     // Sin partida no hay presentaciones: solo se nombra a quien se conoce desde el inicio.
-    const personajes = await listarPersonajes(ctx.db, id);
+    // Solo los del mundo: los que nacen en una partida no salen de ella (F8b).
+    const personajes = await listarPersonajes(ctx.db, id, null);
     const nombrables = personajes.map((p) => nombrableDe(p.id, p.nombre, p.fijos));
     const ocultos = nombrables.filter((n) => !n.conocidoDesdeElInicio);
     const visibles = nombrables.filter((n) => n.conocidoDesdeElInicio);
@@ -250,15 +251,11 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
 
   // Sin `:id` el gancho no la vela: cada tarjeta se vela con los conocidos de su historia.
   app.get('/api/historias', async () => {
-    const nombrablesPorMundo = new Map<string, PersonajeNombrable[]>();
     const historias = await listarHistorias(ctx.db);
     return Promise.all(
       historias.map(async (h) => {
-        let nombrables = nombrablesPorMundo.get(h.mundoId);
-        if (!nombrables) {
-          nombrables = await nombrablesDe(ctx.db, h.mundoId);
-          nombrablesPorMundo.set(h.mundoId, nombrables);
-        }
+        // Por partida y no por mundo: cada una vela también a los suyos (F8b).
+        const nombrables = await nombrablesDe(ctx.db, h.mundoId, h.id);
         // Se vela antes de recortar: un nombre partido en el límite no se reconocería.
         // Basta un trozo algo mayor que la tarjeta, cortado donde no parte un nombre.
         const largo = LARGO_TARJETA + 80;
@@ -479,7 +476,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       // El jugador edita lo que ve, con epítetos; en la base se guarda con nombres.
       const hecho = await obtenerHecho(ctx.db, id);
       const historia = hecho ? await obtenerHistoria(ctx.db, hecho.historiaId) : null;
-      const nombrables = historia ? await nombrablesDe(ctx.db, historia.mundoId) : [];
+      const nombrables = historia ? await nombrablesDe(ctx.db, historia.mundoId, historia.id) : [];
       await editarHecho(ctx.db, id, epitetosANombres(cuerpo.data.texto, nombrables));
     }
     return { ok: true };
@@ -498,7 +495,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     // El lector solo conoce el alias de quien no está presentado.
     const historia = valor.startsWith('px-') ? await obtenerHistoria(ctx.db, id) : null;
     const personajeId = historia
-      ? resolverAlias(valor, id, await nombrablesDe(ctx.db, historia.mundoId))
+      ? resolverAlias(valor, id, await nombrablesDe(ctx.db, historia.mundoId, id))
       : valor.startsWith('px-') ? null : valor;
     if (!personajeId) return respuesta.code(404).send({ error: 'No existe ese personaje' });
     const ficha = await montarFichaPersonaje(ctx.db, id, personajeId);
@@ -557,7 +554,7 @@ async function transmitirTurno(
   abrir: () => AsyncGenerator<EventoMotor, void, void>,
 ): Promise<void> {
   const historia = await obtenerHistoria(db, historiaId);
-  const nombrables = historia ? await nombrablesDe(db, historia.mundoId) : [];
+  const nombrables = historia ? await nombrablesDe(db, historia.mundoId, historiaId) : [];
   const prosa = new ProsaVelada();
   let velo: Velo | null = null;
   respuesta.hijack();
