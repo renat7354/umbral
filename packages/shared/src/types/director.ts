@@ -87,6 +87,10 @@ const RelacionDelHiloEsquema = z.object({
  * sin que ninguna prueba lo note (el proveedor simulado no compila nada).
  * Para meter `presenta` (F7) se quitó `personajeNuevoNecesario`, que el motor
  * no leía. Antes de añadir un campo: probarlo contra la API y quitar otro.
+ * Medido el 2026-11-23: `pidePersonaje` (F8b), un objeto `{ papel, motivo }`
+ * anulable con `motivo` en enum, SÍ cabe. El margen que queda es poco: el
+ * siguiente campo, o una clave más dentro de `pidePersonaje`, hay que medirlo
+ * y compensarlo quitando otro.
  *
  * `ofertaDeSalto` (y la `tirada` de F8) salieron de esta gramática: las escribe
  * el motor, no el modelo, y viven en `DecisionTurnoEsquema`, la decisión que
@@ -219,6 +223,19 @@ export const DecisionDirectorEsquema = z.object({
    * presenta. Con default para que las decisiones guardadas antes sigan validando.
    */
   presenta: z.array(z.string()).default([]),
+
+  /**
+   * Pide un personaje nuevo con un papel («un rival», «alguien que viene a
+   * evaluar») y por qué: lo pide la escena, el mundo o lo que hace el
+   * jugador. Casi siempre null. Quién es de verdad lo decide otro paso (el
+   * reparto), no este.
+   */
+  pidePersonaje: z
+    .object({
+      papel: z.string(),
+      motivo: z.enum(['escena', 'mundo', 'jugador']),
+    })
+    .nullable(),
 });
 
 export type DecisionDirector = z.infer<typeof DecisionDirectorEsquema>;
@@ -279,6 +296,8 @@ export const DecisionTurnoEsquema = DecisionDirectorEsquema.extend({
     .default(null),
   /** La tirada del turno, si el jugador declaró una acción incierta. */
   tirada: TiradaGuardadaEsquema.nullable().default(null),
+  /** Igual que en el Director, pero las decisiones guardadas antes de F8b no lo traen. */
+  pidePersonaje: DecisionDirectorEsquema.shape.pidePersonaje.default(null),
 });
 
 export type DecisionTurno = z.infer<typeof DecisionTurnoEsquema>;
@@ -429,5 +448,6 @@ export function decisionDeEmergencia(enEscenaAhora: string[]): DecisionDirector 
     clima: null,
     ecoAlJugador: null,
     presenta: [],
+    pidePersonaje: null,
   };
 }

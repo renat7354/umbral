@@ -145,7 +145,7 @@ function decisionMinima(): DecisionDirector {
     entran: [], salen: [], memoriasUsadas: [], hiloQueAvanza: null, compas: 'tension',
     reacciones: [], relacionesDelHilo: [], formativo: [],
     notaParaNarrador: 'Breve.', escena: { accion: 'continua', salto: null, nueva: null },
-    avance: 'breve', clima: null, ecoAlJugador: null, presenta: [],
+    avance: 'breve', clima: null, ecoAlJugador: null, presenta: [], pidePersonaje: null,
   };
 }
 

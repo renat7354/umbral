@@ -87,6 +87,15 @@ export function PorQue({ turno, etiquetas }: { turno: TurnoDelJugador; etiquetas
           </>
         ) : null}
 
+        {d.pidePersonaje ? (
+          <>
+            <dt>personaje nuevo</dt>
+            <dd>
+              pide un personaje — {d.pidePersonaje.papel} ({d.pidePersonaje.motivo})
+            </dd>
+          </>
+        ) : null}
+
         <dt>nota</dt>
         <dd>{d.notaParaNarrador}</dd>
 

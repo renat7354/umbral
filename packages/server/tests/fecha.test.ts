@@ -98,7 +98,7 @@ describe('el post-proceso guarda las fechas', () => {
     hiloQueAvanza: null, compas: 'tension', reacciones: [], relacionesDelHilo: [], formativo: [],
     notaParaNarrador: 'Breve.',
     escena: { accion: 'continua', salto: null, nueva: null }, avance: 'breve', clima: null,
-    ecoAlJugador: null, presenta: [],
+    ecoAlJugador: null, presenta: [], pidePersonaje: null,
   };
   const PROSA = 'Kaede asiente despacio. —Mañana, cuando anochezca, te espero en el andén.';
   const FECHA = { titulo: 'Cita en el andén', cuando: 'manana', dias: 0, franja: 'noche', quienes: ['{p:kaede}', '{p:__jugador__}'], cita: 'Mañana, cuando anochezca' };

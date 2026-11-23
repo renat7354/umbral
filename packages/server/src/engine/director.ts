@@ -188,10 +188,23 @@ export function sanearDecision(
     }
   }
 
+  // Un papel vacío no se puede repartir: se anula con su descarte.
+  let pidePersonaje = cruda.pidePersonaje ?? null;
+  if (pidePersonaje) {
+    const papel = pidePersonaje.papel.trim();
+    if (papel === '') {
+      descartes.push('pide personaje: el papel viene vacío');
+      pidePersonaje = null;
+    } else {
+      pidePersonaje = { ...pidePersonaje, papel };
+    }
+  }
+
   return {
     decision: {
       ...cruda,
       ecoAlJugador,
+      pidePersonaje,
       presenta,
       enEscena,
       entran: entranLimpio,

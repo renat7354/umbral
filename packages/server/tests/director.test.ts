@@ -483,3 +483,28 @@ describe('el lugar del protagonista llega al Director (F7b)', () => {
     await db.cerrar();
   });
 });
+
+describe('pidePersonaje (F8b)', () => {
+  it('el bloque fijo del Director trae la regla de los personajes nuevos', async () => {
+    const entrada = await entradaDePrueba();
+    const bloque = bloqueEstableDirector(entrada);
+    expect(bloque).toContain("pídelo en 'pidePersonaje'");
+    expect(bloque).toContain("hazlo entrar en 'entran'");
+    expect(bloque).toContain('lo normal es null');
+  });
+
+  it('sanearDecision anula un papel vacío y lo apunta en descartes', async () => {
+    const entrada = await entradaDePrueba();
+    const cruda = { ...decisionDeEmergencia([]), pidePersonaje: { papel: '   ', motivo: 'escena' as const } };
+    const { decision, descartes } = sanearDecision(cruda, entrada);
+    expect(decision.pidePersonaje).toBeNull();
+    expect(descartes.some((d) => d.startsWith('pide personaje:'))).toBe(true);
+  });
+
+  it('sanearDecision deja pasar un papel con contenido, recortado', async () => {
+    const entrada = await entradaDePrueba();
+    const cruda = { ...decisionDeEmergencia([]), pidePersonaje: { papel: ' un rival ', motivo: 'mundo' as const } };
+    const { decision } = sanearDecision(cruda, entrada);
+    expect(decision.pidePersonaje).toEqual({ papel: 'un rival', motivo: 'mundo' });
+  });
+});

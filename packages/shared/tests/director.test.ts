@@ -28,6 +28,7 @@ function decisionValida(): DecisionDirector {
     clima: null,
     ecoAlJugador: null,
     presenta: [],
+    pidePersonaje: null,
   };
 }
 
@@ -100,7 +101,7 @@ describe('presupuesto de gramática del Director', () => {
   it('no crece sin medirlo contra la API (ver el comentario del esquema)', () => {
     // Si esto falla porque has añadido un campo: comprueba que la API compila
     // el esquema (400 «compiled grammar is too large») y quita otro antes.
-    expect(Object.keys(DecisionDirectorEsquema.shape)).toHaveLength(15);
+    expect(Object.keys(DecisionDirectorEsquema.shape)).toHaveLength(16);
     expect(Object.keys(DecisionDirectorEsquema.shape.enEscena.element.shape)).toHaveLength(2);
   });
 
@@ -143,7 +144,40 @@ describe('presupuesto de gramática del Director', () => {
       'clima',
       'ecoAlJugador', 'ecoAlJugador.ecoId', 'ecoAlJugador.medio',
       'presenta',
+      'pidePersonaje', 'pidePersonaje.papel', 'pidePersonaje.motivo',
     ]);
+  });
+});
+
+describe('pidePersonaje (F8b)', () => {
+  it('acepta un papel con su motivo', () => {
+    const r = DecisionDirectorEsquema.safeParse({
+      ...decisionValida(),
+      pidePersonaje: { papel: 'una inspectora que viene a evaluar', motivo: 'escena' },
+    });
+    expect(r.success).toBe(true);
+  });
+
+  it('rechaza un motivo que no existe', () => {
+    const r = DecisionDirectorEsquema.safeParse({
+      ...decisionValida(),
+      pidePersonaje: { papel: 'un rival', motivo: 'capricho' },
+    });
+    expect(r.success).toBe(false);
+  });
+
+  it('es obligatorio para el modelo, pero las decisiones guardadas sin él validan con null', () => {
+    const { pidePersonaje: _p, ...vieja } = decisionValida();
+    expect(DecisionDirectorEsquema.safeParse(vieja).success).toBe(false);
+    for (const esquema of [DecisionTurnoEsquema, DecisionGuardadaEsquema]) {
+      const r = esquema.safeParse(vieja);
+      expect(r.success).toBe(true);
+      if (r.success) expect(r.data.pidePersonaje).toBeNull();
+    }
+  });
+
+  it('la decisión de emergencia no pide a nadie', () => {
+    expect(decisionDeEmergencia([]).pidePersonaje).toBeNull();
   });
 });
 

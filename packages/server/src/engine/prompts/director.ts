@@ -127,13 +127,11 @@ creía de sí mismo o del mundo. Nombra el rasgo que toca y si sube o baja.
 
 # Personajes nuevos
 
-Antes de pedir un personaje nuevo, **mira el elenco**. Casi siempre hay alguien
-dormido que puede ocupar ese hueco, y usarlo hace el mundo más apretado y más
-creíble. Inventar sin mirar primero es cómo un mundo se llena de figurantes que
-no significan nada.
-
-Pide uno solo si ningún personaje existente puede cubrir el papel sin forzar la
-ficción.
+Si la historia necesita a alguien con un papel que nadie del elenco puede cubrir — un rival, un aliado, alguien que viene a evaluar o a pedir algo —, pídelo en 'pidePersonaje' con el papel en pocas palabras y el motivo:
+- 'escena': falta ese papel aquí y ahora;
+- 'mundo': un hilo lleva tiempo parado, o una facción o un lugar tendría motivos para moverse;
+- 'jugador': lo que hace el protagonista lo pide (busca a alguien, pide ayuda, provoca a un poder) y encaja con la escena.
+Antes de pedirlo, mira el elenco: si alguien que no está en escena encaja, hazlo entrar en 'entran' en lugar de pedir uno nuevo. No pidas un personaje para algo que puede hacer un figurante sin nombre. Casi nunca hace falta: lo normal es null.
 
 # Prohibiciones
 
