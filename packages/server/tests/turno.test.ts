@@ -30,7 +30,7 @@ import {
   listarAtributos,
   listarObjetos,
 } from '../src/db/repos/registro.js';
-import { semillaDe } from '../src/engine/tirada.js';
+import { mulberry32, semillaDe } from '../src/engine/tirada.js';
 import { valorCentralDeLetra } from '../src/engine/intento.js';
 import { bandaIndice, indiceDeLetra } from '../src/engine/economia.js';
 
@@ -1012,6 +1012,14 @@ describe('la tirada en el turno (F8)', () => {
   });
 
   it('regenerar crea otro turno y, con él, otra semilla', async () => {
+    // Una ficha a 50 (D+) antes de empezar: la ficha generada no se rebobina, y la neutra del
+    // simulado deja al protagonista tan bajo que ya no se tirarían dados.
+    await crearCabeceraSiFalta(db, {
+      historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+    });
+    await guardarAtributo(db, {
+      historiaId: HISTORIA_ID, personajeId: JUGADOR, clave: 'cuerpo', valor: 50, base: 50, evidencia: '', ultimoCambio: null,
+    });
     conArbitro({ ...INTENTO, oposicion: 'normal' });
     guionar(decision(), 'A.', extraccion());
     const a = await turno(ENTRADA);
@@ -1019,10 +1027,20 @@ describe('la tirada en el turno (F8)', () => {
     guionar(decision(), 'B.', extraccion());
     const b = await turno(ENTRADA);
 
-    expect(a.decisionDirector?.tirada).not.toBeNull();
-    expect(b.decisionDirector?.tirada).not.toBeNull();
     expect(b.id).not.toBe(a.id);
     expect(semillaDe(b.id, 'cuerpo')).not.toBe(semillaDe(a.id, 'cuerpo'));
+
+    // Contra «normal» el modificador es +1: se tiran dados, y salen de la semilla del turno NUEVO.
+    const dadosDe = (id: string) => {
+      const r = mulberry32(semillaDe(id, 'cuerpo'));
+      return [1 + Math.floor(r() * 6), 1 + Math.floor(r() * 6)];
+    };
+    for (const t of [a, b]) {
+      const tirada = t.decisionDirector?.tirada;
+      expect(tirada?.modificador).toBeGreaterThan(-5);
+      expect(tirada?.modificador).toBeLessThan(5);
+      expect(tirada?.dados).toEqual(dadosDe(t.id));
+    }
   });
 
   it('si el árbitro falla, el turno es válido y sin tirada', async () => {
