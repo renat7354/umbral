@@ -15,7 +15,7 @@ import {
   type ContextoSugerencias,
 } from './prompts/sugerencias.js';
 
-const SugerenciasEsquema = z.object({
+export const SugerenciasEsquema = z.object({
   sugerencias: z.array(z.string()),
 });
 

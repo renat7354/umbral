@@ -5,39 +5,73 @@
  * demasiado grande, y las pruebas no lo ven porque el proveedor simulado no
  * compila nada. Ejecutarlo antes de unir cualquier cambio de esquema.
  * Gasto: una llamada de 20 tokens por esquema; un 400 no se cobra.
+ *
+ * Cada esquema va con el modelo que usa producción: el que pasa su
+ * `generarJson` (`modelo: 'rapido'` → `modeloRapido`; sin él → `modeloDirector`).
+ * El `effort` sigue la misma regla que `llm/anthropic.ts`.
+ *
+ * Salida: `NO CABE` si la API rechaza la gramática (400), `ERROR` si falla por
+ * otra cosa. Código 0 solo si los cinco caben.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { DecisionDirectorEsquema } from '@umbral/shared';
 import { cargarConfig } from '../src/config.js';
+import { admiteEsfuerzo } from '../src/llm/anthropic.js';
 import { ExtraccionEsquema } from '../src/engine/postproceso.js';
+import { SalidaEcosEsquema } from '../src/engine/ecos/pasada.js';
+import { FichaGeneradaEsquema } from '../src/engine/fichas.js';
+import { SugerenciasEsquema } from '../src/engine/sugerencias.js';
 
 const config = cargarConfig();
-const cliente = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+
+if (!process.env.ANTHROPIC_API_KEY) {
+  console.log('  falta ANTHROPIC_API_KEY en el entorno o en .env');
+  process.exit(1);
+}
 
 /*
- * La extracción pide `modelo: 'rapido'` en el post-proceso, y el proveedor lo
- * resuelve a `modeloRapido` (llm/anthropic.ts). Aquí se usa el mismo modelo
- * para que la comprobación refleje la llamada real.
+ * `rapido` indica que el generarJson del esquema pasa `modelo: 'rapido'`.
+ * Solo Sugerencias lo hace; el resto usa `modeloDirector`.
  */
 const esquemas = [
-  { nombre: 'Director', esquema: DecisionDirectorEsquema, modelo: config.modeloDirector },
-  { nombre: 'Extracción', esquema: ExtraccionEsquema, modelo: config.modeloRapido },
+  { nombre: 'Director', esquema: DecisionDirectorEsquema, modelo: config.modeloDirector, rapido: false },
+  { nombre: 'Extracción', esquema: ExtraccionEsquema, modelo: config.modeloDirector, rapido: false },
+  { nombre: 'Ecos', esquema: SalidaEcosEsquema, modelo: config.modeloDirector, rapido: false },
+  { nombre: 'Fichas', esquema: FichaGeneradaEsquema, modelo: config.modeloDirector, rapido: false },
+  { nombre: 'Sugerencias', esquema: SugerenciasEsquema, modelo: config.modeloRapido, rapido: true },
 ];
 
 let fallos = 0;
-for (const { nombre, esquema, modelo } of esquemas) {
-  try {
-    await cliente.messages.create({
-      model: modelo,
-      max_tokens: 20,
-      messages: [{ role: 'user', content: 'Responde lo mínimo.' }],
-      output_config: { format: zodOutputFormat(esquema as never), effort: 'low' },
-    } as never);
-    console.log(`  ${nombre} (${modelo}): cabe`);
-  } catch (error) {
-    fallos++;
-    console.log(`  ${nombre} (${modelo}): NO CABE — ${String((error as Error).message).slice(0, 160)}`);
+try {
+  const cliente = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  for (const { nombre, esquema, modelo, rapido } of esquemas) {
+    // Misma regla que llm/anthropic.ts: con 'rapido' y un modelo sin esfuerzo, no se manda.
+    const conEsfuerzo = !(rapido && !admiteEsfuerzo(modelo));
+    try {
+      await cliente.messages.create({
+        model: modelo,
+        max_tokens: 20,
+        messages: [{ role: 'user', content: 'Responde lo mínimo.' }],
+        output_config: {
+          format: zodOutputFormat(esquema as never),
+          ...(conEsfuerzo ? { effort: 'low' } : {}),
+        },
+      } as never);
+      console.log(`  ${nombre} (${modelo}): cabe`);
+    } catch (error) {
+      fallos++;
+      const mensaje = String((error as Error).message ?? error);
+      const esGramatica = error instanceof Anthropic.BadRequestError && /grammar/i.test(mensaje);
+      if (esGramatica) {
+        console.log(`  ${nombre} (${modelo}): NO CABE — ${mensaje.slice(0, 160)}`);
+      } else {
+        console.log(`  ${nombre} (${modelo}): ERROR: ${mensaje.slice(0, 160)}`);
+      }
+    }
   }
+} catch (error) {
+  fallos++;
+  console.log(`  ERROR: ${String((error as Error).message ?? error).slice(0, 160)}`);
 }
 process.exit(fallos ? 1 : 0);

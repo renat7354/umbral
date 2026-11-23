@@ -37,7 +37,7 @@ const PropuestaEsquema = z.object({
   romantico: z.boolean(),
   minutosDeViaje: z.number(),
 });
-const SalidaEcosEsquema = z.object({ ecos: z.array(PropuestaEsquema).default([]) });
+export const SalidaEcosEsquema = z.object({ ecos: z.array(PropuestaEsquema).default([]) });
 
 export const TURNOS_ENTRE_PASADAS = 8;
 /** Un rumor se enfría: pasadas 48 h de juego desde que llegó, ya no da un segundo salto. */
