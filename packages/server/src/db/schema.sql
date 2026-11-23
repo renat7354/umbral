@@ -451,3 +451,22 @@ CREATE TABLE IF NOT EXISTS fecha (
   creado_en   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_fecha_historia ON fecha(historia_id, minuto);
+
+-- F8: las condiciones activas (herido, cansado...). Activa se calcula al leer;
+-- rebobinar la deshace (efecto_turno). turno_id es el turno que la abrió: no
+-- está en S20, hace falta para filtrar por rama.
+CREATE TABLE IF NOT EXISTS condicion (
+  id            text PRIMARY KEY,
+  historia_id   text NOT NULL,
+  turno_id      text NOT NULL,
+  entidad       text NOT NULL,
+  tipo          text NOT NULL,
+  indice_inicio integer NOT NULL,
+  indice_fin    integer,
+  duracion      integer,
+  cita          text,
+  causa         text,
+  claves        jsonb NOT NULL DEFAULT '[]',
+  resta         integer NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_condicion_entidad ON condicion(historia_id, entidad);

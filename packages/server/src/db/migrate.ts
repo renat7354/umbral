@@ -111,6 +111,7 @@ export const TABLAS_ESPERADAS = [
   'suceso_formativo',
   'efecto_turno',
   'fecha',
+  'condicion',
   'escena',
   'ficha',
   'atributo',
