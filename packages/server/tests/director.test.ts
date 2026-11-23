@@ -449,4 +449,26 @@ describe('el lugar del protagonista llega al Director (F7b)', () => {
     expect(con.entrada.escenaActual?.lugarDelJugador).toBe('Cocinas del palacio');
     await db.cerrar();
   });
+
+  it('la precarga usa el último lugar dicho en la escena, aunque el turno anterior no diga ninguno (I1)', async () => {
+    const { db } = await sembrar();
+    await abrirHistoria(db, HISTORIA_ID, 'Despiertas.');
+    const { rows } = await db.query<{ id: string; escena_id: string }>(
+      `SELECT id, escena_id FROM turno WHERE historia_id = $1 AND escena_id IS NOT NULL`, [HISTORIA_ID]);
+    const raiz = rows[0]!;
+    await db.query(`UPDATE turno SET lugar_final = 'Cocinas del palacio' WHERE id = $1`, [raiz.id]);
+    let padre = raiz.id;
+    for (const [i, id] of ['t-medio', 't-ultimo'].entries()) {
+      await db.query(
+        `INSERT INTO turno (id, historia_id, padre_id, indice, entrada_jugador, prosa, escena_id)
+         VALUES ($1, $2, $3, $4, 'x', 'y', $5)`,
+        [id, HISTORIA_ID, padre, i + 1, raiz.escena_id],
+      );
+      padre = id;
+    }
+    await db.query(`UPDATE historia SET turno_actual_id = $2 WHERE id = $1`, [HISTORIA_ID, padre]);
+    const entrada = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    expect(entrada.entrada.escenaActual?.lugarDelJugador).toBe('Cocinas del palacio');
+    await db.cerrar();
+  });
 });

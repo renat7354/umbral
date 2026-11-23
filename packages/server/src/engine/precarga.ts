@@ -215,9 +215,8 @@ export async function montarEntradaDirector(
           condicionSalida: enCurso.condicionSalida,
           turnos: turnosDeEscena,
           minutos: historia.relojMinuto - enCurso.minutoInicio,
-          // Solo cuenta si el último pasaje es de esta escena: tras un corte, el lugar es el de la nueva.
-          lugarDelJugador:
-            turnoPadre && turnoPadre.escenaId === enCurso.id ? turnoPadre.lugarFinal : null,
+          // El último lugar dicho por un pasaje de esta escena; tras un corte, el de la nueva.
+          lugarDelJugador: lugarDelJugador(rama, enCurso.id),
         }
       : null,
     elenco,
@@ -248,4 +247,14 @@ export async function montarEntradaDirector(
     escenaEnCurso: enCurso,
     rama,
   };
+}
+
+/** El último `lugarFinal` no vacío de los pasajes de la escena en curso, de atrás adelante. */
+function lugarDelJugador(rama: Turno[], escenaId: string): string | null {
+  for (let i = rama.length - 1; i >= 0; i--) {
+    const t = rama[i]!;
+    if (t.escenaId !== escenaId) return null;
+    if (t.lugarFinal) return t.lugarFinal;
+  }
+  return null;
 }

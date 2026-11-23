@@ -135,16 +135,23 @@ export async function montarHistoriaCompleta(
   });
 
   const cabeceras: HistoriaCompleta['cabeceras'] = {};
+  // El último lugar dicho por un pasaje de la escena en curso: dura hasta que
+  // otro pasaje lo cambie o se abra otra escena.
+  let lugarVigente = '';
   rama.forEach((turno, i) => {
     const anterior = rama[i - 1];
     const escena = turno.escenaId ? porEscena.get(turno.escenaId) : undefined;
+    const abreEscena = turno.escenaId !== anterior?.escenaId;
+    if (abreEscena) lugarVigente = '';
+    const lugarDicho = lugarVigente;
+    if (turno.lugarFinal) lugarVigente = turno.lugarFinal;
+
     const inicio = inicios[i];
     if (inicio === null || inicio === undefined) return;
 
-    const abreEscena = turno.escenaId !== anterior?.escenaId;
     let lugar = escena?.lugar ?? '';
-    if (!abreEscena && anterior?.lugarFinal && !mismoLugar(anterior.lugarFinal, lugar)) {
-      lugar = anterior.lugarFinal;
+    if (!abreEscena && lugarDicho && !mismoLugar(lugarDicho, lugar)) {
+      lugar = lugarDicho;
     }
 
     const inicioAnterior = inicios[i - 1];
