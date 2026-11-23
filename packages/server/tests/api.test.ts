@@ -250,6 +250,48 @@ describe('biblioteca', () => {
       expect(completa.calendario[0]?.titulo).toBe('Cita con el revisor');
     });
 
+    it('el lugar final de cada turno de la rama llega velado (C1)', async () => {
+      const id = await crearHistoriaDePrueba();
+      await jugar(id);
+      const antes = await leer(id);
+      await ctx.db.query(`UPDATE turno SET lugar_final = 'Vagón de Orso' WHERE id = $1`, [antes.rama[0]!.id]);
+      const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+      expect(r.payload).not.toContain('Orso');
+      const completa = r.json() as HistoriaCompleta;
+      expect(completa.rama[0]?.lugarFinal).toBe('Vagón del revisor');
+    });
+
+    it('el lugar del protagonista dura toda la escena, aunque un turno intermedio no lo diga (I1)', async () => {
+      const id = await crearHistoriaDePrueba();
+      await jugar(id);
+      await jugar(id);
+      const antes = await leer(id);
+      const [t1, t2, t3] = antes.rama;
+      await ctx.db.query(`UPDATE turno SET lugar_final = 'Cocinas' WHERE id = $1`, [t1!.id]);
+      await ctx.db.query(`UPDATE turno SET lugar_final = NULL WHERE id = $1`, [t2!.id]);
+      const completa = await leer(id);
+      expect(completa.cabeceras[t2!.id]?.lugar).toBe('Cocinas');
+      expect(completa.cabeceras[t3!.id]?.lugar).toBe('Cocinas');
+    });
+
+    it('un aviso con el título de una fecha que nombra a un oculto llega velado', async () => {
+      const id = await crearHistoriaDePrueba();
+      await jugar(id);
+      const antes = await leer(id);
+      const [apertura, segundo] = antes.rama;
+      // La fecha nace en el primer turno; el segundo pasaje empieza ya el día siguiente.
+      await guardarFecha(ctx.db, apertura!.id, {
+        historiaId: id, titulo: 'Cita con Orso', minuto: 600, sinHora: false, quienes: [], cita: 'x',
+      });
+      await ctx.db.query(`UPDATE turno SET minuto = 25 WHERE id = $1`, [apertura!.id]);
+      const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+      expect(r.payload).not.toContain('Orso');
+      const completa = r.json() as HistoriaCompleta;
+      const avisos = completa.cabeceras[segundo!.id]?.avisos ?? [];
+      expect(avisos).toHaveLength(1);
+      expect(avisos[0]).toContain('Cita con el revisor');
+    });
+
     it('un pasaje no anuncia la fecha que él mismo revela', async () => {
       const id = await crearHistoriaDePrueba();
       const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM turno WHERE historia_id = $1`, [id]);

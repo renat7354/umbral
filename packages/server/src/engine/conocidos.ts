@@ -231,7 +231,7 @@ export const CAMPOS_DE_TEXTO: ReadonlySet<string> = new Set([
   'sugerencias', 'descartes', 'situacionActual', 'estado',
   'cita', 'alias', 'anclaVisual', 'lugar', 'ubicacion', 'evidencia', 'medio',
   'proposito', 'condicionSalida', 'rasgos', 'lugarDelJugador',
-  'afiliacion', 'llevas', 'mensaje', 'etiqueta', 'avisos', 'momento', 'cuando',
+  'afiliacion', 'llevas', 'mensaje', 'etiqueta', 'avisos', 'momento', 'cuando', 'lugarFinal',
 ]);
 
 const FORMA_DE_ID = /^[a-z0-9_-]+$/;
