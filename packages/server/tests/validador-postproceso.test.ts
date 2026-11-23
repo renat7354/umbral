@@ -10,6 +10,7 @@ import { ConReintentos } from '../src/llm/index.js';
 import { ConRegistro } from '../src/llm/con-registro.js';
 import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
+import { obtenerTurno } from '../src/db/repos/turno.js';
 import { EXTRACCION_VACIA } from '../src/engine/postproceso.js';
 import { mensajeExtractor } from '../src/engine/prompts/extractor.js';
 import { aliasOpaco } from '../src/engine/conocidos.js';
@@ -170,5 +171,52 @@ describe('el post-proceso resuelve las marcas del extractor (F7)', () => {
     expect(mensajes.every((m) => !m.toLowerCase().includes('orso'))).toBe(true);
     expect(validador).toEqual([]);
     expect(guardados.map((h) => [h.texto, h.entidades])).toEqual([['Orso Vainbrecht pidió el billete', ['orso']]]);
+  });
+});
+
+describe('el lugar donde acaba el protagonista (F7b)', () => {
+  let db: Db;
+  beforeEach(async () => {
+    ({ db } = await sembrar());
+    await abrirHistoria(db, HISTORIA_ID, 'Despiertas.');
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await db.cerrar();
+  });
+
+  async function jugar(extraccion: Record<string, unknown>) {
+    const p = new ConReintentos(new ConRegistro(new ProveedorSimulado({
+      guionJson: [decision(), { ...EXTRACCION_VACIA, ...extraccion }], guionTexto: [PROSA],
+    }), db));
+    const turno = await jugarTurnoCompleto({ db, proveedor: p, historiaId: HISTORIA_ID, entradaJugador: 'Miro' });
+    return (await obtenerTurno(db, turno.id))!;
+  }
+
+  it('lo guarda en el turno', async () => {
+    const turno = await jugar({ lugarDelProtagonista: ' Cocinas del palacio ' });
+    expect(turno.lugarFinal).toBe('Cocinas del palacio');
+  });
+
+  it('vacío, el turno queda sin lugar', async () => {
+    const turno = await jugar({ lugarDelProtagonista: '' });
+    expect(turno.lugarFinal).toBeNull();
+  });
+
+  it('si guardarlo falla, el resto del post-proceso sigue y el turno queda con memoria ok', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const original = db.query.bind(db) as (sql: string, params?: unknown[]) => Promise<unknown>;
+    (db as { query: unknown }).query = async (sql: string, params?: unknown[]) => {
+      if (/SET lugar_final/.test(sql)) throw new Error('fallo simulado');
+      return original(sql, params);
+    };
+    const turno = await jugar({
+      lugarDelProtagonista: 'Cocinas del palacio',
+      hechos: EXTRACCION.hechos.slice(0, 1),
+    });
+    expect(turno.lugarFinal).toBeNull();
+    expect(turno.memoria).toBe('ok');
+    expect((await listarHechos(db, HISTORIA_ID)).some((h) => h.texto === 'Kaede esconde la carta')).toBe(true);
+    expect(error.mock.calls.some((c) => String(c[0]).includes('lugar'))).toBe(true);
   });
 });

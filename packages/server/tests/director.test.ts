@@ -11,6 +11,7 @@ import { mensajeVolatilDirector } from '../src/engine/prompts/director.js';
 import { sanearDecision } from '../src/engine/director.js';
 import { guardarEco } from '../src/db/repos/eco.js';
 import { guardarHecho } from '../src/db/repos/memoria.js';
+import { abrirHistoria } from '../src/engine/turno.js';
 
 async function entradaDePrueba() {
   const { db } = await sembrar();
@@ -132,6 +133,7 @@ describe('la presión de escena en el prompt', () => {
         condicionSalida: 'Cuando suene el timbre',
         turnos: 6,
         minutos: 22,
+        lugarDelJugador: null,
       },
     });
 
@@ -190,6 +192,7 @@ describe('la presión de escena sube de tono con los turnos', () => {
         condicionSalida: 'Cuando suene el timbre',
         turnos,
         minutos: turnos * 5,
+        lugarDelJugador: null,
       },
     });
   };
@@ -389,5 +392,39 @@ describe('presenta (F7)', () => {
     const r = DecisionGuardadaEsquema.safeParse(vieja);
     expect(r.success).toBe(true);
     if (r.success) expect(r.data.presenta).toEqual([]);
+  });
+});
+
+describe('el lugar del protagonista llega al Director (F7b)', () => {
+  const escena = {
+    titulo: 'El asiento vacío', lugar: 'Pasillo', proposito: 'p', condicionSalida: 'c', turnos: 2, minutos: 5,
+  };
+
+  it('si está en otro sitio, se lo dice y le pide cortar', async () => {
+    const entrada = await entradaDePrueba();
+    const mensaje = mensajeVolatilDirector({
+      ...entrada, escenaActual: { ...escena, lugarDelJugador: 'Cocinas del palacio' },
+    });
+    expect(mensaje).toContain('El protagonista está ahora en Cocinas del palacio, no en Pasillo');
+  });
+
+  it('si es el mismo lugar con otras palabras, o no consta, no sale', async () => {
+    const entrada = await entradaDePrueba();
+    for (const lugarDelJugador of ['el pasillo', null]) {
+      const mensaje = mensajeVolatilDirector({ ...entrada, escenaActual: { ...escena, lugarDelJugador } });
+      expect(mensaje).not.toContain('El protagonista está ahora en');
+    }
+  });
+
+  it('la precarga lo toma del último turno si es de la escena abierta', async () => {
+    const { db } = await sembrar();
+    await abrirHistoria(db, HISTORIA_ID, 'Despiertas.');
+    const opciones = { historiaId: HISTORIA_ID, entradaJugador: 'x' };
+    const sin = await montarEntradaDirector(db, opciones);
+    expect(sin.entrada.escenaActual?.lugarDelJugador).toBeNull();
+    await db.query(`UPDATE turno SET lugar_final = 'Cocinas del palacio' WHERE historia_id = $1`, [HISTORIA_ID]);
+    const con = await montarEntradaDirector(db, opciones);
+    expect(con.entrada.escenaActual?.lugarDelJugador).toBe('Cocinas del palacio');
+    await db.cerrar();
   });
 });

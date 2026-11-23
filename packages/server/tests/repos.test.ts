@@ -124,7 +124,7 @@ describe('árbol de turnos', () => {
       coste: null,
       escenaId: null,
       sugerencias: [],
-      memoria: 'ok', creadoEn: new Date().toISOString(),
+      memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
     });
   }
 
@@ -155,7 +155,7 @@ describe('árbol de turnos', () => {
     await guardarTurno(db, {
       id: 't-viejo', historiaId: HISTORIA_ID, padreId: TURNO_RAIZ, indice: 1, entradaJugador: '', prosa: 'x',
       decisionDirector: vieja as unknown as DecisionDirector, notaDelJugador: null, coste: null, escenaId: null,
-      sugerencias: [], memoria: 'ok', creadoEn: new Date().toISOString(),
+      sugerencias: [], memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
     });
     expect((await obtenerTurno(db, 't-viejo'))?.decisionDirector?.relacionesDelHilo[0]?.tipo).toBe('otro');
   });
@@ -309,7 +309,7 @@ describe('el recuento de pasajes de la biblioteca', () => {
         coste: null,
         escenaId: null,
         sugerencias: [],
-        memoria: 'ok', creadoEn: new Date().toISOString(),
+        memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
       });
     };
 

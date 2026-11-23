@@ -283,6 +283,12 @@ export interface EntradaDirector {
     condicionSalida: string;
     turnos: number;
     minutos: number;
+    /**
+     * Dónde acaba el protagonista el último pasaje, si la extracción lo dijo y
+     * el pasaje es de esta escena. Lo calcula el motor: no forma parte de lo
+     * que devuelve el modelo.
+     */
+    lugarDelJugador: string | null;
   } | null;
   /** TODOS los personajes del mundo, en reseña. Nunca un subconjunto. */
   elenco: ResenaEnContexto[];

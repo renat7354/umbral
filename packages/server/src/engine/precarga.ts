@@ -206,6 +206,9 @@ export async function montarEntradaDirector(
           condicionSalida: enCurso.condicionSalida,
           turnos: turnosDeEscena,
           minutos: historia.relojMinuto - enCurso.minutoInicio,
+          // Solo cuenta si el último pasaje es de esta escena: tras un corte, el lugar es el de la nueva.
+          lugarDelJugador:
+            turnoPadre && turnoPadre.escenaId === enCurso.id ? turnoPadre.lugarFinal : null,
         }
       : null,
     elenco,

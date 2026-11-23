@@ -83,6 +83,8 @@ export interface Turno {
    * la extracción y su repetición) o null (sin terminar).
    */
   memoria: 'ok' | 'perdida' | null;
+  /** Dónde acaba el protagonista el pasaje, según la extracción. Null si no consta. */
+  lugarFinal: string | null;
   creadoEn: string;
 }
 

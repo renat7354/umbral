@@ -17,7 +17,7 @@ async function turno(id: string, indice: number, memoria: 'ok' | 'perdida' | nul
   await guardarTurno(db, {
     id, historiaId: HISTORIA_ID, padreId: TURNO_RAIZ, indice, entradaJugador: 'x', prosa: 'y',
     decisionDirector: null, notaDelJugador: null, coste: null, escenaId: null, sugerencias: [],
-    memoria, creadoEn: new Date().toISOString(),
+    memoria, lugarFinal: null, creadoEn: new Date().toISOString(),
   });
 }
 

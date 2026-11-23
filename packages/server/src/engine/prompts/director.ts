@@ -17,6 +17,7 @@
 import { JUGADOR, MULTITUD, type EntradaDirector } from '@umbral/shared';
 import { palabraDeTipo } from '../registro-texto.js';
 import { lineasDeMenores } from './menores.js';
+import { mismoLugar } from '../lugar.js';
 
 export const SISTEMA_DIRECTOR = `Eres el Director de una novela interactiva. No escribes prosa: decides.`;
 
@@ -429,11 +430,17 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
         : ' **Está pasada.** Córtala en este turno, o nombra en la nota para el' +
           ' Narrador la razón concreta por la que sigue abierta.';
 
+  const lugarAparte =
+    e && e.lugarDelJugador && !mismoLugar(e.lugarDelJugador, e.lugar)
+      ? `**El protagonista está ahora en ${e.lugarDelJugador}, no en ${e.lugar}.** Si se ha movido, corta en este turno: escena nueva en ese sitio, salto vacío y 'laPideElJugador'.`
+      : null;
+
   const escena = e
     ? [
         '## Esta escena',
         '',
         `${e.titulo} — ${e.lugar}`,
+        ...(lugarAparte ? [lugarAparte] : []),
         `Propósito: ${e.proposito || '(sin declarar)'}`,
         `Se cierra cuando: ${e.condicionSalida || '(sin declarar)'}`,
         `Lleva ${e.turnos} turnos y ${e.minutos} minutos.${aviso}`,

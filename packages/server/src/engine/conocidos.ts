@@ -230,7 +230,7 @@ export const CAMPOS_DE_TEXTO: ReadonlySet<string> = new Set([
   'rasgo', 'suceso', 'titulo', 'descripcion', 'siguientePaso', 'version', 'quien', 'efectoInterno',
   'sugerencias', 'descartes', 'situacionActual', 'estado',
   'cita', 'alias', 'anclaVisual', 'lugar', 'ubicacion', 'evidencia', 'medio',
-  'proposito', 'condicionSalida', 'rasgos',
+  'proposito', 'condicionSalida', 'rasgos', 'lugarDelJugador',
   'afiliacion', 'llevas', 'mensaje', 'etiqueta',
 ]);
 

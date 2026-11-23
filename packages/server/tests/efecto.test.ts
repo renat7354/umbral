@@ -51,7 +51,7 @@ beforeEach(async () => {
     coste: null,
     escenaId: null,
     sugerencias: [],
-    memoria: 'ok', creadoEn: new Date().toISOString(),
+    memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
   });
 });
 

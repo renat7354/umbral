@@ -170,3 +170,10 @@ describe('el id de un oculto no llega al extractor (F7)', () => {
     expect(m).toContain('{p:valentina} Valentina Ruiz');
   });
 });
+
+describe('el lugar del protagonista (F7b)', () => {
+  it('el prompt pide dónde acaba el protagonista, y que sea un lugar', () => {
+    expect(texto).toContain('**lugarDelProtagonista**');
+    expect(texto).toContain('Es un lugar, nunca una persona');
+  });
+});

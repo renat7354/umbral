@@ -29,6 +29,7 @@ async function turnoHijo(
     escenaId: null,
     sugerencias: [],
     memoria: 'ok',
+    lugarFinal: null,
     creadoEn: new Date().toISOString(),
   });
   await db.query(`UPDATE historia SET turno_actual_id = $1 WHERE id = $2`, [id, HISTORIA_ID]);

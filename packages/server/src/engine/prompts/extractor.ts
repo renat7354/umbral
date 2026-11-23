@@ -218,6 +218,9 @@ en el dinero.
   abrirse de un modo que le enseña algo nuevo de esa persona.
 - En **estados**, 'estado' es una o dos palabras (herida, agotada, sin heridas) y solo si
   cambia. Si no, vacío.
+- En **lugarDelProtagonista**, el sitio donde está el protagonista al terminar el pasaje, con un
+  nombre corto y concreto como los de una escena ("Cocinas del palacio", "Capilla alta"). Vacío
+  si el pasaje no lo deja claro. Es un lugar, nunca una persona.
 
 La mayoría de los pasajes mueven poco o nada del registro. Vacío es una
 respuesta correcta.

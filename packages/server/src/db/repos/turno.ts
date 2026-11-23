@@ -23,6 +23,7 @@ interface FilaTurno {
   sugerencias: string[] | null;
   minuto: number | null;
   memoria: 'ok' | 'perdida' | null;
+  lugar_final: string | null;
   creado_en: Date | string;
 }
 
@@ -52,6 +53,7 @@ function aTurno(fila: FilaTurno): Turno {
     sugerencias: fila.sugerencias ?? [],
     minuto: fila.minuto ?? null,
     memoria: fila.memoria ?? null,
+    lugarFinal: fila.lugar_final ?? null,
     creadoEn: new Date(fila.creado_en).toISOString(),
   };
 }
@@ -94,6 +96,11 @@ export async function fijarMemoria(
   estado: 'ok' | 'perdida',
 ): Promise<void> {
   await db.query(`UPDATE turno SET memoria = $2 WHERE id = $1`, [turnoId, estado]);
+}
+
+/** Dónde acaba el protagonista el pasaje. Dato del propio turno: rebobinar no necesita deshacerlo. */
+export async function fijarLugarFinal(db: Db, turnoId: string, lugar: string): Promise<void> {
+  await db.query(`UPDATE turno SET lugar_final = $2 WHERE id = $1`, [turnoId, lugar]);
 }
 
 export async function obtenerTurno(db: Db, id: string): Promise<Turno | null> {

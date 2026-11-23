@@ -40,7 +40,7 @@ async function sembrarHecho() {
   await guardarTurno(db, {
     id: 't-origen', historiaId: HISTORIA_ID, padreId: TURNO_RAIZ, indice: 1, entradaJugador: '',
     prosa: '', decisionDirector: null, notaDelJugador: null, coste: null, escenaId: null,
-    sugerencias: [], memoria: 'ok', creadoEn: new Date().toISOString(),
+    sugerencias: [], memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
   });
   await vinculoCercano();
   await guardarHecho(db, {
@@ -76,7 +76,7 @@ async function turnoActual() {
   await guardarTurno(db, {
     id: 't-actual', historiaId: HISTORIA_ID, padreId: TURNO_RAIZ, indice: 2, entradaJugador: '',
     prosa: '', decisionDirector: null, notaDelJugador: null, coste: null, escenaId: null,
-    sugerencias: [], memoria: 'ok', creadoEn: new Date().toISOString(),
+    sugerencias: [], memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
   });
 }
 
@@ -216,7 +216,7 @@ describe('lo íntimo con relaciones reales', () => {
     await guardarTurno(db, {
       id: 't-origen', historiaId: HISTORIA_ID, padreId: TURNO_RAIZ, indice: 1, entradaJugador: '',
       prosa: '', decisionDirector: null, notaDelJugador: null, coste: null, escenaId: null,
-      sugerencias: [], memoria: 'ok', creadoEn: new Date().toISOString(),
+      sugerencias: [], memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
     });
     await turnoActual();
     await guardarPersonaje(db, personajeDePrueba('valentina', 'Valentina'));

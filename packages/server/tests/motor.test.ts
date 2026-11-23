@@ -112,7 +112,7 @@ describe('pre-carga', () => {
       coste: null,
       escenaId: null,
       sugerencias: [],
-      memoria: 'ok', creadoEn: new Date().toISOString(),
+      memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
     });
     await db.query(`UPDATE historia SET turno_actual_id = 't1' WHERE id = $1`, [HISTORIA_ID]);
 
@@ -142,7 +142,7 @@ describe('pre-carga', () => {
         coste: null,
         escenaId: null,
         sugerencias: [],
-        memoria: 'ok', creadoEn: new Date().toISOString(),
+        memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
       });
       padre = id;
     }
@@ -171,7 +171,7 @@ describe('pre-carga', () => {
       coste: null,
       escenaId: null,
       sugerencias: [],
-      memoria: 'ok', creadoEn: new Date().toISOString(),
+      memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
     });
     await db.query(`UPDATE historia SET turno_actual_id = 't5' WHERE id = $1`, [HISTORIA_ID]);
     await guardarEstado(db, {

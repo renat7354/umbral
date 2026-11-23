@@ -61,7 +61,7 @@ import {
 import { aliasAMarcas, marcasAIds, resolverMarcasEn } from './conocidos.js';
 import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
 import { generarSugerencias } from './sugerencias.js';
-import { fijarMemoria, guardarSugerencias } from '../db/repos/turno.js';
+import { fijarLugarFinal, fijarMemoria, guardarSugerencias } from '../db/repos/turno.js';
 import { asegurarFichas } from './fichas.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
@@ -101,6 +101,8 @@ export const ExtraccionEsquema = z.object({
     }),
   ),
   siguientePasoDelHilo: z.string().nullable(),
+  /** Dónde está el protagonista al ACABAR el pasaje: nombre corto, como un lugar de escena. '' si no consta. */
+  lugarDelProtagonista: z.string().default(''),
 
   // --- El registro. Todo con default: un extractor que no lo rellena no rompe nada.
 
@@ -173,7 +175,7 @@ export type Extraccion = z.infer<typeof ExtraccionEsquema>;
 export type EntradaExtraccion = z.input<typeof ExtraccionEsquema>;
 
 export const EXTRACCION_VACIA: Extraccion = {
-  hechos: [], estados: [], siguientePasoDelHilo: null, esfuerzos: [], relaciones: [],
+  hechos: [], estados: [], siguientePasoDelHilo: null, lugarDelProtagonista: '', esfuerzos: [], relaciones: [],
   entreEllos: [], objetos: [], dinero: [], conocido: [], ecosMencionados: [],
 };
 
@@ -348,6 +350,15 @@ export async function postprocesar(
       ultimaAparicion: indice,
     });
     resultado.estadosActualizados++;
+  }
+
+  // --- El lugar del protagonista --------------------------------------------
+  // Dato del propio turno (como la memoria): rebobinar no necesita registrarlo.
+  try {
+    const lugar = extraccion.lugarDelProtagonista.trim();
+    if (lugar) await fijarLugarFinal(db, turnoId, lugar);
+  } catch (e) {
+    console.error('[postproceso] no se pudo guardar el lugar del protagonista:', e);
   }
 
   // --- Evolución de personaje ---------------------------------------------

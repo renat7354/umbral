@@ -251,6 +251,8 @@ ALTER TABLE turno ADD COLUMN IF NOT EXISTS sugerencias jsonb;
 -- número que se mueve, y sin esto los pasajes anteriores no saben qué hora
 -- era. Nulo en los turnos que se escribieron antes.
 ALTER TABLE turno ADD COLUMN IF NOT EXISTS minuto integer;
+-- Dónde acaba el protagonista el pasaje, según la extracción. Null = no consta.
+ALTER TABLE turno ADD COLUMN IF NOT EXISTS lugar_final text;
 
 CREATE INDEX IF NOT EXISTS idx_turno_escena ON turno(escena_id);
 

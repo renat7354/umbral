@@ -274,6 +274,7 @@ export async function* jugarTurno(
     sugerencias: [],
     minuto: ritmoFinal.minutoNuevo,
     memoria: null,
+    lugarFinal: null,
     creadoEn: new Date().toISOString(),
   };
 
@@ -387,6 +388,7 @@ export async function abrirHistoria(
     sugerencias: [],
     minuto: historia.relojMinuto,
     memoria: 'ok',
+    lugarFinal: null,
     creadoEn: new Date().toISOString(),
   };
 

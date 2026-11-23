@@ -114,7 +114,7 @@ export async function sembrar(): Promise<{ db: Db; historiaId: string; turnoRaiz
     coste: null,
     escenaId: null,
     sugerencias: [],
-    memoria: 'ok', creadoEn: new Date().toISOString(),
+    memoria: 'ok', lugarFinal: null, creadoEn: new Date().toISOString(),
   });
   await db.query(`UPDATE historia SET turno_actual_id = $1 WHERE id = $2`, [
     TURNO_RAIZ,
