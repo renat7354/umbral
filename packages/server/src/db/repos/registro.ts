@@ -266,6 +266,26 @@ export async function listarObjetos(
   }));
 }
 
+/** Un objeto por id, perdido o no. */
+export async function obtenerObjeto(db: Db, historiaId: string, id: string): Promise<Objeto | null> {
+  const { rows } = await db.query<FilaObjeto>(
+    `SELECT * FROM objeto WHERE historia_id = $1 AND id = $2`,
+    [historiaId, id],
+  );
+  const f = rows[0];
+  if (!f) return null;
+  return {
+    id: f.id,
+    historiaId: f.historia_id,
+    poseedorId: f.poseedor_id,
+    nombre: f.nombre,
+    descripcion: f.descripcion,
+    cantidad: f.cantidad,
+    obtenidoEnTurno: f.obtenido_en_turno,
+    perdidoEnTurno: f.perdido_en_turno,
+  };
+}
+
 export async function guardarObjeto(db: Db, o: Objeto): Promise<void> {
   await db.query(
     `INSERT INTO objeto (id, historia_id, poseedor_id, nombre, descripcion, cantidad,

@@ -31,8 +31,15 @@ import {
   listarObjetos,
   listarTalentos,
   obtenerCabecera,
+  obtenerObjeto,
 } from '../db/repos/registro.js';
-import { acotar100, cambioRelacion, subidaAtributo, subidaConocimiento } from './economia.js';
+import {
+  acotar100,
+  cambioRelacion,
+  subidaAtributo,
+  subidaConocimiento,
+  type PesoMomento,
+} from './economia.js';
 import type { Extraccion, OpcionesPostproceso } from './postproceso.js';
 
 const TALENTO_NEUTRO = 5;
@@ -68,15 +75,19 @@ export async function aplicarRegistro(
   const ejes = new Set(mundo.sistema.atributos.map((a) => a.clave));
 
   resultado.esfuerzos = await aplicarEsfuerzos(o, extraccion, presentes, ejes);
-  resultado.relaciones = await aplicarRelaciones(o, extraccion, enEscena);
+  resultado.relaciones = await relacionesDelExtractor(o, extraccion, enEscena);
   resultado.entreEllos = await aplicarEntreEllos(o, extraccion, enEscena);
-  resultado.objetos = await aplicarObjetos(o, extraccion, presentes, enEscena);
+  resultado.objetos = await objetosDelExtractor(o, extraccion, presentes, enEscena);
   await aplicarCabeceras(o, extraccion, presentes);
 
   return resultado;
 }
 
-/** Uno por persona y turno, sobre un eje del mundo o una habilidad que ya tiene. */
+/**
+ * Uno por persona y turno, sobre un eje del mundo o una habilidad que ya tiene.
+ * Si el turno tuvo tirada, la progresión del protagonista la puso `aplicarIntento`:
+ * aquí no se le sube nada más (§12).
+ */
 async function aplicarEsfuerzos(
   o: OpcionesPostproceso,
   extraccion: Extraccion,
@@ -89,6 +100,7 @@ async function aplicarEsfuerzos(
 
   for (const e of extraccion.esfuerzos) {
     if (!presentes.has(e.personajeId) || yaSeEsforzo.has(e.personajeId)) continue;
+    if (e.personajeId === JUGADOR && o.tirada) continue;
 
     if (ejes.has(e.clave)) {
       const atributo = (await listarAtributos(db, historiaId, e.personajeId)).find(
@@ -214,25 +226,37 @@ async function aplicarEntreEllos(
   return aplicados;
 }
 
-/** De alguien de la escena hacia el protagonista, y solo en esa dirección. */
-async function aplicarRelaciones(
-  o: OpcionesPostproceso,
-  extraccion: Extraccion,
-  enEscena: string[],
+/** Un cambio de lo que alguien siente hacia el protagonista. Lo que falta conserva lo que ya había. */
+export interface CambioRelacionJugador {
+  con: string;
+  direccion: 'sube' | 'baja';
+  peso: PesoMomento;
+  /** La clase de vínculo propuesta; 'otro' (por defecto) conserva la que ya tenía. */
+  tipo?: TipoVinculo;
+  naturaleza?: string;
+  motivo?: string;
+}
+
+/**
+ * De alguien hacia el protagonista, y solo en esa dirección (S16). Cada cambio
+ * pasa por la guardia de menores; devuelve cuántos se escribieron.
+ */
+export async function aplicarRelaciones(
+  db: Db,
+  turnoId: string,
+  historiaId: string,
+  cambios: CambioRelacionJugador[],
+  indice: number,
 ): Promise<number> {
-  const { db, historiaId, turnoId, indice } = o;
-  const yaMovida = new Set<string>();
   let aplicadas = 0;
-
-  for (const r of extraccion.relaciones) {
-    if (r.personajeId === JUGADOR || !enEscena.includes(r.personajeId)) continue;
-    if (yaMovida.has(r.personajeId)) continue;
-    yaMovida.add(r.personajeId);
-
-    const actual = await obtenerRelacion(db, historiaId, r.personajeId, JUGADOR);
-    const tipo = tipoResultante(r.tipo, actual?.tipo);
+  for (const c of cambios) {
+    if (c.con === JUGADOR) continue;
+    const actual = await obtenerRelacion(db, historiaId, c.con, JUGADOR);
+    const tipo = tipoResultante(c.tipo ?? 'otro', actual?.tipo);
+    const naturaleza = c.naturaleza?.trim() || actual?.naturaleza || 'desconocido';
+    const motivo = c.motivo ?? '';
     if (
-      await rechazoDeMenores(db, historiaId, [r.personajeId, JUGADOR], tipo, `${r.naturaleza} ${r.motivo}`, `la relación ${r.personajeId}→protagonista`)
+      await rechazoDeMenores(db, historiaId, [c.con, JUGADOR], tipo, `${naturaleza} ${motivo}`, `la relación ${c.con}→protagonista`)
     ) {
       continue;
     }
@@ -243,26 +267,71 @@ async function aplicarRelaciones(
     await guardarRelacion(db, {
       id,
       historiaId,
-      deId: r.personajeId,
+      deId: c.con,
       aId: JUGADOR,
       tipo,
-      naturaleza: r.naturaleza.trim() || actual?.naturaleza || 'desconocido',
-      intensidad: acotar100(desde + cambioRelacion(desde, r.direccion, r.peso)),
-      notaReciente: r.motivo,
+      naturaleza,
+      intensidad: acotar100(desde + cambioRelacion(desde, c.direccion, c.peso)),
+      notaReciente: motivo || actual?.notaReciente || '',
       ultimoCambio: indice,
-      ultimaDireccion: r.direccion,
+      ultimaDireccion: c.direccion,
       observada: actual?.observada ?? false,
       // Se ha movido en escena: ya no es solo un rumor, la ficha propia lo enseña.
       porRumor: false,
     });
     aplicadas++;
   }
-
   return aplicadas;
 }
 
+/** Lo que el extractor vio: alguien de la escena, uno por persona y turno. */
+async function relacionesDelExtractor(
+  o: OpcionesPostproceso,
+  extraccion: Extraccion,
+  enEscena: string[],
+): Promise<number> {
+  const yaMovida = new Set<string>();
+  const cambios: CambioRelacionJugador[] = [];
+  for (const r of extraccion.relaciones) {
+    if (r.personajeId === JUGADOR || !enEscena.includes(r.personajeId)) continue;
+    if (yaMovida.has(r.personajeId)) continue;
+    yaMovida.add(r.personajeId);
+    cambios.push({
+      con: r.personajeId,
+      direccion: r.direccion,
+      peso: r.peso,
+      tipo: r.tipo,
+      naturaleza: r.naturaleza,
+      motivo: r.motivo,
+    });
+  }
+  return aplicarRelaciones(o.db, o.turnoId, o.historiaId, cambios, o.indice);
+}
+
+/**
+ * Marca como perdidos los objetos indicados por id (S16). Nunca borra: rebobinar
+ * los devuelve. Un id que no existe o ya está perdido se salta.
+ */
+export async function aplicarObjetos(
+  db: Db,
+  turnoId: string,
+  historiaId: string,
+  perdidas: { objetoId: string }[],
+  indice: number,
+): Promise<number> {
+  let aplicados = 0;
+  for (const { objetoId } of perdidas) {
+    const tiene = await obtenerObjeto(db, historiaId, objetoId);
+    if (!tiene || tiene.perdidoEnTurno !== null) continue;
+    await registrarCambio(db, turnoId, 'objeto', [tiene.id]);
+    await guardarObjeto(db, { ...tiene, perdidoEnTurno: indice });
+    aplicados++;
+  }
+  return aplicados;
+}
+
 /** Se ganan con un hecho anclado al lado; se pierden marcándolos, nunca borrándolos. */
-async function aplicarObjetos(
+async function objetosDelExtractor(
   o: OpcionesPostproceso,
   extraccion: Extraccion,
   presentes: Set<string>,
@@ -280,9 +349,7 @@ async function aplicarObjetos(
         (x) => x.nombre.toLowerCase() === nombre.toLowerCase(),
       );
       if (!tiene) continue;
-      await registrarCambio(db, turnoId, 'objeto', [tiene.id]);
-      await guardarObjeto(db, { ...tiene, perdidoEnTurno: indice });
-      aplicados++;
+      aplicados += await aplicarObjetos(db, turnoId, historiaId, [{ objetoId: tiene.id }], indice);
       continue;
     }
 
