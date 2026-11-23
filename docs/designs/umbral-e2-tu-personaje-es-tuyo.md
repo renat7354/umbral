@@ -451,6 +451,13 @@ Un factor que no cumple se descarta y deja una línea en el log.
 
 Retoma §7.5 del diseño original (`docs/superpowers/specs/2026-09-17-motor-rol-narrativo-design.md`), que nunca se construyó: además del elenco inicial, la historia puede necesitar a alguien nuevo con un papel propio. Por ejemplo, un rival, un aliado, o en *La séptima invocación* la princesa de un reino vecino que llega para evaluar si los invocados son una amenaza.
 
+*   **Quién lo provoca** (decisión del autor, 2026-11-22). Siempre es el Director quien emite la señal, por uno de tres motivos:
+    *   **la escena:** falta un papel que nadie presente puede cubrir;
+    *   **el mundo:** un hilo lleva tiempo parado, o una facción o un lugar de la biblia tendría motivos para moverse (la princesa que viene a evaluar a los invocados);
+    *   **el jugador:** lo que hace lo pide (buscar a alguien, pedir ayuda en una ciudad, provocar a un poder). El Director lo concede solo si encaja con la escena y la biblia.
+    *   El motivo se guarda con la decisión y se ve en «¿Por qué?».
+*   **Libre dentro de la biblia y para siempre** (decisión del autor). El modelo inventa nombre, papel y rasgos sin una lista previa del autor. El personaje entra al elenco como cualquier otro: ficha, relaciones y memoria. Puede volver, dormirse y despertarse.
+*   **Sin límite fijo de frecuencia** (decisión del autor). No hay tope por escena. Se registra cada llegada y `npm run coste` y el informe de la fase cuentan cuántas hay por partida; si el mundo se llena de figurantes, se ajusta con esa cifra.
 *   **La señal.** El Director lo pide con un valor nuevo de una enumeración que ya existe (`compas: 'pide_personaje'`, o el campo que se elija al planear), junto con el papel en `notaParaNarrador` o en un campo de texto ya presente.
     *   **Por qué no un campo nuevo:** el esquema del Director está en el límite de gramática de la API (comentario en `shared/src/types/director.ts`). El campo `personajeNuevoNecesario` se quitó en F7 para que cupiera `presenta`.
     *   **Medido el 2026-11-22:** tres valores más en `compas` siguen cabiendo, porque los valores de una enumeración no cuentan en la gramática.
@@ -758,6 +765,7 @@ Las decisiones del brainstorm están en [concepts_brief.md](../../concepts_brief
 | 2026-11-21 | Todas las cifras marcadas *(propuesta)* en este documento quedan confirmadas tal cual | Glosario, Goals, §12, §13 |
 | 2026-11-21 | Los datos completos se escriben para *La séptima invocación*, que permite probar mejor las tiradas | Non-Goals, F7, F8 |
 | 2026-11-22 | Recuperar los personajes nuevos con papel (§7.5 del diseño original) como fase propia después de F8 | §12b, F8b |
+| 2026-11-22 | Personajes nuevos: los provocan la escena, el mundo o el jugador (si encaja); libres dentro de la biblia; se quedan en el elenco con ficha; sin límite fijo, se mide | §12b |
 
 ## Non-Functional Requirements
 
@@ -829,7 +837,7 @@ Cada fase termina con `npm run typecheck` y `npx vitest run <las pruebas de la f
   - **En la partida real:** al menos un coste que sigue activo `K` turnos después y llega al Narrador, y 0 cifras en el contexto del Narrador.
 - **F8b, personajes nuevos:** §12b. Los puntos se numeran al planear la fase.
   - **Criterio de paso:** en pruebas, la búsqueda en el elenco dormido antes de inventar, las validaciones del motor (menores, epíteto, nombre único, sin secretos visibles) y el rebobinado de una creación.
-  - **En la partida real:** al menos un personaje nuevo pedido por el Director, que entra por su epíteto, juega su papel y sin fugas de nombre; y el esquema del Director compilado por la API.
+  - **En la partida real:** al menos un personaje nuevo pedido por el Director y otro provocado por el jugador, que entran por su epíteto, juegan su papel y sin fugas de nombre; un personaje nuevo que vuelve en una escena posterior; cuántos llegan por partida; y el esquema del Director compilado por la API.
 - **F9, la puerta de salida:** puntos 53 a 56.
   - **Modo medida** (decisión del autor tras F6, 2026-11-21).
     - **Qué cambia:** la puerta valida cada frase y guarda en `turno.puerta` la regla y el motivo de lo que cortaría, pero suelta el texto entero.
