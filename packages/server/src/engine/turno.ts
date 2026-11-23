@@ -188,14 +188,21 @@ export async function* jugarTurno(
       }
     : entrada;
 
-  // La oferta de salto aún no existe: se rellena al final del turno.
+  /*
+   * La oferta de salto aún no existe: se rellena al final del turno.
+   *
+   * Un personaje nuevo no va en este evento: su fila aún no existe, así que el
+   * velo de la API no lo conoce y su id saldría crudo. Llega en 'fin', ya
+   * guardado y velado. Uno del elenco sí va: el velo ya lo conoce.
+   */
+  const decisionDelEvento = llegada?.nuevo ? decision : decisionConLlegada;
   yield {
     tipo: 'decision',
     decision: {
-      ...decisionConLlegada,
+      ...decisionDelEvento,
       ofertaDeSalto: null,
       tirada: tirada?.guardada ?? null,
-      llegada: llegada?.guardada ?? null,
+      llegada: llegada && !llegada.nuevo ? llegada.guardada : null,
     },
     descartes,
   };
@@ -717,9 +724,16 @@ async function resolverLlegada(
 
     // Puede lanzar si se agotan los intentos del id: lo recoge el catch.
     const r = resolverEleccion(eleccion, elenco, base.validacion, { papel: pedido.papel, menores: base.menores });
+    /*
+     * Los descartes del reparto llevan el nombre que propuso el modelo y ids
+     * que el velo no conoce: van solo al registro del servidor, nunca al
+     * evento ni a «¿Por qué?».
+     */
     for (const d of r.descartes) console.log(`  reparto: ${d}`);
     const personajeId = r.existenteId ?? r.personaje?.id ?? null;
-    if (!personajeId) return { llegada: null, descartes: [...r.descartes, 'Reparto: nadie válido, no llega nadie'] };
+    if (!personajeId) {
+      return { llegada: null, descartes: ['Reparto: nadie válido, no llega nadie (el detalle, en el registro del servidor)'] };
+    }
 
     const motivoDiegetico = pedido.papel.trim() || r.personaje?.papel || 'llega a la escena';
     return {
@@ -738,12 +752,12 @@ async function resolverLlegada(
             }
           : null,
       },
-      descartes: r.descartes,
+      descartes: [],
     };
   } catch (error) {
-    const mensaje = error instanceof Error ? error.message : String(error);
-    console.error('  No se pudo resolver el reparto; el turno sigue sin nadie nuevo:', mensaje);
-    return { llegada: null, descartes: [`Reparto: falló (${mensaje}), no llega nadie`] };
+    // El mensaje puede llevar cualquier cosa: al registro, no al evento.
+    console.error('  No se pudo resolver el reparto; el turno sigue sin nadie nuevo:', error instanceof Error ? error.message : error);
+    return { llegada: null, descartes: ['Reparto: falló, no llega nadie'] };
   }
 }
 

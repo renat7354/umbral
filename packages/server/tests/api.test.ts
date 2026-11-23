@@ -1358,6 +1358,64 @@ describe('quien no está presentado no sale por la API', () => {
 });
 
 describe('el personaje que llega en el turno, por la API (F8b)', () => {
+  const NUEVA = {
+    nombre: 'Lisandra Voss',
+    epiteto: 'la mujer del abrigo verde de lana',
+    edad: 34,
+    papel: 'una pasajera que busca a alguien',
+    resena: 'Una pasajera de abrigo verde que recorre los vagones mirando cada cara.',
+    expediente: 'Lisandra Voss busca a su hermano, que subió al tren hace años.',
+    rasgos: ['tenacidad'],
+    anclaVisual: 'abrigo verde',
+    afiliacion: 'ninguna',
+  };
+
+  /** Juega un turno por SSE con el reparto dado y devuelve el stream. */
+  async function jugarConReparto(id: string, nuevo: typeof NUEVA): Promise<string> {
+    const original = ctx.proveedor;
+    ctx.proveedor = new ProveedorSimulado({
+      alGenerarJson: (o) => {
+        const v = jsonDeDemostracion(o) as Record<string, unknown>;
+        if (!('enEscena' in v)) return v;
+        return { ...v, pidePersonaje: { papel: nuevo.papel, motivo: 'escena' } };
+      },
+      alRepartir: () => ({ eleccion: { existenteId: null, nuevo, motivo: '' } }),
+      alGenerarTexto: () => 'La mujer del abrigo verde de lana se sienta frente a ti.',
+    });
+    try {
+      const r = await app.inject({
+        method: 'POST',
+        url: `/api/historias/${id}/turnos`,
+        headers: auth(),
+        payload: { entradaJugador: 'Espero.' },
+      });
+      expect(r.statusCode).toBe(200);
+      return r.payload;
+    } finally {
+      ctx.proveedor = original;
+    }
+  }
+
+  it('ningún evento del stream lleva un id pp- crudo', async () => {
+    const id = await crearHistoriaDePrueba();
+    const payload = await jugarConReparto(id, NUEVA);
+    const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM personaje WHERE historia_id = $1`, [id]);
+    expect(rows).toHaveLength(1);
+    expect(payload).not.toMatch(/pp-[0-9a-f]{8}/);
+  });
+
+  it('un nuevo descartado no deja su nombre en el stream ni en el GET', async () => {
+    const id = await crearHistoriaDePrueba();
+    const payload = await jugarConReparto(id, { ...NUEVA, resena: '' });
+    const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM personaje WHERE historia_id = $1`, [id]);
+    expect(rows).toHaveLength(0);
+    const g = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    for (const texto of [payload, g.payload]) {
+      expect(texto).not.toContain('Lisandra');
+      expect(texto).not.toContain('Voss');
+    }
+  });
+
   it('el fin del stream y el GET no llevan su nombre ni su id', async () => {
     const id = await crearHistoriaDePrueba();
     const original = ctx.proveedor;

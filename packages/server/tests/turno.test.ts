@@ -14,7 +14,13 @@ import { abrirHistoria, jugarTurno, jugarTurnoCompleto } from '../src/engine/tur
 import { activarTurno, rebobinar, variantesDe } from '../src/engine/rebobinado.js';
 import { guardarHecho, listarHechos } from '../src/db/repos/memoria.js';
 import { guardarEco } from '../src/db/repos/eco.js';
-import { guardarPersonaje, listarEstados, listarPersonajes, rasgosEnPartida } from '../src/db/repos/personaje.js';
+import {
+  crearPersonajeDePartida,
+  guardarPersonaje,
+  listarEstados,
+  listarPersonajes,
+  rasgosEnPartida,
+} from '../src/db/repos/personaje.js';
 import { listarHilos, arcoDe, guardarHilo, guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
 import { montarFichaPersonaje } from '../src/servicios/historia.js';
 import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
@@ -37,6 +43,12 @@ import { aliadosEntre, valorCentralDeLetra } from '../src/engine/intento.js';
 import { bandaIndice, indiceDeLetra } from '../src/engine/economia.js';
 
 // aliadosEntre pasa por la original; una prueba la hace fallar una vez.
+// crearPersonajeDePartida pasa por la original; una prueba la hace fallar una vez (F8b).
+vi.mock('../src/db/repos/personaje.js', async (original) => {
+  const m = await original<typeof import('../src/db/repos/personaje.js')>();
+  return { ...m, crearPersonajeDePartida: vi.fn(m.crearPersonajeDePartida) };
+});
+
 vi.mock('../src/engine/intento.js', async (original) => {
   const m = await original<typeof import('../src/engine/intento.js')>();
   return { ...m, aliadosEntre: vi.fn(m.aliadosEntre) };
@@ -1298,10 +1310,10 @@ describe('el personaje pedido entra en el turno (F8b)', () => {
     const mensajes = conReparto({ existenteId: null, nuevo: NUEVA, motivo: 'nadie del elenco encaja' });
     proveedor.encolarJson(pide(), extraccion());
 
-    let enDecision: unknown = undefined;
+    let enDecision: import('@umbral/shared').DecisionTurno | null = null;
     let t: import('@umbral/shared').Turno | null = null;
     for await (const e of jugarTurno({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: 'Espero.' })) {
-      if (e.tipo === 'decision') enDecision = e.decision.llegada;
+      if (e.tipo === 'decision') enDecision = e.decision;
       if (e.tipo === 'fin') t = e.turno;
     }
 
@@ -1313,7 +1325,9 @@ describe('el personaje pedido entra en el turno (F8b)', () => {
 
     expect(t!.decisionDirector?.entran).toContainEqual({ personajeId: p.id, motivoDiegetico: PAPEL });
     expect(t!.decisionDirector?.llegada).toEqual({ personajeId: p.id, nuevo: true, papel: PAPEL, motivo: 'escena' });
-    expect(enDecision).toEqual(t!.decisionDirector?.llegada);
+    // El evento 'decision' sale antes de que exista su fila: no lo lleva (llega en 'fin').
+    expect(enDecision!.llegada).toBeNull();
+    expect(JSON.stringify(enDecision)).not.toContain(p.id);
     expect((await obtenerTurno(db, t!.id))!.decisionDirector?.llegada?.personajeId).toBe(p.id);
 
     // Su estado en la partida existe, y no está presentado.
@@ -1381,6 +1395,49 @@ describe('el personaje pedido entra en el turno (F8b)', () => {
     expect(t.decisionDirector?.llegada).toBeNull();
     expect(t.decisionDirector?.entran).toEqual([]);
     expect(await deLaPartida()).toHaveLength(0);
+  });
+
+  it('los descartes del reparto no llevan al evento el nombre propuesto', async () => {
+    conReparto({ existenteId: null, nuevo: { ...NUEVA, resena: '' }, motivo: '' });
+    proveedor.encolarJson(pide(), extraccion());
+    const eventos: unknown[] = [];
+    for await (const e of jugarTurno({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: 'Espero.' })) {
+      eventos.push(e);
+    }
+    const texto = JSON.stringify(eventos);
+    expect(texto).not.toContain('Lisandra');
+    expect(texto).not.toContain('Voss');
+    expect(await deLaPartida()).toHaveLength(0);
+  });
+
+  it('si escribir al personaje falla, el turno queda válido, sin llegada y sin él en escena', async () => {
+    vi.mocked(crearPersonajeDePartida).mockRejectedValueOnce(new Error('choque de id en el INSERT'));
+    const errores: string[] = [];
+    const espia = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => {
+      errores.push(a.map(String).join(' '));
+    });
+    try {
+      conReparto({ existenteId: null, nuevo: NUEVA, motivo: '' });
+      proveedor.encolarJson(pide(), extraccion());
+      const t = await turno('Espero.');
+
+      const guardado = (await obtenerTurno(db, t.id))!;
+      expect(guardado.prosa).not.toBe('');
+      expect(guardado.decisionDirector?.llegada).toBeNull();
+      expect(guardado.decisionDirector?.entran).toEqual([]);
+      expect(guardado.memoria).toBe('ok');
+      expect(await deLaPartida()).toHaveLength(0);
+      // El post-proceso no tocó a nadie que no existe.
+      expect((await listarEstados(db, HISTORIA_ID)).some((e) => e.personajeId.startsWith('pp-'))).toBe(false);
+      expect(errores.some((e) => e.includes('post-proceso: falló'))).toBe(false);
+      expect(errores.some((e) => e.includes('No se pudo crear el personaje nuevo'))).toBe(true);
+      // El turno siguiente arranca sin él.
+      const { montarEntradaDirector } = await import('../src/engine/precarga.js');
+      const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+      expect(entrada.enEscenaAhora.some((id) => id.startsWith('pp-'))).toBe(false);
+    } finally {
+      espia.mockRestore();
+    }
   });
 
   it('el nuevo no puede llamarse como el protagonista', async () => {
