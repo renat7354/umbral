@@ -9,7 +9,7 @@
 
 import type { BandaAvance, Calendario, DestinoSalto, Momento } from '@umbral/shared';
 
-const MESES_ES = [
+export const MESES_ES = [
   'enero',
   'febrero',
   'marzo',
@@ -24,7 +24,7 @@ const MESES_ES = [
   'diciembre',
 ];
 
-const DIAS_ES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+export const DIAS_ES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
 /** Para mundos que no declaran calendario y para las pruebas. */
 export const CALENDARIO_POR_DEFECTO: Calendario = {
