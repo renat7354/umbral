@@ -1079,4 +1079,24 @@ describe('las bandas fijas se ven en la ficha (F8)', () => {
     const mente = atributos.find((a) => a.clave === 'mente');
     expect(bandaIndice(mente!.valor, SISTEMA_POR_DEFECTO.bandas)).not.toBe(indiceDeLetra('B+', SISTEMA_POR_DEFECTO.bandas));
   });
+
+  it('un esfuerzo del mismo turno no saca al PNJ de su banda fija', async () => {
+    await guardarPersonaje(db, { ...personajeDePrueba('kaede', 'Kaede'), fijos: { ...fijosDePrueba(), bandas: { cuerpo: 'B+' } } });
+    await crearCabeceraSiFalta(db, {
+      historiaId: HISTORIA_ID, personajeId: 'kaede', titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+    });
+    // 78 es el tope de B+: un esfuerzo (+1) la llevaría a A-.
+    await guardarAtributo(db, {
+      historiaId: HISTORIA_ID, personajeId: 'kaede', clave: 'cuerpo', valor: 78, base: 78, evidencia: '', ultimoCambio: null,
+    });
+    guionar(
+      decision(),
+      'Kaede levanta la maleta sola.',
+      extraccion({ esfuerzos: [{ personajeId: 'kaede', clave: 'cuerpo', motivo: 'carga la maleta' }] }),
+    );
+    await turno('Miro a Kaede.');
+
+    const cuerpo = (await listarAtributos(db, HISTORIA_ID, 'kaede')).find((a) => a.clave === 'cuerpo');
+    expect(bandaIndice(cuerpo!.valor, SISTEMA_POR_DEFECTO.bandas)).toBe(indiceDeLetra('B+', SISTEMA_POR_DEFECTO.bandas));
+  });
 });

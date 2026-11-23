@@ -297,13 +297,6 @@ export async function postprocesar(
     await guardarSugerencias(db, turnoId, sugerencias);
   }
 
-  // Con las fichas ya hechas, los ejes con banda fija enseñan la letra con la que se tira.
-  try {
-    await fijarBandasEnFichas(db, historiaId, turnoId, indice, enEscena);
-  } catch (e) {
-    console.error('[postproceso] no se pudieron fijar las bandas en las fichas:', e);
-  }
-
   const resultado: ResultadoPostproceso = {
     hechosCreados: 0,
     estadosActualizados: 0,
@@ -490,6 +483,15 @@ export async function postprocesar(
   // jugador vuelve a entrar en esta rama después de haberla abandonado.
   // --- Registro -----------------------------------------------------------
   await aplicarRegistro(opciones, extraccion, enEscena);
+
+  // Las bandas fijas, DESPUÉS de todo lo que mueve atributos (los esfuerzos incluidos):
+  // un esfuerzo puede mover al PNJ dentro de su tercio, nunca sacarlo. Así el turno
+  // se sella con la misma letra con la que se tira.
+  try {
+    await fijarBandasEnFichas(db, historiaId, turnoId, indice, enEscena);
+  } catch (e) {
+    console.error('[postproceso] no se pudieron fijar las bandas en las fichas:', e);
+  }
 
   // --- Ecos ---------------------------------------------------------------
   // Los rumores guardados llegan con el reloj, cada turno.
