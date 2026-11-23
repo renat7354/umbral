@@ -170,6 +170,7 @@ que leer se vuelva lento.
   marcha, corta en ese mismo turno y marca 'laPideElJugador'. El motor frena
   los cortes en escenas recientes, pero no ese: quedarse en el aula mientras
   todos repiten "¿subimos?" es exactamente lo que hace que leer se atasque.
+- **Si el jugador deja pasar el tiempo hasta una hora o un acontecimiento** ("paso el día", "espero a la hora acordada", "por la tarde voy al patio"), o una fecha de hoy está por llegar y la escena va hacia ella, corta con el salto que la alcance ('mas_tarde', 'esa_tarde', 'esa_noche') y abre la escena allí. No narres un acontecimiento antes de su hora: el reloj lo lleva el motor.
 - **Una escena ocurre en UN sitio.** El lugar es un nombre corto y concreto
   —"Aula 1-A", "Vestuarios"—, nunca dos separados por una barra: se pinta como
   cabecera de capítulo, y si el jugador se mueve de sitio es que empieza otra

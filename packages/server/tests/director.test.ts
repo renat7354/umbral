@@ -422,6 +422,13 @@ describe('las reglas de tiempo del bloque fijo del Director (F7b)', () => {
     const bloque = bloqueEstableDirector(await entradaDePrueba());
     expect(bloque).toContain('no la anuncies en la nota para el Narrador antes de que ocurra');
   });
+
+  it('si el jugador deja pasar el tiempo hasta una hora, corta con el salto que la alcance', async () => {
+    const bloque = bloqueEstableDirector(await entradaDePrueba());
+    expect(bloque).toContain('Si el jugador deja pasar el tiempo hasta una hora o un acontecimiento');
+    expect(bloque).toContain("corta con el salto que la alcance ('mas_tarde', 'esa_tarde', 'esa_noche')");
+    expect(bloque).toContain('No narres un acontecimiento antes de su hora: el reloj lo lleva el motor.');
+  });
 });
 
 describe('el lugar del protagonista llega al Director (F7b)', () => {
