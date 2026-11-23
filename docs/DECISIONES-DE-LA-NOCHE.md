@@ -818,3 +818,61 @@ Todos están arreglados y una re-revisión los dio por buenos.
   - `mismoLugar` no quita preposiciones («en el pasillo»);
   - faltan pruebas de cableado de `precarga`;
   - seis pestañas en el panel estrecho, sin medir en pantalla.
+
+## F8: la tirada y las condiciones activas — 2026-11-23
+
+**Qué entra** (plan `docs/superpowers/plans/2026-11-23-f8-tirada.md`, diseño §12 con el cambio del 2026-11-23):
+- **El árbitro.** Una llamada aparte (paso `arbitro`, Sonnet) que corre en paralelo con el Director. Lee la acción del jugador y propone la tirada: clave, oposición, acto y factores, cada factor apoyado en un hecho o en una cita. Casi siempre devuelve «sin tirada».
+- **`sanearIntento`** (puro). Valida la clave, la oposición, que el acto sea literal y los factores:
+  - un hecho vivo que el protagonista conoce;
+  - un factor que anula se apoya en un hecho sobre el oponente;
+  - como mucho un factor por cita;
+  - `numero` exige dos aliados.
+- **`resolverIntento`** (puro):
+  - los pasos de banda, el suelo de -2 de la táctica que anula, los factores con tope de ±3 y las condiciones activas;
+  - 2d6 con los cortes 10 / 7, el margen de ±5 y una semilla estable (sha256 del turno y la clave, mulberry32);
+  - el coste, según la tabla por clave del mundo.
+- **`aplicarIntento`.** Escribe con `registrarCambio` la condición (tabla `condicion`, activa al leer), la relación (pasa por `rechazoDeMenores`), el objeto, la progresión (×1,5 en el fallo) y un hecho del motor.
+- **El Narrador** recibe el resultado en palabras («No lo consigues, y quedas herido.») y las condiciones del protagonista («Cómo estás:»), sin una sola cifra.
+- **La pestaña Registro** lleva una lista de tiradas: clave, contra quién o qué, resultado y coste. La letra del oponente sigue la visibilidad de la ficha ajena.
+- **Datos del isekai:** costes por clave, catálogo de condiciones, tres obstáculos (reja de los muelles, muro de las terrazas, puerta del archivo de la Iglesia) y bandas de los personajes que pueden oponerse. No se dieron bandas a quien revelaría un secreto: los invocados, Aurelia o el Hombre Sin Sombra.
+
+**Decisiones:**
+- **El árbitro aparte** (decisión del autor). `intento` no cabe en la gramática del Director: se midió contra la API en 8 variantes, incluso fusionando el reparto. Solo cabe como esquema propio.
+- **Los campos que escribe el motor salen de la gramática del modelo.** `ofertaDeSalto` y `tirada` van en `DecisionTurno`, el esquema de la decisión guardada.
+- **`senales` queda para F10.**
+- **La tabla `condicion` lleva `turno_id`** para filtrar por rama, como `fecha`.
+- **La resta de una condición es positiva.** La revisión encontró el signo cambiado en los costes por defecto.
+- **Las bandas fijas en la ficha del PNJ** se imponen después de los esfuerzos del turno, y solo si el valor sale del tercio de su letra.
+- **El mensaje del árbitro no se vela,** igual que el del Director: es interno.
+- **Al jugador solo le llega `{ clave, resultado, coste }` de cada tirada.** Los dados, el modificador, los factores, la oposición y el acto se quedan en la base. Lo pidió la revisión final.
+- **Al árbitro solo le llegan los hechos que el protagonista presenció** o que le llegaron por un eco.
+
+**Revisiones:**
+- En cada tarea salieron fallos que se arreglaron. Los más serios:
+  - un factor en contra activaba el suelo de la táctica que anula y acababa ayudando;
+  - las bandas fijas se escribían antes de los esfuerzos del turno.
+- La revisión final dejó tres importantes, ya arreglados: la tirada cruda llegaba al jugador; la letra exacta de un desconocido salía en el Registro; los factores se apoyaban en hechos que el protagonista no había presenciado.
+
+**Cifras:**
+- `npm run gramatica`: los seis esquemas caben.
+- Suite completa: 1227/1227.
+- **Simulación de 10 000 tiradas:**
+  - con modificador 0: 16,6 / 41,7 / 41,7 %;
+  - con +1, el éxito con o sin coste suma un 72,4 %.
+- **Partida real de 10 turnos en el isekai:**
+  - el árbitro propuso tirada solo en las 3 acciones inciertas: escabullirse, trepar el muro y forzar la puerta del archivo;
+  - los modificadores (-3, -3, -4) cuadran con la progresión entre tiradas y con la clase de cada obstáculo;
+  - se abrieron 3 condiciones con su duración;
+  - la prosa cuenta el fallo (no llega a la puerta y se hiere), la herida sigue en el turno siguiente y no hay ni una cifra;
+  - 0 fugas;
+  - el árbitro gastó unos 14 500 tokens de entrada en 10 turnos (alrededor de medio céntimo por turno).
+
+**Lo que queda:**
+- **Anterior a F8:** las fichas generadas no se rebobinan (`fichas.ts` no usa `registrarCambio`), así que la tirada puede leer un valor de una rama abandonada.
+- **Menores aparcados:**
+  - el objeto solo coincide con el nombre entero;
+  - la tabla `condicion` no tiene clave foránea;
+  - el evento SSE `decision` lleva el coste aunque luego falle `aplicarIntento`;
+  - algunas pruebas de bordes.
+- **El presupuesto de gramática sigue al límite.** F8b usará un valor de enum; F10 (`hiloQueSeCierra`) tendrá que medirse.
