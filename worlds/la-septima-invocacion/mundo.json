@@ -106,12 +106,12 @@
       "descripcion": "La regente y el consejo reciben a los invocados en la galería del palacio, a la vista de la corte."
     },
     {
-      "id": "lectura-de-los-invocados",
-      "titulo": "La Lectura de los invocados en la Iglesia de la Balanza",
+      "id": "consejo-tutela",
+      "titulo": "El consejo decide sobre la tutela de los invocados",
       "cuando": "1021-03-21T12:00",
       "sinHora": true,
       "publica": true,
-      "descripcion": "La Iglesia de la Balanza, que custodia las tablillas, lee a cada invocado: cuatro letras y un rango de metal, delante de quien quiera mirar."
+      "descripcion": "El consejo de la regente se reúne para decidir si los invocados quedan bajo la tutela de las casas nobles, como pide la facción del duque."
     },
     {
       "id": "marea-pueblo",
@@ -119,7 +119,7 @@
       "cuando": "1021-03-19T06:00",
       "sinHora": false,
       "publica": false,
-      "descripcion": "Al amanecer, la niebla gris perla cubre un pueblo de las Marcas y lo borra. Nadie en Aster lo recordará; solo los invocados sentirán el hueco."
+      "descripcion": "Al amanecer, la niebla gris perla cubre un pueblo de las Marcas y lo borra. Nadie en Aster lo recordará."
     }
   ],
   "ecos": {

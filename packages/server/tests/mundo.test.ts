@@ -710,7 +710,7 @@ describe('fechas del mundo (F7b)', () => {
 
   it('La séptima invocación declara sus tres fechas', () => {
     const { mundo } = mundos.find(([c]) => c === 'la-septima-invocacion')![1];
-    expect(mundo.fechas.map((f) => f.id)).toEqual(['audiencia-invocados', 'lectura-de-los-invocados', 'marea-pueblo']);
+    expect(mundo.fechas.map((f) => f.id)).toEqual(['audiencia-invocados', 'consejo-tutela', 'marea-pueblo']);
     expect(mundo.fechas.find((f) => f.id === 'marea-pueblo')!.publica).toBe(false);
   });
 });
