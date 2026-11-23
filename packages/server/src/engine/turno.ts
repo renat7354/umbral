@@ -12,20 +12,25 @@
  * ritmo de una lectura.
  */
 
-import type {
-  CosteTurno,
-  DecisionDirector,
-  DecisionTurno,
-  DestinoSalto,
-  Escena,
-  Turno,
+import {
+  JUGADOR,
+  type CosteTurno,
+  type DecisionDirector,
+  type DecisionTurno,
+  type DestinoSalto,
+  type Escena,
+  type TiradaGuardada,
+  type Turno,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import { USO_CERO, type ProveedorModelo, type Uso } from '../llm/provider.js';
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { nuevoId } from '../util/id.js';
 import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
-import { guardarTurno } from '../db/repos/turno.js';
+import { guardarTurno, ramaHasta } from '../db/repos/turno.js';
+import { sellarEfectos } from '../db/repos/efecto.js';
+import { condicionesActivas, restaEn } from '../db/repos/condicion.js';
+import { listarAtributos, listarObjetos } from '../db/repos/registro.js';
 import { aplicarPresentaciones } from '../db/repos/conocidos.js';
 import { abrirEscena, siguienteIndiceDeEscena, turnosEnEscena } from '../db/repos/escena.js';
 import {
@@ -39,6 +44,13 @@ import { montarEntradaDirector } from './precarga.js';
 import { dirigir } from './director.js';
 import { montarContextoNarracion, narrar } from './narrador.js';
 import { postprocesar } from './postproceso.js';
+import { arbitrar, sanearIntento, type IntentoPropuesto } from './arbitro.js';
+import { resolverIntento, semillaDe, type IntentoSaneado, type ResultadoTirada } from './tirada.js';
+import { aplicarIntento, aliadosEntre, costeEnPalabras, dificultadDe } from './intento.js';
+import type { ResultadoPrecarga } from './precarga.js';
+
+/** Sin ficha todavía, el protagonista vale esto en cualquier clave (S18). */
+const VALOR_SIN_FICHA = 50;
 
 export interface OpcionesTurno {
   db: Db;
@@ -111,13 +123,13 @@ export async function* jugarTurno(
 
   yield { tipo: 'pensando', fase: 'director' };
 
-  const { entrada, turnoPadre, candidatos, calendario, escenaEnCurso, rama } =
-    await montarEntradaDirector(db, {
+  const precarga = await montarEntradaDirector(db, {
     historiaId,
     entradaJugador: opciones.entradaJugador,
     notaDelJugador: opciones.notaDelJugador ?? null,
-      ...(opciones.embeddings ? { embeddings: opciones.embeddings } : {}),
-    });
+    ...(opciones.embeddings ? { embeddings: opciones.embeddings } : {}),
+  });
+  const { entrada, turnoPadre, candidatos, calendario, escenaEnCurso, rama } = precarga;
 
   const padre =
     opciones.padreForzado !== undefined && opciones.padreForzado !== null
@@ -126,14 +138,35 @@ export async function* jugarTurno(
 
   cronometro.precarga = marcar();
 
-  const { decision, uso: usoDirector, descartes } = await dirigir(proveedor, entrada, {
-    paso: 'director',
-    historiaId,
-    turnoId,
-  });
+  // El árbitro corre a la vez que el Director, con la misma entrada: no añade espera.
+  const [{ decision, uso: usoDirector, descartes }, arbitraje] = await Promise.all([
+    dirigir(proveedor, entrada, { paso: 'director', historiaId, turnoId }),
+    arbitrar(proveedor, precarga.contextoArbitro, { paso: 'arbitro', historiaId, turnoId }),
+  ]);
   cronometro.director = marcar();
-  // Lo que escribe el motor (oferta, tirada) aún no existe: se rellena al final del turno.
-  yield { tipo: 'decision', decision: { ...decision, ofertaDeSalto: null, tirada: null }, descartes };
+
+  const indice = (padre?.indice ?? -1) + 1;
+  // La tirada se resuelve aquí, antes de narrar: el motor la calcula, el modelo solo la propuso.
+  const tirada = arbitraje.intento
+    ? await resolverTirada(db, precarga, decision, arbitraje.intento, {
+        historiaId,
+        turnoId,
+        indice,
+        // Las condiciones cuentan solo en la rama de la que cuelga el turno nuevo.
+        ramaIds:
+          padre && padre.id !== turnoPadre?.id
+            ? (await ramaHasta(db, padre.id)).map((t) => t.id)
+            : rama.map((t) => t.id),
+      })
+    : null;
+  if (tirada) descartes.push(...tirada.descartes);
+
+  // La oferta de salto aún no existe: se rellena al final del turno.
+  yield {
+    tipo: 'decision',
+    decision: { ...decision, ofertaDeSalto: null, tirada: tirada?.guardada ?? null },
+    descartes,
+  };
 
   yield { tipo: 'pensando', fase: 'narrador' };
 
@@ -259,7 +292,6 @@ export async function* jugarTurno(
       `${ritmoFinal.ofertaDeSalto ? ` → ${ritmoFinal.ofertaDeSalto.etiqueta}` : ''}`,
   );
 
-  const indice = (padre?.indice ?? -1) + 1;
   const turno: Turno = {
     id: turnoId,
     historiaId,
@@ -269,7 +301,12 @@ export async function* jugarTurno(
     prosa,
     // La oferta de salto la pone el motor, no el modelo: es lo que el Director
     // pidió y el motor decidió preguntar antes de hacer.
-    decisionDirector: { ...decision, ofertaDeSalto: ritmoFinal.ofertaDeSalto, tirada: null },
+    // La tirada también es del motor, y sobrescribe cualquier valor.
+    decisionDirector: {
+      ...decision,
+      ofertaDeSalto: ritmoFinal.ofertaDeSalto,
+      tirada: tirada?.guardada ?? null,
+    },
     notaDelJugador: opciones.notaDelJugador ?? null,
     coste: sumarCoste(usoDirector, usoNarrador),
     escenaId: ritmoFinal.escenaId,
@@ -287,6 +324,28 @@ export async function* jugarTurno(
     await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, prosa, contexto.conocidos.nombrables);
   } catch (error) {
     console.error('  No se pudieron aplicar las presentaciones:', error);
+  }
+  /*
+   * El coste de la tirada, en una transacción: si algo falla, no queda nada a
+   * medias. El turno sigue con la tirada guardada y sin coste.
+   */
+  if (tirada?.intento && tirada.resultado) {
+    const { intento, resultado, presentes } = tirada;
+    try {
+      await db.transaction((tx) =>
+        aplicarIntento(tx, {
+          turnoId: turno.id,
+          historiaId,
+          indice,
+          intento,
+          resultado,
+          presentes,
+          nombreJugador: entrada.historia.nombreJugador,
+        }),
+      );
+    } catch (error) {
+      console.error('  No se pudo aplicar el coste de la tirada:', error instanceof Error ? error.message : error);
+    }
   }
   await aplicarRitmo(db, turno.id, historiaId, ritmoFinal);
   await fijarTurnoActual(db, historiaId, turno.id);
@@ -311,10 +370,18 @@ export async function* jugarTurno(
     escenaCerrada: ritmoFinal.escenaACerrar,
     minutoActual: ritmoFinal.minutoNuevo,
     turnosEnEscena: turnosEnEscenaFinal,
+    tirada: turno.decisionDirector?.tirada ?? null,
   })
     .then(() => undefined)
-    .catch((error: unknown) => {
+    .catch(async (error: unknown) => {
       console.error('  post-proceso: falló —', error instanceof Error ? error.message : error);
+      // Lo ya escrito (presentaciones, coste de la tirada) se sella igual (S25):
+      // sin sello, volver a esta rama no lo rehace.
+      try {
+        await sellarEfectos(db, turno.id);
+      } catch (e) {
+        console.error('  post-proceso: tampoco se pudo sellar —', e instanceof Error ? e.message : e);
+      }
     });
   postprocesoEnCurso.set(historiaId, enCurso);
   void enCurso.finally(() => {
@@ -418,6 +485,100 @@ const etiquetaDe = (destino: DestinoSalto) => ETIQUETAS[destino];
 
 const indiceDelTurno = (padre: { indice: number } | null | undefined) =>
   (padre?.indice ?? -1) + 1;
+
+interface TiradaResuelta {
+  guardada: TiradaGuardada | null;
+  intento: IntentoSaneado | null;
+  resultado: ResultadoTirada | null;
+  /** Los presentes del turno, sin el protagonista. */
+  presentes: string[];
+  descartes: string[];
+}
+
+/**
+ * Sanea lo que propuso el árbitro y tira. Los presentes son los de ahora más
+ * los que entran según el Director. Si algo falla, el turno sigue sin tirada.
+ */
+async function resolverTirada(
+  db: Db,
+  precarga: ResultadoPrecarga,
+  decision: DecisionDirector,
+  propuesto: IntentoPropuesto,
+  c: { historiaId: string; turnoId: string; indice: number; ramaIds: string[] },
+): Promise<TiradaResuelta | null> {
+  try {
+    const { entrada, sistema, bandas, candidatos } = precarga;
+    const presentes = [
+      ...new Set([...entrada.enEscenaAhora, ...decision.entran.map((e) => e.personajeId)]),
+    ].filter((id) => id !== JUGADOR);
+
+    const { intento, descartes } = sanearIntento(propuesto, {
+      ejes: sistema.atributos.map((a) => a.clave),
+      presentes,
+      conBandas: new Set(presentes.filter((id) => bandas.has(id))),
+      obstaculos: new Set(sistema.obstaculos.map((o) => o.id)),
+      entradaJugador: entrada.entradaJugador,
+      hechosVivos: new Map(candidatos.map((h) => [h.id, h.entidades])),
+      aliadosPresentes: (await aliadosEntre(db, c.historiaId, presentes)).length,
+    });
+    for (const d of descartes) console.log(`  árbitro: ${d}`);
+    if (!intento) return { guardada: null, intento: null, resultado: null, presentes, descartes };
+
+    const valor =
+      (await listarAtributos(db, c.historiaId, JUGADOR)).find((a) => a.clave === intento.clave)?.valor ??
+      VALOR_SIN_FICHA;
+    const dificultad = dificultadDe(
+      intento.oposicion,
+      presentes.map((id) => {
+        const b = bandas.get(id);
+        return b ? { id, bandas: b } : { id };
+      }),
+      sistema,
+      intento.clave,
+    );
+    const resta = restaEn(
+      await condicionesActivas(db, c.historiaId, JUGADOR, c.indice, c.ramaIds),
+      intento.clave,
+    );
+    const inventario = (await listarObjetos(db, c.historiaId, JUGADOR)).map((o) => ({
+      objetoId: o.id,
+      nombre: o.nombre,
+    }));
+    const resultado = resolverIntento(
+      intento,
+      valor,
+      dificultad,
+      resta,
+      { tirada: sistema.tirada, costesPorClave: sistema.costesPorClave },
+      { oposicionEsPersonaje: presentes.includes(intento.oposicion), inventario },
+      semillaDe(c.turnoId, intento.clave),
+      sistema.bandas,
+    );
+    console.log(
+      `  tirada: ${intento.clave} contra ${intento.oposicion} · modificador ${resultado.modificador} · ` +
+        `dados ${resultado.dados ? resultado.dados.join('+') : '—'} · ${resultado.resultado}`,
+    );
+    return {
+      guardada: {
+        clave: intento.clave,
+        oposicion: intento.oposicion,
+        acto: intento.acto,
+        factores: intento.factores,
+        modificador: resultado.modificador,
+        dados: resultado.dados,
+        resultado: resultado.resultado,
+        coste: costeEnPalabras(resultado.costes),
+      },
+      intento,
+      resultado,
+      presentes,
+      descartes,
+    };
+  } catch (error) {
+    console.error('  No se pudo resolver la tirada; el turno sigue sin ella:', error instanceof Error ? error.message : error);
+    return null;
+  }
+}
 
 function sumarCoste(director: Uso, narrador: Uso): CosteTurno {
   return {

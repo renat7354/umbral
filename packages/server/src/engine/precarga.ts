@@ -17,6 +17,7 @@ import {
   type Escena,
   type Hecho,
   type ResenaEnContexto,
+  type SistemaMundo,
   type Turno,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
@@ -38,6 +39,8 @@ import { nivelDeRelacion } from './economia.js';
 import { listarEcos } from '../db/repos/eco.js';
 import { resumirFicha } from './registro-texto.js';
 import { esMenor } from './menores.js';
+import type { ContextoArbitro } from './arbitro.js';
+import { aliadosEntre } from './intento.js';
 
 /** Más rumores que esto en el prompt del Director es ruido. */
 const MAX_ECOS_AL_DIRECTOR = 10;
@@ -65,6 +68,12 @@ export interface ResultadoPrecarga {
   escenaEnCurso: Escena | null;
   /** La rama activa completa, para contar instantes seguidos. */
   rama: Turno[];
+  /** El sistema del mundo: la tirada lo necesita para la dificultad y el coste. */
+  sistema: SistemaMundo;
+  /** Las bandas fijas de cada personaje que las tiene. Solo para el motor. */
+  bandas: Map<string, Record<string, string>>;
+  /** Lo que ve el árbitro (F8), montado de la misma entrada que el Director. */
+  contextoArbitro: ContextoArbitro;
 }
 
 export async function montarEntradaDirector(
@@ -238,6 +247,23 @@ export async function montarEntradaDirector(
     menores,
   };
 
+  // Las bandas son del motor: el árbitro solo sabe si alguien las tiene.
+  const bandas = new Map<string, Record<string, string>>();
+  for (const p of personajes) {
+    if (p.fijos.bandas && Object.keys(p.fijos.bandas).length > 0) bandas.set(p.id, p.fijos.bandas);
+  }
+  const aliados = new Set(await aliadosEntre(db, historia.id, enEscenaAhora));
+  const contextoArbitro: ContextoArbitro = {
+    entradaJugador: opciones.entradaJugador,
+    ejes: mundo.sistema.atributos.map((a) => ({ clave: a.clave, nombre: a.nombre, descripcion: a.descripcion })),
+    presentes: elenco
+      .filter((p) => enEscenaAhora.includes(p.personajeId))
+      .map((p) => ({ id: p.personajeId, nombre: p.nombre, resena: p.resena, conBandas: bandas.has(p.personajeId) })),
+    obstaculos: mundo.sistema.obstaculos,
+    hechos: candidatos.map((h) => ({ id: h.id, texto: h.texto, entidades: h.entidades })),
+    aliados: elenco.filter((p) => aliados.has(p.personajeId)).map((p) => p.nombre),
+  };
+
   return {
     entrada,
     turnoPadre,
@@ -246,6 +272,9 @@ export async function montarEntradaDirector(
     calendario: mundo.calendario,
     escenaEnCurso: enCurso,
     rama,
+    sistema: mundo.sistema,
+    bandas,
+    contextoArbitro,
   };
 }
 

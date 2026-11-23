@@ -6,14 +6,14 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MULTITUD, type DecisionDirector } from '@umbral/shared';
+import { JUGADOR, MULTITUD, SISTEMA_POR_DEFECTO, type DecisionDirector } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
-import { HISTORIA_ID, sembrar } from './ayuda.js';
+import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { abrirHistoria, jugarTurno, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { activarTurno, rebobinar, variantesDe } from '../src/engine/rebobinado.js';
 import { listarHechos } from '../src/db/repos/memoria.js';
-import { listarEstados, listarPersonajes, rasgosEnPartida } from '../src/db/repos/personaje.js';
+import { guardarPersonaje, listarEstados, listarPersonajes, rasgosEnPartida } from '../src/db/repos/personaje.js';
 import { listarHilos, arcoDe, guardarHilo, guardarRelacion, obtenerRelacion } from '../src/db/repos/hilo.js';
 import { montarFichaPersonaje } from '../src/servicios/historia.js';
 import { fijarReloj, obtenerHistoria } from '../src/db/repos/historia.js';
@@ -22,6 +22,17 @@ import { registrarCambio, sellarEfectos } from '../src/db/repos/efecto.js';
 import { hermanos, obtenerTurno, ramaHasta } from '../src/db/repos/turno.js';
 import type { EntradaExtraccion as Extraccion } from '../src/engine/postproceso.js';
 import { presentadosDe } from '../src/db/repos/conocidos.js';
+import { guardarMundo } from '../src/db/repos/mundo.js';
+import {
+  crearCabeceraSiFalta,
+  guardarAtributo,
+  guardarObjeto,
+  listarAtributos,
+  listarObjetos,
+} from '../src/db/repos/registro.js';
+import { semillaDe } from '../src/engine/tirada.js';
+import { valorCentralDeLetra } from '../src/engine/intento.js';
+import { bandaIndice, indiceDeLetra } from '../src/engine/economia.js';
 
 let db: Db;
 let proveedor: ProveedorSimulado;
@@ -930,5 +941,142 @@ describe('las presentaciones se confirman con la prosa guardada (F7)', () => {
     guionar(conOrso(), 'Orso te tiende la mano sin decir nada.', extraccion());
     await turno('Le pregunto quién es.');
     expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(false);
+  });
+});
+
+describe('la tirada en el turno (F8)', () => {
+  const ENTRADA = 'Fuerzo la puerta con la ganzúa.';
+  const INTENTO = { clave: 'cuerpo', oposicion: 'kaede', acto: 'Fuerzo la puerta con la ganzúa', factores: [] };
+
+  /** Kaede con SS en cuerpo: contra el protagonista a 50, -14, fallo sin tirar dados. */
+  async function kaedeImbatible(clavesSociales: string[] = []) {
+    await guardarPersonaje(db, { ...personajeDePrueba('kaede', 'Kaede'), fijos: { ...fijosDePrueba(), bandas: { cuerpo: 'SS' } } });
+    const mundo = mundoDePrueba();
+    await guardarMundo(db, { ...mundo, sistema: { ...mundo.sistema, tirada: { ...mundo.sistema.tirada, clavesSociales } } });
+  }
+
+  function conArbitro(intento: unknown) {
+    proveedor = new ProveedorSimulado({ alArbitrar: () => ({ intento }) });
+  }
+
+  const condiciones = async () =>
+    (await db.query<{ id: string; tipo: string; turno_id: string }>(`SELECT id, tipo, turno_id FROM condicion`)).rows;
+
+  it('un intento válido guarda la tirada en la decisión y abre la condición del fallo', async () => {
+    await kaedeImbatible();
+    conArbitro(INTENTO);
+    guionar(decision(), 'La puerta no cede.', extraccion());
+
+    let enDecision: unknown = undefined;
+    let t: import('@umbral/shared').Turno | null = null;
+    for await (const e of jugarTurno({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: ENTRADA })) {
+      if (e.tipo === 'decision') enDecision = e.decision.tirada;
+      if (e.tipo === 'fin') t = e.turno;
+    }
+
+    expect(t!.decisionDirector?.tirada).toMatchObject({
+      clave: 'cuerpo', oposicion: 'kaede', resultado: 'fallo', dados: null, modificador: -14,
+    });
+    expect(enDecision).toEqual(t!.decisionDirector?.tirada);
+    const guardado = await obtenerTurno(db, t!.id);
+    expect(guardado!.decisionDirector?.tirada?.resultado).toBe('fallo');
+    const cs = await condiciones();
+    expect(cs).toHaveLength(1);
+    expect(cs[0]).toMatchObject({ tipo: 'herido', turno_id: t!.id });
+  });
+
+  it('rebobinar deshace la condición, la relación y el objeto', async () => {
+    await kaedeImbatible(['cuerpo']);
+    await guardarObjeto(db, {
+      id: 'obj-ganzua', historiaId: HISTORIA_ID, poseedorId: JUGADOR, nombre: 'la ganzúa',
+      descripcion: '', cantidad: 1, obtenidoEnTurno: 0, perdidoEnTurno: null,
+    });
+    await guardarRelacion(db, {
+      id: 'rel-kaede', historiaId: HISTORIA_ID, deId: 'kaede', aId: JUGADOR, tipo: 'amistad',
+      naturaleza: 'compañera', intensidad: 50, notaReciente: '', ultimoCambio: null,
+      ultimaDireccion: null, observada: true, porRumor: false,
+    });
+    guionar(decision(), 'Uno.', extraccion());
+    await turno('Miro alrededor.');
+
+    conArbitro(INTENTO);
+    guionar(decision(), 'La ganzúa se parte.', extraccion());
+    const t2 = await turno(ENTRADA);
+    expect(await listarObjetos(db, HISTORIA_ID, JUGADOR)).toHaveLength(0);
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR))!.intensidad).toBe(42);
+
+    await rebobinar(db, HISTORIA_ID, t2.id);
+    expect(await listarObjetos(db, HISTORIA_ID, JUGADOR)).toHaveLength(1);
+    expect((await obtenerRelacion(db, HISTORIA_ID, 'kaede', JUGADOR))!.intensidad).toBe(50);
+    expect(await condiciones()).toHaveLength(0);
+  });
+
+  it('regenerar crea otro turno y, con él, otra semilla', async () => {
+    conArbitro({ ...INTENTO, oposicion: 'normal' });
+    guionar(decision(), 'A.', extraccion());
+    const a = await turno(ENTRADA);
+    await rebobinar(db, HISTORIA_ID, a.id);
+    guionar(decision(), 'B.', extraccion());
+    const b = await turno(ENTRADA);
+
+    expect(a.decisionDirector?.tirada).not.toBeNull();
+    expect(b.decisionDirector?.tirada).not.toBeNull();
+    expect(b.id).not.toBe(a.id);
+    expect(semillaDe(b.id, 'cuerpo')).not.toBe(semillaDe(a.id, 'cuerpo'));
+  });
+
+  it('si el árbitro falla, el turno es válido y sin tirada', async () => {
+    proveedor = new ProveedorSimulado({
+      alArbitrar: () => {
+        throw new Error('el árbitro se cae');
+      },
+    });
+    guionar(decision(), 'La puerta cede.', extraccion());
+    const t = await turno(ENTRADA);
+    expect(t.prosa).toBe('La puerta cede.');
+    expect(t.decisionDirector?.tirada).toBeNull();
+    expect(await condiciones()).toHaveLength(0);
+  });
+
+  it('el protagonista sin ficha vale 50', async () => {
+    conArbitro({ ...INTENTO, oposicion: 'normal' });
+    guionar(decision(), 'Empujas.', extraccion());
+    const t = await turno(ENTRADA);
+    // 50 es D+ (índice 8) contra la clase normal, D (índice 7).
+    expect(t.decisionDirector?.tirada?.modificador).toBe(1);
+  });
+
+  it('con tirada, el esfuerzo del extractor no sube al protagonista', async () => {
+    await kaedeImbatible();
+    await crearCabeceraSiFalta(db, {
+      historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+    });
+    await guardarAtributo(db, {
+      historiaId: HISTORIA_ID, personajeId: JUGADOR, clave: 'cuerpo', valor: 30, base: 30, evidencia: '', ultimoCambio: null,
+    });
+    conArbitro(INTENTO);
+    guionar(
+      decision(),
+      'Empujas hasta que te arde el hombro.',
+      extraccion({ esfuerzos: [{ personajeId: JUGADOR, clave: 'cuerpo', motivo: 'empuja la puerta' }] }),
+    );
+    await turno(ENTRADA);
+    // Solo la progresión del fallo: ceil(subidaAtributo(5, 30) × 1,5) = 6.
+    const cuerpo = (await listarAtributos(db, HISTORIA_ID, JUGADOR)).find((a) => a.clave === 'cuerpo');
+    expect(cuerpo!.valor).toBe(36);
+  });
+});
+
+describe('las bandas fijas se ven en la ficha (F8)', () => {
+  it('tras generar la ficha, el eje con banda fija toma el valor central de su tercio y los demás no cambian', async () => {
+    await guardarPersonaje(db, { ...personajeDePrueba('kaede', 'Kaede'), fijos: { ...fijosDePrueba(), bandas: { cuerpo: 'B+' } } });
+    guionar(decision(), 'Kaede te mira.', extraccion());
+    await turno('Miro a Kaede.');
+
+    const atributos = await listarAtributos(db, HISTORIA_ID, 'kaede');
+    const cuerpo = atributos.find((a) => a.clave === 'cuerpo');
+    expect(cuerpo!.valor).toBe(valorCentralDeLetra('B+', SISTEMA_POR_DEFECTO.bandas));
+    const mente = atributos.find((a) => a.clave === 'mente');
+    expect(bandaIndice(mente!.valor, SISTEMA_POR_DEFECTO.bandas)).not.toBe(indiceDeLetra('B+', SISTEMA_POR_DEFECTO.bandas));
   });
 });

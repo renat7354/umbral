@@ -20,6 +20,7 @@ import {
   type EntradaDirector,
   type Personaje,
   type Rasgo,
+  type TiradaGuardada,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
 import type { ProveedorModelo } from '../llm/provider.js';
@@ -69,7 +70,9 @@ import { asegurarFichas } from './fichas.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { aplicarRegistro, rechazoDeMenores, tipoResultante, RELACION_DESCONOCIDO } from './registro.js';
-import { acotar100, cambioRelacion } from './economia.js';
+import { acotar100, bandaIndice, cambioRelacion, indiceDeLetra } from './economia.js';
+import { valorCentralDeLetra } from './intento.js';
+import { guardarAtributo, listarAtributos } from '../db/repos/registro.js';
 import { aplicarEcosLlegados, marcarEcosAlJugador } from './ecos/llegada.js';
 import { ecosQueSabenLosPresentes } from '../db/repos/eco.js';
 import { TURNOS_ENTRE_PASADAS, pasadaDeEcos } from './ecos/pasada.js';
@@ -238,6 +241,8 @@ export interface OpcionesPostproceso {
   minutoActual: number;
   /** Turnos que lleva la escena en curso. En escenas largas, la pasada se lanza cada 8. */
   turnosEnEscena: number;
+  /** La tirada del turno (F8). Con ella, el esfuerzo del extractor no sube al protagonista. */
+  tirada?: TiradaGuardada | null;
 }
 
 export interface ResultadoPostproceso {
@@ -290,6 +295,13 @@ export async function postprocesar(
 
   if (sugerencias.length > 0) {
     await guardarSugerencias(db, turnoId, sugerencias);
+  }
+
+  // Con las fichas ya hechas, los ejes con banda fija enseñan la letra con la que se tira.
+  try {
+    await fijarBandasEnFichas(db, historiaId, turnoId, indice, enEscena);
+  } catch (e) {
+    console.error('[postproceso] no se pudieron fijar las bandas en las fichas:', e);
   }
 
   const resultado: ResultadoPostproceso = {
@@ -512,6 +524,40 @@ export async function postprocesar(
 }
 
 // ---------------------------------------------------------------------------
+
+/**
+ * En cada eje con banda fija de un PNJ presente, el valor central del tercio de
+ * esa banda (§12): la ficha generada por un modelo no cuenta como dato fijo, y
+ * así el Director y el Narrador ven la misma letra con la que se tira. Solo se
+ * escribe si el valor ha salido de ese tercio; los ejes sin banda no se tocan.
+ */
+async function fijarBandasEnFichas(
+  db: Db,
+  historiaId: string,
+  turnoId: string,
+  indice: number,
+  enEscena: string[],
+): Promise<void> {
+  const historia = await obtenerHistoria(db, historiaId);
+  const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
+  if (!mundo) return;
+  const { bandas } = mundo.sistema;
+  const ejes = new Set(mundo.sistema.atributos.map((a) => a.clave));
+  const personajes = new Map((await listarPersonajes(db, mundo.id)).map((p) => [p.id, p]));
+
+  for (const id of enEscena) {
+    const fijas = personajes.get(id)?.fijos.bandas;
+    if (!fijas) continue;
+    const atributos = await listarAtributos(db, historiaId, id);
+    for (const [clave, letra] of Object.entries(fijas)) {
+      if (!ejes.has(clave)) continue;
+      const atributo = atributos.find((a) => a.clave === clave);
+      if (!atributo || bandaIndice(atributo.valor, bandas) === indiceDeLetra(letra, bandas)) continue;
+      await registrarCambio(db, turnoId, 'atributo', [historiaId, id, clave]);
+      await guardarAtributo(db, { ...atributo, valor: valorCentralDeLetra(letra, bandas), ultimoCambio: indice });
+    }
+  }
+}
 
 /** Todo el reparto del mundo con sus datos fijos: el validador reconoce también a los ausentes. */
 async function repartoDelMundo(db: Db, mundoId: string | undefined): Promise<Map<string, PersonajeDelReparto>> {
