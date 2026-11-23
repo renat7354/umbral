@@ -30,6 +30,7 @@ Antes de construir, E2 mide en las partidas de Umbral cuánto ocurre cada fallo,
 **Las fases:**
 *   F6, medir (sin API);
 *   F7, conocidos del protagonista (§11);
+*   F7b, la cabecera de cada turno y el calendario (§11b);
 *   F8, la tirada (§12);
 *   F8b, personajes nuevos (§12b);
 *   F9, la puerta de salida (§13);
@@ -365,6 +366,25 @@ respuestas JSON ──► puerta de entrada (onSend) ──► lector ── avi
 *   Los hechos antiguos, sin marcas, solo pasan por `velarNombres`.
 
 **Partidas existentes.** Después de cargar los mundos, un relleno idempotente marca como presentados a los personajes cuyo nombre sale dentro de una réplica en la prosa mostrada de la rama activa. Escribe el primer turno en que sale. Es un relleno histórico, sin `registrarCambio`, como `rellenarProtagonistaMenor`, e ignora las ramas no activas.
+
+### §11b. La cabecera de cada turno y el calendario (F7b)
+
+Propuesta del autor tras jugar F7 (2026-11-22). Las transiciones de lugar no quedaban claras, y una cabecera fija ayuda a marcar el paso del tiempo y las fechas importantes. El modelo de referencia es la cabecera de Lumencia Academy en OOC.
+
+*   **Lo que ya se arregló antes de esta fase** (commit de `arreglo-cortes`):
+    *   el motor ignoraba los cambios de sitio sin salto;
+    *   de noche, convertía el «más tarde» de un jugador que se movía en una oferta de salto que nadie aceptaba.
+
+    Sin eso, la cabecera habría mostrado el lugar viejo.
+*   **La cabecera** (decisión del autor). Una línea pequeña encima de cada pasaje, por ejemplo «D2 · Lunadía 15 de Deshielo · 23:12 · Cocinas del palacio». Al cambiar de escena se mantiene además la marca grande de hoy (`MarcaDeEscena`).
+    *   La fecha y la hora salen del reloj del motor (`formatearMomento`), nunca del modelo.
+    *   El lugar es el de la escena del turno.
+    *   **Hueco medido:** el Director no siempre corta cuando el jugador cambia de sitio (en la partida de prueba siguió en «Pasillo» con la prosa ya en las cocinas). Al planear la fase hay que decidir cómo se mantiene el lugar al día: un lugar por turno, o una comprobación del motor sobre la prosa. Cualquier campo nuevo del Director respeta el presupuesto de gramática.
+*   **El calendario** (decisión del autor) lleva dos clases de fechas:
+    *   **las del mundo:** festivales, un torneo, la próxima Marea. Van en los datos del mundo y no contradicen la biblia;
+    *   **las de la partida:** una cita para mañana, un plazo de tres días. Nacen jugando y van a una tabla propia que entra en `CLAVES_POR_TABLA`, así que rebobinar las deshace. De dónde salen (extractor o Director) se decide al planear.
+*   **Cómo se ven.** En una pestaña del lector, y la cabecera avisa cuando se acerca una fecha («mañana: el Juicio de los Invocados»). El jugador solo ve las fechas que su personaje conoce, con el mismo velado de §11.
+*   **El Director las conoce** (decisión del autor). Recibe las fechas cercanas: al llegar el día, el evento ocurre, y una cita se cumple o se incumple con consecuencias. Las fechas también le ayudan a medir el ritmo. El motor calcula cuánto falta; el modelo no hace cuentas de fechas.
 
 ### §12. La tirada (F8)
 
@@ -764,6 +784,7 @@ Las decisiones del brainstorm están en [concepts_brief.md](../../concepts_brief
 | 2026-11-21 | Tras F6: F7, F8, F10 y F11 se construyen enteras; F9 en modo medida (registra lo que cortaría, no corta) | F9, §13 |
 | 2026-11-21 | Todas las cifras marcadas *(propuesta)* en este documento quedan confirmadas tal cual | Glosario, Goals, §12, §13 |
 | 2026-11-21 | Los datos completos se escriben para *La séptima invocación*, que permite probar mejor las tiradas | Non-Goals, F7, F8 |
+| 2026-11-22 | Cabecera en cada turno (fecha, hora y lugar); calendario con fechas del mundo y de la partida que el Director conoce; fase propia antes de F8 | §11b, F7b |
 | 2026-11-22 | Recuperar los personajes nuevos con papel (§7.5 del diseño original) como fase propia después de F8 | §12b, F8b |
 | 2026-11-22 | Personajes nuevos: los provocan la escena, el mundo o el jugador (si encaja); libres dentro de la biblia; se quedan en el elenco con ficha; sin límite fijo, se mide | §12b |
 
@@ -832,6 +853,9 @@ Cada fase termina con `npm run typecheck` y `npx vitest run <las pruebas de la f
   - Después, el autor fija los umbrales y juega una sesión corta. F7 no empieza hasta que la haya jugado.
 - **F7, conocidos del protagonista:** puntos 43 a 47, y la parte de F7 del punto 64.
   - **Criterio de paso:** G8 en las pruebas, con 0 nombres no presentados en los mensajes del Narrador, del extractor y de las sugerencias, en las respuestas de la API y en los eventos del stream. Además, 0 inventados guardados en los casos «nombre» del conjunto reservado (`--reservados`, con gasto aprobado).
+- **F7b, la cabecera y el calendario:** §11b. Los puntos se numeran al planear la fase.
+  - **Criterio de paso:** en pruebas, la cabecera sale de cada turno con el momento del motor; las fechas de la partida se deshacen al rebobinar; ninguna fecha que el personaje no conoce llega al jugador.
+  - **En la partida real:** la cabecera sigue al jugador cuando cambia de sitio; una fecha del mundo y otra nacida jugando aparecen, se avisan al acercarse y, al llegar, el Director las hace ocurrir.
 - **F8, la tirada y las condiciones activas:** puntos 48 a 52, y la parte de F8 del punto 64.
   - **Criterio de paso:** la simulación de 10 000 tiradas por modificador dentro de ±1 punto de la fórmula, y las pruebas del punto 52.
   - **En la partida real:** al menos un coste que sigue activo `K` turnos después y llega al Narrador, y 0 cifras en el contexto del Narrador.
