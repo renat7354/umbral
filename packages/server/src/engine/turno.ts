@@ -329,6 +329,9 @@ export async function* jugarTurno(
    * El coste de la tirada, en una transacción: si algo falla, no queda nada a
    * medias. El turno sigue con la tirada guardada y sin coste.
    */
+  // Lo que el post-proceso sabe de la tirada: sin coste aplicado, es como si no la hubiera
+  // y el protagonista progresa por el esfuerzo normal.
+  let tiradaAlPostproceso = turno.decisionDirector?.tirada ?? null;
   if (tirada?.intento && tirada.resultado) {
     const { intento, resultado, presentes } = tirada;
     try {
@@ -345,6 +348,17 @@ export async function* jugarTurno(
       );
     } catch (error) {
       console.error('  No se pudo aplicar el coste de la tirada:', error instanceof Error ? error.message : error);
+      // La transacción no dejó nada: la tirada guardada no puede decir que hubo coste.
+      tiradaAlPostproceso = null;
+      const guardada = turno.decisionDirector?.tirada;
+      if (turno.decisionDirector && guardada) {
+        turno.decisionDirector = { ...turno.decisionDirector, tirada: { ...guardada, coste: null } };
+        try {
+          await guardarTurno(db, turno);
+        } catch (e) {
+          console.error('  Tampoco se pudo quitar el coste de la tirada guardada:', e instanceof Error ? e.message : e);
+        }
+      }
     }
   }
   await aplicarRitmo(db, turno.id, historiaId, ritmoFinal);
@@ -370,7 +384,7 @@ export async function* jugarTurno(
     escenaCerrada: ritmoFinal.escenaACerrar,
     minutoActual: ritmoFinal.minutoNuevo,
     turnosEnEscena: turnosEnEscenaFinal,
-    tirada: turno.decisionDirector?.tirada ?? null,
+    tirada: tiradaAlPostproceso,
   })
     .then(() => undefined)
     .catch(async (error: unknown) => {

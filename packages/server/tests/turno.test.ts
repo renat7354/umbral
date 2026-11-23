@@ -1038,6 +1038,37 @@ describe('la tirada en el turno (F8)', () => {
     expect(await condiciones()).toHaveLength(0);
   });
 
+  it('si aplicarIntento falla, la tirada queda sin coste y el protagonista progresa por el esfuerzo', async () => {
+    await kaedeImbatible();
+    await crearCabeceraSiFalta(db, {
+      historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+    });
+    await guardarAtributo(db, {
+      historiaId: HISTORIA_ID, personajeId: JUGADOR, clave: 'cuerpo', valor: 30, base: 30, evidencia: '', ultimoCambio: null,
+    });
+    // Abrir una condición revienta: aplicarIntento falla a mitad.
+    await db.query(`CREATE FUNCTION romper_condicion() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION 'condición rota a propósito'; END; $$ LANGUAGE plpgsql`);
+    await db.query(`CREATE TRIGGER romper BEFORE INSERT ON condicion FOR EACH ROW EXECUTE FUNCTION romper_condicion()`);
+
+    conArbitro(INTENTO);
+    guionar(
+      decision(),
+      'La puerta no cede.',
+      extraccion({ esfuerzos: [{ personajeId: JUGADOR, clave: 'cuerpo', motivo: 'empuja la puerta' }] }),
+    );
+    const t = await turno(ENTRADA);
+
+    expect(t.decisionDirector?.tirada).toMatchObject({ resultado: 'fallo', coste: null });
+    expect((await obtenerTurno(db, t.id))!.decisionDirector?.tirada).toMatchObject({ resultado: 'fallo', coste: null });
+    expect(await condiciones()).toHaveLength(0);
+    // Sin coste aplicado, ni hecho del motor: la transacción no dejó nada.
+    expect((await listarHechos(db, HISTORIA_ID)).filter((h) => h.cita === null && h.texto.includes('quedó'))).toHaveLength(0);
+    // Progresa por el esfuerzo normal: subidaAtributo(5, 30) = 4.
+    const cuerpo = (await listarAtributos(db, HISTORIA_ID, JUGADOR)).find((a) => a.clave === 'cuerpo');
+    expect(cuerpo!.valor).toBe(34);
+  });
+
   it('el protagonista sin ficha vale 50', async () => {
     conArbitro({ ...INTENTO, oposicion: 'normal' });
     guionar(decision(), 'Empujas.', extraccion());
