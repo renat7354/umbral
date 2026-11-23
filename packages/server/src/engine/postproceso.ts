@@ -37,6 +37,7 @@ import {
 } from '../db/repos/personaje.js';
 import {
   describirMotivo,
+  normalizar,
   validarHechos,
   type ContextoValidacion,
   type PersonajeDelReparto,
@@ -58,6 +59,8 @@ import {
   mensajeExtractor,
   type ContextoExtractor,
 } from './prompts/extractor.js';
+import { CUANDO, FRANJAS, minutoRelativo, type Cuando, type Franja } from './calendario.js';
+import { guardarFecha } from '../db/repos/fecha.js';
 import { aliasAMarcas, marcasAIds, resolverMarcasEn } from './conocidos.js';
 import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
 import { generarSugerencias } from './sugerencias.js';
@@ -103,6 +106,19 @@ export const ExtraccionEsquema = z.object({
   siguientePasoDelHilo: z.string().nullable(),
   /** Dónde está el protagonista al ACABAR el pasaje: nombre corto, como un lugar de escena. '' si no consta. */
   lugarDelProtagonista: z.string().default(''),
+  /** Citas, plazos y promesas con fecha que nacen en este pasaje. El motor calcula el día. */
+  fechas: z
+    .array(
+      z.object({
+        titulo: z.string(),
+        cuando: z.enum(CUANDO as [Cuando, ...Cuando[]]),
+        dias: z.number().int(),
+        franja: z.enum(FRANJAS as [Franja, ...Franja[]]),
+        quienes: z.array(z.string()),
+        cita: z.string(),
+      }),
+    )
+    .default([]),
 
   // --- El registro. Todo con default: un extractor que no lo rellena no rompe nada.
 
@@ -175,7 +191,7 @@ export type Extraccion = z.infer<typeof ExtraccionEsquema>;
 export type EntradaExtraccion = z.input<typeof ExtraccionEsquema>;
 
 export const EXTRACCION_VACIA: Extraccion = {
-  hechos: [], estados: [], siguientePasoDelHilo: null, lugarDelProtagonista: '', esfuerzos: [], relaciones: [],
+  hechos: [], estados: [], siguientePasoDelHilo: null, lugarDelProtagonista: '', fechas: [], esfuerzos: [], relaciones: [],
   entreEllos: [], objetos: [], dinero: [], conocido: [], ecosMencionados: [],
 };
 
@@ -361,6 +377,27 @@ export async function postprocesar(
     console.error('[postproceso] no se pudo guardar el lugar del protagonista:', e);
   }
 
+  // --- Las fechas de la partida -----------------------------------------------
+  // El modelo dice cuándo en palabras (con cita); el motor calcula el minuto
+  // contra el reloj con que acaba el turno. Rebobinar las deshace.
+  try {
+    const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
+    if (mundo && extraccion.fechas.length > 0) {
+      const { aceptadas, descartes } = validarFechas(extraccion.fechas, {
+        prosa,
+        entrada: opciones.entrada.entradaJugador ?? '',
+        idsValidos,
+      });
+      for (const d of descartes) console.error(`  validador: fecha descartada en el turno ${turnoId} ${d}`);
+      for (const f of aceptadas) {
+        const { minuto, sinHora } = minutoRelativo(mundo.calendario, opciones.minutoActual, f.cuando, f.dias, f.franja);
+        await guardarFecha(db, turnoId, { historiaId, titulo: f.titulo, minuto, sinHora, quienes: f.quienes, cita: f.cita });
+      }
+    }
+  } catch (e) {
+    console.error('[postproceso] no se pudieron guardar las fechas:', e);
+  }
+
   // --- Evolución de personaje ---------------------------------------------
   for (const formativo of decision.formativo) {
     const efecto = await aplicarFormativo(opciones, formativo);
@@ -505,6 +542,40 @@ function hechosValidados(
     );
     return [];
   }
+}
+
+export type PropuestaFecha = Extraccion['fechas'][number];
+
+/**
+ * Una fecha solo se guarda si el pasaje o la entrada del jugador la dicen: la
+ * cita tiene que aparecer literal (con la normalización de las citas de los
+ * hechos). Código puro: los ids que no son de personajes se quitan de `quienes`.
+ */
+export function validarFechas(
+  propuestas: readonly PropuestaFecha[],
+  contexto: { prosa: string; entrada: string; idsValidos: ReadonlySet<string> },
+): { aceptadas: PropuestaFecha[]; descartes: string[] } {
+  const fuentes = [contexto.prosa, contexto.entrada].map((t) => ` ${normalizar(t)} `);
+  const aceptadas: PropuestaFecha[] = [];
+  const descartes: string[] = [];
+  for (const p of propuestas) {
+    const titulo = p.titulo.trim();
+    const cita = normalizar(p.cita);
+    if (!titulo) {
+      descartes.push('«(sin título)» — título vacío');
+    } else if (!cita) {
+      descartes.push(`«${titulo}» — cita vacía`);
+    } else if (!fuentes.some((f) => f.includes(` ${cita} `))) {
+      descartes.push(`«${titulo}» — la cita no aparece en el pasaje ni en la entrada`);
+    } else {
+      aceptadas.push({
+        ...p,
+        titulo,
+        quienes: p.quienes.filter((q) => contexto.idsValidos.has(q) || q === JUGADOR),
+      });
+    }
+  }
+  return { aceptadas, descartes };
 }
 
 async function extraer(

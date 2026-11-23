@@ -221,6 +221,7 @@ en el dinero.
 - En **lugarDelProtagonista**, el sitio donde está el protagonista al terminar el pasaje, con un
   nombre corto y concreto como los de una escena ("Cocinas del palacio", "Capilla alta"). Vacío
   si el pasaje no lo deja claro. Es un lugar, nunca una persona.
+- En **fechas**, solo las citas, plazos o promesas CON FECHA que se acuerdan o se anuncian en este pasaje ("mañana al amanecer en el patio", "tenéis tres días"). Nada que ya ocurrió ni planes sin fecha. 'cuando' es hoy, manana, pasado_manana o en_dias (y entonces 'dias' es cuántos; si no, 0). 'franja' es manana, mediodia, tarde, noche o sin_hora. 'quienes' son las marcas {p:...} de quienes están implicados, el protagonista incluido. 'cita' es el trozo literal del pasaje o de la entrada donde se dice. El título es corto y no lleva hora ni fecha.
 
 La mayoría de los pasajes mueven poco o nada del registro. Vacío es una
 respuesta correcta.

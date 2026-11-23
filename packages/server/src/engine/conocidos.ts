@@ -126,9 +126,9 @@ export function resolverMarcasVisiblesEn<T>(
 
 const MARCA_SOLA = /^\{p:([a-z0-9_-]+)\}$/;
 
-/** Los campos de id de la extracción: los que acaban en `Id`, las entidades y los ecos mencionados. */
+/** Los campos de id de la extracción: los que acaban en `Id`, las entidades, los ecos mencionados y los implicados de una fecha. */
 function esCampoDeId(clave: string): boolean {
-  return clave.endsWith('Id') || clave === 'entidades' || clave === 'ecosMencionados';
+  return clave.endsWith('Id') || clave === 'entidades' || clave === 'ecosMencionados' || clave === 'quienes';
 }
 
 /**

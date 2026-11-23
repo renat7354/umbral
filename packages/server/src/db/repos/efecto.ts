@@ -39,6 +39,7 @@ const CLAVES_POR_TABLA: Record<string, string[]> = {
   habilidad: ['id'],
   objeto: ['id'],
   eco: ['id'],
+  fecha: ['id'],
 };
 
 function validarTabla(tabla: string): string[] {

@@ -436,3 +436,18 @@ ALTER TABLE historia ADD COLUMN IF NOT EXISTS protagonista_menor boolean;
 -- F3: la frase de la que sale un hecho. Null es «sin verificar»: los hechos
 -- anteriores y los que el motor escribe a partir de los objetos.
 ALTER TABLE hecho ADD COLUMN IF NOT EXISTS cita text;
+
+-- F7b: las fechas que nacen jugando (una cita para mañana, un plazo de tres
+-- días). El minuto lo calcula el motor; rebobinar las deshace (efecto_turno).
+CREATE TABLE IF NOT EXISTS fecha (
+  id          text PRIMARY KEY,
+  historia_id text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  turno_id    text NOT NULL REFERENCES turno(id) ON DELETE CASCADE,
+  titulo      text NOT NULL,
+  minuto      integer NOT NULL,
+  sin_hora    boolean NOT NULL,
+  quienes     jsonb NOT NULL DEFAULT '[]',
+  cita        text NOT NULL,
+  creado_en   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_fecha_historia ON fecha(historia_id, minuto);
