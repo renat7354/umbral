@@ -212,6 +212,8 @@ export interface ContextoNarrador {
 const FRASE_DE_CONDICION: Record<string, string> = {
   herido: 'Estás herido; te cuesta moverte.',
   agotado: 'Estás agotado.',
+  cansado: 'Estás cansado; el cuerpo pide parar.',
+  turbado: 'Estás turbado; te cuesta ordenar lo que piensas.',
 };
 
 /** Las condiciones activas del protagonista, en palabras: sin turnos ni restas. */
@@ -370,7 +372,7 @@ ${menoresPresentes}
     : '';
 
   const condiciones = contexto.condiciones?.length
-    ? `**Cómo estás:** ${contexto.condiciones.join(' ')} Que se note en el cuerpo, sin decirlo como un dato.
+    ? `**Cómo estás:** ${contexto.condiciones.join(' ')} Que se note, sin decirlo como un dato.
 `
     : '';
 

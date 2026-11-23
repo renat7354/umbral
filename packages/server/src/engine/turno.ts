@@ -232,7 +232,7 @@ export async function* jugarTurno(
     {
       resultado: tirada?.resultado ? textoDeResultado(tirada.resultado) : null,
       // Las que ya tenía el protagonista, antes de lo que cueste esta tirada.
-      condiciones: (await condicionesActivas(db, historiaId, JUGADOR, indice, ramaIds)).map((c) => c.tipo),
+      condiciones: await tiposDeCondicionesActivas(db, historiaId, indice, ramaIds),
     },
   );
 
@@ -592,6 +592,16 @@ async function resolverTirada(
   } catch (error) {
     console.error('  No se pudo resolver la tirada; el turno sigue sin ella:', error instanceof Error ? error.message : error);
     return null;
+  }
+}
+
+/** Los tipos de las condiciones del protagonista. Si la lectura falla, ninguna: el turno sigue. */
+async function tiposDeCondicionesActivas(db: Db, historiaId: string, indice: number, ramaIds: string[]): Promise<string[]> {
+  try {
+    return (await condicionesActivas(db, historiaId, JUGADOR, indice, ramaIds)).map((c) => c.tipo);
+  } catch (error) {
+    console.error('  No se pudieron leer las condiciones del protagonista:', error instanceof Error ? error.message : error);
+    return [];
   }
 }
 

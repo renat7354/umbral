@@ -63,6 +63,13 @@ describe('el Narrador recibe la tirada y las condiciones en palabras', () => {
     expect(m).not.toContain('Cómo estás');
   });
 
+  it('cansado y turbado tienen frase propia', () => {
+    expect(frasesDeCondiciones(['cansado', 'turbado'])).toEqual([
+      'Estás cansado; el cuerpo pide parar.',
+      'Estás turbado; te cuesta ordenar lo que piensas.',
+    ]);
+  });
+
   it('un tipo desconocido usa la frase por defecto', () => {
     expect(frasesDeCondiciones(['aturdido'])).toEqual(['Estás aturdido.']);
   });

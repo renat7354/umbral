@@ -23,6 +23,7 @@ import { hermanos, obtenerTurno, ramaHasta } from '../src/db/repos/turno.js';
 import type { EntradaExtraccion as Extraccion } from '../src/engine/postproceso.js';
 import { presentadosDe } from '../src/db/repos/conocidos.js';
 import { guardarMundo } from '../src/db/repos/mundo.js';
+import { abrirCondicion } from '../src/db/repos/condicion.js';
 import {
   crearCabeceraSiFalta,
   guardarAtributo,
@@ -983,6 +984,38 @@ describe('la tirada en el turno (F8)', () => {
     const cs = await condiciones();
     expect(cs).toHaveLength(1);
     expect(cs[0]).toMatchObject({ tipo: 'herido', turno_id: t!.id });
+  });
+
+  it('el Narrador recibe el resultado y las condiciones de ANTES del coste, en palabras', async () => {
+    await kaedeImbatible();
+    // Turno 1 sin tirada, y una condición previa del protagonista abierta en él.
+    guionar(decision(), 'Uno.', extraccion());
+    const t1 = await turno('Miro alrededor.');
+    await abrirCondicion(db, t1.id, {
+      historiaId: HISTORIA_ID, entidad: JUGADOR, tipo: 'agotado', indiceInicio: t1.indice,
+      duracion: null, cita: null, causa: null, claves: ['cuerpo'], resta: 1,
+    });
+
+    const mensajes: string[] = [];
+    const espia = new ProveedorSimulado({
+      alArbitrar: () => ({ intento: INTENTO }),
+      alGenerarTexto: (op) => {
+        mensajes.push(op.usuario);
+        return 'La puerta no cede.';
+      },
+    });
+    espia.encolarJson(decision(), extraccion());
+    await jugarTurnoCompleto({ db, proveedor: espia, historiaId: HISTORIA_ID, entradaJugador: ENTRADA });
+
+    // La tirada de este turno abrió «herido»: existe, pero el Narrador aún no podía verla.
+    expect((await condiciones()).map((c) => c.tipo).sort()).toEqual(['agotado', 'herido']);
+    const m = mensajes[0]!;
+    expect(m).toContain('# Lo que acaba de pasar');
+    expect(m).toContain('No lo consigues, y quedas herido.');
+    const estas = m.split('**Cómo estás:**')[1]!.split('\n')[0]!;
+    expect(estas).toContain('Estás agotado.');
+    expect(estas).not.toContain('te cuesta moverte');
+    expect(estas).not.toMatch(/herido/);
   });
 
   it('rebobinar deshace la condición, la relación y el objeto', async () => {
