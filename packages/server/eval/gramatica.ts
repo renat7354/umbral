@@ -11,7 +11,7 @@
  * El `effort` sigue la misma regla que `llm/anthropic.ts`.
  *
  * Salida: `NO CABE` si la API rechaza la gramática (400), `ERROR` si falla por
- * otra cosa. Código 0 solo si los cinco caben.
+ * otra cosa. Código 0 solo si los seis caben.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
@@ -22,6 +22,7 @@ import { ExtraccionEsquema } from '../src/engine/postproceso.js';
 import { SalidaEcosEsquema } from '../src/engine/ecos/pasada.js';
 import { FichaGeneradaEsquema } from '../src/engine/fichas.js';
 import { SugerenciasEsquema } from '../src/engine/sugerencias.js';
+import { IntentoPropuestoEsquema } from '../src/engine/arbitro.js';
 
 const config = cargarConfig();
 
@@ -32,13 +33,14 @@ if (!process.env.ANTHROPIC_API_KEY) {
 
 /*
  * `rapido` indica que el generarJson del esquema pasa `modelo: 'rapido'`.
- * Solo Sugerencias lo hace; el resto usa `modeloDirector`.
+ * Solo Sugerencias lo hace; el resto (el árbitro incluido) usa `modeloDirector`.
  */
 const esquemas = [
   { nombre: 'Director', esquema: DecisionDirectorEsquema, modelo: config.modeloDirector, rapido: false },
   { nombre: 'Extracción', esquema: ExtraccionEsquema, modelo: config.modeloDirector, rapido: false },
   { nombre: 'Ecos', esquema: SalidaEcosEsquema, modelo: config.modeloDirector, rapido: false },
   { nombre: 'Fichas', esquema: FichaGeneradaEsquema, modelo: config.modeloDirector, rapido: false },
+  { nombre: 'Árbitro', esquema: IntentoPropuestoEsquema, modelo: config.modeloDirector, rapido: false },
   { nombre: 'Sugerencias', esquema: SugerenciasEsquema, modelo: config.modeloRapido, rapido: true },
 ];
 

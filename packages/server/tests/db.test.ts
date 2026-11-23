@@ -29,6 +29,21 @@ describe('esquema', () => {
     await expect(migrar(db)).resolves.not.toThrow();
   });
 
+  it('una base creada antes de F8 acepta el paso arbitro tras migrar', async () => {
+    await migrar(db);
+    // Se deja la restricción como estaba antes del cambio.
+    await db.query(`ALTER TABLE llamada_modelo DROP CONSTRAINT llamada_modelo_paso_check`);
+    await db.query(
+      `ALTER TABLE llamada_modelo ADD CONSTRAINT llamada_modelo_paso_check CHECK (paso IN
+        ('director','narrador','extractor','sugerencias','fichas','rumores','otro'))`,
+    );
+    const insertar = () =>
+      db.query(`INSERT INTO llamada_modelo (id, paso, modelo, ok) VALUES ('l-arb', 'arbitro', 'm', true)`);
+    await expect(insertar()).rejects.toThrow();
+    await migrar(db);
+    await expect(insertar()).resolves.not.toThrow();
+  });
+
   it('activa la extensión de vectores', async () => {
     await migrar(db);
     const { rows } = await db.query<{ extname: string }>(

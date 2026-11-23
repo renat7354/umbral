@@ -152,6 +152,7 @@ function extraccionDeDemostracion(prompt: string): unknown {
 }
 
 export function jsonDeDemostracion(opciones: OpcionesJson<unknown>): unknown {
+  if (opciones.etiqueta?.paso === 'arbitro') return { intento: null };
   return opciones.usuario.includes('Extrae la memoria')
     ? extraccionDeDemostracion(opciones.usuario)
     : decisionDeDemostracion(opciones);

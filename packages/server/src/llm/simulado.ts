@@ -41,6 +41,8 @@ export interface OpcionesSimulado {
   alGenerarFicha?: (opciones: OpcionesJson<unknown>) => unknown;
   /** Qué proponer en la pasada de ecos. También fuera de la cola. */
   alProponerEcos?: (opciones: OpcionesJson<unknown>) => unknown;
+  /** Qué proponer en el árbitro (F8). Sin esto: `{ intento: null }`. */
+  alArbitrar?: (opciones: OpcionesJson<unknown>) => unknown;
 }
 
 /** Una ficha sin nada: el generador la rellena con valores neutros. */
@@ -92,6 +94,19 @@ export class ProveedorSimulado implements ProveedorModelo {
       const valor = this.opciones.alGenerarFicha
         ? this.opciones.alGenerarFicha(opciones as OpcionesJson<unknown>)
         : FICHA_NEUTRA;
+      return {
+        valor: (opciones.esquema as ZodType<T>).parse(valor),
+        uso: usoEstimado(opciones.usuario, ''),
+        reintentos: 0,
+        modelo: 'simulado',
+      };
+    }
+
+    // El árbitro (F8) no toca la cola: por defecto no propone ninguna tirada.
+    if (opciones.etiqueta?.paso === 'arbitro') {
+      const valor = this.opciones.alArbitrar
+        ? this.opciones.alArbitrar(opciones as OpcionesJson<unknown>)
+        : { intento: null };
       return {
         valor: (opciones.esquema as ZodType<T>).parse(valor),
         uso: usoEstimado(opciones.usuario, ''),
