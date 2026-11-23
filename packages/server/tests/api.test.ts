@@ -875,7 +875,8 @@ describe('el registro por la API', () => {
         headers: auth(),
       });
       const registroAjeno = (ficha.json() as { registro: { tiradas: unknown[] } | null }).registro;
-      if (registroAjeno) expect(registroAjeno.tiradas).toEqual([]);
+      expect(registroAjeno).not.toBeNull();
+      expect(registroAjeno!.tiradas).toEqual([]);
     });
   });
 });
