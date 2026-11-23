@@ -202,6 +202,21 @@ export interface ContextoNarrador {
   };
   /** A quién conoce el protagonista (F7): los demás llegan con su epíteto. */
   conocidos: { nombrables: PersonajeNombrable[]; conocidos: Set<string> };
+  /** El resultado de la tirada de este turno, en palabras (`textoDeResultado`). Nunca cifras. */
+  resultado?: string | null;
+  /** Cómo está el protagonista ahora, en frases (`frasesDeCondiciones`). Nunca turnos ni restas. */
+  condiciones?: string[];
+}
+
+/** Cómo se dice cada condición conocida. El resto cae en «Estás {tipo}.». */
+const FRASE_DE_CONDICION: Record<string, string> = {
+  herido: 'Estás herido; te cuesta moverte.',
+  agotado: 'Estás agotado.',
+};
+
+/** Las condiciones activas del protagonista, en palabras: sin turnos ni restas. */
+export function frasesDeCondiciones(tipos: string[]): string[] {
+  return [...new Set(tipos)].map((t) => FRASE_DE_CONDICION[t] ?? `Estás ${t}.`);
 }
 
 export function mensajeVolatilNarrador(contexto: ContextoNarrador): string {
@@ -354,6 +369,22 @@ ${menoresPresentes}
     ? `**Lleva encima:** ${contexto.registro.llevas}. No le inventes nada más en los bolsillos.\n`
     : '';
 
+  const condiciones = contexto.condiciones?.length
+    ? `**Cómo estás:** ${contexto.condiciones.join(' ')} Que se note en el cuerpo, sin decirlo como un dato.
+`
+    : '';
+
+  // El resultado de la tirada: ya decidido por el motor, el Narrador solo lo cuenta.
+  const resultado = contexto.resultado
+    ? `
+# Lo que acaba de pasar
+
+${contexto.resultado}
+
+Cuéntalo en el primer párrafo, sin cifras ni tiradas: solo lo que se ve.
+`
+    : '';
+
   // Un rumor que el Director quiere que alcance al protagonista en esta escena.
   const alJugador = decision.ecoAlJugador;
   const versionDelRumor = alJugador
@@ -378,7 +409,7 @@ Escribes en segunda persona dirigiéndote a él. Recuerda: describes lo que
 percibe y lo que ocurre, nunca lo que decide.
 
 **Cuándo:** ${contexto.ritmo.momento}
-${llevas}
+${llevas}${condiciones}
 ${menores}# Quién está en escena
 
 ${fichas}
@@ -398,7 +429,7 @@ ${barrido}
 # Lo que acaba de hacer el protagonista
 
 ${entrada.entradaJugador || '(la escena arranca)'}
-${reacciones}
+${reacciones}${resultado}
 # Intención de esta escena
 
 **Compás:** ${decision.compas} — apunta a unas ${objetivo} palabras, y no pases de ${techo}.

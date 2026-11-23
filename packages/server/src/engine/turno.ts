@@ -45,7 +45,7 @@ import { dirigir } from './director.js';
 import { montarContextoNarracion, narrar } from './narrador.js';
 import { postprocesar } from './postproceso.js';
 import { arbitrar, sanearIntento, type IntentoPropuesto } from './arbitro.js';
-import { resolverIntento, semillaDe, type IntentoSaneado, type ResultadoTirada } from './tirada.js';
+import { resolverIntento, semillaDe, textoDeResultado, type IntentoSaneado, type ResultadoTirada } from './tirada.js';
 import { aplicarIntento, aliadosEntre, costeEnPalabras, dificultadDe } from './intento.js';
 import type { ResultadoPrecarga } from './precarga.js';
 
@@ -147,17 +147,13 @@ export async function* jugarTurno(
 
   const indice = (padre?.indice ?? -1) + 1;
   // La tirada se resuelve aquí, antes de narrar: el motor la calcula, el modelo solo la propuso.
+  // Las condiciones cuentan solo en la rama de la que cuelga el turno nuevo.
+  const ramaIds =
+    padre && padre.id !== turnoPadre?.id
+      ? (await ramaHasta(db, padre.id)).map((t) => t.id)
+      : rama.map((t) => t.id);
   const tirada = arbitraje.intento
-    ? await resolverTirada(db, precarga, decision, arbitraje.intento, {
-        historiaId,
-        turnoId,
-        indice,
-        // Las condiciones cuentan solo en la rama de la que cuelga el turno nuevo.
-        ramaIds:
-          padre && padre.id !== turnoPadre?.id
-            ? (await ramaHasta(db, padre.id)).map((t) => t.id)
-            : rama.map((t) => t.id),
-      })
+    ? await resolverTirada(db, precarga, decision, arbitraje.intento, { historiaId, turnoId, indice, ramaIds })
     : null;
   if (tirada) descartes.push(...tirada.descartes);
 
@@ -232,6 +228,11 @@ export async function* jugarTurno(
       // El momento de DESPUÉS del salto: el de la entrada es el de antes.
       momento: formatearMomento(calendario, resolucion.minutoNuevo, resolucion.clima),
       momentoAnterior: entrada.historia.momento,
+    },
+    {
+      resultado: tirada?.resultado ? textoDeResultado(tirada.resultado) : null,
+      // Las que ya tenía el protagonista, antes de lo que cueste esta tirada.
+      condiciones: (await condicionesActivas(db, historiaId, JUGADOR, indice, ramaIds)).map((c) => c.tipo),
     },
   );
 

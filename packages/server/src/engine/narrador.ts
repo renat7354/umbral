@@ -25,6 +25,7 @@ import {
 import {
   SISTEMA_NARRADOR,
   bloqueEstableNarrador,
+  frasesDeCondiciones,
   mensajeVolatilNarrador,
 } from './prompts/narrador.js';
 import { elencoTrasDecision } from './escena.js';
@@ -76,6 +77,10 @@ export interface ContextoNarracion {
   registro: RegistroEnPalabras;
   /** A quién conoce el protagonista (F7). */
   conocidos: { nombrables: PersonajeNombrable[]; conocidos: Set<string> };
+  /** Lo que salió de la tirada de este turno, en palabras; null si no hubo. */
+  resultado: string | null;
+  /** Cómo está el protagonista, en frases. Sin turnos ni restas. */
+  condiciones: string[];
   /** Para qué sirve esta escena y si el pasaje abre después de un salto. */
   ritmo: {
     proposito: string;
@@ -120,6 +125,7 @@ export async function montarContextoNarracion(
     momento: string;
     momentoAnterior: string;
   },
+  tirada: { resultado: string | null; condiciones: string[] } = { resultado: null, condiciones: [] },
 ): Promise<ContextoNarracion> {
   const enEscena = elencoTrasDecision(decision);
   const idsConSalientes = [...new Set([...enEscena, ...decision.salen.map((s) => s.personajeId)])];
@@ -203,6 +209,8 @@ export async function montarContextoNarracion(
     estados: porId,
     registro,
     conocidos: { nombrables, conocidos },
+    resultado: tirada.resultado,
+    condiciones: frasesDeCondiciones(tirada.condiciones),
     ritmo: {
       proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
       lugar: resolucion.escenaNueva?.lugar ?? escenaEnCurso?.lugar ?? '',
