@@ -100,6 +100,27 @@ export function letraDe(valor: number, bandas: BandaLetra[]): string {
   return `${banda.letra}${signo}`;
 }
 
+/**
+ * El índice de un valor en la lista de letras partida en tercios:
+ * F- = 0, F = 1, F+ = 2, E- = 3… Misma partición que `letraDe`.
+ */
+export function bandaIndice(valor: number, bandas: BandaLetra[]): number {
+  const { banda, desde } = tramo(valor, bandas);
+  const ancho = banda.hasta - desde + 1;
+  const posicion = (valor - desde) * 3;
+  const tercio = posicion < ancho ? 0 : posicion < 2 * ancho ? 1 : 2;
+  return bandas.indexOf(banda) * 3 + tercio;
+}
+
+/** El índice de una letra con su signo. Sin signo cuenta como el tercio central. Una letra que no existe lanza. */
+export function indiceDeLetra(letra: string, bandas: BandaLetra[]): number {
+  const signo = letra.endsWith('-') ? 0 : letra.endsWith('+') ? 2 : 1;
+  const sola = signo === 1 ? letra : letra.slice(0, -1);
+  const i = bandas.findIndex((b) => b.letra === sola);
+  if (i < 0) throw new Error(`La letra «${letra}» no existe en las bandas del mundo.`);
+  return i * 3 + signo;
+}
+
 /** La letra sin signo: lo que se ve de alguien a quien conoces a medias. */
 export function letraAproximada(valor: number, bandas: BandaLetra[]): string {
   return tramo(valor, bandas).banda.letra;
