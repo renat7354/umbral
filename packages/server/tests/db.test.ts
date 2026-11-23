@@ -30,18 +30,38 @@ describe('esquema', () => {
   });
 
   it('una base creada antes de F8 acepta el paso arbitro tras migrar', async () => {
-    await migrar(db);
-    // Se deja la restricción como estaba antes del cambio.
-    await db.query(`ALTER TABLE llamada_modelo DROP CONSTRAINT llamada_modelo_paso_check`);
-    await db.query(
-      `ALTER TABLE llamada_modelo ADD CONSTRAINT llamada_modelo_paso_check CHECK (paso IN
-        ('director','narrador','extractor','sugerencias','fichas','rumores','otro'))`,
-    );
+    // La tabla con el DDL de antes de F8: el CHECK en línea y sin nombre.
+    // Postgres le pone el nombre solo; la migración tiene que encontrarlo.
+    await db.query(`CREATE TABLE llamada_modelo (
+      id              text PRIMARY KEY,
+      serie           bigserial,
+      historia_id     text,
+      turno_id        text,
+      paso            text NOT NULL CHECK (paso IN
+                        ('director','narrador','extractor','sugerencias','fichas','rumores','otro')),
+      modelo          text NOT NULL,
+      intento         integer NOT NULL DEFAULT 1,
+      repeticion      boolean NOT NULL DEFAULT false,
+      ok              boolean NOT NULL,
+      motivo_error    text,
+      entrada         integer NOT NULL DEFAULT 0,
+      salida          integer NOT NULL DEFAULT 0,
+      cache_lectura   integer NOT NULL DEFAULT 0,
+      cache_escritura integer NOT NULL DEFAULT 0,
+      ms              integer NOT NULL DEFAULT 0,
+      creado_en       timestamptz NOT NULL DEFAULT now()
+    )`);
     const insertar = () =>
       db.query(`INSERT INTO llamada_modelo (id, paso, modelo, ok) VALUES ('l-arb', 'arbitro', 'm', true)`);
     await expect(insertar()).rejects.toThrow();
     await migrar(db);
     await expect(insertar()).resolves.not.toThrow();
+    // Y no queda ninguna restricción vieja sobre el paso.
+    const { rows } = await db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_constraint
+        WHERE conrelid = 'llamada_modelo'::regclass AND contype = 'c'`,
+    );
+    expect(rows[0]!.n).toBe(1);
   });
 
   it('activa la extensión de vectores', async () => {
