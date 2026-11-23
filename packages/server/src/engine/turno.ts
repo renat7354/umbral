@@ -3,8 +3,8 @@
  *
  * El orden importa y no es negociable:
  *
- *   precarga (sin IA) → Director → Narrador (en streaming) → **responder** →
- *   post-proceso
+ *   precarga (sin IA) → Director (y árbitro) → reparto, si el Director pide a
+ *   alguien → Narrador (en streaming) → **responder** → post-proceso
  *
  * El post-proceso va detrás de la respuesta a propósito. Extraer memoria,
  * mover estados y empujar hilos cuesta varios segundos, y hacer esperar al
@@ -18,17 +18,23 @@ import {
   type DecisionDirector,
   type DecisionTurno,
   type DestinoSalto,
+  type EntradaDirector,
   type Escena,
+  type LlegadaGuardada,
+  type ResenaEnContexto,
   type TiradaGuardada,
   type Turno,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
-import { USO_CERO, type ProveedorModelo, type Uso } from '../llm/provider.js';
+import { USO_CERO, type EtiquetaLlamada, type ProveedorModelo, type Uso } from '../llm/provider.js';
+import { registrarCambio, sellarEfectos } from '../db/repos/efecto.js';
+import { crearPersonajeDePartida, guardarEstado } from '../db/repos/personaje.js';
+import { elencoTrasDecision } from './escena.js';
+import { repartir, resolverEleccion, type ContextoReparto, type PersonajeNuevoValido } from './reparto.js';
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { nuevoId } from '../util/id.js';
 import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
 import { guardarTurno, ramaHasta } from '../db/repos/turno.js';
-import { sellarEfectos } from '../db/repos/efecto.js';
 import { condicionesActivas, restaEn } from '../db/repos/condicion.js';
 import { listarAtributos, listarObjetos } from '../db/repos/registro.js';
 import { aplicarPresentaciones } from '../db/repos/conocidos.js';
@@ -154,15 +160,43 @@ export async function* jugarTurno(
     padre && padre.id !== turnoPadre?.id
       ? (await ramaHasta(db, padre.id)).map((t) => t.id)
       : rama.map((t) => t.id);
-  const tirada = arbitraje.intento
-    ? await resolverTirada(db, precarga, decision, arbitraje.intento, { historiaId, turnoId, indice, ramaIds })
-    : null;
+  /*
+   * El reparto (F8b) va después del Director porque depende de su decisión, y
+   * a la vez que la tirada: no se necesitan. La tirada no cuenta con quien
+   * llega, que el árbitro no conocía.
+   */
+  const [tirada, reparto] = await Promise.all([
+    arbitraje.intento
+      ? resolverTirada(db, precarga, decision, arbitraje.intento, { historiaId, turnoId, indice, ramaIds })
+      : Promise.resolve(null),
+    resolverLlegada(proveedor, precarga, decision, { paso: 'reparto', historiaId, turnoId }),
+  ]);
   if (tirada) descartes.push(...tirada.descartes);
+  descartes.push(...reparto.descartes);
+  const llegada = reparto.llegada;
+
+  // Quien llega entra en escena este mismo turno, con el papel como motivo.
+  const decisionConLlegada: DecisionDirector = llegada
+    ? { ...decision, entran: [...decision.entran, llegada.entra] }
+    : decision;
+  // El nuevo aún no tiene fila: el Narrador y el post-proceso lo conocen por aquí.
+  const entradaConLlegada: EntradaDirector = llegada?.nuevo
+    ? {
+        ...entrada,
+        elenco: [...entrada.elenco, llegada.resena!],
+        menores: llegada.nuevo.fijos.menor !== false ? [...entrada.menores, llegada.nuevo.id] : entrada.menores,
+      }
+    : entrada;
 
   // La oferta de salto aún no existe: se rellena al final del turno.
   yield {
     tipo: 'decision',
-    decision: { ...decision, ofertaDeSalto: null, tirada: tirada?.guardada ?? null },
+    decision: {
+      ...decisionConLlegada,
+      ofertaDeSalto: null,
+      tirada: tirada?.guardada ?? null,
+      llegada: llegada?.guardada ?? null,
+    },
     descartes,
   };
 
@@ -188,7 +222,7 @@ export async function* jugarTurno(
    */
   const decisionEfectiva: DecisionDirector = opciones.saltoPedido
     ? {
-        ...decision,
+        ...decisionConLlegada,
         escena: {
           accion: 'corta',
           salto: {
@@ -203,7 +237,7 @@ export async function* jugarTurno(
           },
         },
       }
-    : decision;
+    : decisionConLlegada;
 
   const turnosEnEscenaActual = escenaEnCurso ? await turnosEnEscena(db, escenaEnCurso.id) : 0;
   const resolucion = resolverRitmo({
@@ -221,8 +255,8 @@ export async function* jugarTurno(
   const contexto = await montarContextoNarracion(
     db,
     historiaId,
-    entrada,
-    decision,
+    entradaConLlegada,
+    decisionConLlegada,
     candidatos,
     {
       resolucion,
@@ -236,6 +270,7 @@ export async function* jugarTurno(
       // Las que ya tenía el protagonista, antes de lo que cueste esta tirada.
       condiciones: await tiposDeCondicionesActivas(db, historiaId, indice, ramaIds),
     },
+    llegada?.nuevo ? { ...llegada.nuevo, historiaId } : null,
   );
 
   let prosa = '';
@@ -306,9 +341,10 @@ export async function* jugarTurno(
     // pidió y el motor decidió preguntar antes de hacer.
     // La tirada también es del motor, y sobrescribe cualquier valor.
     decisionDirector: {
-      ...decision,
+      ...decisionConLlegada,
       ofertaDeSalto: ritmoFinal.ofertaDeSalto,
       tirada: tirada?.guardada ?? null,
+      llegada: llegada?.guardada ?? null,
     },
     notaDelJugador: opciones.notaDelJugador ?? null,
     coste: sumarCoste(usoDirector, usoNarrador),
@@ -321,6 +357,48 @@ export async function* jugarTurno(
   };
 
   await guardarTurno(db, turno);
+
+  /*
+   * El personaje nuevo se escribe aquí y no antes de narrar: sus efectos cuelgan
+   * del turno, que tiene que existir. Va en una transacción con su estado; si
+   * falla, no queda nada y el turno sigue sin él.
+   */
+  let decisionAlPostproceso = decisionConLlegada;
+  let entradaAlPostproceso = entradaConLlegada;
+  if (llegada?.nuevo) {
+    const nuevo = llegada.nuevo;
+    try {
+      await db.transaction(async (tx) => {
+        await crearPersonajeDePartida(tx, turno.id, historiaId, nuevo);
+        await registrarCambio(tx, turno.id, 'personaje_estado', [nuevo.id, historiaId]);
+        await guardarEstado(tx, {
+          personajeId: nuevo.id,
+          historiaId,
+          ubicacion: contexto.ritmo.lugar || null,
+          situacionActual: '',
+          ultimaAparicion: indice,
+        });
+      });
+      console.log(`  reparto: llega ${nuevo.id} (${llegada.guardada.papel})`);
+    } catch (error) {
+      console.error('  No se pudo crear el personaje nuevo; el turno sigue sin él:', error instanceof Error ? error.message : error);
+      decisionAlPostproceso = decision;
+      entradaAlPostproceso = entrada;
+      if (turno.decisionDirector) {
+        turno.decisionDirector = {
+          ...turno.decisionDirector,
+          entran: turno.decisionDirector.entran.filter((e) => e.personajeId !== nuevo.id),
+          llegada: null,
+        };
+        try {
+          await guardarTurno(db, turno);
+        } catch (e) {
+          console.error('  Tampoco se pudo quitar al personaje de la decisión guardada:', e instanceof Error ? e.message : e);
+        }
+      }
+    }
+  }
+
   // El turno ya está guardado y leído: si esto falla, se pierde la presentación
   // (el nombre sigue velado, que es lo seguro), no el turno.
   try {
@@ -379,8 +457,8 @@ export async function* jugarTurno(
     historiaId,
     turnoId: turno.id,
     indice,
-    entrada,
-    decision,
+    entrada: entradaAlPostproceso,
+    decision: decisionAlPostproceso,
     prosa,
     minutosTranscurridos: ritmoFinal.minutosTranscurridos,
     proposito: resolucion.escenaNueva?.proposito ?? escenaEnCurso?.proposito ?? '',
@@ -595,6 +673,77 @@ async function resolverTirada(
   } catch (error) {
     console.error('  No se pudo resolver la tirada; el turno sigue sin ella:', error instanceof Error ? error.message : error);
     return null;
+  }
+}
+
+interface LlegadaResuelta {
+  guardada: LlegadaGuardada;
+  entra: DecisionDirector['entran'][number];
+  /** Solo si nace en esta partida. Se escribe cuando el turno ya existe. */
+  nuevo: PersonajeNuevoValido | null;
+  /** Su reseña, para el Narrador y el post-proceso de este turno. Null si es del elenco. */
+  resena: ResenaEnContexto | null;
+}
+
+/**
+ * Si el Director pidió a alguien, el reparto lo elige o lo inventa y el motor
+ * lo valida. Nunca lanza: si algo falla, el turno sigue sin nadie nuevo.
+ */
+async function resolverLlegada(
+  proveedor: ProveedorModelo,
+  precarga: ResultadoPrecarga,
+  decision: DecisionDirector,
+  etiqueta: EtiquetaLlamada,
+): Promise<{ llegada: LlegadaResuelta | null; descartes: string[] }> {
+  const pedido = decision.pidePersonaje;
+  if (!pedido) return { llegada: null, descartes: [] };
+  const base = precarga.baseReparto;
+  if (!base) return { llegada: null, descartes: ['Reparto: sin contexto, no llega nadie'] };
+  try {
+    const dentro = new Set(elencoTrasDecision(decision));
+    const elenco = base.elenco.map((p) => ({ ...p, enEscena: dentro.has(p.id) }));
+    const escena = (decision.escena.accion === 'corta' ? decision.escena.nueva : null) ?? precarga.escenaEnCurso;
+    const contexto: ContextoReparto = {
+      mundo: base.mundo,
+      papel: pedido.papel,
+      motivo: pedido.motivo,
+      escena: { titulo: escena?.titulo ?? '', lugar: escena?.lugar ?? '', proposito: escena?.proposito ?? '' },
+      elenco,
+      menoresDelMundo: base.menoresDelMundo,
+      epitetosOcupados: base.epitetosOcupados,
+    };
+    const { eleccion } = await repartir(proveedor, contexto, etiqueta);
+    if (!eleccion) return { llegada: null, descartes: ['Reparto: no respondió, no llega nadie'] };
+
+    // Puede lanzar si se agotan los intentos del id: lo recoge el catch.
+    const r = resolverEleccion(eleccion, elenco, base.validacion, { papel: pedido.papel, menores: base.menores });
+    for (const d of r.descartes) console.log(`  reparto: ${d}`);
+    const personajeId = r.existenteId ?? r.personaje?.id ?? null;
+    if (!personajeId) return { llegada: null, descartes: [...r.descartes, 'Reparto: nadie válido, no llega nadie'] };
+
+    const motivoDiegetico = pedido.papel.trim() || r.personaje?.papel || 'llega a la escena';
+    return {
+      llegada: {
+        guardada: { personajeId, nuevo: r.personaje !== null, papel: pedido.papel, motivo: pedido.motivo },
+        entra: { personajeId, motivoDiegetico },
+        nuevo: r.personaje,
+        resena: r.personaje
+          ? {
+              personajeId,
+              nombre: r.personaje.nombre,
+              resena: r.personaje.resena,
+              situacion: 'despierto',
+              turnosAusente: 0,
+              ubicacion: null,
+            }
+          : null,
+      },
+      descartes: r.descartes,
+    };
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : String(error);
+    console.error('  No se pudo resolver el reparto; el turno sigue sin nadie nuevo:', mensaje);
+    return { llegada: null, descartes: [`Reparto: falló (${mensaje}), no llega nadie`] };
   }
 }
 

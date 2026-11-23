@@ -5,8 +5,13 @@ import { lineasDeMenores } from '../src/engine/prompts/menores.js';
 import { bloqueEstableDirector, mensajeVolatilDirector } from '../src/engine/prompts/director.js';
 import { mensajeVolatilNarrador, type ContextoNarrador } from '../src/engine/prompts/narrador.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
-import { guardarPersonaje } from '../src/db/repos/personaje.js';
-import { HISTORIA_ID, personajeDePrueba, sembrar } from './ayuda.js';
+import { guardarPersonaje, obtenerPersonaje } from '../src/db/repos/personaje.js';
+import { guardarMundo } from '../src/db/repos/mundo.js';
+import { crearHistoria } from '../src/db/repos/historia.js';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
+import { esMenor, romanceProhibido } from '../src/engine/menores.js';
+import { HISTORIA_ID, historiaDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
 
 describe('las líneas fijas de menores', () => {
   const nombres: Record<string, string> = { menor_a: 'Ana Prueba', [JUGADOR]: 'Leo Prueba' };
@@ -106,5 +111,70 @@ describe('las líneas de menores en los prompts y en la precarga', () => {
     await guardarPersonaje(db, personajeDePrueba('sin_datos', 'Sin Datos'));
     await db.query(`UPDATE personaje SET fijos = NULL WHERE id = 'sin_datos'`);
     expect((await entrada()).menores).toEqual(['sin_datos']);
+  });
+});
+
+describe('un personaje nuevo de U.A. (F8b)', () => {
+  let db: Db;
+  const UA = 'ua-el-asiento-vacio';
+  const HID = 'partida-ua';
+
+  beforeEach(async () => {
+    ({ db } = await sembrar());
+    await guardarMundo(db, { ...mundoDePrueba(), id: UA, elencoInicial: [] });
+    await crearHistoria(db, { ...historiaDePrueba(), id: HID, mundoId: UA, protagonistaMenor: true });
+    await abrirHistoria(db, HID, 'Llegas a la clase.');
+  });
+  afterEach(async () => {
+    await db.cerrar();
+  });
+
+  it('con edad null queda como menor, el Narrador lo sabe y un romance con él se bloquea', async () => {
+    const mensajes: string[] = [];
+    const proveedor = new ProveedorSimulado({
+      alRepartir: () => ({
+        eleccion: {
+          existenteId: null,
+          nuevo: {
+            nombre: 'Hikaru Tsune',
+            epiteto: 'el chico de la bufanda roja',
+            edad: null,
+            papel: 'un alumno de otra clase',
+            resena: 'Un chico de bufanda roja que se asoma a la puerta.',
+            expediente: 'Hikaru Tsune quiere entrar en el curso de héroes.',
+            rasgos: ['timidez'],
+            anclaVisual: 'bufanda roja',
+            afiliacion: 'U.A.',
+          },
+          motivo: '',
+        },
+      }),
+      alGenerarTexto: (op) => {
+        mensajes.push(op.usuario);
+        return 'El chico de la bufanda roja se asoma a la puerta.';
+      },
+    });
+    proveedor.encolarJson(
+      { ...decisionDeEmergencia([]), pidePersonaje: { papel: 'un alumno de otra clase', motivo: 'escena' } },
+      { hechos: [], estados: [], siguientePasoDelHilo: null },
+    );
+    const t = await jugarTurnoCompleto({ db, proveedor, historiaId: HID, entradaJugador: 'Miro la puerta.' });
+
+    const id = t.decisionDirector?.llegada?.personajeId;
+    expect(id).toBeDefined();
+    const p = await obtenerPersonaje(db, id!);
+    expect(p?.fijos).toMatchObject({ edad: null, menor: true });
+    expect(await esMenor(db, HID, id!)).toBe(true);
+    expect(await romanceProhibido(db, HID, [id!, JUGADOR], { tipo: 'romantico' })).toContain('romantico');
+    expect(await romanceProhibido(db, HID, [id!, JUGADOR], { tipo: 'otro', texto: 'se dan un beso' })).not.toBeNull();
+
+    // El Narrador ya lo tiene entre los menores, por su epíteto.
+    expect(mensajes[0]).toContain('# Menores en escena');
+    expect(mensajes[0]).toContain('el chico de la bufanda roja es menor');
+    expect(mensajes[0]).not.toContain('Hikaru');
+
+    // Y el turno siguiente, el Director también.
+    const { entrada } = await montarEntradaDirector(db, { historiaId: HID, entradaJugador: 'x' });
+    expect(entrada.menores).toContain(id);
   });
 });

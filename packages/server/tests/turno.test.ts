@@ -1263,3 +1263,159 @@ describe('las bandas fijas se ven en la ficha (F8)', () => {
     expect(bandaIndice(cuerpo!.valor, SISTEMA_POR_DEFECTO.bandas)).toBe(indiceDeLetra('B+', SISTEMA_POR_DEFECTO.bandas));
   });
 });
+
+describe('el personaje pedido entra en el turno (F8b)', () => {
+  const PAPEL = 'una pasajera que busca a alguien';
+  const NUEVA = {
+    nombre: 'Lisandra Voss',
+    epiteto: 'la mujer del abrigo verde',
+    edad: 34,
+    papel: PAPEL,
+    resena: 'Una pasajera de abrigo verde que recorre los vagones mirando cada cara.',
+    expediente: 'Lisandra Voss busca a su hermano, que subió al tren hace años y no volvió a escribir.',
+    rasgos: ['tenacidad'],
+    anclaVisual: 'un abrigo verde de lana gastada',
+    afiliacion: 'ninguna',
+  };
+  const pide = () => decision({ pidePersonaje: { papel: PAPEL, motivo: 'escena' } });
+
+  /** Un proveedor que reparte lo que se le diga y guarda los mensajes del Narrador. */
+  function conReparto(eleccion: unknown, mensajes: string[] = []) {
+    proveedor = new ProveedorSimulado({
+      alRepartir: () => ({ eleccion: typeof eleccion === 'function' ? (eleccion as () => unknown)() : eleccion }),
+      alGenerarTexto: (op) => {
+        mensajes.push(op.usuario);
+        return 'La mujer del abrigo verde se sienta frente a ti sin pedir permiso.';
+      },
+    });
+    return mensajes;
+  }
+
+  const deLaPartida = async (historiaId = HISTORIA_ID) =>
+    (await listarPersonajes(db, 'mundo-prueba', historiaId)).filter((p) => p.historiaId !== null);
+
+  it('un reparto nuevo crea al personaje, en escena y en la partida, y el Narrador lo recibe velado', async () => {
+    const mensajes = conReparto({ existenteId: null, nuevo: NUEVA, motivo: 'nadie del elenco encaja' });
+    proveedor.encolarJson(pide(), extraccion());
+
+    let enDecision: unknown = undefined;
+    let t: import('@umbral/shared').Turno | null = null;
+    for await (const e of jugarTurno({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: 'Espero.' })) {
+      if (e.tipo === 'decision') enDecision = e.decision.llegada;
+      if (e.tipo === 'fin') t = e.turno;
+    }
+
+    const nuevos = await deLaPartida();
+    expect(nuevos).toHaveLength(1);
+    const p = nuevos[0]!;
+    expect(p).toMatchObject({ nombre: 'Lisandra Voss', historiaId: HISTORIA_ID, situacion: 'despierto' });
+    expect(p.fijos).toMatchObject({ edad: 34, menor: false, epiteto: 'la mujer del abrigo verde', conocidoDesdeElInicio: false });
+
+    expect(t!.decisionDirector?.entran).toContainEqual({ personajeId: p.id, motivoDiegetico: PAPEL });
+    expect(t!.decisionDirector?.llegada).toEqual({ personajeId: p.id, nuevo: true, papel: PAPEL, motivo: 'escena' });
+    expect(enDecision).toEqual(t!.decisionDirector?.llegada);
+    expect((await obtenerTurno(db, t!.id))!.decisionDirector?.llegada?.personajeId).toBe(p.id);
+
+    // Su estado en la partida existe, y no está presentado.
+    expect((await listarEstados(db, HISTORIA_ID)).map((e) => e.personajeId)).toContain(p.id);
+    expect((await presentadosDe(db, HISTORIA_ID)).has(p.id)).toBe(false);
+
+    // El Narrador lo ve por su epíteto, nunca por su nombre.
+    const m = mensajes[0]!;
+    expect(m).toContain('la mujer del abrigo verde');
+    expect(m).toContain('busca a su hermano');
+    expect(m).not.toContain('Lisandra');
+    expect(m).not.toContain('Voss');
+  });
+
+  it('el turno siguiente lo tiene en escena', async () => {
+    conReparto({ existenteId: null, nuevo: NUEVA, motivo: '' });
+    proveedor.encolarJson(pide(), extraccion());
+    await turno('Espero.');
+    const [p] = await deLaPartida();
+    const { montarEntradaDirector } = await import('../src/engine/precarga.js');
+    const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    expect(entrada.enEscenaAhora).toContain(p!.id);
+    expect(entrada.elenco.map((e) => e.personajeId)).toContain(p!.id);
+  });
+
+  it('rebobinar el turno lo borra', async () => {
+    guionar(decision(), 'Uno.', extraccion());
+    const t1 = await turno('a');
+    conReparto({ existenteId: null, nuevo: NUEVA, motivo: '' });
+    proveedor.encolarJson(pide(), extraccion());
+    const t2 = await turno('b');
+    expect(await deLaPartida()).toHaveLength(1);
+
+    await rebobinar(db, HISTORIA_ID, t2.id);
+    expect(await deLaPartida()).toHaveLength(0);
+    expect((await listarEstados(db, HISTORIA_ID)).some((e) => e.personajeId.startsWith('pp-'))).toBe(false);
+    expect((await obtenerHistoria(db, HISTORIA_ID))?.turnoActualId).toBe(t1.id);
+  });
+
+  it('con un existente válido entra uno del elenco y no se crea nada', async () => {
+    conReparto({ existenteId: 'orso', nuevo: NUEVA, motivo: 'Orso ya va en el tren' });
+    proveedor.encolarJson(pide(), extraccion());
+    const t = await turno('Espero.');
+    expect(await deLaPartida()).toHaveLength(0);
+    expect(t.decisionDirector?.entran).toContainEqual({ personajeId: 'orso', motivoDiegetico: PAPEL });
+    expect(t.decisionDirector?.llegada).toEqual({ personajeId: 'orso', nuevo: false, papel: PAPEL, motivo: 'escena' });
+  });
+
+  it('si el reparto falla, el turno es válido y sin personaje', async () => {
+    conReparto(() => {
+      throw new Error('el reparto se cae');
+    });
+    proveedor.encolarJson(pide(), extraccion());
+    const t = await turno('Espero.');
+    expect(t.prosa).not.toBe('');
+    expect(t.decisionDirector?.llegada).toBeNull();
+    expect(t.decisionDirector?.entran).toEqual([]);
+    expect(await deLaPartida()).toHaveLength(0);
+  });
+
+  it('si el nuevo no pasa el motor, el turno es válido y sin personaje', async () => {
+    conReparto({ existenteId: null, nuevo: { ...NUEVA, nombre: 'Kaede Voss' }, motivo: '' });
+    proveedor.encolarJson(pide(), extraccion());
+    const t = await turno('Espero.');
+    expect(t.decisionDirector?.llegada).toBeNull();
+    expect(t.decisionDirector?.entran).toEqual([]);
+    expect(await deLaPartida()).toHaveLength(0);
+  });
+
+  it('el nuevo no puede llamarse como el protagonista', async () => {
+    conReparto({ existenteId: null, nuevo: { ...NUEVA, nombre: 'Nadie' }, motivo: '' });
+    proveedor.encolarJson(pide(), extraccion());
+    const t = await turno('Espero.');
+    expect(t.decisionDirector?.llegada).toBeNull();
+    expect(await deLaPartida()).toHaveLength(0);
+  });
+
+  it('sin pidePersonaje no se llama al reparto', async () => {
+    let llamadas = 0;
+    conReparto(() => {
+      llamadas++;
+      return { existenteId: null, nuevo: NUEVA, motivo: '' };
+    });
+    proveedor.encolarJson(decision(), extraccion());
+    const t = await turno('Espero.');
+    expect(llamadas).toBe(0);
+    expect(t.decisionDirector?.llegada).toBeNull();
+  });
+
+  it('el personaje de esta partida no aparece en otra del mismo mundo', async () => {
+    const { crearHistoria } = await import('../src/db/repos/historia.js');
+    const { historiaDePrueba } = await import('./ayuda.js');
+    const { nombrablesDe } = await import('../src/db/repos/conocidos.js');
+    await crearHistoria(db, { ...historiaDePrueba(), id: 'otra-partida' });
+
+    conReparto({ existenteId: null, nuevo: NUEVA, motivo: '' });
+    proveedor.encolarJson(pide(), extraccion());
+    await turno('Espero.');
+    const [p] = await deLaPartida();
+    expect(p).toBeDefined();
+
+    expect((await listarPersonajes(db, 'mundo-prueba', 'otra-partida')).map((x) => x.id)).not.toContain(p!.id);
+    expect((await nombrablesDe(db, 'mundo-prueba', 'otra-partida')).map((x) => x.id)).not.toContain(p!.id);
+  });
+});

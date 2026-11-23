@@ -42,6 +42,9 @@ import { esMenor } from './menores.js';
 import type { ContextoArbitro } from './arbitro.js';
 import { aliadosEntre } from './intento.js';
 import { hechosQueSabeElJugador } from './conocidos.js';
+import { nombrableDe } from '../db/repos/conocidos.js';
+import type { PersonajeNombrable } from './nombres.js';
+import type { ContextoReparto, ContextoValidacion } from './reparto.js';
 
 /** Más rumores que esto en el prompt del Director es ruido. */
 const MAX_ECOS_AL_DIRECTOR = 10;
@@ -75,7 +78,30 @@ export interface ResultadoPrecarga {
   bandas: Map<string, Record<string, string>>;
   /** Lo que ve el árbitro (F8), montado de la misma entrada que el Director. Null si no se pudo montar: ese turno no hay árbitro. */
   contextoArbitro: ContextoArbitro | null;
+  /**
+   * Lo que necesita el reparto (F8b) si el Director pide a alguien. El papel,
+   * el motivo, la escena y quién está dentro dependen de la decisión: los pone
+   * el turno. Null si no se pudo montar: ese turno no llega nadie nuevo.
+   */
+  baseReparto: BaseReparto | null;
 }
+
+/** Lo que el reparto sabe antes de que decida el Director. */
+export interface BaseReparto {
+  mundo: ContextoReparto['mundo'];
+  menoresDelMundo: string;
+  epitetosOcupados: string[];
+  /** Reseñas, nunca expedientes. Si está en escena lo decide el turno. */
+  elenco: Omit<ContextoReparto['elenco'][number], 'enEscena'>[];
+  /** Los nombres ocupados: el mundo, la partida y el protagonista. */
+  validacion: ContextoValidacion;
+  /** Los ids menores, con `esMenor`: lo desconocido cuenta como menor. */
+  menores: ReadonlySet<string>;
+}
+
+/** Si el mundo no dice nada de los menores, la regla de siempre. */
+const REGLA_DE_MENORES =
+  'Un menor nunca tiene un papel romántico ni sexual. Si no se sabe la edad de alguien, cuenta como menor.';
 
 export async function montarEntradaDirector(
   db: Db,
@@ -277,6 +303,31 @@ export async function montarEntradaDirector(
     console.error('[arbitro] no se pudo montar su contexto; este turno va sin tirada:', error instanceof Error ? error.message : error);
   }
 
+  // Sin consultas nuevas: sale de los personajes y los menores ya leídos.
+  let baseReparto: BaseReparto | null = null;
+  try {
+    const nombrables = personajes.map((p) => nombrableDe(p.id, p.nombre, p.fijos));
+    // El nuevo tampoco puede llamarse como el protagonista.
+    const protagonista: PersonajeNombrable[] = historia.nombreJugador.trim()
+      ? [{
+          id: JUGADOR, nombre: historia.nombreJugador, alias: [], epiteto: '',
+          nombreEsPalabra: false, conocidoDesdeElInicio: true,
+        }]
+      : [];
+    const epitetos = [...new Set(nombrables.map((n) => n.epiteto.trim()).filter(Boolean))];
+    const reglas = mundo.reglasNarrativas.filter((r) => /\bmenor/i.test(r));
+    baseReparto = {
+      mundo: { nombre: mundo.nombre, premisa: mundo.premisa, biblia: mundo.biblia, tono: mundo.tono },
+      menoresDelMundo: [...reglas, REGLA_DE_MENORES].join(' '),
+      epitetosOcupados: epitetos,
+      elenco: personajes.map((p) => ({ id: p.id, nombre: p.nombre, resena: p.resena, situacion: p.situacion })),
+      validacion: { nombrables: [...nombrables, ...protagonista], epitetos, mundoId: mundo.id },
+      menores: new Set(menores),
+    };
+  } catch (error) {
+    console.error('[reparto] no se pudo montar su contexto; este turno no llega nadie:', error instanceof Error ? error.message : error);
+  }
+
   return {
     entrada,
     turnoPadre,
@@ -288,6 +339,7 @@ export async function montarEntradaDirector(
     sistema: mundo.sistema,
     bandas,
     contextoArbitro,
+    baseReparto,
   };
 }
 

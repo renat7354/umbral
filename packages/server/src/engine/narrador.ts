@@ -43,7 +43,7 @@ import {
   vinculoEnPalabras,
 } from './registro-texto.js';
 import { listarVinculosEntre, obtenerRelacion } from '../db/repos/hilo.js';
-import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
+import { conocidosDe, nombrableDe, nombrablesDe } from '../db/repos/conocidos.js';
 import type { PersonajeNombrable } from './nombres.js';
 
 export interface FragmentoNarracion {
@@ -126,6 +126,12 @@ export async function montarContextoNarracion(
     momentoAnterior: string;
   },
   tirada: { resultado: string | null; condiciones: string[] } = { resultado: null, condiciones: [] },
+  /**
+   * El personaje que nace en este turno (F8b). Su fila se escribe cuando el
+   * turno ya existe, después de narrar: hasta entonces vive aquí. Entra en los
+   * expedientes y en los nombrables, así que el Narrador lo ve velado.
+   */
+  recienLlegado: Personaje | null = null,
 ): Promise<ContextoNarracion> {
   const enEscena = elencoTrasDecision(decision);
   const idsConSalientes = [...new Set([...enEscena, ...decision.salen.map((s) => s.personajeId)])];
@@ -136,6 +142,8 @@ export async function montarContextoNarracion(
   ]);
   // En quién se ha convertido cada uno EN ESTA PARTIDA, no en el mundo.
   const expedientes = await conRasgosDePartida(db, historiaId, delMundo);
+  const llega = recienLlegado && idsConSalientes.includes(recienLlegado.id) ? recienLlegado : null;
+  if (llega && !expedientes.some((p) => p.id === llega.id)) expedientes.push(llega);
 
   const elegidas = new Set(decision.memoriasUsadas);
   const memorias = candidatos.filter((h) => elegidas.has(h.id));
@@ -157,6 +165,10 @@ export async function montarContextoNarracion(
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
   // A quién conoce el protagonista: el resto llega al Narrador con su epíteto (F7).
   const nombrables = historia ? await nombrablesDe(db, historia.mundoId, historiaId) : [];
+  // Sin él aquí, su nombre saldría sin velar. No está presentado: no es conocido.
+  if (recienLlegado && !nombrables.some((n) => n.id === recienLlegado.id)) {
+    nombrables.push(nombrableDe(recienLlegado.id, recienLlegado.nombre, recienLlegado.fijos));
+  }
   const conocidos = await conocidosDe(db, historiaId, nombrables);
   const propia = await obtenerFicha(db, historiaId, JUGADOR);
   if (mundo && propia) {

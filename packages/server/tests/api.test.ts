@@ -1356,3 +1356,60 @@ describe('quien no está presentado no sale por la API', () => {
     expect(propia?.ultimoFragmento).toContain('El revisor se detiene');
   });
 });
+
+describe('el personaje que llega en el turno, por la API (F8b)', () => {
+  it('el fin del stream y el GET no llevan su nombre ni su id', async () => {
+    const id = await crearHistoriaDePrueba();
+    const original = ctx.proveedor;
+    ctx.proveedor = new ProveedorSimulado({
+      alGenerarJson: (o) => {
+        const v = jsonDeDemostracion(o) as Record<string, unknown>;
+        if (!('enEscena' in v)) return v;
+        return { ...v, pidePersonaje: { papel: 'una pasajera que busca a alguien', motivo: 'escena' } };
+      },
+      alRepartir: () => ({
+        eleccion: {
+          existenteId: null,
+          nuevo: {
+            nombre: 'Lisandra Voss',
+            epiteto: 'la mujer del abrigo verde de lana',
+            edad: 34,
+            papel: 'una pasajera que busca a alguien',
+            resena: 'Una pasajera de abrigo verde que recorre los vagones mirando cada cara.',
+            expediente: 'Lisandra Voss busca a su hermano, que subió al tren hace años.',
+            rasgos: ['tenacidad'],
+            anclaVisual: 'abrigo verde',
+            afiliacion: 'ninguna',
+          },
+          motivo: '',
+        },
+      }),
+      alGenerarTexto: () => 'La mujer del abrigo verde de lana se sienta frente a ti.',
+    });
+    let payload: string;
+    try {
+      const r = await app.inject({
+        method: 'POST',
+        url: `/api/historias/${id}/turnos`,
+        headers: auth(),
+        payload: { entradaJugador: 'Espero.' },
+      });
+      expect(r.statusCode).toBe(200);
+      payload = r.payload;
+    } finally {
+      ctx.proveedor = original;
+    }
+    const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM personaje WHERE historia_id = $1`, [id]);
+    expect(rows).toHaveLength(1);
+    const nuevoId = rows[0]!.id;
+
+    const fin = eventosDe(payload).find((e) => e.tipo === 'fin');
+    const textoFin = JSON.stringify(fin);
+    expect(textoFin).toContain('llegada');
+    for (const prohibido of ['Lisandra', 'Voss', nuevoId]) expect(textoFin).not.toContain(prohibido);
+
+    const g = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    for (const prohibido of ['Lisandra', 'Voss', 'busca a su hermano', nuevoId]) expect(g.payload).not.toContain(prohibido);
+    expect(g.payload).toContain('la mujer del abrigo verde de lana');
+  });
+});

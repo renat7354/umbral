@@ -554,7 +554,7 @@ async function transmitirTurno(
   abrir: () => AsyncGenerator<EventoMotor, void, void>,
 ): Promise<void> {
   const historia = await obtenerHistoria(db, historiaId);
-  const nombrables = historia ? await nombrablesDe(db, historia.mundoId, historiaId) : [];
+  let nombrables = historia ? await nombrablesDe(db, historia.mundoId, historiaId) : [];
   const prosa = new ProsaVelada();
   let velo: Velo | null = null;
   respuesta.hijack();
@@ -574,6 +574,10 @@ async function transmitirTurno(
    * corta por evento. Los fragmentos reutilizan la del último evento, porque
    * mientras escribe el Narrador nadie se presenta (se confirma al guardar el
    * turno) y una consulta por palabra no aporta nada.
+   *
+   * Los nombrables se releen en cada evento que no es fragmento: un personaje
+   * que nace en el turno (F8b) se escribe al guardarlo, antes de 'fin', y sin
+   * releer su id saldría sin velar.
    */
   const enviar = async (evento: EventoMotor) => {
     if (evento.tipo === 'fragmento') {
@@ -583,6 +587,7 @@ async function transmitirTurno(
       if (texto) escribir({ tipo: 'fragmento', texto });
       return;
     }
+    if (historia) nombrables = await nombrablesDe(db, historia.mundoId, historiaId);
     velo = await veloDe(db, historiaId, nombrables);
     const v = velo!;
     const resto = prosa.vaciar((t) => velarNombres(t, v.ocultos, v.visibles));

@@ -96,6 +96,21 @@ export function PorQue({ turno, etiquetas }: { turno: TurnoDelJugador; etiquetas
           </>
         ) : null}
 
+        {d.llegada ? (
+          <>
+            <dt>llega</dt>
+            <dd>
+              {quien(d.llegada.personajeId)} —{' '}
+              {d.llegada.nuevo ? 'nuevo en la partida' : 'del elenco'}
+            </dd>
+          </>
+        ) : d.pidePersonaje ? (
+          <>
+            <dt>llega</dt>
+            <dd>nadie: el reparto no dio a nadie válido</dd>
+          </>
+        ) : null}
+
         <dt>nota</dt>
         <dd>{d.notaParaNarrador}</dd>
 

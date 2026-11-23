@@ -298,7 +298,23 @@ export const DecisionTurnoEsquema = DecisionDirectorEsquema.extend({
   tirada: TiradaGuardadaEsquema.nullable().default(null),
   /** Igual que en el Director, pero las decisiones guardadas antes de F8b no lo traen. */
   pidePersonaje: DecisionDirectorEsquema.shape.pidePersonaje.default(null),
+  /**
+   * Quién encarnó el papel que pidió el Director (F8b): uno del elenco
+   * (`nuevo: false`) o uno nacido en esta partida. Lo escribe el motor tras el
+   * reparto; `null` si no se pidió a nadie o el reparto no dio a nadie válido.
+   */
+  llegada: z
+    .object({
+      personajeId: z.string().min(1),
+      nuevo: z.boolean(),
+      papel: z.string(),
+      motivo: z.enum(['escena', 'mundo', 'jugador']),
+    })
+    .nullable()
+    .default(null),
 });
+
+export type LlegadaGuardada = NonNullable<z.infer<typeof DecisionTurnoEsquema>['llegada']>;
 
 export type DecisionTurno = z.infer<typeof DecisionTurnoEsquema>;
 
