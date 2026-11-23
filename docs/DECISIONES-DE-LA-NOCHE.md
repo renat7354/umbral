@@ -767,3 +767,54 @@ Gasto del cierre: unos 1,05 USD (el reservado y la partida final).
 - **M7:** mayúscula del epíteto en `nombre` de la ficha.
 - **Fallo anterior a esta tanda:** `resolverMarcasVisibles` no contrae «a el».
 - **Partida antigua del autor en El último tren:** sus hilos se copiaron a la base al crearla, y la descripción de `billete-de-mira` sigue diciendo «Mira subió…». Con la regla nueva, el panel de hilos la pinta. No se han tocado los datos del autor; se arregla reescribiendo esa descripción sobre su base si el autor quiere.
+
+## F7b: la cabecera de cada turno y el calendario — 2026-11-23
+
+**Qué entra** (plan `docs/superpowers/plans/2026-11-22-f7b-cabecera-calendario.md`, diseño §11b):
+- **La línea encima de cada pasaje**, por ejemplo «D2 · Robledía 15 de Siembra, año 1021 · 16:57 · Patio de los Naranjos». Al cambiar de escena se mantiene la marca grande, que ya lleva el momento y el lugar.
+  - La fecha y la hora salen del reloj del motor.
+  - **El lugar sigue al protagonista.** La extracción dice dónde acaba cada pasaje (`lugarDelProtagonista`, guardado en `turno.lugar_final`). La cabecera usa el último lugar conocido de la escena, y el Director recibe un aviso cuando el protagonista ya no está donde dice la escena.
+- **El calendario:**
+  - **Fechas del mundo** en `mundo.json`. Para *La séptima invocación*: la audiencia ante la corte (día 16), el consejo sobre la tutela (día 21) y una secreta, la Marea se traga un pueblo (día 19).
+  - **Fechas de la partida:** la extracción las propone con una expresión de una lista cerrada («mañana», «por la tarde») y una cita literal. El motor calcula el minuto y las guarda en la tabla `fecha`, que rebobinar deshace.
+  - **Lo que ve el jugador:** una pestaña «calendario», y avisos («Hoy: …» / «Mañana: …») en el pasaje que abre escena o día.
+  - **Fechas secretas:** nunca viajan al jugador, y al Director solo le llegan el día en que ocurren.
+  - **El Director** recibe las fechas cercanas en palabras, y una regla para hacerlas ocurrir.
+- **`npm run gramatica`:** compila contra la API los cinco esquemas de salida estricta (Director, extracción, ecos, fichas y sugerencias), cada uno con su modelo real. Ejecutarlo antes de unir cualquier cambio de esquema.
+
+**Decisiones tomadas en la fase:**
+- **El esquema del Director no crece.** El lugar y las fechas los aporta la extracción. Medido: en la de Sonnet caben los dos campos nuevos.
+- **Los avisos solo cuentan las fechas nacidas antes del pasaje,** para no anunciar encima de un pasaje lo que el propio pasaje revela.
+- **Un turno que abre escena tras un salto** toma como momento el de aterrizaje.
+- **Las tres fechas del isekai se apoyan en la biblia.** La revisión cambió una «Lectura» el día 21, porque la Lectura ocurre la primera noche, por el consejo sobre la tutela que pide la facción del duque.
+- **Regla nueva del Director, por lo que salió jugando:** si el jugador deja pasar el tiempo hasta una hora o un acontecimiento, se corta con el salto que lo alcance y no se narra nada antes de su hora.
+  - Antes, «paso el día y por la tarde voy al patio» avanzaba 13 minutos, y la cita de las 17:00 se narraba a las 08:47.
+  - Con la regla, el Director saltó a las 16:57.
+
+**Revisión final de la rama (opus):**
+- un crítico: `lugarFinal` viajaba sin velar en cada turno;
+- un importante: el lugar del protagonista solo duraba un turno;
+- cuatro menores.
+
+Todos están arreglados y una re-revisión los dio por buenos.
+
+**Cifras:**
+- `npm run gramatica`: los cinco esquemas caben.
+- Suite completa: 1107/1107 antes de la tanda final. La tanda pasa sus pruebas (197) y el typecheck.
+- **Partida real de 10 turnos:**
+  - la cabecera sigue al protagonista (Sala del Círculo, pasillo, cocinas, alcoba, patio, galería);
+  - nacen jugando dos fechas, cada una con su cita literal;
+  - los avisos «Hoy» y «Mañana» son correctos;
+  - la fecha secreta no aparece en ninguna respuesta;
+  - 0 fugas de nombre.
+- **Partida corta de 5 turnos, tras la regla del reloj:** la cita de las 17:00 se alcanza con un salto a las 16:57.
+
+**Lo que queda:**
+- La extracción a veces convierte en fecha una frase vaga («Mañana habrá tiempo para todo lo demás» → «Cita con la princesa»). Hay que afinar el prompt o pedir un verbo de cita.
+- El nombre del lugar que da la extracción no siempre coincide con el de la escena («Círculo de Llamada, Vellanora» frente a «Sala del Círculo»). Es cosmético.
+- La audiencia de las 11:00 llegó a narrarse a las 08:50 en la primera partida. La regla nueva debería corregirlo; hay que mirarlo en la próxima sesión.
+- Menores sin arreglar:
+  - un aviso «Hoy» con la hora ya pasada;
+  - `mismoLugar` no quita preposiciones («en el pasillo»);
+  - faltan pruebas de cableado de `precarga`;
+  - seis pestañas en el panel estrecho, sin medir en pantalla.
