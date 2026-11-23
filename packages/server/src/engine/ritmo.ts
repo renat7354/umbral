@@ -28,6 +28,7 @@ import { abrirEscena, cerrarEscena, obtenerEscena } from '../db/repos/escena.js'
 import { fijarReloj } from '../db/repos/historia.js';
 import {
   bandaEfectiva,
+  cruzaDeDia,
   minutoDeSalto,
   minutosDeBanda,
   mismoDiaCalendario,
@@ -119,13 +120,18 @@ export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
    * azotea" dejaba tres pasajes más en el aula preguntando "¿subimos?".
    */
   const bastanteMadura = opciones.turnosEnEscena >= TURNOS_MINIMOS_DE_ESCENA;
-  const corta =
+  const laPideElJugador = Boolean(decision.escena.laPideElJugador);
+  const puedeCortar =
     decision.escena.accion === 'corta' &&
-    salto !== null &&
     nueva !== null &&
-    (bastanteMadura ||
-      Boolean(opciones.saltoDelJugador) ||
-      Boolean(decision.escena.laPideElJugador));
+    (bastanteMadura || Boolean(opciones.saltoDelJugador) || laPideElJugador);
+  const corta = puedeCortar && salto !== null;
+  /*
+   * Cambiar de sitio sin que pase el tiempo: «sigo la voz hasta las cocinas».
+   * Antes un corte sin salto no cortaba, y la escena se quedaba en el sitio
+   * viejo mientras la prosa ya estaba en otro (partida del 2026-11-22).
+   */
+  const cambioDeSitio = puedeCortar && salto === null;
 
   /*
    * Cruzar de día se decide por el minuto CALCULADO, no por el nombre del
@@ -140,6 +146,48 @@ export function resolverRitmo(opciones: OpcionesRitmo): ResolucionRitmo {
     corta && salto ? minutoDeSalto(calendario, relojActual, salto.hasta, aleatorio).minuto : null;
   const cruzaDeVerdad =
     minutoDestino !== null && !mismoDiaCalendario(calendario, relojActual, minutoDestino);
+
+  /*
+   * El jugador se mueve de noche y el Director lo marca 'mas_tarde' (o otro
+   * destino del mismo día) que, por la hora, ya caería mañana. Quien se mueve
+   * no está pidiendo dormir: es un paso seguido, no una oferta que nadie
+   * acepta. Los destinos que cruzan de día por su nombre se siguen ofreciendo.
+   */
+  const pasoSeguidoDeNoche =
+    corta && cruzaDeVerdad && laPideElJugador && !opciones.saltoDelJugador && !cruzaDeDia(salto!.hasta);
+
+  // --- Cambio de sitio en el mismo rato -------------------------------------
+  if (cambioDeSitio || pasoSeguidoDeNoche) {
+    const minutos = minutosDeBanda(
+      bandaEfectiva(decision.avance, instantesSeguidos),
+      aleatorio,
+    );
+    const minuto = relojActual + minutos;
+    const escena: Escena = {
+      id: nuevoIdEscena(),
+      historiaId: escenaAbierta?.historiaId ?? '',
+      indice: siguienteIndice,
+      titulo: nueva!.titulo,
+      lugar: nueva!.lugar,
+      proposito: nueva!.proposito,
+      condicionSalida: nueva!.condicionSalida,
+      minutoInicio: minuto,
+      minutoFin: null,
+      estado: 'abierta',
+    };
+    return {
+      minutoNuevo: minuto,
+      minutosTranscurridos: minutos,
+      clima,
+      escenaId: escena.id,
+      escenaNueva: escena,
+      escenaACerrar: escenaAbierta?.id ?? null,
+      escenaABautizar: null,
+      ofertaDeSalto: null,
+      // Sin salto: el Narrador no tiene que cubrir ningún hueco.
+      minutosDelSalto: 0,
+    };
+  }
 
   // --- El corte que cruza de día: se ofrece, no se ejecuta ------------------
   if (corta && cruzaDeVerdad && !opciones.saltoDelJugador) {

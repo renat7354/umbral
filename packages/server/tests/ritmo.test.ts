@@ -379,3 +379,83 @@ describe('un corte incompleto no corta, y no tira el turno', () => {
     expect(r.escenaId).toBe('esc-1');
   });
 });
+
+describe('cambiar de sitio sin que pase el tiempo', () => {
+  /*
+   * Jugando La séptima invocación (2026-11-22), el Director cortó en casi
+   * todos los turnos del 13 al 31 y ninguno se ejecutó: la escena siguió en la
+   * «Escalera de Servicio» mientras el jugador iba a las cocinas, a una sala
+   * con velas y a un dormitorio. Dos causas: un corte sin salto («sigo la voz
+   * hacia las cocinas») no cortaba, y de noche un «más tarde» que pedía el
+   * jugador al moverse se convertía en oferta de salto que nadie aceptaba.
+   */
+  const mudanza = (laPideElJugador?: boolean): DecisionDirector => ({
+    ...decisionDeEmergencia([]),
+    avance: 'breve',
+    escena: {
+      accion: 'corta',
+      salto: null,
+      nueva: {
+        titulo: 'Las cocinas',
+        lugar: 'Cocinas del palacio',
+        proposito: 'Encontrar quién llevaba el mechero',
+        condicionSalida: 'Cuando aparezca o se pierda el rastro',
+      },
+      ...(laPideElJugador === undefined ? {} : { laPideElJugador }),
+    },
+  });
+
+  it('un corte sin salto abre la escena nueva en el mismo rato', () => {
+    const r = resolverRitmo({ ...base, decision: mudanza() });
+
+    expect(r.escenaACerrar).toBe('esc-1');
+    expect(r.escenaNueva?.lugar).toBe('Cocinas del palacio');
+    expect(r.escenaId).toBe('esc-2');
+    expect(r.ofertaDeSalto).toBeNull();
+    // Pasa lo que dura el pasaje, no un salto: el Narrador no cuenta horas.
+    expect(r.minutosDelSalto).toBe(0);
+    expect(r.minutosTranscurridos).toBe(3);
+    expect(r.escenaNueva?.minutoInicio).toBe(103);
+  });
+
+  it('el suelo de escena frena un cambio de sitio que decide el Director', () => {
+    const r = resolverRitmo({ ...base, turnosEnEscena: 2, decision: mudanza() });
+    expect(r.escenaACerrar).toBeNull();
+    expect(r.escenaId).toBe('esc-1');
+  });
+
+  it('si se mueve el jugador, el suelo no lo frena', () => {
+    const r = resolverRitmo({ ...base, turnosEnEscena: 1, decision: mudanza(true) });
+    expect(r.escenaACerrar).toBe('esc-1');
+    expect(r.escenaNueva?.lugar).toBe('Cocinas del palacio');
+  });
+
+  it('a medianoche, el «más tarde» de un jugador que se mueve es un paso seguido, no una oferta', () => {
+    const r = resolverRitmo({
+      ...base,
+      relojActual: 937, // 23:57 con el calendario por defecto
+      decision: {
+        ...corte('mas_tarde', 'bajando a las cocinas'),
+        escena: { ...corte('mas_tarde', 'bajando a las cocinas').escena, laPideElJugador: true },
+      },
+    });
+
+    expect(r.ofertaDeSalto).toBeNull();
+    expect(r.escenaACerrar).toBe('esc-1');
+    expect(r.minutosDelSalto).toBe(0);
+    expect(r.minutosTranscurridos).toBeLessThan(30);
+  });
+
+  it('a medianoche, el «más tarde» que decide el Director se sigue ofreciendo', () => {
+    const r = resolverRitmo({ ...base, relojActual: 937, decision: corte('mas_tarde', 'un rato después') });
+    expect(r.ofertaDeSalto).not.toBeNull();
+    expect(r.escenaACerrar).toBeNull();
+  });
+
+  it('un salto que cruza de día por su nombre se sigue ofreciendo aunque lo provoque el jugador', () => {
+    const d = corte('dia_siguiente', 'a la mañana siguiente');
+    const r = resolverRitmo({ ...base, decision: { ...d, escena: { ...d.escena, laPideElJugador: true } } });
+    expect(r.ofertaDeSalto).not.toBeNull();
+    expect(r.escenaACerrar).toBeNull();
+  });
+});

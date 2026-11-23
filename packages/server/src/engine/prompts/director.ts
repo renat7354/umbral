@@ -156,6 +156,10 @@ que leer se vuelva lento.
   nota para el Narrador.
 - Al cortar declaras a dónde saltas y qué escena abres: título, lugar,
   propósito y qué la cerrará. Un corte siempre aterriza en algún sitio.
+- **Cambiar de sitio no es saltar en el tiempo.** Si solo os movéis —seguir a
+  alguien hasta la cocina, subir a la capilla— corta con el salto vacío (null):
+  la escena nueva empieza en el mismo rato. Usa un destino de salto solo cuando
+  de verdad pasan horas.
 - **Si el jugador se va, la escena se va con él.** Cuando propone ir a otro
   sitio y nadie se opone, acepta una invitación a moverse o simplemente se
   marcha, corta en ese mismo turno y marca 'laPideElJugador'. El motor frena
