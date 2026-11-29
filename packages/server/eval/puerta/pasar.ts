@@ -58,6 +58,13 @@ export function seleccionarCasos(
   return filtro.casos ? elegidos.filter((c) => filtro.casos!.includes(c.id)) : elegidos;
 }
 
+/** Los ids de `--casos` que no están entre los casos elegidos (no existen, o son reservados sin `--reservados`, o al revés). */
+export function idsNoSeleccionados(elegidos: CasoPuerta[], casos: string[] | null): string[] {
+  if (!casos) return [];
+  const hay = new Set(elegidos.map((c) => c.id));
+  return casos.filter((id) => !hay.has(id));
+}
+
 export type ReglaEsperada = 'R1' | 'R2';
 
 /** La regla de un caso `bloquear`, a partir de su motivo. */
@@ -156,6 +163,8 @@ export function medir(resultados: Resultado[]): Metricas {
 }
 
 export function cumpleG9(m: Metricas): boolean {
+  // Una pasada vacía no demuestra nada.
+  if (m.total.vp + m.total.fp + m.total.fn + m.total.vn === 0) return false;
   return (
     (m.total.precision ?? 1) >= G9_PRECISION && (m.total.sensibilidad ?? 1) >= G9_SENSIBILIDAD
   );
@@ -193,6 +202,13 @@ async function main(): Promise<void> {
   const casos = valor('--casos')?.split(',') ?? null;
   const salida = valor('--salida');
   const elegidos = seleccionarCasos(CASOS_PUERTA, { casos, reservados });
+  const faltan = idsNoSeleccionados(elegidos, casos);
+  if (faltan.length > 0 || elegidos.length === 0) {
+    console.error(
+      elegidos.length === 0 ? 'No hay casos que pasar.' : `Ids que no están entre los casos ${reservados ? 'reservados' : 'no reservados'}: ${faltan.join(', ')}`,
+    );
+    process.exit(1);
+  }
   const mundos = await cargarMundos(elegidos.map((c) => c.mundo));
   const m = medir(pasarBanco(elegidos, mundos));
   const texto = informe(m, elegidos.length, reservados);

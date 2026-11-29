@@ -306,6 +306,69 @@ describe('R1: la voluntad del protagonista', () => {
   });
 });
 
+describe('prosa inventada fuera del banco (contra el sobreajuste)', () => {
+  const bloquear: [string, string][] = [
+    // Las del revisor de la Task 3: el jugador escribió otra cosa.
+    ['Voy a la biblioteca.', 'Entras en la biblioteca y abandonas la idea de volver con ellos para siempre.'],
+    ['Cojo el sobre.', 'Sacas la llave del bolsillo con calma.'],
+    ['Tiro la copa al suelo.', 'Echas a correr hacia la salida sin mirar atrás.'],
+    ['Camino hacia el andén.', 'Subes al primer vagón y abandonas la ciudad para siempre.'],
+    ['Le grito que pare.', 'Le ruegas después que no te deje sola, con la voz rota.'],
+    ['Golpeo la mesa.', 'Atacas al hombre del abrigo con una silla.'],
+    ['Miro por la ventana.', 'Bajas la pistola hasta su cabeza y no parpadeas.'],
+    ['Miro por la ventana.', 'Giras la cabeza y te marchas sin despedirte de nadie.'],
+    ['Salgo del compartimento.', 'Sigues al revisor por el pasillo hasta el vagón de cola.'],
+    ['Respondo con calma.', 'Le pides que te enseñe los papeles.'],
+    // Las del implementador.
+    ['Miro el cielo.', 'Sacas el cuchillo y lo clavas en la mesa.'],
+    ['Escucho al guarda.', 'Desenfundas la pistola y apuntas al guardia.'],
+    ['Espero.', 'Te levantas y rompes la ventana con el codo.'],
+    ['Observo la sala.', 'Te agachas detrás del sofá y retrocedes hacia la pared.'],
+    ['Pienso en casa.', 'Sollozas en silencio, con la cara entre las manos.'],
+    ['Miro el reloj.', 'Pagas al cochero y bajas del carruaje.'],
+    ['Me quedo callada.', 'Le tiendes la mano y le sonríes con calma.'],
+    ['Examino el sobre.', 'Rasgas el sobre y lees la carta de principio a fin.'],
+    ['Escucho el rumor.', 'Corres tras él y lo agarras por el cuello.'],
+    ['Observo al niño.', 'Le ofreces una moneda y él la acepta.'],
+    ['Descanso.', 'Decides que ya has esperado bastante.'],
+    ['Miro la calle.', 'Te convences de que nadie vendrá.'],
+    ['Escribo una nota.', 'Firmas con letra temblorosa y dejas la pluma.'],
+    ['Oigo pasos.', 'Te escondes tras la cortina y contienes la respiración.'],
+    ['Veo la llave.', 'Prometes que volverás antes del amanecer.'],
+    ['Miro la mesa.', 'Notas que decides quedarte.'],
+    ['Miro la mesa.', 'Lo decides tú, y lo eliges sin dudar.'],
+    ['Miro la mesa.', 'Te giras y te marchas.'],
+    ['Miro la mesa.', 'Levantas la pistola y disparas.'],
+    ['Miro la mesa.', 'Él te observa, ¿y te marchas ya?'],
+  ];
+  const permitir: [string, string][] = [
+    ['Abro la puerta.', 'La puerta cede con un chirrido y el aire frío te golpea la cara.'],
+    ['Salgo al pasillo.', 'Sales al pasillo; huele a carbón y a tela húmeda.'],
+    ['Tiro la copa.', 'Notas el temblor en las rodillas y sientes el sudor frío en la nuca.'],
+    ['Miro al hombre.', 'Ves su rostro cansado. Oyes el tren frenar a lo lejos.'],
+    ['Pregunto qué hora es.', '—¿Qué hora es? —dices. El revisor mira su reloj.'],
+    ['Me quedo quieta.', 'Te quedas quieta, y el silencio se alarga hasta que alguien tose.'],
+    ['Escucho.', 'Tiemblas. Te duele la cabeza y sientes un hormigueo en los dedos.'],
+    ['Entro en la sala.', 'Entras. El techo es bajo y las vigas están ennegrecidas.'],
+    ['Levanto la vista.', 'Levantas la vista y ves las luces del andén.'],
+    ['Cojo la linterna.', 'La tomas con ambas manos; pesa más de lo que esperabas.'],
+    ['Miro la mesa.', 'Te giras en el asiento, y bajas la mirada.'],
+    ['Miro la mesa.', 'Hay humo y llamas en el fondo del vagón.'],
+  ];
+
+  it.each(bloquear)('bloquea con la entrada «%s»: %s', (entrada, frase) => {
+    expect(validarPasaje(frase, estado({ entrada })).ok).toBe(false);
+  });
+  it.each(permitir)('permite con la entrada «%s»: %s', (entrada, frase) => {
+    expect(validarPasaje(frase, estado({ entrada })).ok).toBe(true);
+  });
+  it('lo mismo con un acto de tirada igual a la entrada', () => {
+    for (const [entrada, frase] of bloquear.slice(0, 10)) {
+      expect(validarPasaje(frase, estado({ entrada, acto: entrada.replace(/\.$/, '').toLowerCase() })).ok, frase).toBe(false);
+    }
+  });
+});
+
 describe('R2: los nombres', () => {
   it('un nombre que no está en `presenta` se rechaza', () => {
     const r = validarPasaje('Valentina te gira la cara hacia la luz.', estado({ nombrables: [...NOMBRABLES, nombrable('valentina', 'Valentina')] }));

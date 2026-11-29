@@ -247,6 +247,99 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['continuar', 'voluntad'],
   ['cambiar', 'voluntad'],
   ['colocar', 'voluntad'],
+  // Más actos deliberados frecuentes en la prosa en 2.ª persona.
+  ['girar', 'voluntad'],
+  ['inclinar', 'voluntad'],
+  ['escapar', 'voluntad'],
+  ['marchar', 'voluntad'],
+  ['rasgar', 'voluntad'],
+  ['apuntar', 'voluntad'],
+  ['disparar', 'voluntad'],
+  ['desenfundar', 'voluntad'],
+  ['empuñar', 'voluntad'],
+  ['blandir', 'voluntad'],
+  ['meter', 'voluntad'],
+  ['servir', 'voluntad', { pres: 'sirv' }],
+  ['romper', 'voluntad'],
+  ['cortar', 'voluntad'],
+  ['clavar', 'voluntad'],
+  ['agachar', 'voluntad'],
+  ['retroceder', 'voluntad'],
+  ['abofetear', 'voluntad'],
+  ['apuñalar', 'voluntad'],
+  ['estrangular', 'voluntad'],
+  ['arrastrar', 'voluntad'],
+  ['cargar', 'voluntad'],
+  ['pegar', 'voluntad'],
+  ['pisar', 'voluntad'],
+  ['pinchar', 'voluntad'],
+  ['quemar', 'voluntad'],
+  ['llorar', 'voluntad'],
+  ['sollozar', 'voluntad'],
+  ['suplicar', 'voluntad'],
+  ['implorar', 'voluntad'],
+  ['maldecir', 'voluntad', { pres: 'maldic', yo: 'maldigo', pret: 'maldij', fut: 'maldecir' }],
+  ['insultar', 'voluntad'],
+  ['regañar', 'voluntad'],
+  ['felicitar', 'voluntad'],
+  ['agradecer', 'voluntad', { yo: 'agradezco' }],
+  ['perdonar', 'voluntad'],
+  ['culpar', 'voluntad'],
+  ['acariciar', 'voluntad'],
+  ['devolver', 'voluntad', { pres: 'devuelv' }],
+  ['atrancar', 'voluntad'],
+  ['bloquear', 'voluntad'],
+  ['esquivar', 'voluntad'],
+  ['cubrir', 'voluntad'],
+  ['proteger', 'voluntad', { yo: 'protejo' }],
+  ['salvar', 'voluntad'],
+  ['rescatar', 'voluntad'],
+  ['ayudar', 'voluntad'],
+  ['curar', 'voluntad'],
+  ['vendar', 'voluntad'],
+  ['tumbar', 'voluntad'],
+  ['descender', 'voluntad', { pres: 'desciend' }],
+  ['ascender', 'voluntad', { pres: 'asciend' }],
+  ['escalar', 'voluntad'],
+  ['nadar', 'voluntad'],
+  ['perseguir', 'voluntad', { pres: 'persigu', yo: 'persigo' }],
+  ['vigilar', 'voluntad'],
+  ['espiar', 'voluntad'],
+  ['interrogar', 'voluntad'],
+  ['sobornar', 'voluntad'],
+  ['negociar', 'voluntad'],
+  ['revelar', 'voluntad'],
+  ['delatar', 'voluntad'],
+  ['traicionar', 'voluntad'],
+  ['rendir', 'voluntad', { pres: 'rind' }],
+  ['declarar', 'voluntad'],
+  ['anunciar', 'voluntad'],
+  ['proponer', 'voluntad', { yo: 'propongo', pret: 'propus', fut: 'propondr' }],
+  ['invitar', 'voluntad'],
+  ['ocultar', 'voluntad'],
+  ['recorrer', 'voluntad'],
+  ['andar', 'voluntad', { pret: 'anduv' }],
+  ['sentenciar', 'voluntad'],
+  ['encerrar', 'voluntad', { pres: 'encierr' }],
+  ['liberar', 'voluntad'],
+  ['atar', 'voluntad'],
+  ['desatar', 'voluntad'],
+  ['colgar', 'voluntad', { pres: 'cuelg' }],
+  ['verter', 'voluntad', { pres: 'viert' }],
+  ['envolver', 'voluntad', { pres: 'envuelv' }],
+  ['desplegar', 'voluntad', { pres: 'desplieg' }],
+  ['aferrar', 'voluntad'],
+  ['sacrificar', 'voluntad'],
+  ['abalanzar', 'voluntad'],
+  ['lamer', 'voluntad'],
+  ['tragar', 'voluntad'],
+  ['escupir', 'voluntad'],
+  ['sellar', 'voluntad'],
+  ['marcar', 'voluntad'],
+  ['anotar', 'voluntad'],
+  ['dibujar', 'voluntad'],
+  ['cantar', 'voluntad', { pres: 'cant' }],
+  ['bailar', 'voluntad'],
   // mente
   ['decidir', 'mente'],
   ['pensar', 'mente', { pres: 'piens' }],
@@ -267,6 +360,9 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['olvidar', 'mente'],
   ['reconocer', 'mente', { yo: 'reconozco' }],
   ['dudar', 'mente'],
+  ['resolver', 'mente', { pres: 'resuelv' }],
+  ['planear', 'mente'],
+  ['concluir', 'mente', { pres: 'concluy', yo: 'concluyo' }],
   ['convencer', 'mente', { yo: 'convenzo' }],
   // percepción
   ['ver', 'percepcion', { solo: { segunda: ['ves', 'viste', 'veras', 'veias'], primera: ['veo', 'vemos', 'vi', 'vimos', 'vere', 'veremos', 'viendo'] } }],
@@ -285,7 +381,6 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['vislumbrar', 'percepcion'],
   // cuerpo
   ['temblar', 'cuerpo', { pres: 'tiembl' }],
-  ['escapar', 'cuerpo'],
   ['doler', 'cuerpo', { pres: 'duel' }],
   ['latir', 'cuerpo'],
   ['arder', 'cuerpo'],
@@ -301,9 +396,6 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['sonrojar', 'cuerpo'],
   ['atragantar', 'cuerpo'],
   ['palidecer', 'cuerpo', { yo: 'palidezco' }],
-  // Gestos mínimos del cuerpo: acompañan a lo que se hace, no lo deciden.
-  ['girar', 'cuerpo'],
-  ['inclinar', 'cuerpo'],
 ];
 
 /** Los verbos de habla: sus formas de 2.ª persona atribuyen una réplica a «tú». */
@@ -314,6 +406,14 @@ const LEMAS_DE_HABLA: ReadonlySet<string> = new Set([
 ]);
 
 /** Si el lema es un verbo de habla. */
+/** Las formas de 2.ª persona en pasado (pretérito e imperfecto): cuentan lo que ya fue, no lo que se decide ahora. */
+export const PASADO_SEGUNDA: ReadonlySet<string> = new Set(
+  VERBOS.flatMap(([inf, , conf]) => {
+    const f = conjugar(inf, conf ?? {}).segunda;
+    return [f[1]!, f[3]!];
+  }),
+);
+
 export function esDeHabla(lema: string): boolean {
   return LEMAS_DE_HABLA.has(lema);
 }
@@ -323,12 +423,12 @@ export function esDeHabla(lema: string): boolean {
  * uno, el Narrador puede narrar con otro de la misma familia («tiro» → «arrojas»).
  */
 const FAMILIAS: string[][] = [
-  ['ir', 'caminar', 'correr', 'salir', 'entrar', 'cruzar', 'atravesar', 'subir', 'bajar', 'seguir', 'volver', 'acercar', 'alejar', 'trepar', 'saltar', 'huir', 'venir', 'avanzar', 'abandonar'],
-  ['coger', 'agarrar', 'sujetar', 'tomar', 'sacar', 'quitar', 'tirar', 'recoger', 'arrancar', 'apretar'],
-  ['lanzar', 'arrojar', 'tirar', 'echar', 'soltar', 'patear'],
-  ['girar', 'inclinar', 'alzar', 'levantar', 'mover', 'acercar'],
-  ['decir', 'responder', 'contestar', 'exclamar', 'murmurar', 'susurrar', 'gritar', 'musitar', 'replicar', 'pedir', 'rogar'],
-  ['golpear', 'atacar', 'patear', 'empujar', 'morder'],
+  ['coger', 'agarrar', 'tomar', 'sujetar'],
+  ['lanzar', 'arrojar', 'tirar'],
+  ['decir', 'responder', 'contestar', 'murmurar', 'susurrar', 'exclamar', 'musitar', 'replicar'],
+  ['golpear', 'pegar'],
+  ['caminar', 'andar', 'cruzar', 'recorrer', 'avanzar'],
+  ['esconder', 'ocultar'],
 ];
 
 /** Los lemas del jugador y los de sus familias. */

@@ -23,6 +23,8 @@ import {
   HABLA_SEGUNDA,
   SEGUNDA_A_LEMA,
   SEPARADORES_DE_CLAUSULA,
+  PALABRAS_VACIAS,
+  PASADO_SEGUNDA,
   esDeHabla,
   lemasConFamilia,
   palabras,
@@ -114,6 +116,11 @@ const SUBORDINANTES: ReadonlySet<string> = new Set(['que', 'donde', 'como', 'cua
 /** Pronombres de objeto que pueden ir pegados al verbo: «la guardas». */
 const PRONOMBRES_OBJETO: ReadonlySet<string> = new Set(['la', 'las', 'los']);
 const GESTOS: ReadonlySet<string> = new Set(['levantar', 'alzar', 'bajar', 'volver', 'mover', 'apartar', 'girar', 'inclinar']);
+/** Un gesto reflexivo de postura («te giras en el asiento»): sin objeto, solo con un lugar. */
+const POSTURAS: ReadonlySet<string> = new Set(['girar', 'inclinar']);
+const PREPOSICIONES: ReadonlySet<string> = new Set(['en', 'sobre', 'hacia', 'hasta', 'ante', 'a', 'contra', 'sobre']);
+/** Lo que se sabe o se recuerda sin decidirlo: «lo sabes» retoma algo ya dicho; «lo decides» no. */
+const ESTADOS_DE_LA_MENTE: ReadonlySet<string> = new Set(['saber', 'recordar', 'creer', 'entender', 'comprender', 'reconocer']);
 const PARTES_DEL_GESTO: ReadonlySet<string> = new Set(['vista', 'mirada', 'ojos', 'cabeza', 'rostro', 'cara', 'barbilla', 'hombros', 'hombro']);
 const NEGACIONES: ReadonlySet<string> = new Set(['no', 'nunca', 'jamas', 'tampoco', 'nadie']);
 /** Determinantes que no son pronombres: detrás va un sustantivo, nunca un verbo en 2.ª persona. («las», «los» y «la» pueden ser pronombres y no están.) */
@@ -125,6 +132,7 @@ const DETERMINANTES: ReadonlySet<string> = new Set([
 const NOMINALES: ReadonlySet<string> = new Set([
   'llamas', 'guardas', 'pruebas', 'dudas', 'lanzas', 'sueltas', 'cuentas', 'notas', 'firmas', 'tomas', 'bajas', 'tiras',
   'esperas', 'sospechas', 'muestras', 'sales', 'giras', 'entregas', 'preguntas', 'practicas', 'pagas', 'ofreces',
+  'marchas', 'tumbas', 'cargas', 'pegas', 'ayudas', 'salvas', 'curas', 'vendas', 'marcas', 'anotas',
 ]);
 /** Lo que, delante de una forma ambigua, la hace verbo: un clítico o un adverbio de verbo («te llamas», «no guardas»). */
 const SENAL_VERBAL: ReadonlySet<string> = new Set([
@@ -270,6 +278,7 @@ const r1: Detector = (f, e) => {
     const ts = palabrasConPosicion(c.texto);
     const previoConVerbo = verboAnterior;
     verboAnterior = false;
+    let formaAntes = false;
     for (let i = 0; i < ts.length; i++) {
       let lema: Lema | undefined;
       let largo = 1;
@@ -307,14 +316,19 @@ const r1: Detector = (f, e) => {
       }
       const iForma = i;
       // «lo que esperabas», «donde lo dejaste», «desde que abriste»: una subordinada que cuenta lo que ya era así.
-      if (ts.slice(Math.max(0, i - 3), i).some((t) => SUBORDINANTES.has(t.palabra))) continue;
+      // Si la rige otro verbo en 2.ª persona de la cláusula («notas que decides»), solo vale en pasado.
+      const subordinada = ts.slice(Math.max(0, i - 3), i).some((t) => SUBORDINANTES.has(t.palabra));
+      if (subordinada && (!formaAntes || PASADO_SEGUNDA.has(suelta))) continue;
+      formaAntes = true;
       if (lema.clase === 'voluntad' || lema.clase === 'mente') verboAnterior = true; // «Ves humo, llamas»: tras percibir, lo coordinado es lo percibido
       i += largo - 1;
 
       if (lema.clase === 'percepcion' || lema.clase === 'cuerpo') continue;
       // Una pregunta no narra un acto: es la voz de alguien.
       const posicion = c.inicio + primera.inicio;
-      if (f.texto.lastIndexOf('¿', posicion) > f.texto.lastIndexOf('?', posicion)) continue;
+      const enPregunta = f.texto.lastIndexOf('¿', posicion) > f.texto.lastIndexOf('?', posicion);
+      // Solo se exime la pregunta de la mente («¿sabes…?») y la frase que es entera una pregunta (un trozo de la voz de otro).
+      if (enPregunta && (lema.clase === 'mente' || /^[\s—―«"]*¿/.test(f.texto))) continue;
       if (lemasDelJugador.has(lema.lema)) continue;
       // Contar el acto o el objeto que el jugador nombró, con otro verbo, es narrarlo (salvo hablar: lo dicho no se inventa).
       if (lema.clase === 'voluntad' && !esDeHabla(lema.lema)) {
@@ -323,12 +337,17 @@ const r1: Detector = (f, e) => {
         if (otras.some((p) => delActo.has(p))) continue;
       }
       // Un gesto de la cabeza o de la mirada («levantas la vista», «bajas la cabeza») es parte de mirar, no un acto aparte.
-      if (GESTOS.has(lema.lema) && ts.some((t) => PARTES_DEL_GESTO.has(t.palabra))) continue;
+      if (GESTOS.has(lema.lema)) {
+        const objeto = ts.slice(iForma + largo).map((t) => t.palabra).find((p) => p.length >= 3 && !PALABRAS_VACIAS.has(p) && !PREPOSICIONES.has(p));
+        if (objeto !== undefined && PARTES_DEL_GESTO.has(objeto)) continue;
+        const siguiente = ts[iForma + largo]?.palabra;
+        if (POSTURAS.has(lema.lema) && ts[iForma - 1]?.palabra === 'te' && (siguiente === undefined || PREPOSICIONES.has(siguiente))) continue;
+      }
       if (lema.clase === 'mente') {
         const antes = ts.slice(Math.max(0, iForma - 3), iForma).some((t) => NEGACIONES.has(t.palabra));
         if (antes) continue;
         // «Lo sabes», «lo recuerdas»: retoma algo que ya estaba dicho.
-        if (ts[iForma - 1]?.palabra === 'lo') continue;
+        if (ts[iForma - 1]?.palabra === 'lo' && ESTADOS_DE_LA_MENTE.has(lema.lema)) continue;
       }
       return rechazo(`decide por el protagonista: «${forma}»`);
     }
