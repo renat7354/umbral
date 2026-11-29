@@ -119,6 +119,8 @@ describe('el simulado con el esquema real del Director', () => {
       escena: { accion: 'continua', salto: null, nueva: null },
       avance: 'breve',
       clima: null,
+      // Obligatorio en el esquema del Director (F8b): sin pedir a nadie.
+      pidePersonaje: null,
       // `ofertaDeSalto` se omite a propósito: lo pone el motor, no el modelo,
       // y el esquema tiene que dejar pasar una decisión que no lo traiga.
     };
