@@ -32,6 +32,8 @@ export function Lector({
   const [fase, setFase] = useState<'director' | 'narrador' | null>(null);
   const [accionEnCurso, setAccionEnCurso] = useState('');
   const [prosaParcial, setProsaParcial] = useState('');
+  // La línea del motor (F9), bajo la prosa en curso; solo existe si la puerta cortó.
+  const [avisoMotor, setAvisoMotor] = useState('');
 
   const [textoComponer, setTextoComponer] = useState('');
   const [panelAbierto, setPanelAbierto] = useState(true);
@@ -119,6 +121,7 @@ export function Lector({
     setFase(null);
     setAccionEnCurso('');
     setProsaParcial('');
+    setAvisoMotor('');
   }
 
   async function consumir(ruta: string, cuerpo: unknown, accion: string) {
@@ -128,11 +131,13 @@ export function Lector({
     setError(null);
     setAccionEnCurso(accion);
     setProsaParcial('');
+    setAvisoMotor('');
 
     try {
       for await (const evento of jugarTurno(ruta, cuerpo)) {
         if (evento.tipo === 'pensando') setFase(evento.fase);
         if (evento.tipo === 'fragmento') setProsaParcial((p) => p + evento.texto);
+        if (evento.tipo === 'aviso_motor') setAvisoMotor(evento.texto);
         if (evento.tipo === 'error') setError(evento.mensaje);
         /*
          * El post-proceso terminó: sugerencias, estados y memoria ya están
@@ -335,6 +340,7 @@ export function Lector({
                     {fase === 'director' ? 'repartiendo la escena…' : 'escribiendo…'}
                   </p>
                 )}
+                {avisoMotor ? <p className="aviso-motor">{avisoMotor}</p> : null}
               </article>
             ) : null}
 

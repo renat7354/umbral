@@ -10,6 +10,8 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorApi, SIN_SERVIDOR, api, jugarTurno } from '../src/lib/api.js';
+import { lineaDelMotor } from '../src/lib/eventos.js';
+import type { TurnoDelJugador } from '@umbral/shared';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -137,5 +139,31 @@ describe('crear una historia', () => {
     });
     const [, init] = simulado.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toMatchObject({ protagonistaAdulto: true });
+  });
+});
+
+describe('la línea del motor (F9)', () => {
+  const turnoCon = (tirada: unknown) =>
+    ({ decisionDirector: tirada === undefined ? null : { tirada } }) as unknown as TurnoDelJugador;
+
+  it('sale de la tirada guardada al recargar', () => {
+    expect(lineaDelMotor(turnoCon({ clave: 'x', resultado: 'fallo', coste: null, lineaMotor: 'No lo consigues.' }))).toBe(
+      'No lo consigues.',
+    );
+  });
+
+  it('en modo medida (sin línea, sin tirada o sin decisión) no hay nada que pintar', () => {
+    expect(lineaDelMotor(turnoCon({ clave: 'x', resultado: 'exito', coste: null, lineaMotor: null }))).toBeNull();
+    expect(lineaDelMotor(turnoCon({ clave: 'x', resultado: 'exito', coste: null, lineaMotor: '  ' }))).toBeNull();
+    expect(lineaDelMotor(turnoCon(null))).toBeNull();
+    expect(lineaDelMotor(turnoCon(undefined))).toBeNull();
+  });
+
+  it('el evento aviso_motor llega por el stream con su texto', async () => {
+    const sse = 'data: {"tipo":"aviso_motor","texto":"No lo consigues."}\n\n';
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(sse, { status: 200 }))));
+    const vistos: unknown[] = [];
+    for await (const e of jugarTurno('/api/historias/x/turnos', {})) vistos.push(e);
+    expect(vistos).toEqual([{ tipo: 'aviso_motor', texto: 'No lo consigues.' }]);
   });
 });

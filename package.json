@@ -19,6 +19,7 @@
     "mundo:cargar": "npm run mundo:cargar --workspace @umbral/server",
     "eval:extractor": "npm run eval:extractor --workspace @umbral/server --",
     "eval:puerta": "npm run eval:puerta --workspace @umbral/server --",
+    "medir:puerta": "npm run medir:puerta --workspace @umbral/server --",
     "gramatica": "npm run gramatica --workspace @umbral/server",
     "eval:sugerencias": "npm run eval:sugerencias --workspace @umbral/server --",
     "medir:e2": "npm run medir:e2 --workspace @umbral/server --",

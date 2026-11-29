@@ -25,3 +25,15 @@ export type EventoMotor =
       tipo: 'listo';
     }
   | { tipo: 'error'; mensaje: string };
+
+/**
+ * La línea que el motor añadió al pasaje, si la hay (F9).
+ *
+ * Al recargar, el aviso en vivo ya no existe: sale de la tirada guardada. Es
+ * una línea del motor, no del Narrador, y por eso se pinta aparte de la prosa.
+ * En modo medida la puerta no corta nada, así que nunca hay línea.
+ */
+export function lineaDelMotor(turno: TurnoDelJugador): string | null {
+  const linea = turno.decisionDirector?.tirada?.lineaMotor?.trim();
+  return linea ? linea : null;
+}

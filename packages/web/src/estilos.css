@@ -946,6 +946,20 @@ fieldset.campo input[type='radio'] {
   color: var(--tinta-tenue);
 }
 
+/* La línea que añade el motor cuando la puerta corta un pasaje: no es prosa,
+   y se nota. Mono, pequeña y con filete de latón, como un pie de página. */
+.aviso-motor {
+  margin: var(--paso-3) 0 0;
+  padding-left: var(--paso-3);
+  border-left: 2px solid var(--laton);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--tinta-tenue);
+  overflow-wrap: anywhere;
+}
+
 /* ---------------------------------------------------------------------------
    El corte: la oferta del Director y el salto del jugador
    --------------------------------------------------------------------------- */

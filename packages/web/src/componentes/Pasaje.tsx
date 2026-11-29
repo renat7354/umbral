@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { TurnoDelJugador } from '@umbral/shared';
 import { PorQue } from './PorQue.js';
+import { lineaDelMotor } from '../lib/eventos.js';
 
 /** La prosa llega con saltos de línea: se pinta como párrafos, no como un bloque. */
 function parrafos(texto: string) {
@@ -60,6 +61,8 @@ export function Pasaje({
           <p key={i}>{conEnfasis(p)}</p>
         ))}
       </div>
+
+      {lineaDelMotor(turno) ? <p className="aviso-motor">{lineaDelMotor(turno)}</p> : null}
 
       {turno.notaDelJugador ? (
         <p className="ficha__motivo" style={{ marginTop: 'var(--paso-3)' }}>
