@@ -876,3 +876,48 @@ Todos están arreglados y una re-revisión los dio por buenos.
   - el evento SSE `decision` lleva el coste aunque luego falle `aplicarIntento`;
   - algunas pruebas de bordes.
 - **El presupuesto de gramática sigue al límite.** F8b usará un valor de enum; F10 (`hiloQueSeCierra`) tendrá que medirse.
+
+## F8b: personajes nuevos — 2026-11-29
+
+**Qué entra** (plan `docs/superpowers/plans/2026-11-23-f8b-personajes-nuevos.md`, diseño §12b):
+- **Los personajes pueden ser de una partida** (`personaje.historia_id`, con borrado en cascada). Cada partida ve los del mundo más los suyos, nunca los de otra.
+- **El Director pide** con `pidePersonaje: { papel, motivo: escena | mundo | jugador }`. Antes de pedir, tiene que mirar si encaja alguien del elenco.
+- **El reparto** (paso `reparto`, Sonnet) elige a alguien del elenco o inventa uno dentro de la biblia. El motor comprueba:
+  - el nombre: único, que no choque con las formas del nombre de nadie, ni con el protagonista, y que no sea una palabra común;
+  - el epíteto: obligatorio, único y sin el nombre;
+  - la edad: si es desconocida, cuenta como menor; en U.A. los estudiantes son menores;
+  - el id: opaco, `pp-` y 8 hexadecimales.
+- **El personaje entra en el mismo turno.** El Narrador lo recibe velado por su epíteto. La fila se escribe después de guardar el turno (rebobinable), y si la escritura falla, se retira la llegada.
+- **El nombre propuesto y los descartes nunca salen del servidor.** El nuevo llega al jugador en `fin`, con su alias.
+- **El papel queda pendiente:** si el reparto no da a nadie, el Director lo sabe en el turno siguiente.
+
+**Decisiones:**
+- **Un campo propio en lugar de un valor de `compas`.** Cabe porque F8 sacó `ofertaDeSalto` de la gramática, y `compas` gobierna la longitud del Narrador.
+- **Validar antes del Narrador y escribir después de guardar el turno,** igual que la tirada de F8.
+- **El muro de menores,** reforzado tras dos rondas de la revisión final:
+  - una marca obligatoria `papelRomantico` en el esquema del reparto;
+  - la red de palabras de `menores.ts`, más una lista propia de papeles (pretendiente, esposa, «le gusta», «una cita»…);
+  - se rechaza un papel romántico para un menor (nuevo o del elenco), si el protagonista es menor o si el papel nombra a un menor (por nombre o por epíteto);
+  - en U.A., todo papel romántico se anula en el Director.
+- **Un nombre que es palabra común** (Clara, Luz, Rosa…) se descarta, porque velarlo estropearía la prosa.
+
+**Cifras:**
+- `npm run gramatica`: los siete esquemas caben.
+- Suite completa: 1303/1303.
+- **Partida real en el isekai, de 10 turnos:**
+  - el jugador busca «a alguien de las Marcas que sepa de la Marea»;
+  - en el turno 7, el Director pide «un mensajero de las Marcas» (motivo: el jugador);
+  - el reparto inventa a Garrick Soane, de 26 años, «el hombre de las botas cubiertas de barro seco», que encaja con la biblia: cuenta que el pueblo de al otro lado del vado ya no está;
+  - entra velado y vuelve en el turno siguiente;
+  - su nombre no sale en ningún sitio, con 0 fugas;
+  - una llamada de reparto, con unos 4 600 tokens de entrada.
+- **Partida corta en U.A., de 5 turnos:** el Director resuelve la búsqueda con el elenco y no pide a nadie nuevo, como manda la regla.
+
+**Lo que queda:**
+- **Falsos positivos del muro de menores, del lado seguro.** Con un protagonista menor (U.A.), un adulto nuevo cuya reseña diga «le gusta el café» o «su esposa murió» se descarta. Cuesta un reintento del Director. Si en U.A. llegan pocos adultos nuevos, hay que afinar «le gusta».
+- **«Está prometida con…»** ya no se detecta (un hueco pequeño).
+- **Pendiente de la revisión:**
+  - el velo de los fragmentos no conoce al recién llegado durante el stream (hoy no hay fuga, porque el Narrador no sabe el nombre);
+  - las llegadas no se cuentan por partida;
+  - «¿Por qué?» se contradice durante el turno de la llegada.
+- **Anterior:** las fichas generadas no se rebobinan.
