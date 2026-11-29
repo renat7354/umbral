@@ -198,6 +198,14 @@ describe('validarPersonajeNuevo', () => {
     expect(r.descartes[0]).toMatch(/menor/);
   });
 
+  it('la red de un menor mira también los rasgos y el ancla visual (M4)', () => {
+    const r = validarPersonajeNuevo(nuevo({ edad: 16, rasgos: ['timidez', 'romántica'] }), ctx());
+    expect(r.personaje).toBeNull();
+    expect(r.descartes[0]).toMatch(/menor/);
+    const s = validarPersonajeNuevo(nuevo({ edad: null, anclaVisual: 'un beso pintado en la mejilla' }), ctx());
+    expect(s.personaje).toBeNull();
+  });
+
   it('un adulto con un papel romántico pasa', () => {
     expect(validarPersonajeNuevo(nuevo({ papel: 'la antigua amante del capitán' }), ctx()).personaje).not.toBeNull();
   });

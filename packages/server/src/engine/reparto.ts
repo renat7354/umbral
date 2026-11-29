@@ -254,7 +254,10 @@ export function validarPersonajeNuevo(
 
   // Nada romántico con un menor: la misma red de palabras de `menores.ts`.
   if (menor) {
-    const enLaRed = naturalezaRomantica(`${nuevo.papel} ${resena} ${epiteto} ${expediente}`);
+    // Los rasgos y el ancla también: todo lo que el modelo escribió de él.
+    const enLaRed = naturalezaRomantica(
+      `${nuevo.papel} ${resena} ${epiteto} ${expediente} ${nuevo.rasgos.join(' ')} ${nuevo.anclaVisual}`,
+    );
     if (enLaRed) {
       return descartar(`Personaje nuevo descartado: «${nombre}» es menor y su papel es romántico («${enLaRed}»)`);
     }
