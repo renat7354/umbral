@@ -9,7 +9,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import type { Personaje, Rasgo, SituacionPersonaje } from '@umbral/shared';
+import { JUGADOR, type Personaje, type Rasgo, type SituacionPersonaje } from '@umbral/shared';
 import { USO_CERO, type EtiquetaLlamada, type ProveedorModelo, type Uso } from '../llm/provider.js';
 import { normalizar, tokens } from './memoria/validar-hechos.js';
 import { naturalezaRomantica } from './menores.js';
@@ -118,7 +118,7 @@ export const MAYORIA_DE_EDAD = 18;
  * Mundos donde un estudiante es menor siempre, diga lo que diga el modelo
  * de su edad (CLAUDE.md: en U.A. los estudiantes son menores).
  */
-const MUNDOS_ESTUDIANTES_MENORES: ReadonlySet<string> = new Set(['ua-el-asiento-vacio']);
+export const MUNDOS_ESTUDIANTES_MENORES: ReadonlySet<string> = new Set(['ua-el-asiento-vacio']);
 const PALABRAS_DE_ESTUDIANTE: ReadonlySet<string> = new Set([
   'estudiante', 'estudiantes', 'alumno', 'alumna', 'alumnos', 'alumnas',
   // «compañero/compañera de clase» queda cubierto por «clase».
@@ -280,11 +280,28 @@ function romanceDelPapel(eleccion: EleccionReparto, guardia: GuardiaReparto): st
 }
 
 /**
+ * Por qué un texto romántico apunta a un menor: el protagonista es menor
+ * (entonces todo romance le roza) o el texto nombra a un menor con alguna
+ * forma de su nombre. Null si no apunta a ninguno.
+ */
+function haciaUnMenor(texto: string, ctx: ContextoValidacion, menores: ReadonlySet<string>): string | null {
+  if (menores.has(JUGADOR)) return 'el protagonista es menor';
+  for (const p of ctx.nombrables) {
+    if (p.id === JUGADOR || !menores.has(p.id)) continue;
+    const forma = formasDelNombre(p).find((f) => contieneForma(texto, f));
+    if (forma) return `nombra a un menor («${forma.join(' ')}», ${p.id})`;
+  }
+  return null;
+}
+
+/**
  * La elección del modelo, resuelta por el motor. Un `existenteId` válido gana
  * y se ignora `nuevo`; si no vale, se valida `nuevo`; si nada vale, los dos null.
  * Con un papel romántico (por la red o por la marca), el elegido tiene que ser
  * mayor de edad seguro: un existente menor se descarta y se intenta `nuevo`; un
  * nuevo que no es mayor seguro (`menor !== false`) se descarta también.
+ * Y un papel romántico hacia un menor (el protagonista menor, o un menor
+ * nombrado en el papel) no se reparte a nadie, ni a un adulto.
  */
 export function resolverEleccion(
   eleccion: EleccionReparto,
@@ -294,6 +311,14 @@ export function resolverEleccion(
 ): { existenteId: string | null; personaje: PersonajeNuevoValido | null; descartes: string[] } {
   const descartes: string[] = [];
   const romance = romanceDelPapel(eleccion, guardia);
+  const menorDelPapel = romance !== null ? haciaUnMenor(guardia.papel, ctx, guardia.menores) : null;
+  if (menorDelPapel !== null) {
+    return {
+      existenteId: null,
+      personaje: null,
+      descartes: [`Papel descartado: es romántico («${romance}») y ${menorDelPapel}`],
+    };
+  }
   const existenteId = elegirExistente(eleccion.existenteId, elenco);
   const existenteMenor = existenteId !== null && guardia.menores.has(existenteId);
   if (existenteId !== null && !(existenteMenor && romance !== null)) return { existenteId, personaje: null, descartes };
@@ -315,6 +340,23 @@ export function resolverEleccion(
         `Personaje nuevo descartado: «${r.personaje.nombre}» cuenta como menor (sin edad o menor de edad) y el papel es romántico («${romance}»)`,
       ],
     };
+  }
+  // Lo que el reparto escribió del nuevo tampoco puede ser romance hacia un menor.
+  if (r.personaje) {
+    const propio = `${r.personaje.papel} ${r.personaje.resena} ${r.personaje.expediente}`;
+    const enLaRed = naturalezaRomantica(propio);
+    const hacia = enLaRed !== null ? haciaUnMenor(propio, ctx, guardia.menores) : null;
+    if (hacia !== null) {
+      return {
+        existenteId: null,
+        personaje: null,
+        descartes: [
+          ...descartes,
+          ...r.descartes,
+          `Personaje nuevo descartado: «${r.personaje.nombre}» tiene un papel romántico («${enLaRed}») y ${hacia}`,
+        ],
+      };
+    }
   }
   return { existenteId: null, personaje: r.personaje, descartes: [...descartes, ...r.descartes] };
 }

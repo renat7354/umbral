@@ -358,6 +358,8 @@ export interface ResenaEnContexto {
 /** Todo lo que el Director recibe. Lo monta `precarga`, sin llamar a ninguna IA. */
 export interface EntradaDirector {
   mundo: {
+    /** Para las reglas que dependen del mundo (en U.A., ningún papel romántico). No va al prompt. */
+    id: string;
     nombre: string;
     premisa: string;
     biblia: string;

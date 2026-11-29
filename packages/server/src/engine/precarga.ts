@@ -232,6 +232,7 @@ export async function montarEntradaDirector(
 
   const entrada: EntradaDirector = {
     mundo: {
+      id: mundo.id,
       nombre: mundo.nombre,
       premisa: mundo.premisa,
       biblia: mundo.biblia,

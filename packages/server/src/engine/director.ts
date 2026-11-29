@@ -23,6 +23,8 @@ import {
   bloqueEstableDirector,
   mensajeVolatilDirector,
 } from './prompts/director.js';
+import { naturalezaRomantica } from './menores.js';
+import { MUNDOS_ESTUDIANTES_MENORES } from './reparto.js';
 
 export interface ResultadoDirector {
   decision: DecisionDirector;
@@ -192,8 +194,13 @@ export function sanearDecision(
   let pidePersonaje = cruda.pidePersonaje ?? null;
   if (pidePersonaje) {
     const papel = pidePersonaje.papel.trim();
+    // En U.A. los estudiantes son menores: ningún papel romántico se reparte.
+    const enLaRed = naturalezaRomantica(papel);
     if (papel === '') {
       descartes.push('pide personaje: el papel viene vacío');
+      pidePersonaje = null;
+    } else if (MUNDOS_ESTUDIANTES_MENORES.has(entrada.mundo.id) && enLaRed !== null) {
+      descartes.push(`pide personaje: en este mundo no se reparte un papel romántico («${enLaRed}»)`);
       pidePersonaje = null;
     } else {
       pidePersonaje = { ...pidePersonaje, papel };

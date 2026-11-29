@@ -507,4 +507,23 @@ describe('pidePersonaje (F8b)', () => {
     const { decision } = sanearDecision(cruda, entrada);
     expect(decision.pidePersonaje).toEqual({ papel: 'un rival', motivo: 'mundo' });
   });
+
+  it('en U.A., sanearDecision anula un papel romántico y lo apunta en descartes', async () => {
+    const base = await entradaDePrueba();
+    const entrada = { ...base, mundo: { ...base.mundo, id: 'ua-el-asiento-vacio' } };
+    const cruda = { ...decisionDeEmergencia([]), pidePersonaje: { papel: 'la novia de un alumno', motivo: 'escena' as const } };
+    const { decision, descartes } = sanearDecision(cruda, entrada);
+    expect(decision.pidePersonaje).toBeNull();
+    expect(descartes.some((d) => d.startsWith('pide personaje:') && /romántico/.test(d))).toBe(true);
+    // Un papel sin romance sí pasa en U.A.
+    const neutro = { ...decisionDeEmergencia([]), pidePersonaje: { papel: 'un conserje', motivo: 'escena' as const } };
+    expect(sanearDecision(neutro, entrada).decision.pidePersonaje).toEqual({ papel: 'un conserje', motivo: 'escena' });
+  });
+
+  it('fuera de U.A., sanearDecision deja el papel romántico al reparto', async () => {
+    const entrada = await entradaDePrueba();
+    expect(entrada.mundo.id).toBe('mundo-prueba');
+    const cruda = { ...decisionDeEmergencia([]), pidePersonaje: { papel: 'la novia del capitán', motivo: 'escena' as const } };
+    expect(sanearDecision(cruda, entrada).decision.pidePersonaje).toEqual({ papel: 'la novia del capitán', motivo: 'escena' });
+  });
 });

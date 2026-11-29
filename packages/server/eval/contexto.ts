@@ -30,6 +30,7 @@ const DIR_MUNDOS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..
 export const MUNDO_POR_DEFECTO = 'la-septima-invocacion';
 
 export interface MundoDelBanco {
+  id: string;
   nombre: string;
   premisa: string;
   tono: string;
@@ -57,6 +58,7 @@ export function cargarMundoDelBanco(mundoId: string = MUNDO_POR_DEFECTO): MundoD
     fijos: unknown;
   }[];
   return {
+    id: mundoId,
     nombre: mundo.nombre,
     premisa: mundo.premisa,
     tono: mundo.tono,
@@ -98,6 +100,7 @@ export function nombrablesDelMundo(mundo: MundoDelBanco): PersonajeNombrable[] {
 export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): ContextoExtractor {
   const entrada: EntradaDirector = {
     mundo: {
+      id: mundo.id,
       nombre: mundo.nombre,
       premisa: mundo.premisa,
       biblia: '',
