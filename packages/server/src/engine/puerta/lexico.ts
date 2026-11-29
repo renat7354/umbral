@@ -137,6 +137,10 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['saludar', 'voluntad'],
   ['amenazar', 'voluntad'],
   ['acusar', 'voluntad'],
+  ['admitir', 'voluntad'],
+  ['confesar', 'voluntad', { pres: 'confies' }],
+  ['arrodillar', 'voluntad'],
+  ['avanzar', 'voluntad'],
   // voluntad: actos
   ['aceptar', 'voluntad'],
   ['rechazar', 'voluntad'],
@@ -180,7 +184,6 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['guardar', 'voluntad'],
   ['dejar', 'voluntad'],
   ['tirar', 'voluntad'],
-  ['girar', 'voluntad'],
   ['acercar', 'voluntad'],
   ['alejar', 'voluntad'],
   ['apartar', 'voluntad'],
@@ -222,7 +225,6 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['patear', 'voluntad'],
   ['ofrecer', 'voluntad', { yo: 'ofrezco' }],
   ['exigir', 'voluntad', { yo: 'exijo' }],
-  ['inclinar', 'voluntad'],
   ['cruzar', 'voluntad'],
   ['atravesar', 'voluntad', { pres: 'atravies' }],
   ['abandonar', 'voluntad'],
@@ -265,6 +267,7 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['olvidar', 'mente'],
   ['reconocer', 'mente', { yo: 'reconozco' }],
   ['dudar', 'mente'],
+  ['convencer', 'mente', { yo: 'convenzo' }],
   // percepción
   ['ver', 'percepcion', { solo: { segunda: ['ves', 'viste', 'veras', 'veias'], primera: ['veo', 'vemos', 'vi', 'vimos', 'vere', 'veremos', 'viendo'] } }],
   ['oír', 'percepcion', { solo: { segunda: ['oyes', 'oiste', 'oiras', 'oias'], primera: ['oigo', 'oimos', 'oi', 'oire', 'oiremos', 'oyendo'] } }],
@@ -298,14 +301,45 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['sonrojar', 'cuerpo'],
   ['atragantar', 'cuerpo'],
   ['palidecer', 'cuerpo', { yo: 'palidezco' }],
+  // Gestos mínimos del cuerpo: acompañan a lo que se hace, no lo deciden.
+  ['girar', 'cuerpo'],
+  ['inclinar', 'cuerpo'],
 ];
 
 /** Los verbos de habla: sus formas de 2.ª persona atribuyen una réplica a «tú». */
 const LEMAS_DE_HABLA: ReadonlySet<string> = new Set([
   'decir', 'responder', 'contestar', 'preguntar', 'murmurar', 'susurrar', 'gritar', 'replicar',
   'añadir', 'explicar', 'insistir', 'soltar', 'mentir', 'exclamar', 'musitar', 'balbucear',
-  'sugerir', 'ordenar', 'pedir', 'rogar', 'afirmar', 'prometer', 'jurar', 'amenazar', 'acusar',
+  'sugerir', 'ordenar', 'pedir', 'rogar', 'afirmar', 'prometer', 'jurar', 'amenazar', 'acusar', 'admitir', 'confesar',
 ]);
+
+/** Si el lema es un verbo de habla. */
+export function esDeHabla(lema: string): boolean {
+  return LEMAS_DE_HABLA.has(lema);
+}
+
+/**
+ * Verbos que cuentan el mismo acto con otras palabras: si el jugador escribió
+ * uno, el Narrador puede narrar con otro de la misma familia («tiro» → «arrojas»).
+ */
+const FAMILIAS: string[][] = [
+  ['ir', 'caminar', 'correr', 'salir', 'entrar', 'cruzar', 'atravesar', 'subir', 'bajar', 'seguir', 'volver', 'acercar', 'alejar', 'trepar', 'saltar', 'huir', 'venir', 'avanzar', 'abandonar'],
+  ['coger', 'agarrar', 'sujetar', 'tomar', 'sacar', 'quitar', 'tirar', 'recoger', 'arrancar', 'apretar'],
+  ['lanzar', 'arrojar', 'tirar', 'echar', 'soltar', 'patear'],
+  ['girar', 'inclinar', 'alzar', 'levantar', 'mover', 'acercar'],
+  ['decir', 'responder', 'contestar', 'exclamar', 'murmurar', 'susurrar', 'gritar', 'musitar', 'replicar', 'pedir', 'rogar'],
+  ['golpear', 'atacar', 'patear', 'empujar', 'morder'],
+];
+
+/** Los lemas del jugador y los de sus familias. */
+export function lemasConFamilia(entrada: string): Set<string> {
+  const propios = lemasDeLaEntrada(entrada);
+  const out = new Set(propios);
+  for (const familia of FAMILIAS) {
+    if (familia.some((l) => propios.has(l))) for (const l of familia) out.add(l);
+  }
+  return out;
+}
 
 export const LEMAS: Lema[] = [
   ...VERBOS.map(([lema, clase]) => ({ lema, clase })),

@@ -23,7 +23,8 @@ import {
   HABLA_SEGUNDA,
   SEGUNDA_A_LEMA,
   SEPARADORES_DE_CLAUSULA,
-  lemasDeLaEntrada,
+  esDeHabla,
+  lemasConFamilia,
   palabras,
   palabrasConPosicion,
   palabrasDeContenido,
@@ -102,11 +103,18 @@ interface Trozo {
   texto: string;
   /** Posición dentro de la frase. */
   inicio: number;
+  /** Cómo abre una cláusula: el principio de la narración, «;» o «:» (`fuerte`), o «y», «,»… (`coordina`). */
+  abre?: 'inicio' | 'fuerte' | 'coordina';
 }
 
 /** Los primeros caracteres de una palabra: «arena» y «arenas» son lo mismo para comparar. */
 const raiz = (p: string): string => p.slice(0, 5);
 
+const SUBORDINANTES: ReadonlySet<string> = new Set(['que', 'donde', 'como', 'cuanto', 'quien', 'quienes', 'cual']);
+/** Pronombres de objeto que pueden ir pegados al verbo: «la guardas». */
+const PRONOMBRES_OBJETO: ReadonlySet<string> = new Set(['la', 'las', 'los']);
+const GESTOS: ReadonlySet<string> = new Set(['levantar', 'alzar', 'bajar', 'volver', 'mover', 'apartar', 'girar', 'inclinar']);
+const PARTES_DEL_GESTO: ReadonlySet<string> = new Set(['vista', 'mirada', 'ojos', 'cabeza', 'rostro', 'cara', 'barbilla', 'hombros', 'hombro']);
 const NEGACIONES: ReadonlySet<string> = new Set(['no', 'nunca', 'jamas', 'tampoco', 'nadie']);
 /** Determinantes que no son pronombres: detrás va un sustantivo, nunca un verbo en 2.ª persona. («las», «los» y «la» pueden ser pronombres y no están.) */
 const DETERMINANTES: ReadonlySet<string> = new Set([
@@ -136,6 +144,12 @@ const SEPARADORES = new RegExp(
   'giu',
 );
 
+/** Solo las conjunciones y adverbios de cláusula, sin la coma: ««Vete», dices» sigue siendo un inciso. */
+const CONJUNCIONES = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${SEPARADORES_DE_CLAUSULA.join('|')})(?![\\p{L}\\p{N}])`,
+  'iu',
+);
+
 function fusionar(segmentos: { inicio: number; fin: number }[]): { inicio: number; fin: number }[] {
   const out: { inicio: number; fin: number }[] = [];
   for (const s of [...segmentos].sort((a, b) => a.inicio - b.inicio)) {
@@ -149,11 +163,13 @@ function fusionar(segmentos: { inicio: number; fin: number }[]): { inicio: numbe
 function partirEnClausulas(trozo: Trozo): Trozo[] {
   const out: Trozo[] = [];
   let desde = 0;
+  let abre: Trozo['abre'] = 'inicio';
   for (const m of trozo.texto.matchAll(SEPARADORES)) {
-    out.push({ texto: trozo.texto.slice(desde, m.index), inicio: trozo.inicio + desde });
+    out.push({ texto: trozo.texto.slice(desde, m.index), inicio: trozo.inicio + desde, abre });
     desde = m.index + m[0].length;
+    abre = m[0] === ';' || m[0] === ':' ? 'fuerte' : 'coordina';
   }
-  out.push({ texto: trozo.texto.slice(desde), inicio: trozo.inicio + desde });
+  out.push({ texto: trozo.texto.slice(desde), inicio: trozo.inicio + desde, abre });
   return out;
 }
 
@@ -214,15 +230,22 @@ const r1: Detector = (f, e) => {
   for (let k = 0; k < segmentos.length; k++) {
     const s = segmentos[k]!;
     const siguiente = segmentos[k + 1]?.inicio ?? f.parrafo.length;
-    const inciso = hastaCierreDeFrase(f.parrafo.slice(s.fin, siguiente));
+    // Con «», el cierre de la comilla no es el cierre de la frase: el inciso empieza después.
+    const cierre = f.parrafo[s.fin] === '»' ? 1 : 0;
+    let inciso = hastaCierreDeFrase(f.parrafo.slice(s.fin + cierre, siguiente));
+    // Con «», el inciso acaba en el primer separador de cláusula: lo que sigue es otra oración.
+    if (cierre) {
+      const corte = inciso.search(CONJUNCIONES);
+      if (corte >= 0) inciso = inciso.slice(0, corte);
+    }
     const solapa = Math.min(s.fin, fin) > Math.max(s.inicio, ini);
-    const enInciso = !solapa && s.fin <= ini && ini < s.fin + inciso.length;
+    const enInciso = !solapa && s.fin <= ini && ini < s.fin + cierre + inciso.length;
     if (!solapa && !enInciso) continue;
     let atribuida = false;
     const despues = palabrasConPosicion(inciso).slice(0, PALABRAS_DE_ATRIBUCION);
     if (despues.some((p) => HABLA_SEGUNDA.has(p.palabra))) {
       atribuida = true;
-      exentos.push({ a: s.fin, b: s.fin + despues[despues.length - 1]!.fin });
+      exentos.push({ a: s.fin, b: s.fin + cierre + despues[despues.length - 1]!.fin });
     }
     if (solapa) {
       const desde = Math.max(segmentos[k - 1]?.fin ?? 0, ini);
@@ -241,11 +264,12 @@ const r1: Detector = (f, e) => {
   }
 
   // 3. Las cláusulas de la narración.
-  const lemasDelJugador = lemasDeLaEntrada(e.entrada);
+  const lemasDelJugador = lemasConFamilia(e.entrada);
+  let verboAnterior = false;
   for (const c of clausulas) {
     const ts = palabrasConPosicion(c.texto);
-    const propias = new Set(contenidoDe(c));
-    const tocaAlActo = [...propias].some((p) => delActo.has(p));
+    const previoConVerbo = verboAnterior;
+    verboAnterior = false;
     for (let i = 0; i < ts.length; i++) {
       let lema: Lema | undefined;
       let largo = 1;
@@ -267,7 +291,14 @@ const r1: Detector = (f, e) => {
         const previa = ts[i - 1]?.palabra ?? '';
         if (DETERMINANTES.has(previa)) continue;
         // «los guardas», «en llamas», «hay pruebas»: sin señal verbal, un homógrafo es un sustantivo.
-        if (NOMINALES.has(suelta) && i > 0 && !SENAL_VERBAL.has(previa)) continue;
+        if (NOMINALES.has(suelta)) {
+          // Al abrir la cláusula es verbo si abre la narración o viene tras «;» o «:»; tras «y» o «,» solo si la cláusula anterior ya llevaba un verbo en 2.ª persona.
+          const verbo =
+            i === 0
+              ? c.abre !== 'coordina' || previoConVerbo
+              : SENAL_VERBAL.has(previa) || (previoConVerbo && PRONOMBRES_OBJETO.has(previa));
+          if (!verbo) continue;
+        }
         // «vas a pasar»: una perífrasis de la que no hay lema, no un movimiento.
         if (suelta === 'vas' && ts[i + 1]?.palabra === 'a' && /(ar|er|ir)$/.test(ts[i + 2]?.palabra ?? '')) continue;
         // El verbo de habla pegado a una réplica que el jugador sí dijo no decide nada más.
@@ -275,15 +306,29 @@ const r1: Detector = (f, e) => {
         if (replicaAtribuida && HABLA_SEGUNDA.has(suelta) && exentos.some((x) => pos >= x.a && pos < x.b)) continue;
       }
       const iForma = i;
+      // «lo que esperabas», «donde lo dejaste», «desde que abriste»: una subordinada que cuenta lo que ya era así.
+      if (ts.slice(Math.max(0, i - 3), i).some((t) => SUBORDINANTES.has(t.palabra))) continue;
+      if (lema.clase === 'voluntad' || lema.clase === 'mente') verboAnterior = true; // «Ves humo, llamas»: tras percibir, lo coordinado es lo percibido
       i += largo - 1;
 
       if (lema.clase === 'percepcion' || lema.clase === 'cuerpo') continue;
-      if (lemasDelJugador.has(lema.lema) || tocaAlActo) continue;
+      // Una pregunta no narra un acto: es la voz de alguien.
+      const posicion = c.inicio + primera.inicio;
+      if (f.texto.lastIndexOf('¿', posicion) > f.texto.lastIndexOf('?', posicion)) continue;
+      if (lemasDelJugador.has(lema.lema)) continue;
+      // Contar el acto o el objeto que el jugador nombró, con otro verbo, es narrarlo (salvo hablar: lo dicho no se inventa).
+      if (lema.clase === 'voluntad' && !esDeHabla(lema.lema)) {
+        const formas = new Set(ts.slice(iForma, iForma + largo).map((t) => t.palabra));
+        const otras = palabrasDeContenido(c.texto).filter((p) => !formas.has(p)).map(raiz);
+        if (otras.some((p) => delActo.has(p))) continue;
+      }
+      // Un gesto de la cabeza o de la mirada («levantas la vista», «bajas la cabeza») es parte de mirar, no un acto aparte.
+      if (GESTOS.has(lema.lema) && ts.some((t) => PARTES_DEL_GESTO.has(t.palabra))) continue;
       if (lema.clase === 'mente') {
         const antes = ts.slice(Math.max(0, iForma - 3), iForma).some((t) => NEGACIONES.has(t.palabra));
-        const posicion = c.inicio + primera.inicio;
-        const enPregunta = f.texto.lastIndexOf('¿', posicion) > f.texto.lastIndexOf('?', posicion);
-        if (antes || enPregunta) continue;
+        if (antes) continue;
+        // «Lo sabes», «lo recuerdas»: retoma algo que ya estaba dicho.
+        if (ts[iForma - 1]?.palabra === 'lo') continue;
       }
       return rechazo(`decide por el protagonista: «${forma}»`);
     }

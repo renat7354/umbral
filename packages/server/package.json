@@ -12,6 +12,7 @@
     "probar": "tsx src/probar-api.ts",
     "rescatar": "tsx src/rescatar.ts",
     "eval:extractor": "tsx eval/extractor.ts",
+    "eval:puerta": "tsx eval/puerta/pasar.ts",
     "gramatica": "tsx eval/gramatica.ts",
     "eval:sugerencias": "tsx eval/sugerencias-ciegas.ts",
     "medir:e2": "tsx eval/medir-e2.ts",

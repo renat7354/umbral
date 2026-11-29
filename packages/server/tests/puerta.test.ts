@@ -121,6 +121,57 @@ describe('R1: la voluntad del protagonista', () => {
     });
   });
 
+  describe('Task 3: lo que el banco enseñó', () => {
+    it('N1: un sustantivo coordinado tras «y» o «,» no es un verbo', () => {
+      for (const f of ['Hay humo y llamas.', 'Entre gritos y llamas, el vagón se detiene.', 'Tiene dudas y sospechas.', 'Ves humo, llamas, cenizas.']) {
+        expect(validarPasaje(f, estado()).ok, f).toBe(true);
+      }
+    });
+    it('N1: tras un verbo en 2.ª persona, «y llamas» sí es verbo', () => {
+      expect(validarPasaje('Te levantas y llamas a la puerta.', estado()).ok).toBe(false);
+      expect(validarPasaje('Sacas la llave y la guardas en la bota.', estado({ entrada: 'Saco la llave', acto: 'saco la llave' })).ok).toBe(false);
+    });
+    it('N2: con «», la atribución no salta a otra oración', () => {
+      const e = estado({ entrada: 'Digo que no' });
+      expect(validarPasaje('Ana te grita «vete» mientras dices que no.', e).ok).toBe(true);
+      expect(validarPasaje('Le dices «vete» y te marchas.', estado({ entrada: 'Le digo vete y me marcho' })).ok).toBe(true);
+      // y el inciso pegado a la comilla sí atribuye
+      expect(validarPasaje('«Me voy», dices.', estado({ entrada: 'Digo que me voy' })).ok).toBe(true);
+      expect(validarPasaje('«Os odio», dices.', estado({ entrada: 'Digo que me voy' })).ok).toBe(false);
+    });
+    it('una subordinada que cuenta lo que ya era así no decide: «lo que esperabas», «donde lo dejaste»', () => {
+      for (const f of ['Tu voz sale más baja de lo que esperabas.', 'Lo ves de pie donde lo dejaste.', 'No ha frenado desde que abriste los ojos.']) {
+        expect(validarPasaje(f, estado()).ok, f).toBe(true);
+      }
+    });
+    it('una pregunta no narra un acto', () => {
+      expect(validarPasaje('¿Qué hacías, allí de donde vienes?', estado()).ok).toBe(true);
+    });
+    it('un verbo de la misma familia que el del jugador cuenta su acto', () => {
+      expect(validarPasaje('Le arrojas la taza.', estado({ entrada: 'Le tiro el café' })).ok).toBe(true);
+      expect(validarPasaje('Le sujetas la muñeca.', estado({ entrada: 'Agarro el brazo de Kestrel' })).ok).toBe(true);
+      expect(validarPasaje('Cruzas el enganche.', estado({ entrada: 'Camino hasta el vagón siete' })).ok).toBe(true);
+      expect(validarPasaje('Cruzas el enganche.', estado({ entrada: 'Me siento a esperar' })).ok).toBe(false);
+    });
+    it('hablar no se cuenta por tocar el objeto del acto: la promesa se corta', () => {
+      const e = estado({ entrada: 'Empujo al duque contra la balaustrada', acto: 'empujo al duque contra la balaustrada' });
+      expect(validarPasaje('Le das un empellón al duque y le prometes que no será la balaustrada.', e).ok).toBe(false);
+    });
+    it('los gestos de la cabeza y la mirada acompañan, no deciden', () => {
+      expect(validarPasaje('Levantas la vista hacia los arcos.', estado()).ok).toBe(true);
+      expect(validarPasaje('Te giras en el asiento.', estado()).ok).toBe(true);
+      expect(validarPasaje('Levantas la mano y la cierras.', estado()).ok).toBe(false);
+    });
+    it('«lo sabes» retoma algo ya dicho', () => {
+      expect(validarPasaje('Lo sabes de esa manera tranquila.', estado()).ok).toBe(true);
+    });
+    it('los verbos nuevos cortan: arrodillarse, convencerse, admitir', () => {
+      expect(validarPasaje('Te arrodillas ante la princesa.', estado()).ok).toBe(false);
+      expect(validarPasaje('Te convences de que no va a ninguna parte.', estado()).ok).toBe(false);
+      expect(validarPasaje('Admites delante de todos que eras nadie.', estado()).ok).toBe(false);
+    });
+  });
+
   describe('el acto de la tirada', () => {
     const base = { entrada: 'Le echo arena a los ojos al guardia y corro hacia la puerta', acto: 'le echo arena a los ojos' };
 
@@ -167,7 +218,7 @@ describe('R1: la voluntad del protagonista', () => {
 
     it('la mente: «decides…» se rechaza, «no sabes» y «¿sabes…?» no deciden nada', () => {
       expect(validarPasaje('Decides abrir la puerta.', estado()).ok).toBe(false);
-      expect(validarPasaje('Lo sabes de esa manera tranquila.', estado()).ok).toBe(false);
+      expect(validarPasaje('Sabes que Rosalind te cobrará el favor.', estado()).ok).toBe(false);
       expect(validarPasaje('No sabes cuándo.', estado()).ok).toBe(true);
       expect(validarPasaje('No recuerdas haber subido.', estado()).ok).toBe(true);
       expect(validarPasaje('¿Sabes qué quiere de ti? Nadie te lo dice.', estado()).ok).toBe(true);
