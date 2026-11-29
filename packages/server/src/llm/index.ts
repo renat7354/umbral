@@ -35,11 +35,13 @@ export class ConReintentos implements ProveedorModelo {
 
   async generarJson<T>(opciones: OpcionesJson<T>): Promise<ResultadoJson<T>> {
     let ultimoError: unknown;
+    // Un `intento` ya dado (la repetición del Director lleva 2) se respeta: se cuenta desde ahí.
+    const base = opciones.etiqueta?.intento ?? 1;
     for (let intento = 0; intento < this.intentos; intento++) {
       try {
         const resultado = await this.interno.generarJson({
           ...opciones,
-          etiqueta: { paso: 'otro', ...opciones.etiqueta, intento: intento + 1 },
+          etiqueta: { paso: 'otro', ...opciones.etiqueta, intento: base + intento },
         });
         return { ...resultado, reintentos: intento };
       } catch (error) {

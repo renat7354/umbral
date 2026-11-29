@@ -31,6 +31,7 @@ import { listarHilos, listarVinculosEntre } from '../db/repos/hilo.js';
 import { escenaAbierta, turnosEnEscena } from '../db/repos/escena.js';
 import { formatearMomento } from './reloj.js';
 import { obtenerTurno, ramaHasta } from '../db/repos/turno.js';
+import { turnosSinAvance } from './bucles.js';
 import { elencoTrasDecision } from './escena.js';
 import { recuperarCandidatos } from './recuperacion.js';
 import { obtenerFicha } from '../db/repos/registro.js';
@@ -279,8 +280,8 @@ export async function montarEntradaDirector(
       turnoPadre?.decisionDirector?.pidePersonaje && !turnoPadre.decisionDirector.llegada
         ? turnoPadre.decisionDirector.pidePersonaje.papel
         : null,
-    // F10: lo calculará la tarea del bucle; mientras tanto, ninguno.
-    turnosSinAvance: 0,
+    // F10: una función de la rama; rebobinar lo devuelve solo.
+    turnosSinAvance: turnosSinAvance(rama),
   };
 
   // Las bandas son del motor: el árbitro solo sabe si alguien las tiene.

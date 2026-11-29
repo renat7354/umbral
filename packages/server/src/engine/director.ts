@@ -23,6 +23,7 @@ import {
   bloqueEstableDirector,
   mensajeVolatilDirector,
 } from './prompts/director.js';
+import { rupturaObligatoria } from './bucles.js';
 import { MUNDOS_ESTUDIANTES_MENORES, romanceEnPapel } from './reparto.js';
 
 export interface ResultadoDirector {
@@ -40,16 +41,40 @@ export async function dirigir(
   etiqueta: EtiquetaLlamada,
 ): Promise<ResultadoDirector> {
   try {
-    const { valor, uso } = await proveedor.generarJson({
-      sistema: SISTEMA_DIRECTOR,
-      usuario: mensajeVolatilDirector(entrada),
-      esquema: DecisionDirectorEsquema,
-      bloqueCacheado: bloqueEstableDirector(entrada),
-      maxTokens: 8000,
-      etiqueta,
-    });
+    const llamar = (et: EtiquetaLlamada) =>
+      proveedor.generarJson({
+        sistema: SISTEMA_DIRECTOR,
+        usuario: mensajeVolatilDirector(entrada),
+        esquema: DecisionDirectorEsquema,
+        bloqueCacheado: bloqueEstableDirector(entrada),
+        maxTokens: 8000,
+        etiqueta: et,
+      });
 
-    const { decision, descartes } = sanearDecision(valor, entrada);
+    const primera = await llamar(etiqueta);
+    let { decision, descartes } = sanearDecision(primera.valor, entrada);
+    let uso = primera.uso;
+
+    /*
+     * La ruptura de bucle obligatoria (F10, §15).
+     *
+     * Con más de N_BUCLE turnos sin avanzar el Director tiene que romper el
+     * bucle. Si no lo hizo, se le repite la llamada una vez (intento 2). Si la
+     * repetición falla, se queda la primera decisión: el turno sigue siendo válido.
+     */
+    if (rupturaObligatoria(entrada.turnosSinAvance) && decision.rupturaDeBucle === 'ninguna') {
+      try {
+        const segunda = await llamar({ ...etiqueta, intento: 2 });
+        uso = sumarUsos(uso, segunda.uso);
+        ({ decision, descartes } = sanearDecision(segunda.valor, entrada));
+      } catch {
+        // Se queda la primera decisión; el descarte de abajo lo deja dicho.
+      }
+      if (decision.rupturaDeBucle === 'ninguna') {
+        descartes = [...descartes, 'faltó la ruptura de bucle obligatoria'];
+      }
+    }
+
     return { decision, uso, degradado: false, descartes };
   } catch (error) {
     // Degradar con dignidad: seguimos con quien ya estaba en escena. Una escena
@@ -65,6 +90,15 @@ export async function dirigir(
       ],
     };
   }
+}
+
+function sumarUsos(a: Uso, b: Uso): Uso {
+  return {
+    entrada: a.entrada + b.entrada,
+    salida: a.salida + b.salida,
+    cacheados: a.cacheados + b.cacheados,
+    escrituraCache: a.escrituraCache + b.escrituraCache,
+  };
 }
 
 /**
@@ -122,6 +156,12 @@ export function sanearDecision(
   let hiloQueAvanza = cruda.hiloQueAvanza;
   if (hiloQueAvanza && !idsHilo.has(hiloQueAvanza.hiloId)) {
     descartes.push(`hilo: "${hiloQueAvanza.hiloId}" no existe`);
+    hiloQueAvanza = null;
+  } else if (
+    hiloQueAvanza &&
+    entrada.hilos.find((h) => h.id === hiloQueAvanza!.hiloId)?.estado === 'cerrado'
+  ) {
+    descartes.push(`hilo: "${hiloQueAvanza.hiloId}": el hilo está cerrado`);
     hiloQueAvanza = null;
   }
 

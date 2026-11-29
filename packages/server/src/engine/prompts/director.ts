@@ -18,6 +18,7 @@ import { JUGADOR, MULTITUD, type EntradaDirector } from '@umbral/shared';
 import { palabraDeTipo } from '../registro-texto.js';
 import { lineasDeMenores } from './menores.js';
 import { mismoLugar } from '../lugar.js';
+import { N_BUCLE } from '../bucles.js';
 
 export const SISTEMA_DIRECTOR = `Eres el Director de una novela interactiva. No escribes prosa: decides.`;
 
@@ -226,6 +227,24 @@ lee media hora para que en la ficción hayan pasado tres minutos.
 
 El clima solo se toca si cambia de verdad ('clima'). Si no, déjalo a null: un
 chaparrón que contradice la prosa es peor que un cielo que no cambia.
+
+# Cuando la historia se atasca
+
+Si el mensaje dice que la historia lleva varios turnos sin avanzar, rompe el
+bucle con 'rupturaDeBucle'. En cualquiera de sus formas, describe la ruptura en
+'notaParaNarrador': el Narrador solo ve esa nota.
+
+- 'pnj': un personaje actúa por su cuenta. Entra (en 'entran') o reacciona a
+  lo que ya hay en la escena, sin esperar a que el protagonista lo provoque.
+- 'hilo': un hilo avanza fuera de escena y sus consecuencias llegan a ella.
+  Rellena también 'hiloQueAvanza'.
+- 'decision': se le plantea al protagonista una decisión, con su coste dicho.
+- 'ninguna': lo normal. Es lo que corresponde mientras la historia avanza.
+
+Nunca rompas el bucle con una acción del protagonista ni con una tirada: las
+tiradas son solo para lo que declara el jugador. Una ruptura sola no cuenta
+como avance: tiene que mover algo de verdad (un hilo, una relación, una
+decisión que cuesta), no solo ocurrir.
 
 # La nota para el Narrador
 
@@ -450,6 +469,18 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
       ].join('\n')
     : '## Esta escena\n\n(ninguna abierta todavía: abre una cortando)';
 
+  const bucle =
+    entrada.turnosSinAvance >= N_BUCLE
+      ? `\n**La historia lleva ${entrada.turnosSinAvance} turnos sin avanzar.**` +
+        (entrada.turnosSinAvance > N_BUCLE
+          ? " Este turno tienes que romper el bucle: elige un 'rupturaDeBucle' distinto de 'ninguna' " +
+            "y describe la ruptura en 'notaParaNarrador'. Que mueva algo de verdad; no con una acción del " +
+            'protagonista ni con una tirada.'
+          : " Si el siguiente turno tampoco avanza, la ruptura será obligatoria: prepárala ya, con un " +
+            "'rupturaDeBucle' si el momento lo permite.") +
+        '\n'
+      : '';
+
   // El papel se queda pedido (§12b): si el reparto no dio a nadie, el Director lo sabe.
   const pendiente = entrada.papelPendiente
     ? `\n**Pediste un personaje («${entrada.papelPendiente}») y no llegó nadie: puedes volver a pedirlo.**\n`
@@ -469,7 +500,7 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
 **Cuándo:** ${entrada.historia.momento}
 
 ${escena}
-${fechas ? '\n' + fechas.trimEnd() + '\n' : ''}${compases}
+${bucle}${fechas ? '\n' + fechas.trimEnd() + '\n' : ''}${compases}
 ## Ahora mismo en escena
 
 ${enEscena}
