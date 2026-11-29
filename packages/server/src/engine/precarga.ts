@@ -274,6 +274,11 @@ export async function montarEntradaDirector(
     vinculos,
     ecos,
     menores,
+    // Lo pidió el último turno de la rama y el reparto no dio a nadie.
+    papelPendiente:
+      turnoPadre?.decisionDirector?.pidePersonaje && !turnoPadre.decisionDirector.llegada
+        ? turnoPadre.decisionDirector.pidePersonaje.papel
+        : null,
   };
 
   // Las bandas son del motor: el árbitro solo sabe si alguien las tiene.

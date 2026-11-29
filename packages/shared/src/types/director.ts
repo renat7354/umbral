@@ -440,6 +440,12 @@ export interface EntradaDirector {
    * (como `__jugador__`) si es menor o no se sabe. Sale de los datos, nunca de un modelo.
    */
   menores: string[];
+  /**
+   * El papel que el Director pidió en la última decisión de la rama y que no
+   * cubrió nadie (`pidePersonaje` con `llegada: null`). Null si no queda
+   * ninguno: el papel se queda pedido (§12b) y puede volver a pedirlo.
+   */
+  papelPendiente: string | null;
 }
 
 /**

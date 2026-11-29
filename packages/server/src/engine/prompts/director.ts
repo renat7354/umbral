@@ -450,6 +450,11 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
       ].join('\n')
     : '## Esta escena\n\n(ninguna abierta todavía: abre una cortando)';
 
+  // El papel se queda pedido (§12b): si el reparto no dio a nadie, el Director lo sabe.
+  const pendiente = entrada.papelPendiente
+    ? `\n**Pediste un personaje («${entrada.papelPendiente}») y no llegó nadie: puedes volver a pedirlo.**\n`
+    : '';
+
   const fechas = entrada.fechas.length
     ? '## Fechas\n\n' +
       entrada.fechas
@@ -491,7 +496,7 @@ ${memorias}
 ## Los últimos turnos, en literal
 
 ${turnos}
-${salto}${nota}
+${pendiente}${salto}${nota}
 # Lo que acaba de hacer el jugador
 
 ${entrada.entradaJugador || '(la escena arranca; el jugador aún no ha actuado)'}

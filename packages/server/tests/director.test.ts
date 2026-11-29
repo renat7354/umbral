@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { DecisionDirectorEsquema, DecisionGuardadaEsquema, DecisionTurnoEsquema, JUGADOR, decisionDeEmergencia } from '@umbral/shared';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { asegurarFichas } from '../src/engine/fichas.js';
-import { HISTORIA_ID, sembrar } from './ayuda.js';
+import { HISTORIA_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
+import { guardarTurno, obtenerTurno } from '../src/db/repos/turno.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
 import { guardarRelacion } from '../src/db/repos/hilo.js';
 import { bloqueEstableDirector, mensajeVolatilDirector } from '../src/engine/prompts/director.js';
@@ -518,6 +519,34 @@ describe('pidePersonaje (F8b)', () => {
     // Un papel sin romance sí pasa en U.A.
     const neutro = { ...decisionDeEmergencia([]), pidePersonaje: { papel: 'un conserje', motivo: 'escena' as const } };
     expect(sanearDecision(neutro, entrada).decision.pidePersonaje).toEqual({ papel: 'un conserje', motivo: 'escena' });
+  });
+
+  it('el papel pendiente: si la última decisión pidió a alguien y no llegó nadie, el Director lo sabe (M2)', async () => {
+    const { db } = await sembrar();
+    const raiz = (await obtenerTurno(db, TURNO_RAIZ))!;
+    const pidio = (llegada: { personajeId: string; nuevo: boolean; papel: string; motivo: 'escena' } | null) =>
+      guardarTurno(db, {
+        ...raiz,
+        decisionDirector: DecisionTurnoEsquema.parse({
+          ...decisionDeEmergencia([]),
+          pidePersonaje: { papel: 'una mensajera del puerto', motivo: 'escena' },
+          llegada,
+        }),
+      });
+
+    await pidio(null);
+    const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'Espero.' });
+    expect(entrada.papelPendiente).toBe('una mensajera del puerto');
+    expect(mensajeVolatilDirector(entrada)).toContain(
+      'Pediste un personaje («una mensajera del puerto») y no llegó nadie: puedes volver a pedirlo',
+    );
+
+    // Si llegó alguien, no queda nada pendiente.
+    await pidio({ personajeId: 'mira', nuevo: false, papel: 'una mensajera del puerto', motivo: 'escena' });
+    const s = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'Espero.' });
+    expect(s.entrada.papelPendiente).toBeNull();
+    expect(mensajeVolatilDirector(s.entrada)).not.toContain('Pediste un personaje');
+    await db.cerrar();
   });
 
   it('fuera de U.A., sanearDecision deja el papel romántico al reparto', async () => {
