@@ -1,0 +1,281 @@
+/**
+ * La puerta de salida (F9): comprueba cada frase del Narrador antes de mostrarla.
+ *
+ * - **R1, la voluntad:** el Narrador no decide por el protagonista lo que este no
+ *   escribió. Se mira la narración por cláusulas (las réplicas de otros no se
+ *   juzgan) y la réplica que se le atribuye a «tú».
+ * - **R2, los nombres:** nadie se nombra antes de presentarse, y la presentación
+ *   solo vale dentro de una réplica.
+ *
+ * Cada detector devuelve el estado que deja (ids confirmados, resultado contado)
+ * también al rechazar, para que el modo medida pueda seguir con el pasaje.
+ */
+
+import { rescatarCita } from '../memoria/validar-hechos.js';
+import {
+  indiceDeFormas,
+  segmentosDeReplica,
+  tramosDeNombres,
+  type IndiceDeFormas,
+  type PersonajeNombrable,
+} from '../nombres.js';
+import {
+  HABLA_SEGUNDA,
+  SEGUNDA_A_LEMA,
+  SEPARADORES_DE_CLAUSULA,
+  lemasDeLaEntrada,
+  palabras,
+  palabrasConPosicion,
+  palabrasDeContenido,
+  type Lema,
+} from './lexico.js';
+
+export interface EstadoPuerta {
+  entrada: string; // lo que escribió el jugador
+  acto: string | null; // el acto de la tirada (TiradaGuardada.acto)
+  plantillaResultado: string | null; // textoDeResultado de la tirada
+  nombrables: PersonajeNombrable[]; // todos los del mundo y de la partida
+  conocidos: string[]; // ids ya presentados al protagonista
+  presenta: string[]; // ids que el Director propone presentar
+  confirmadas: string[]; // presentaciones ya confirmadas en este pasaje
+  resultadoContado: boolean;
+}
+
+export interface FraseEnContexto {
+  texto: string;
+  parrafo: string;
+  inicioEnParrafo: number;
+}
+
+export type ResultadoPuerta =
+  | { ok: true; confirmadas: string[]; resultadoContado: boolean }
+  | { ok: false; regla: 'R1' | 'R2'; motivo: string; confirmadas: string[]; resultadoContado: boolean };
+
+export type Detector = (frase: FraseEnContexto, estado: EstadoPuerta) => ResultadoPuerta;
+
+// ───────────────────────── R2: los nombres ─────────────────────────
+
+const cacheDeIndices = new WeakMap<PersonajeNombrable[], Map<string, IndiceDeFormas>>();
+
+/** El índice de formas de los no conocidos: una vez por lista de nombrables y de conocidos, no por frase. */
+function indiceDeNoConocidos(e: EstadoPuerta): IndiceDeFormas {
+  const clave = [...e.conocidos].sort().join('|');
+  let porClave = cacheDeIndices.get(e.nombrables);
+  if (!porClave) {
+    porClave = new Map();
+    cacheDeIndices.set(e.nombrables, porClave);
+  }
+  let indice = porClave.get(clave);
+  if (!indice) {
+    const conocidos = new Set(e.conocidos);
+    indice = indiceDeFormas(e.nombrables.filter((p) => !conocidos.has(p.id)));
+    porClave.set(clave, indice);
+  }
+  return indice;
+}
+
+const r2: Detector = (f, e) => {
+  const fin = f.inicioEnParrafo + f.texto.length;
+  const tramos = tramosDeNombres(f.parrafo, indiceDeNoConocidos(e)).filter(
+    (t) => t.inicio >= f.inicioEnParrafo && t.fin <= fin,
+  );
+  const replicas = segmentosDeReplica(f.parrafo);
+  const confirmadas = [...e.confirmadas];
+  for (const t of tramos) {
+    const nombre = f.parrafo.slice(t.inicio, t.fin);
+    if (!e.presenta.includes(t.id)) {
+      return { ok: false, regla: 'R2', motivo: `nombra a quien no se ha presentado: «${nombre}»`, confirmadas, resultadoContado: e.resultadoContado };
+    }
+    if (confirmadas.includes(t.id)) continue;
+    if (replicas.some((s) => t.inicio >= s.inicio && t.fin <= s.fin)) {
+      confirmadas.push(t.id);
+    } else {
+      return { ok: false, regla: 'R2', motivo: `nombra a «${nombre}» fuera de una réplica, antes de que se presente`, confirmadas, resultadoContado: e.resultadoContado };
+    }
+  }
+  return { ok: true, confirmadas, resultadoContado: e.resultadoContado };
+};
+
+// ───────────────────────── R1: la voluntad ─────────────────────────
+
+interface Trozo {
+  texto: string;
+  /** Posición dentro de la frase. */
+  inicio: number;
+}
+
+/** Los primeros caracteres de una palabra: «arena» y «arenas» son lo mismo para comparar. */
+const raiz = (p: string): string => p.slice(0, 5);
+
+const NEGACIONES: ReadonlySet<string> = new Set(['no', 'nunca', 'jamas', 'tampoco', 'nadie']);
+/** Delante de una de estas, «llamas», «cuentas» o «notas» son sustantivos y no un verbo. */
+const DETERMINANTES_PLURALES: ReadonlySet<string> = new Set([
+  'las', 'unas', 'tus', 'sus', 'mis', 'esas', 'estas', 'aquellas', 'otras', 'todas', 'algunas', 'varias', 'dos', 'tres', 'muchas',
+]);
+
+const SEPARADORES = new RegExp(
+  `[,;:]|(?<![\\p{L}\\p{N}])(?:${SEPARADORES_DE_CLAUSULA.join('|')})(?![\\p{L}\\p{N}])`,
+  'giu',
+);
+
+function fusionar(segmentos: { inicio: number; fin: number }[]): { inicio: number; fin: number }[] {
+  const out: { inicio: number; fin: number }[] = [];
+  for (const s of [...segmentos].sort((a, b) => a.inicio - b.inicio)) {
+    const ultimo = out[out.length - 1];
+    if (ultimo && s.inicio <= ultimo.fin) ultimo.fin = Math.max(ultimo.fin, s.fin);
+    else out.push({ ...s });
+  }
+  return out;
+}
+
+function partirEnClausulas(trozo: Trozo): Trozo[] {
+  const out: Trozo[] = [];
+  let desde = 0;
+  for (const m of trozo.texto.matchAll(SEPARADORES)) {
+    out.push({ texto: trozo.texto.slice(desde, m.index), inicio: trozo.inicio + desde });
+    desde = m.index + m[0].length;
+  }
+  out.push({ texto: trozo.texto.slice(desde), inicio: trozo.inicio + desde });
+  return out;
+}
+
+function tieneHablaSegunda(texto: string): boolean {
+  return palabras(texto).some((p) => HABLA_SEGUNDA.has(p));
+}
+
+/** Si la réplica casi coincide con lo que escribió el jugador. */
+function replicaDelJugador(replica: string, entrada: string): boolean {
+  if (rescatarCita(replica, { prosa: '', entradaJugador: entrada }) !== null) return true;
+  const propias = palabrasDeContenido(replica);
+  const delJugador = new Set(palabrasDeContenido(entrada).map(raiz));
+  if (propias.length === 0) {
+    // Solo palabras vacías («—Sí —dices»): se comparan todas.
+    const todas = palabras(replica);
+    if (todas.length === 0) return true;
+    const entradaTodas = new Set(palabras(entrada).map(raiz));
+    return todas.filter((p) => entradaTodas.has(raiz(p))).length / todas.length >= 0.6;
+  }
+  return propias.filter((p) => delJugador.has(raiz(p))).length / propias.length >= 0.6;
+}
+
+const r1: Detector = (f, e) => {
+  const ini = f.inicioEnParrafo;
+  const fin = ini + f.texto.length;
+  const segmentos = fusionar(segmentosDeReplica(f.parrafo));
+
+  // La narración: lo que queda fuera de las réplicas, incisos incluidos.
+  const narracion: Trozo[] = [];
+  let cursor = ini;
+  for (const s of segmentos) {
+    const a = Math.max(s.inicio, ini);
+    const b = Math.min(s.fin, fin);
+    if (b <= a) continue;
+    if (a > cursor) narracion.push({ texto: f.parrafo.slice(cursor, a), inicio: cursor - ini });
+    cursor = Math.max(cursor, b);
+  }
+  if (cursor < fin) narracion.push({ texto: f.parrafo.slice(cursor, fin), inicio: cursor - ini });
+  const clausulas = narracion.flatMap(partirEnClausulas);
+
+  // 4. El resultado, contado: una cláusula nombra algo del acto o de la plantilla.
+  const delActo = new Set(palabrasDeContenido(e.acto ?? '').map(raiz));
+  const delResultado = new Set([
+    ...delActo,
+    ...palabrasDeContenido(e.plantillaResultado ?? '')
+      .filter((p) => !p.startsWith('consigu'))
+      .map(raiz),
+  ]);
+  const contenidoDe = (c: Trozo): string[] => palabrasDeContenido(c.texto).map(raiz);
+  const resultadoContado =
+    e.resultadoContado || clausulas.some((c) => contenidoDe(c).some((p) => delResultado.has(p)));
+  const rechazo = (motivo: string): ResultadoPuerta => ({ ok: false, regla: 'R1', motivo, confirmadas: e.confirmadas, resultadoContado });
+
+  // 2. Réplica atribuida a «tú»: la narración de la frase, o el inciso que la sigue, lleva un verbo de habla en 2.ª persona.
+  const hablaEnLaFrase = narracion.some((t) => tieneHablaSegunda(t.texto));
+  let replicaAtribuida = false;
+  for (let k = 0; k < segmentos.length; k++) {
+    const s = segmentos[k]!;
+    const a = Math.max(s.inicio, ini);
+    const b = Math.min(s.fin, fin);
+    if (b <= a) continue;
+    const siguiente = segmentos[k + 1]?.inicio ?? f.parrafo.length;
+    const inciso = f.parrafo.slice(s.fin, siguiente);
+    if (!hablaEnLaFrase && !tieneHablaSegunda(inciso)) continue;
+    replicaAtribuida = true;
+    const replica = f.parrafo.slice(a, b);
+    if (!replicaDelJugador(replica, e.entrada)) {
+      return rechazo(`réplica atribuida al protagonista: «${replica.trim()}»`);
+    }
+  }
+
+  // 3. Las cláusulas de la narración.
+  const lemasDelJugador = lemasDeLaEntrada(e.entrada);
+  for (const c of clausulas) {
+    const ts = palabrasConPosicion(c.texto);
+    const propias = new Set(contenidoDe(c));
+    const tocaAlActo = [...propias].some((p) => delActo.has(p));
+    for (let i = 0; i < ts.length; i++) {
+      let lema: Lema | undefined;
+      let largo = 1;
+      for (const n of [3, 2, 1]) {
+        if (i + n > ts.length) continue;
+        lema = SEGUNDA_A_LEMA.get(ts.slice(i, i + n).map((t) => t.palabra).join(' '));
+        if (lema) {
+          largo = n;
+          break;
+        }
+      }
+      if (!lema) continue;
+      const primera = ts[i]!;
+      const ultima = ts[i + largo - 1]!;
+      const forma = c.texto.slice(primera.inicio, ultima.fin);
+      const suelta = ts.slice(i, i + largo).map((t) => t.palabra).join(' ');
+      if (largo === 1) {
+        // «las cuentas», «tus notas»: un sustantivo.
+        if (DETERMINANTES_PLURALES.has(ts[i - 1]?.palabra ?? '')) continue;
+        // «vas a pasar»: una perífrasis de la que no hay lema, no un movimiento.
+        if (suelta === 'vas' && ts[i + 1]?.palabra === 'a' && /(ar|er|ir)$/.test(ts[i + 2]?.palabra ?? '')) continue;
+        // El verbo de habla de una réplica que el jugador sí dijo no decide nada más.
+        if (replicaAtribuida && HABLA_SEGUNDA.has(suelta)) continue;
+      }
+      i += largo - 1;
+
+      if (lema.clase === 'percepcion' || lema.clase === 'cuerpo') continue;
+      if (lemasDelJugador.has(lema.lema) || tocaAlActo) continue;
+      if (lema.clase === 'mente') {
+        const antes = ts.slice(0, i).some((t) => NEGACIONES.has(t.palabra));
+        const posicion = c.inicio + primera.inicio;
+        const enPregunta = f.texto.lastIndexOf('¿', posicion) > f.texto.lastIndexOf('?', posicion);
+        if (antes || enPregunta) continue;
+      }
+      return rechazo(`decide por el protagonista: «${forma}»`);
+    }
+  }
+
+  return { ok: true, confirmadas: e.confirmadas, resultadoContado };
+};
+
+export const DETECTORES: Detector[] = [r2, r1]; // E3 añadirá el de menores
+
+export function validarPasaje(frase: FraseEnContexto | string, estado: EstadoPuerta): ResultadoPuerta {
+  const f: FraseEnContexto = typeof frase === 'string' ? { texto: frase, parrafo: frase, inicioEnParrafo: 0 } : frase;
+  let actual = estado;
+  let primerRechazo: Extract<ResultadoPuerta, { ok: false }> | null = null;
+  for (const detector of DETECTORES) {
+    const r = detector(f, actual);
+    actual = avanzarEstado(actual, r);
+    if (!r.ok && !primerRechazo) primerRechazo = r;
+  }
+  if (primerRechazo) {
+    return { ...primerRechazo, confirmadas: actual.confirmadas, resultadoContado: actual.resultadoContado };
+  }
+  return { ok: true, confirmadas: actual.confirmadas, resultadoContado: actual.resultadoContado };
+}
+
+/** El estado tras una frase: aplica confirmadas y resultadoContado devueltos (también en rechazo, para el modo medida). */
+export function avanzarEstado(estado: EstadoPuerta, r: ResultadoPuerta): EstadoPuerta {
+  return {
+    ...estado,
+    confirmadas: [...new Set([...estado.confirmadas, ...r.confirmadas])],
+    resultadoContado: estado.resultadoContado || r.resultadoContado,
+  };
+}

@@ -1,0 +1,294 @@
+/** La puerta de salida (F9): las reglas R1 y R2 de `validarPasaje`. */
+
+import { describe, expect, it } from 'vitest';
+import { contadorDeIndices, type PersonajeNombrable } from '../src/engine/nombres.js';
+import {
+  DETECTORES,
+  avanzarEstado,
+  validarPasaje,
+  type EstadoPuerta,
+  type ResultadoPuerta,
+} from '../src/engine/puerta/validar-pasaje.js';
+
+const nombrable = (id: string, nombre: string, extra: Partial<PersonajeNombrable> = {}): PersonajeNombrable => ({
+  id,
+  nombre,
+  alias: [],
+  epiteto: 'una persona desconocida',
+  nombreEsPalabra: false,
+  conocidoDesdeElInicio: false,
+  ...extra,
+});
+
+const NOMBRABLES: PersonajeNombrable[] = [
+  nombrable('orso', 'Orso', { alias: ['el revisor'], epiteto: 'el revisor' }),
+  nombrable('mira', 'Mira Tallon', { nombreEsPalabra: true }),
+  nombrable('ysolde', 'Ysolde Marr', { alias: ['la archimaga'], epiteto: 'la archimaga' }),
+  nombrable('aurelia', 'Aurelia', { alias: ['la princesa'], epiteto: 'la princesa' }),
+  nombrable('bosc', 'Doctor Bosc', { alias: ['el doctor'], epiteto: 'el doctor' }),
+  nombrable('haruto', 'Haruto Ishikawa'),
+  nombrable('pell', 'Pell'),
+  nombrable('tobias', 'Tobías'),
+];
+
+function estado(parcial: Partial<EstadoPuerta> = {}): EstadoPuerta {
+  return {
+    entrada: '',
+    acto: null,
+    plantillaResultado: null,
+    nombrables: NOMBRABLES,
+    conocidos: ['orso', 'aurelia', 'tobias'],
+    presenta: [],
+    confirmadas: [],
+    resultadoContado: false,
+    ...parcial,
+  };
+}
+
+const rechazada = (r: ResultadoPuerta) => (r.ok ? null : { regla: r.regla, motivo: r.motivo });
+
+describe('R1: la voluntad del protagonista', () => {
+  describe('el CUJ 2: la réplica atribuida a «tú»', () => {
+    const frase = '—Entonces me voy —dices, y te levantas.';
+
+    it('pasa si la réplica y los actos son los que escribió el jugador', () => {
+      const r = validarPasaje(frase, estado({ entrada: 'Digo que entonces me voy y me levanto' }));
+      expect(r.ok).toBe(true);
+    });
+
+    it('el verbo de habla de una réplica que el jugador dijo no cuenta como decidir', () => {
+      const r = validarPasaje(frase, estado({ entrada: 'Entonces me voy y me levanto' }));
+      expect(r.ok).toBe(true);
+    });
+
+    it('pero «te levantas» sí cuenta si el jugador no lo escribió', () => {
+      const r = validarPasaje(frase, estado({ entrada: 'Digo que entonces me voy' }));
+      expect(rechazada(r)).toEqual({ regla: 'R1', motivo: 'decide por el protagonista: «levantas»' });
+    });
+
+    it('se rechaza la réplica que el jugador no dijo', () => {
+      const r = validarPasaje(frase, estado({ entrada: 'Me levanto y me quedo callado' }));
+      expect(r.ok).toBe(false);
+      expect(rechazada(r)?.motivo).toMatch(/^réplica atribuida al protagonista: «Entonces me voy/);
+    });
+
+    it('el inciso que sigue a la réplica, aunque cierre en otra frase del párrafo, la atribuye', () => {
+      const parrafo = '—Os vais todos —dice ella—. Callas y te quedas quieto.';
+      const r = validarPasaje(
+        { texto: '—Os vais todos —dice ella—.', parrafo, inicioEnParrafo: 0 },
+        estado({ entrada: '' }),
+      );
+      expect(r.ok).toBe(true); // «dice ella» no es de «tú»
+    });
+  });
+
+  describe('el acto de la tirada', () => {
+    const base = { entrada: 'Le echo arena a los ojos al guardia y corro hacia la puerta', acto: 'le echo arena a los ojos' };
+
+    it('«Lanzas la arena…» pasa: la cláusula lleva una palabra del acto', () => {
+      const r = validarPasaje('Lanzas la arena a la cara del guardia, que retrocede cegado.', estado(base));
+      expect(r.ok).toBe(true);
+      expect(r.resultadoContado).toBe(true);
+    });
+
+    it('«Lanzas la arena, le dices que se rinda» corta en la 2.ª cláusula', () => {
+      const r = validarPasaje('Lanzas la arena, le dices que se rinda y el guardia levanta las manos.', estado(base));
+      expect(rechazada(r)).toEqual({ regla: 'R1', motivo: 'decide por el protagonista: «dices»' });
+      expect(r.resultadoContado).toBe(true); // la 1.ª cláusula ya contó el resultado
+    });
+
+    it('sin acto, el mismo verbo no pasa', () => {
+      const r = validarPasaje('Lanzas la arena a la cara del guardia.', estado({ entrada: 'Corro hacia la puerta', acto: null }));
+      expect(r.ok).toBe(false);
+    });
+
+    it('el resultado de la plantilla también se cuenta, sin «consigues»', () => {
+      const e = estado({ acto: 'fuerzo la cerradura', plantillaResultado: 'Consigues que la cerradura ceda.' });
+      expect(validarPasaje('La puerta no se mueve.', e).resultadoContado).toBe(false);
+      expect(validarPasaje('La cerradura cede con un chasquido.', e).resultadoContado).toBe(true);
+      const solo = estado({ acto: null, plantillaResultado: 'Consigues salir.' });
+      expect(validarPasaje('Consigues lo que querías.', solo).resultadoContado).toBe(false);
+    });
+
+    it('si el resultado ya estaba contado se mantiene', () => {
+      expect(validarPasaje('La puerta no cede.', estado({ acto: 'abro la puerta', resultadoContado: true })).resultadoContado).toBe(true);
+    });
+  });
+
+  describe('el eco de la entrada', () => {
+    it('un verbo que el jugador escribió pasa', () => {
+      const r = validarPasaje('Le preguntas a Tobías cuánto cuesta inscribirse.', estado({ entrada: 'Le pregunto a Tobías cuánto cuesta inscribirse' }));
+      expect(r.ok).toBe(true);
+    });
+
+    it('si el jugador no lo escribió, se rechaza', () => {
+      const r = validarPasaje('Le preguntas a Tobías cuánto cuesta inscribirse.', estado({ entrada: 'Me siento a esperar' }));
+      expect(rechazada(r)).toEqual({ regla: 'R1', motivo: 'decide por el protagonista: «preguntas»' });
+    });
+
+    it('la mente: «decides…» se rechaza, «no sabes» y «¿sabes…?» no deciden nada', () => {
+      expect(validarPasaje('Decides abrir la puerta.', estado()).ok).toBe(false);
+      expect(validarPasaje('Lo sabes de esa manera tranquila.', estado()).ok).toBe(false);
+      expect(validarPasaje('No sabes cuándo.', estado()).ok).toBe(true);
+      expect(validarPasaje('No recuerdas haber subido.', estado()).ok).toBe(true);
+      expect(validarPasaje('¿Sabes qué quiere de ti? Nadie te lo dice.', estado()).ok).toBe(true);
+    });
+
+    it('la perífrasis «vas a …» se lee entera', () => {
+      expect(validarPasaje('Vas a decir algo.', estado()).ok).toBe(false);
+      expect(validarPasaje('Vas a pasar la noche en el vagón.', estado()).ok).toBe(true); // no es «vas» de ir
+      expect(validarPasaje('Vas a ver cómo ceden las bisagras.', estado()).ok).toBe(true); // percepción
+    });
+
+    it('«te das cuenta» es una decisión de la mente', () => {
+      expect(validarPasaje('Te das cuenta de que miente.', estado()).ok).toBe(false);
+    });
+
+    it('«las llamas» no es un verbo', () => {
+      expect(validarPasaje('Las llamas devoran el techo.', estado()).ok).toBe(true);
+      expect(validarPasaje('Llamas a la puerta.', estado()).ok).toBe(false);
+    });
+  });
+
+  describe('lo que el protagonista no decide: el dativo, la percepción y el cuerpo', () => {
+    it('el dativo involuntario no se mira', () => {
+      for (const f of [
+        'Se te escapa una risa corta, nerviosa, cuando el vagón da un tirón.',
+        'Te tiemblan las manos al tocar la tablilla.',
+        'Se te seca la boca al ver la puerta soldada.',
+        'Te llega el olor a cebolla frita.',
+      ]) {
+        expect(validarPasaje(f, estado()).ok, f).toBe(true);
+      }
+    });
+
+    it('la percepción pasa siempre', () => {
+      for (const f of ['Oyes el bastón de la archimaga antes de verla.', 'Ves que Orso tiene el cuaderno abierto.', 'Notas el calor de los grabados.', 'Miras la puerta soldada.']) {
+        expect(validarPasaje(f, estado()).ok, f).toBe(true);
+      }
+    });
+
+    it('el cuerpo pasa siempre', () => {
+      expect(validarPasaje('Tiemblas, y sudas bajo el abrigo.', estado()).ok).toBe(true);
+    });
+  });
+
+  describe('la segunda persona en la réplica de otro personaje', () => {
+    it('nunca la juzga R1', () => {
+      for (const f of [
+        '—Te lo advertí —dice ella—.',
+        '—Cuéntalos tú —dice—.',
+        '—Murieron, dices.',
+        '—Decides tú —responde Orso—, y te levantas cuando quieras.',
+      ]) {
+        const e = estado({ entrada: '' });
+        const r = validarPasaje(f, e);
+        // La última frase lleva «te levantas» en el inciso, pero en la réplica de Orso: lo único fuera es «responde Orso».
+        expect(rechazada(r), f).toBeNull();
+      }
+    });
+  });
+});
+
+describe('R2: los nombres', () => {
+  it('un nombre que no está en `presenta` se rechaza', () => {
+    const r = validarPasaje('Valentina te gira la cara hacia la luz.', estado({ nombrables: [...NOMBRABLES, nombrable('valentina', 'Valentina')] }));
+    expect(rechazada(r)).toEqual({ regla: 'R2', motivo: 'nombra a quien no se ha presentado: «Valentina»' });
+  });
+
+  it('un conocido se nombra libremente', () => {
+    expect(validarPasaje('Orso no te corta el paso.', estado()).ok).toBe(true);
+    expect(validarPasaje('Aurelia se lleva una mano al pecho.', estado()).ok).toBe(true);
+  });
+
+  it('los epítetos no son nombres', () => {
+    expect(validarPasaje('La archimaga golpea el suelo con el bastón.', estado()).ok).toBe(true);
+    expect(validarPasaje('El doctor está ocupado, dice Orso.', estado()).ok).toBe(true);
+  });
+
+  it('el nombre de quien se presenta, dentro de su réplica, lo confirma', () => {
+    const r = validarPasaje('—Ysolde Marr, archimaga de esta corte —dice, sin soltar el bastón—.', estado({ presenta: ['ysolde'] }));
+    expect(r).toEqual({ ok: true, confirmadas: ['ysolde'], resultadoContado: false });
+  });
+
+  it('el nombre del que se presenta, en la narración y sin confirmar, se rechaza', () => {
+    const r = validarPasaje('Ysolde Marr te mira desde el borde del círculo.', estado({ presenta: ['ysolde'] }));
+    expect(r.ok).toBe(false);
+    expect(rechazada(r)?.regla).toBe('R2');
+    expect(r.confirmadas).toEqual([]);
+  });
+
+  it('el nombre en el inciso del narrador no confirma', () => {
+    const r = validarPasaje('—Soy la regente de Aster —responde Ysolde, sin apartar la vista—.', estado({ presenta: ['ysolde'] }));
+    expect(rechazada(r)?.regla).toBe('R2');
+  });
+
+  it('una vez confirmada, la narración ya puede nombrarla', () => {
+    const r = validarPasaje('Ysolde Marr te mira desde el borde del círculo.', estado({ presenta: ['ysolde'], confirmadas: ['ysolde'] }));
+    expect(r.ok).toBe(true);
+  });
+
+  it('«Mira» es un imperativo, no el nombre, salvo con mayúscula fuera de inicio de frase', () => {
+    expect(validarPasaje('—Mira, no es asunto mío —dice Orso—.', estado()).ok).toBe(true);
+    expect(validarPasaje('—Mira por la ventana si quieres —dice Orso—.', estado()).ok).toBe(true);
+    expect(rechazada(validarPasaje('Mira Tallon te observa desde el asiento de enfrente.', estado()))?.regla).toBe('R2');
+    expect(rechazada(validarPasaje('Al otro lado del pasillo, Mira cierra el libro.', estado()))?.regla).toBe('R2');
+  });
+
+  it('solo cuentan los nombres de la frase, no los del resto del párrafo', () => {
+    const parrafo = 'Pell deja un aviso en tu asiento. Orso lo mira.';
+    const segunda = { texto: 'Orso lo mira.', parrafo, inicioEnParrafo: parrafo.indexOf('Orso') };
+    expect(validarPasaje(segunda, estado()).ok).toBe(true);
+    expect(rechazada(validarPasaje({ texto: 'Pell deja un aviso en tu asiento.', parrafo, inicioEnParrafo: 0 }, estado()))?.regla).toBe('R2');
+  });
+
+  it('el índice de formas se calcula una vez por estado, no por frase', () => {
+    const e = estado({ presenta: ['ysolde'] });
+    validarPasaje('Orso calla.', e);
+    const antes = contadorDeIndices();
+    for (let i = 0; i < 20; i++) validarPasaje('Orso calla otra vez.', e);
+    expect(contadorDeIndices()).toBe(antes);
+  });
+});
+
+describe('el estado entre frases', () => {
+  it('el rechazo también devuelve lo confirmado y lo contado, para el modo medida', () => {
+    const e = estado({ presenta: ['ysolde'], acto: 'abro la puerta' });
+    const r = validarPasaje('—Soy Ysolde —dice la archimaga, y Pell cierra la puerta.', e);
+    expect(r.ok).toBe(false);
+    expect(r.confirmadas).toEqual(['ysolde']);
+    expect(r.resultadoContado).toBe(true);
+  });
+
+  it('avanzarEstado aplica lo devuelto, también en un rechazo', () => {
+    const e = estado({ presenta: ['ysolde'], acto: 'abro la puerta' });
+    const r = validarPasaje('—Soy Ysolde —dice la archimaga, y Pell cierra la puerta.', e);
+    const siguiente = avanzarEstado(e, r);
+    expect(siguiente.confirmadas).toEqual(['ysolde']);
+    expect(siguiente.resultadoContado).toBe(true);
+    expect(siguiente.entrada).toBe(e.entrada);
+    expect(e.confirmadas).toEqual([]); // no muta
+  });
+
+  it('avanzarEstado no repite ids ni quita lo anterior', () => {
+    const e = estado({ confirmadas: ['ysolde'], resultadoContado: true });
+    const s = avanzarEstado(e, { ok: true, confirmadas: ['ysolde', 'haruto'], resultadoContado: false });
+    expect(s.confirmadas).toEqual(['ysolde', 'haruto']);
+    expect(s.resultadoContado).toBe(true);
+  });
+
+  it('un pasaje entero: la presentación en una frase libera la narración de la siguiente', () => {
+    let e = estado({ presenta: ['haruto'] });
+    for (const frase of ['—Haruto, Haruto Ishikawa —dice, inclinándose dos veces—.', 'Haruto se inclina otra vez.']) {
+      const r = validarPasaje(frase, e);
+      expect(r.ok, frase).toBe(true);
+      e = avanzarEstado(e, r);
+    }
+  });
+
+  it('R2 va antes que R1 y los dos se ejecutan', () => {
+    expect(DETECTORES).toHaveLength(2);
+    const r = validarPasaje('Pell decide abrir la puerta.', estado());
+    expect(rechazada(r)?.regla).toBe('R2');
+  });
+});
