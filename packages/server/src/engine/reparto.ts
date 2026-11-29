@@ -130,6 +130,25 @@ const PALABRAS_DE_ESTUDIANTE: ReadonlySet<string> = new Set([
   'clase', 'clases', 'curso', 'cursos',
 ]);
 
+/**
+ * Palabras de papel romántico que la red de `menores.ts` no tiene. Solo para
+ * los papeles del reparto: no toca `RED_ROMANTICA`, que usan los rumores y los
+ * vínculos. Normalizadas, como las palabras de `tokens`.
+ */
+const PALABRAS_DE_PAPEL_ROMANTICO: ReadonlySet<string> = new Set([
+  'pretendiente', 'pretendientes',
+  'cortejar', 'corteja', 'cortejan', 'cortejaba', 'cortejando', 'cortejado', 'cortejada', 'cortejo', 'cortejos',
+  'seducir', 'seduce', 'seducen', 'seducia', 'seduciendo', 'seducido', 'seducida', 'seduccion',
+  'seductor', 'seductora', 'seductores', 'seductoras',
+  'ligue', 'ligues', 'amante', 'amantes', 'prometido', 'prometida', 'prometidos', 'prometidas',
+  'galan', 'galanes', 'flirteo', 'flirtear', 'flirtea', 'coqueteo', 'coquetear', 'coquetea',
+]);
+
+/** La red de `menores.ts` o la lista de papeles: la palabra que hace romántico un papel, o null. */
+export function romanceEnPapel(texto: string): string | null {
+  return naturalezaRomantica(texto) ?? tokens(texto).find((t) => PALABRAS_DE_PAPEL_ROMANTICO.has(t.palabra))?.palabra ?? null;
+}
+
 const RASGO_BASE = 5;
 const MAX_RASGOS = 4;
 const TIENE_CIFRAS = /\p{Nd}/u;
@@ -255,7 +274,7 @@ export function validarPersonajeNuevo(
   // Nada romántico con un menor: la misma red de palabras de `menores.ts`.
   if (menor) {
     // Los rasgos y el ancla también: todo lo que el modelo escribió de él.
-    const enLaRed = naturalezaRomantica(
+    const enLaRed = romanceEnPapel(
       `${nuevo.papel} ${resena} ${epiteto} ${expediente} ${nuevo.rasgos.join(' ')} ${nuevo.anclaVisual}`,
     );
     if (enLaRed) {
@@ -310,7 +329,7 @@ export interface GuardiaReparto {
  * `papelRomantico` del reparto. Null si no lo es.
  */
 function romanceDelPapel(eleccion: EleccionReparto, guardia: GuardiaReparto): string | null {
-  return naturalezaRomantica(guardia.papel) ?? (eleccion.papelRomantico ? 'marca papelRomantico' : null);
+  return romanceEnPapel(guardia.papel) ?? (eleccion.papelRomantico ? 'marca papelRomantico' : null);
 }
 
 /**
@@ -378,7 +397,7 @@ export function resolverEleccion(
   // Lo que el reparto escribió del nuevo tampoco puede ser romance hacia un menor.
   if (r.personaje) {
     const propio = `${r.personaje.papel} ${r.personaje.resena} ${r.personaje.expediente}`;
-    const enLaRed = naturalezaRomantica(propio);
+    const enLaRed = romanceEnPapel(propio);
     const hacia = enLaRed !== null ? haciaUnMenor(propio, ctx, guardia.menores) : null;
     if (hacia !== null) {
       return {

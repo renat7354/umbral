@@ -206,6 +206,21 @@ describe('validarPersonajeNuevo', () => {
     expect(s.personaje).toBeNull();
   });
 
+  it('la lista de papeles: un nuevo menor con el rasgo «seductora» se descarta', () => {
+    const r = validarPersonajeNuevo(nuevo({ edad: 15, rasgos: ['seductora'] }), ctx());
+    expect(r.personaje).toBeNull();
+    expect(r.descartes[0]).toMatch(/menor.*seductora/);
+  });
+
+  it('la lista de papeles: «un pretendiente» con un protagonista menor no se reparte, sin marca', () => {
+    const r = resolverEleccion({ existenteId: null, nuevo: nuevo(), motivo: '', papelRomantico: false }, ELENCO, ctx(), {
+      papel: 'un pretendiente para el protagonista',
+      menores: new Set([JUGADOR]),
+    });
+    expect(r.personaje).toBeNull();
+    expect(r.descartes.join(' ')).toMatch(/pretendiente.*protagonista es menor/);
+  });
+
   it('un adulto con un papel romántico pasa', () => {
     expect(validarPersonajeNuevo(nuevo({ papel: 'la antigua amante del capitán' }), ctx()).personaje).not.toBeNull();
   });

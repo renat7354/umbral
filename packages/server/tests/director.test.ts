@@ -516,6 +516,11 @@ describe('pidePersonaje (F8b)', () => {
     const { decision, descartes } = sanearDecision(cruda, entrada);
     expect(decision.pidePersonaje).toBeNull();
     expect(descartes.some((d) => d.startsWith('pide personaje:') && /romántico/.test(d))).toBe(true);
+    // La lista de papeles ve lo que la red de rumores no.
+    const pretendiente = { ...decisionDeEmergencia([]), pidePersonaje: { papel: 'un pretendiente para el protagonista', motivo: 'escena' as const } };
+    const p = sanearDecision(pretendiente, entrada);
+    expect(p.decision.pidePersonaje).toBeNull();
+    expect(p.descartes.some((d) => /pretendiente/.test(d))).toBe(true);
     // Un papel sin romance sí pasa en U.A.
     const neutro = { ...decisionDeEmergencia([]), pidePersonaje: { papel: 'un conserje', motivo: 'escena' as const } };
     expect(sanearDecision(neutro, entrada).decision.pidePersonaje).toEqual({ papel: 'un conserje', motivo: 'escena' });
