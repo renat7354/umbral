@@ -286,6 +286,10 @@ export async function* jugarTurno(
   );
 
   let usoNarrador: Uso = USO_CERO;
+  // Para estimar el coste si el stream se corta y no llega su `fin`: igual que `ConRegistro`.
+  let usoInicio: Uso = USO_CERO;
+  let caracteresDeSalida = 0;
+  let llegoElFin = false;
 
   let primeraPalabra = 0;
 
@@ -308,12 +312,21 @@ export async function* jugarTurno(
   for await (const fragmento of narrar(proveedor, contexto, { paso: 'narrador', historiaId, turnoId })) {
     if (fragmento.tipo === 'texto' && fragmento.texto) {
       if (!primeraPalabra) primeraPalabra = marcar();
+      caracteresDeSalida += fragmento.texto.length;
       const { soltar, cortar } = puerta.añadir(fragmento.texto);
       if (soltar) yield { tipo: 'fragmento', texto: soltar };
       if (cortar) break;
+    } else if (fragmento.tipo === 'inicio' && fragmento.uso) {
+      usoInicio = fragmento.uso;
+    } else if (fragmento.tipo === 'pensamiento') {
+      caracteresDeSalida += fragmento.caracteres ?? 0;
     } else if (fragmento.tipo === 'fin' && fragmento.uso) {
       usoNarrador = fragmento.uso;
+      llegoElFin = true;
     }
+  }
+  if (!llegoElFin && puerta.fueCortado) {
+    usoNarrador = { ...usoInicio, salida: Math.ceil(caracteresDeSalida / 4) };
   }
   const cierre = puerta.cerrar();
   if (cierre.soltar) yield { tipo: 'fragmento', texto: cierre.soltar };

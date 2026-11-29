@@ -170,6 +170,14 @@ describe('modo corte: lo que no pasa no sale', () => {
     expect(narrador[0]!.estimado).toBe(true);
   });
 
+  it('el coste del turno se estima al cortar: salida mayor que cero y entrada la de la llamada', async () => {
+    const j = await jugar(PROSA_R1, { modoPuerta: 'corte' });
+    const narrador = (await listarLlamadas(db)).filter((l) => l.paso === 'narrador')[0]!;
+    expect(j.turno.coste!.tokensSalidaNarrador).toBeGreaterThan(0);
+    expect(j.turno.coste!.tokensEntradaNarrador).toBeGreaterThan(0);
+    expect(j.turno.coste!.tokensEntradaNarrador).toBe(narrador.entrada);
+  });
+
   it('un pasaje limpio no corta ni queda estimado', async () => {
     const limpio = 'Hay un silencio largo en el vagón. El tren sigue.';
     const j = await jugar(limpio, { modoPuerta: 'corte' });
@@ -210,6 +218,15 @@ describe('modo corte con tirada', () => {
     expect(tipos.indexOf('aviso_motor')).toBeLessThan(tipos.indexOf('fin'));
   });
 
+  it('una frase cortada que nombra el acto no cuenta como resultado contado: sigue el aviso', async () => {
+    await kaedeImbatible();
+    const prosa = 'Hay un silencio. La ganzúa se parte en la cerradura y decides irte.';
+    const j = await jugar(prosa, { modoPuerta: 'corte', arbitro: INTENTO, entrada: ENTRADA });
+    expect(j.turno.prosa).toBe('Hay un silencio.');
+    expect(j.eventos.some((e) => e.tipo === 'aviso_motor')).toBe(true);
+    expect(j.turno.decisionDirector?.tirada?.lineaMotor).toBe('No lo consigues, y quedas herido.');
+  });
+
   it('sin tirada no hay aviso aunque se corte', async () => {
     const j = await jugar(PROSA_R1, { modoPuerta: 'corte' });
     expect(j.eventos.some((e) => e.tipo === 'aviso_motor')).toBe(false);
@@ -232,7 +249,7 @@ describe('las presentaciones salen de la puerta', () => {
   const REPLICA = '—Soy Orso, el revisor —dice, y te tiende la mano.';
   const FUERA = 'El vagón cabecea. Orso te tiende la mano sin decir nada.';
 
-  it('el nombre dentro de la réplica presenta, en medida y en corte', async () => {
+  it('el nombre dentro de la réplica presenta, en medida', async () => {
     const m = await jugar(REPLICA, { decision: conOrso() });
     expect(m.fila.puerta).toBeNull();
     expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(true);
@@ -242,6 +259,14 @@ describe('las presentaciones salen de la puerta', () => {
     const j = await jugar(REPLICA, { decision: conOrso(), modoPuerta: 'corte' });
     expect(j.turno.prosa).toBe(REPLICA);
     expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(true);
+  });
+
+  it('en corte, una presentación en una frase que se corta no presenta a nadie', async () => {
+    const j = await jugar('—Soy Orso, el revisor —dice, y decides irte.', { decision: conOrso(), modoPuerta: 'corte' });
+    expect(j.turno.prosa).toBe('');
+    expect((j.fila.puerta as { corte: { regla: string } }).corte.regla).toBe('R1');
+    expect((j.fila.puerta as { confirmadas: string[] }).confirmadas).toEqual([]);
+    expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(false);
   });
 
   it('el nombre fuera de la réplica queda registrado en medida y no presenta', async () => {

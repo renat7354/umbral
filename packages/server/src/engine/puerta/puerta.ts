@@ -153,7 +153,8 @@ export class PuertaDeSalida {
     };
     const antes = this.estado;
     const r = validarPasaje(enContexto, antes);
-    this.estado = avanzarEstado(antes, r);
+    // En corte, la frase rechazada no llega a nadie: sus efectos (presentaciones, resultado contado) tampoco.
+    if (r.ok || this.modo === 'medida') this.estado = avanzarEstado(antes, r);
     if (r.ok) return true;
     this.rechazos.push({
       regla: r.regla,

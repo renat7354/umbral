@@ -119,11 +119,13 @@ export async function aplicarPresentaciones(
 ): Promise<string[]> {
   const presentadas: string[] = [];
   for (const id of presenta) {
-    if (nombrables.some((n) => n.id === id) && confirmadas.includes(id)) {
+    if (!nombrables.some((n) => n.id === id)) {
+      console.log(`  Presentación no confirmada: ${id} no figura entre los personajes de la partida.`);
+    } else if (!confirmadas.includes(id)) {
+      console.log(`  Presentación no confirmada: ${id} no se nombra dentro de una réplica.`);
+    } else {
       await presentar(db, turnoId, historiaId, id);
       presentadas.push(id);
-    } else {
-      console.log(`  Presentación no confirmada: ${id} no se nombra dentro de una réplica.`);
     }
   }
   return presentadas;

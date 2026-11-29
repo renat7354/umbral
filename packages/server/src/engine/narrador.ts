@@ -47,9 +47,11 @@ import { conocidosDe, nombrableDe, nombrablesDe } from '../db/repos/conocidos.js
 import type { PersonajeNombrable } from './nombres.js';
 
 export interface FragmentoNarracion {
-  tipo: 'texto' | 'fin';
+  tipo: 'texto' | 'fin' | 'inicio' | 'pensamiento';
   texto?: string;
   uso?: Uso;
+  /** Solo en 'pensamiento': lo que ha pensado, para estimar el coste de un stream cortado. */
+  caracteres?: number;
 }
 
 export interface RegistroEnPalabras {
@@ -255,6 +257,10 @@ export async function* narrar(
     } else if (fragmento.tipo === 'fin') {
       yield { tipo: 'fin', uso: fragmento.uso };
     }
-    // 'inicio' es para el registro de llamadas; el Narrador no lo necesita.
+    else if (fragmento.tipo === 'inicio') {
+      yield { tipo: 'inicio', uso: fragmento.uso };
+    } else if (fragmento.tipo === 'pensamiento') {
+      yield { tipo: 'pensamiento', caracteres: fragmento.caracteres };
+    }
   }
 }
