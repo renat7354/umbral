@@ -6,13 +6,20 @@
  * nadie que no se haya presentado. Los personajes van con `marcaPara` (el alias
  * opaco para un oculto: los ids son nombres de pila). A la vuelta, quien llama
  * aplica `aliasAMarcas` y `marcasAIds`, como en `postproceso.ts` con el
- * extractor. Se vela texto a texto para que los ids (de hechos, hilos y
- * condiciones) vuelvan intactos. El pasaje y la entrada del jugador van
- * literales: las citas se copian de ahí y `rescatarCita` las busca tal cual.
+ * extractor, y después `traducirEtiquetas`.
+ *
+ * Los ids de los hilos del mundo son legibles y pueden llevar un nombre
+ * («h1__billete-de-mira»): en el mensaje cada hilo va con una etiqueta por
+ * posición (`hilo-1`, `hilo-2`…), y `traducirEtiquetas` la devuelve a su id.
+ * Los ids de hecho no se etiquetan: los genera `nuevoId('hecho')` y son opacos
+ * (`hecho_` y 16 hexadecimales). Se vela texto a texto para que los ids de
+ * hecho vuelvan intactos. El pasaje y la entrada del jugador van literales:
+ * las citas se copian de ahí y `rescatarCita` las busca tal cual.
  */
 
 import { JUGADOR, type CondicionMundo, type Hilo } from '@umbral/shared';
 import type { Condicion } from '../../db/repos/condicion.js';
+import type { PropuestaResuelto } from '../resuelto.js';
 import { esVisible, marcaPara, nombreVisible, ocultosDe, velarNombres } from '../conocidos.js';
 import type { PersonajeNombrable } from '../nombres.js';
 
@@ -103,6 +110,26 @@ export function vivosDelMensaje<H extends { entidades: string[] }>(vivos: H[], e
   return vivos.filter((h) => h.entidades.some((e) => quienes.has(e))).slice(-MAX_HECHOS_VIVOS);
 }
 
+/**
+ * Las etiquetas opacas de los hilos, por posición: `hilo-1` → id real. Es la
+ * misma numeración que usa `mensajeResuelto` con la misma lista.
+ */
+export function etiquetasDeHilos(hilos: readonly { id: string }[]): Map<string, string> {
+  return new Map(hilos.map((h, i) => [`hilo-${i + 1}`, h.id]));
+}
+
+/**
+ * Puro. Devuelve la propuesta con cada `hiloId` traducido de su etiqueta al id
+ * real. Una etiqueta desconocida se queda tal cual: `validarResuelto` la
+ * rechaza por no estar abierta. Va después de `aliasAMarcas` y `marcasAIds`.
+ */
+export function traducirEtiquetas(p: PropuestaResuelto, etiquetas: ReadonlyMap<string, string>): PropuestaResuelto {
+  return {
+    ...p,
+    hilosQueSeCierran: p.hilosQueSeCierran.map((h) => ({ ...h, hiloId: etiquetas.get(h.hiloId.trim()) ?? h.hiloId })),
+  };
+}
+
 export function mensajeResuelto(contexto: ContextoMensajeResuelto): string {
   const { nombrables, conocidos, historiaId } = contexto.conocidos;
   const marca = (id: string) => marcaPara(id, nombrables, conocidos, historiaId);
@@ -111,9 +138,9 @@ export function mensajeResuelto(contexto: ContextoMensajeResuelto): string {
     const p = nombrables.find((n) => n.id === id);
     return p ? nombreVisible(p, conocidos) : id;
   };
-  // Se vela texto a texto, no el mensaje entero: los ids entre corchetes (los de
-  // los hilos del mundo son legibles, «h1__billete-de-mira») tienen que volver
-  // tal cual. El pasaje y la entrada no se velan: las citas se copian de ahí.
+  // Se vela texto a texto, no el mensaje entero: los ids de hecho entre corchetes
+  // tienen que volver tal cual. El pasaje y la entrada no se velan: las citas se
+  // copian de ahí.
   const ocultos = ocultosDe(nombrables, conocidos);
   const visibles = nombrables.filter((p) => esVisible(p, conocidos));
   const velar = (t: string) => velarNombres(t, ocultos, visibles);
@@ -134,8 +161,9 @@ export function mensajeResuelto(contexto: ContextoMensajeResuelto): string {
   const nuevos = contexto.hechosNuevos.map(hecho).join('\n');
   const vivos = vivosDelMensaje(contexto.hechosVivos, contexto.enEscena).map(hecho).join('\n');
 
+  // El id real no sale: el de un hilo del mundo puede llevar el nombre de un oculto.
   const hilos = contexto.hilosAbiertos
-    .map((h) => `- [${h.id}] ${velar(h.titulo)}: ${velar(h.descripcion)} Siguiente paso: ${velar(h.siguientePaso)}`)
+    .map((h, i) => `- [hilo-${i + 1}] ${velar(h.titulo)}: ${velar(h.descripcion)} Siguiente paso: ${velar(h.siguientePaso)}`)
     .join('\n');
 
   return `# Contexto

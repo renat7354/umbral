@@ -8,7 +8,9 @@ import {
   type ContextoResuelto,
   type PropuestaResuelto,
 } from '../src/engine/resuelto.js';
-import { mensajeResuelto, MAX_HECHOS_VIVOS, SISTEMA_RESUELTO, bloqueEstableResuelto } from '../src/engine/prompts/resuelto.js';
+import {
+  mensajeResuelto, MAX_HECHOS_VIVOS, SISTEMA_RESUELTO, bloqueEstableResuelto, etiquetasDeHilos, traducirEtiquetas,
+} from '../src/engine/prompts/resuelto.js';
 import type { Condicion } from '../src/db/repos/condicion.js';
 import type { PersonajeNombrable } from '../src/engine/nombres.js';
 import { aliasAMarcas, aliasOpaco, marcasAIds } from '../src/engine/conocidos.js';
@@ -243,6 +245,19 @@ describe('validarResuelto: hilos', () => {
     expect(r.rechazos).toHaveLength(1);
   });
 
+  it('con un hecho que esta misma pasada supera se rechaza', () => {
+    const r = validarResuelto(
+      propuesta({
+        superados: [{ nuevoId: 'hn-orso', antiguoId: 'hv-puente' }],
+        hilosQueSeCierran: [{ hiloId: 'hilo-puente', hechoId: 'hv-puente' }],
+      }),
+      contexto(),
+    );
+    expect(r.superados).toHaveLength(1);
+    expect(r.cerrar).toEqual([]);
+    expect(r.rechazos).toEqual(['cierre del hilo hilo-puente con hv-puente: hv-puente se supera en esta pasada']);
+  });
+
   it('un hilo se cierra una sola vez', () => {
     const r = validarResuelto(
       propuesta({
@@ -305,7 +320,7 @@ describe('el prompt de lo resuelto', () => {
         { id: 'hv-lejos', texto: 'Kaede guarda la llave', entidades: ['kaede'] },
       ],
       hilosAbiertos: [
-        { id: 'hilo-puente', titulo: 'El puente de Orso', descripcion: 'Orso Vell quiere reparar el puente', siguientePaso: 'Orso pide ayuda' },
+        { id: 'h1__billete-de-orso', titulo: 'El puente de Orso', descripcion: 'Orso Vell quiere reparar el puente', siguientePaso: 'Orso pide ayuda' },
       ],
       conocidos: { nombrables: [orso, mira], conocidos: new Set(['mira']), historiaId: 'h1' },
     });
@@ -319,10 +334,30 @@ describe('el prompt de lo resuelto', () => {
     expect(m).toContain('el revisor del chaleco gris');
   });
 
-  it('el velado no toca los ids, aunque lleven un nombre (los hilos del mundo son legibles)', () => {
+  it('el velado no toca los ids de hecho', () => {
+    expect(mensaje()).toContain('- [hn-orso] El revisor del chaleco gris anuncia');
+  });
+
+  it('un hilo cuyo id nombra a un oculto va con su etiqueta, y el cierre vuelve al id real', () => {
     const m = mensaje();
-    expect(m).toContain('- [hn-orso] El revisor del chaleco gris anuncia');
-    expect(m).toContain('- [hilo-puente] El puente del revisor del chaleco gris:');
+    expect(m).toContain('- [hilo-1] El puente del revisor del chaleco gris:');
+    expect(m).not.toContain('billete-de-orso');
+    expect(sinLiterales(m)).not.toContain('Orso');
+
+    const etiquetas = etiquetasDeHilos([{ id: 'h1__billete-de-orso' }]);
+    const p = traducirEtiquetas(
+      propuesta({
+        hilosQueSeCierran: [
+          { hiloId: 'hilo-1', hechoId: 'hn-orso' },
+          { hiloId: 'hilo-9', hechoId: 'hn-orso' },
+        ],
+      }),
+      etiquetas,
+    );
+    expect(p.hilosQueSeCierran.map((h) => h.hiloId)).toEqual(['h1__billete-de-orso', 'hilo-9']);
+    const r = validarResuelto(p, contexto({ hilosAbiertos: new Set(['h1__billete-de-orso']) }));
+    expect(r.cerrar).toEqual([{ hiloId: 'h1__billete-de-orso', hechoId: 'hn-orso' }]);
+    expect(r.rechazos).toEqual(['cierre del hilo hilo-9 con hn-orso: el hilo no está abierto']);
   });
 
   it('el pasaje y la entrada van literales', () => {
@@ -339,7 +374,7 @@ describe('el prompt de lo resuelto', () => {
     expect(m).toContain('{p:mira}: enfermo');
     expect(m).toContain('[hn-orso]');
     expect(m).toContain('[hv-orso]');
-    expect(m).toContain('[hilo-puente]');
+    expect(m).toContain('[hilo-1]');
     expect(m).toContain('Siguiente paso');
   });
 

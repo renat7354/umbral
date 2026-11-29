@@ -97,6 +97,9 @@ export function validarResuelto(p: PropuestaResuelto, c: ContextoResuelto): Resu
     const cita = rescate.texto;
 
     if (e.accion === 'abre') {
+      // Contra las activas de antes de la pasada, a propósito: «resuelve enfermo» y
+      // luego «abre enfermo» en el mismo pasaje (cura y recaída) se rechaza. Es raro,
+      // y rechazarlo es lo conservador.
       if (c.activas.some((x) => delMismo(x, e)) || out.abrir.some((x) => delMismo(x, e))) {
         rechazar('duplicado: ya hay uno activo');
         continue;
@@ -129,6 +132,7 @@ export function validarResuelto(p: PropuestaResuelto, c: ContextoResuelto): Resu
       !c.hilosAbiertos.has(h.hiloId) ? 'el hilo no está abierto'
       : yaCerrados.has(h.hiloId) ? 'el hilo ya se cierra en esta pasada'
       : !nuevos.has(h.hechoId) && !vivos.has(h.hechoId) ? `${h.hechoId} no es un hecho nuevo ni vivo`
+      : yaSuperados.has(h.hechoId) ? `${h.hechoId} se supera en esta pasada`
       : null;
     if (motivo) {
       out.rechazos.push(`cierre del hilo ${h.hiloId} con ${h.hechoId}: ${motivo}`);
