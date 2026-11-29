@@ -208,6 +208,7 @@ export async function* jugarTurno(
       ofertaDeSalto: null,
       tirada: tirada?.guardada ?? null,
       llegada: llegada && !llegada.nuevo ? llegada.guardada : null,
+      // Las escribe el post-proceso con guardarResultadoMotor; aquí nacen sin calcular.
       senales: null,
     },
     descartes,
@@ -405,6 +406,7 @@ export async function* jugarTurno(
       ofertaDeSalto: ritmoFinal.ofertaDeSalto,
       tirada: tiradaGuardada,
       llegada: llegada?.guardada ?? null,
+      // Las escribe el post-proceso con guardarResultadoMotor; aquí nacen sin calcular.
       senales: null,
     },
     notaDelJugador: opciones.notaDelJugador ?? null,

@@ -48,11 +48,13 @@ import {
  * clave, el resultado y el coste. Los dados, el modificador, los factores, la
  * oposición y el acto no salen del servidor: con el modificador y su propio
  * valor, el jugador despejaría la letra de quien no conoce. La base y el motor
- * siguen teniendo la tirada entera.
+ * siguen teniendo la tirada entera. Tampoco salen `rupturaDeBucle` ni `senales` (F10).
  */
 export function decisionParaElJugador(decision: DecisionTurno): DecisionDelJugador {
+  // `rupturaDeBucle` y `senales` son del motor y no salen: no se mandan, para que no se puedan pintar por error.
+  const { rupturaDeBucle: _ruptura, senales: _senales, ...visible } = decision;
   const t = decision.tirada;
-  return { ...decision, tirada: t ? { clave: t.clave, resultado: t.resultado, coste: t.coste, lineaMotor: t.lineaMotor } : null };
+  return { ...visible, tirada: t ? { clave: t.clave, resultado: t.resultado, coste: t.coste, lineaMotor: t.lineaMotor } : null };
 }
 
 /** El turno tal y como sale hacia el jugador. Ver `decisionParaElJugador`. */

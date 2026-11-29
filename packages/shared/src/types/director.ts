@@ -360,7 +360,9 @@ export type DecisionTurno = z.infer<typeof DecisionTurnoEsquema>;
 export type TiradaDelJugador = Pick<TiradaGuardada, 'clave' | 'resultado' | 'coste' | 'lineaMotor'>;
 
 /** La decisión del turno tal y como sale hacia el jugador (API y SSE). */
-export type DecisionDelJugador = Omit<DecisionTurno, 'tirada'> & { tirada: TiradaDelJugador | null };
+export type DecisionDelJugador = Omit<DecisionTurno, 'tirada' | 'rupturaDeBucle' | 'senales'> & {
+  tirada: TiradaDelJugador | null;
+};
 
 /**
  * Para LEER decisiones ya guardadas, nunca para el modelo. Las anteriores a

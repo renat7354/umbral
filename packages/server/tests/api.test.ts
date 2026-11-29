@@ -518,6 +518,45 @@ describe('la tirada que llega al jugador (F8)', () => {
   });
 });
 
+describe('lo del motor no llega al jugador (F10)', () => {
+  const DEL_MOTOR = ['"rupturaDeBucle"', '"senales"'];
+
+  it('ni el SSE ni la respuesta de la historia traen rupturaDeBucle ni senales', async () => {
+    const id = await crearHistoriaDePrueba();
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/historias/${id}/turnos`,
+      headers: auth(),
+      payload: { entradaJugador: 'Preguntas por el vagón nueve.' },
+    });
+    expect(r.statusCode).toBe(200);
+    // La base sí lo guarda: el motor escribe sus señales y la ruptura sale de la decisión.
+    await ctx.db.query(
+      `UPDATE turno SET decision_director = jsonb_set(decision_director, '{senales}', '["hilo"]'::jsonb)
+        WHERE historia_id = $1 AND indice = 1`,
+      [id],
+    );
+    const { rows } = await ctx.db.query<{ d: Record<string, unknown> }>(
+      `SELECT decision_director AS d FROM turno WHERE historia_id = $1 AND indice = 1`,
+      [id],
+    );
+    expect(rows[0]!.d).toHaveProperty('rupturaDeBucle');
+    expect(rows[0]!.d).toHaveProperty('senales');
+
+    const eventos = eventosDe(r.payload);
+    const decision = eventos.find((e) => e.tipo === 'decision') as { decision: object };
+    const fin = eventos.find((e) => e.tipo === 'fin') as { turno: { decisionDirector: object } };
+    for (const d of [decision.decision, fin.turno.decisionDirector]) {
+      expect(d).not.toHaveProperty('rupturaDeBucle');
+      expect(d).not.toHaveProperty('senales');
+    }
+    for (const clave of DEL_MOTOR) expect(r.payload).not.toContain(clave);
+
+    const g = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    for (const clave of DEL_MOTOR) expect(g.payload).not.toContain(clave);
+  });
+});
+
 describe('rebobinar por la API', () => {
   it('retrocede y deja la rama con un turno menos', async () => {
     const id = await crearHistoriaDePrueba();
