@@ -583,3 +583,15 @@ describe('revisión final: réplicas de varias oraciones, retención y fallos', 
     expect(validarPasaje('Sales herido del forcejeo.', e).resultadoContado).toBe(true);
   });
 });
+
+describe('estados y subordinadas (partida del tren de F9)', () => {
+  it('«te quedas quieta», «de cuando despertaste» y «te pones de pie» tras levantarse no deciden nada', () => {
+    expect(validarPasaje('Te quedas quieta, la cadera contra el respaldo.', estado()).ok).toBe(true);
+    expect(validarPasaje('El traqueteo es el mismo de cuando despertaste.', estado()).ok).toBe(true);
+    expect(validarPasaje('Te pones de pie.', estado({ entrada: 'Me levanto y busco a alguien' })).ok).toBe(true);
+  });
+  it('sin eco de la entrada, «te pones de pie» y «te quedas con el cuchillo» deciden', () => {
+    expect(validarPasaje('Te pones de pie.', estado()).ok).toBe(false);
+    expect(validarPasaje('Te quedas con el cuchillo.', estado()).ok).toBe(false);
+  });
+});

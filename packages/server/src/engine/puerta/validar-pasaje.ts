@@ -114,11 +114,13 @@ const raiz = (p: string): string => p.slice(0, 5);
 
 /** Lo que sigue a «seguir» cuando es aspecto: «sin» + infinitivo, un gerundio o un estado («de pie», «ahí», «quieto»). */
 const SEGUIR_ASPECTO = /^(sin|de|ahi|alli|aqui|quiet[oa]s?|inmovil|igual|siendo|.+(ando|iendo|yendo))$/;
+/** «Te quedas quieta», «te quedas en silencio», «te quedas mirando»: un estado, no un acto (partida real de F9). */
+const QUEDAR_ESTADO = /^(quiet[oa]s?|inmovil(es)?|callad[oa]s?|en|sin|ahi|alli|aqui|de|.+(ando|iendo|yendo))$/;
 /** Las palabras que `textoDeResultado` pone siempre («Lo consigues, pero te cuesta», «quedas», «se te opone»): no son el resultado. */
 const TEXTO_FIJO_DE_LA_PLANTILLA: ReadonlySet<string> = new Set([
   'consigues', 'cuesta', 'pierdes', 'quedas', 'relacion', 'quien', 'opone', 'resiente',
 ]);
-const SUBORDINANTES: ReadonlySet<string> =new Set(['que', 'donde', 'como', 'cuanto', 'quien', 'quienes', 'cual']);
+const SUBORDINANTES: ReadonlySet<string> =new Set(['que', 'donde', 'como', 'cuanto', 'quien', 'quienes', 'cual', 'cuando']);
 /** Pronombres de objeto que pueden ir pegados al verbo: «la guardas». */
 const PRONOMBRES_OBJETO: ReadonlySet<string> = new Set(['la', 'las', 'los']);
 const GESTOS: ReadonlySet<string> = new Set(['levantar', 'alzar', 'bajar', 'volver', 'mover', 'apartar', 'girar', 'inclinar']);
@@ -319,6 +321,9 @@ const r1: Detector = (f, e) => {
         if (suelta === 'vas' && ts[i + 1]?.palabra === 'a' && /(ar|er|ir)$/.test(ts[i + 2]?.palabra ?? '')) continue;
         // «sigues sin distinguir», «sigues de pie», «sigues mirando»: seguir como aspecto (un estado que dura), no como ir detrás.
         if (lema.lema === 'seguir' && SEGUIR_ASPECTO.test(ts[i + 1]?.palabra ?? '')) continue;
+        if (lema.lema === 'quedar' && QUEDAR_ESTADO.test(ts[i + 1]?.palabra ?? '')) continue;
+        // «te pones de pie» es levantarse: vale si el jugador se levantó.
+        if (lema.lema === 'poner' && ts[i + 1]?.palabra === 'de' && ts[i + 2]?.palabra === 'pie' && lemasDelJugador.has('levantar')) continue;
         // El verbo de habla pegado a una réplica que el jugador sí dijo no decide nada más.
         const pos = ini + c.inicio + primera.inicio;
         if (replicaAtribuida && HABLA_SEGUNDA.has(suelta) && exentos.some((x) => pos >= x.a && pos < x.b)) continue;
@@ -327,7 +332,9 @@ const r1: Detector = (f, e) => {
       // «lo que esperabas», «donde lo dejaste», «desde que abriste»: una subordinada que cuenta lo que ya era así.
       // Si la rige otro verbo en 2.ª persona de la cláusula («notas que decides»), solo vale en pasado.
       const subordinada = ts.slice(Math.max(0, i - 3), i).some((t) => SUBORDINANTES.has(t.palabra));
-      if (subordinada && (!formaAntes || PASADO_SEGUNDA.has(suelta))) continue;
+      // «cuando» solo en pasado: «de cuando despertaste» es lo que ya fue; «cuando decides abrir» es un acto.
+      const conCuando = ts.slice(Math.max(0, i - 3), i).some((t) => t.palabra === 'cuando');
+      if (subordinada && (conCuando ? PASADO_SEGUNDA.has(suelta) : !formaAntes || PASADO_SEGUNDA.has(suelta))) continue;
       formaAntes = true;
       if (lema.clase === 'voluntad' || lema.clase === 'mente') verboAnterior = true; // «Ves humo, llamas»: tras percibir, lo coordinado es lo percibido
       i += largo - 1;
