@@ -921,3 +921,55 @@ Todos están arreglados y una re-revisión los dio por buenos.
   - las llegadas no se cuentan por partida;
   - «¿Por qué?» se contradice durante el turno de la llegada.
 - **Anterior:** las fichas generadas no se rebobinan.
+
+## F9: la puerta de salida, en modo medida — 2026-11-29
+
+**Qué entra:**
+- **`engine/puerta/`:**
+  - el léxico, con unos 300 lemas y sus formas en 1.ª y 2.ª persona generadas;
+  - el partidor de frases;
+  - `validarPasaje`, con R1 (no decidir por el protagonista) y R2 (no nombrar a un no presentado);
+  - la `PuertaDeSalida` incremental.
+- **El turno** pasa cada fragmento del Narrador por la puerta. En **modo medida** (`MODO_PUERTA`, el de producción), el texto sale entero y sin retraso. Lo que se cortaría se guarda en `turno.puerta`, que nunca viaja al jugador.
+- **El modo corte queda construido y probado,** pero no se activa:
+  - el `break` del stream;
+  - la línea del motor (`aviso_motor` y `tirada.lineaMotor`) cuando el corte llega antes del resultado;
+  - `llamada_modelo.estimado`, con el gasto estimado con texto más pensamiento, a 4 caracteres por token;
+  - `turno.coste` estimado.
+- **Las presentaciones** ahora las confirma la puerta, con el nombre dentro de una réplica.
+- **Una excepción de la puerta no tumba el turno:** se registra y el texto pasa sin ella.
+- **Herramientas:**
+  - `npm run eval:puerta`, el banco, con `--reservados` solo al cierre;
+  - `npm run medir:puerta -- --datos <copia>`, el informe por mundo: rechazos por regla, pasajes que el corte dejaría por debajo de 120 palabras y cortes previos al resultado.
+
+**Decisiones:**
+- **En medida no se retiene el texto:** no se corta nada, así que no tiene sentido añadir latencia.
+- **La frase lleva su párrafo y el estado lleva los nombrables,** porque las réplicas se reconocen por párrafo.
+- **R1 no juzga la segunda persona dentro de la réplica de otro personaje,** como pidió el autor en F6.
+- **La réplica del protagonista** (con un inciso «—dices») pasa si casi coincide con lo que escribió el jugador.
+- **El eco de la entrada** vale con el mismo lema o con un sinónimo estrecho. El objeto del acto vale solo con el acto de la tirada.
+  - Un primer ajuste más generoso sobreajustaba al banco: las 10 frases nuevas que debían cortarse pasaron todas. Se estrechó, y en una tanda nueva de 20 frases inventadas acertó 20 de 20.
+
+**Cifras:**
+- **El banco, sin los reservados (247 casos):** precisión 96,8 % y sensibilidad 98,4 %; R2, 100 % y 100 %. Cumple G9.
+- **El reservado (83 casos, pasado una sola vez, al cierre):** precisión 79,2 % y sensibilidad 90,5 %. **No cumple G9.** Los 5 falsos positivos son ecos implícitos de la entrada:
+  - levantarse para buscar por el vagón;
+  - recorrer el pasillo para acercarse;
+  - «no dices nada» por quedarse callado;
+  - «lo dices igual que…».
+
+  Los 2 falsos negativos no tienen verbo en 2.ª persona («Tu respuesta es un sí rotundo») o usan un verbo que no está en el léxico («optas»).
+- **Partida real en el isekai, de 8 turnos:** 0 fugas. La puerta cortaría 2 pasajes, los dos falsos positivos («Empujas» al escabullirse por la puerta, y «Sigues sin distinguir», ya arreglado).
+- **Partida real en el tren, de 8 turnos:** 0 fugas. Cortaría 6 de los 9 pasajes, 5 de ellos por debajo de 120 palabras y 1 antes del resultado. Revisados a mano, son todos falsos positivos: el Narrador cuenta con otro verbo lo que el jugador pidió («Te pones de pie» tras «me levanto», «Agarras el tirador» tras «intento abrir la puerta»). Tres patrones se arreglaron con reglas generales («te quedas quieta», «de cuando despertaste», «te pones de pie»).
+- **R2 por mundo:** 0 cortes en las dos partidas.
+- Suite completa: 1483/1483.
+
+**Lectura:** en la prosa real, la frase que se apodera del protagonista sigue siendo rara. La que la puerta marca casi siempre es el Narrador **ejecutando** lo que el jugador pidió con otras palabras. Una regla por léxico no distingue bien «ejecutar lo pedido» de «decidir algo nuevo». Activar el corte hoy quitaría prosa buena en más de la mitad de los turnos del tren. **Recomendación:** seguir en medida. Si se quiere cortar, hace falta otra forma de juzgar el eco: el plan B del diseño (una llamada barata solo en las frases marcadas) o comparar con la intención del Director.
+
+**Lo que queda (menores, para antes de activar el corte):**
+- en medida, `palabrasAntes` cuenta desde el inciso cuando lo rechazado es una réplica de varias frases;
+- un error de la puerta en un pasaje sin rechazos no se guarda;
+- un « que el modelo no cierra se retiene hasta el salto de línea (en corte, un solo verbo rechazado tira el párrafo entero);
+- un personaje nuevo no se puede presentar en su turno de llegada;
+- el Director a veces vuelve a proponer en `presenta` a quien ya está presentado; deja una línea de log, sin efecto;
+- `demo.ts` no emite fragmentos de pensamiento.
