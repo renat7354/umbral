@@ -1,0 +1,291 @@
+/** La puerta de salida dentro del turno (F9, Task 5): medida por defecto, corte construido y probado. */
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { DecisionDirector, Turno } from '@umbral/shared';
+import type { Db } from '../src/db/client.js';
+import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { ConRegistro } from '../src/llm/con-registro.js';
+import { abrirHistoria, jugarTurno, type EventoMotor } from '../src/engine/turno.js';
+import { montarEntradaDirector } from '../src/engine/precarga.js';
+import { listarLlamadas } from '../src/db/repos/llamada.js';
+import { presentadosDe } from '../src/db/repos/conocidos.js';
+import { guardarPersonaje } from '../src/db/repos/personaje.js';
+import { guardarMundo } from '../src/db/repos/mundo.js';
+import { obtenerTurno } from '../src/db/repos/turno.js';
+import { MODO_PUERTA, PuertaDeSalida, type ModoPuerta } from '../src/engine/puerta/puerta.js';
+import type { EstadoPuerta } from '../src/engine/puerta/validar-pasaje.js';
+import type { PersonajeNombrable } from '../src/engine/nombres.js';
+
+let db: Db;
+
+beforeEach(async () => {
+  ({ db } = await sembrar());
+  await abrirHistoria(db, HISTORIA_ID, 'Despiertas con el traqueteo bajo la nuca.');
+});
+
+afterEach(async () => {
+  await db.cerrar();
+});
+
+function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
+  return {
+    enEscena: [{ personajeId: 'kaede', motivo: 'sigue en el vagón' }],
+    entran: [],
+    salen: [],
+    memoriasUsadas: [],
+    hiloQueAvanza: null,
+    compas: 'tension',
+    reacciones: [],
+    relacionesDelHilo: [],
+    formativo: [],
+    notaParaNarrador: 'Breve y tensa.',
+    escena: { accion: 'continua' as const, salto: null, nueva: null },
+    avance: 'breve' as const,
+    clima: null,
+    ecoAlJugador: null,
+    pidePersonaje: null,
+    presenta: [],
+    ...parcial,
+  };
+}
+
+const EXTRACCION_VACIA = {
+  hechos: [], estados: [], siguientePasoDelHilo: null, esfuerzos: [], relaciones: [],
+  objetos: [], dinero: [], conocido: [],
+};
+
+const PRIMERA = 'Hay un silencio largo en el vagón.';
+const FRASE_R1 = '—Entonces me voy —dices, y te levantas.';
+const PROSA_R1 = `${PRIMERA} ${FRASE_R1} El tren sigue.`;
+
+interface Jugada {
+  eventos: EventoMotor[];
+  turno: Turno;
+  fila: { puerta: unknown };
+  extractorVio: string[];
+  simulado: ProveedorSimulado;
+}
+
+async function jugar(
+  prosa: string,
+  opciones: { modoPuerta?: ModoPuerta; decision?: DecisionDirector; arbitro?: unknown; entrada?: string } = {},
+): Promise<Jugada> {
+  const extractorVio: string[] = [];
+  const simulado = new ProveedorSimulado({
+    alArbitrar: () => ({ intento: opciones.arbitro ?? null }),
+    alGenerarJson: (o) => {
+      extractorVio.push(o.usuario);
+      return EXTRACCION_VACIA;
+    },
+  });
+  simulado.encolarJson(opciones.decision ?? decision());
+  simulado.encolarTexto(prosa);
+  const proveedor = new ConRegistro(simulado, db);
+  const eventos: EventoMotor[] = [];
+  for await (const e of jugarTurno({
+    db,
+    proveedor,
+    historiaId: HISTORIA_ID,
+    entradaJugador: opciones.entrada ?? 'Espero.',
+    ...(opciones.modoPuerta ? { modoPuerta: opciones.modoPuerta } : {}),
+  })) {
+    eventos.push(e);
+  }
+  const fin = eventos.find((e) => e.tipo === 'fin');
+  if (!fin || fin.tipo !== 'fin') throw new Error('el turno no terminó');
+  const { rows } = await db.query<{ puerta: unknown }>(`SELECT puerta FROM turno WHERE id = $1`, [fin.turno.id]);
+  // El post-proceso va detrás del 'fin': se espera a que acabe para que lo mire el extractor.
+  const { esperarPostproceso } = await import('../src/engine/turno.js');
+  await esperarPostproceso(HISTORIA_ID);
+  return { eventos, turno: fin.turno, fila: rows[0]!, extractorVio, simulado };
+}
+
+describe('el modo por defecto', () => {
+  it('es medida', () => {
+    expect(MODO_PUERTA).toBe('medida');
+  });
+});
+
+describe('modo medida: observa y no corta', () => {
+  it('la prosa sale entera y el registro anota el primer rechazo como R1', async () => {
+    const j = await jugar(PROSA_R1);
+    expect(j.turno.prosa).toBe(PROSA_R1);
+    const puerta = j.fila.puerta as { modo: string; corte: { regla: string; frase: string; palabrasAntes: number }; cruda: unknown };
+    expect(puerta.modo).toBe('medida');
+    expect(puerta.corte.regla).toBe('R1');
+    expect(puerta.corte.frase).toBe(FRASE_R1);
+    expect(puerta.corte.palabrasAntes).toBe(PRIMERA.split(' ').length);
+    expect(puerta.cruda).toBeNull();
+  });
+
+  it('los fragmentos se sueltan sin retener y suman la prosa entera', async () => {
+    const j = await jugar(PROSA_R1);
+    const fragmentos = j.eventos.flatMap((e) => (e.tipo === 'fragmento' ? [e.texto] : []));
+    expect(fragmentos.join('')).toBe(PROSA_R1);
+    expect(fragmentos.length).toBeGreaterThan(5);
+  });
+
+  it('un pasaje limpio deja turno.puerta en null', async () => {
+    const j = await jugar('Hay un silencio largo en el vagón. El tren sigue.');
+    expect(j.fila.puerta).toBeNull();
+  });
+});
+
+describe('modo corte: lo que no pasa no sale', () => {
+  it('la prosa acaba antes de la frase rechazada y es la misma para el jugador, el extractor y la rama', async () => {
+    const j = await jugar(PROSA_R1, { modoPuerta: 'corte' });
+    expect(j.turno.prosa).toBe(PRIMERA);
+
+    const puerta = j.fila.puerta as { modo: string; corte: { regla: string }; cruda: string };
+    expect(puerta.modo).toBe('corte');
+    expect(puerta.corte.regla).toBe('R1');
+    expect(puerta.cruda).not.toBeNull();
+    expect(puerta.cruda.startsWith(PRIMERA)).toBe(true);
+
+    const fragmentos = j.eventos.flatMap((e) => (e.tipo === 'fragmento' ? [e.texto] : []));
+    expect(fragmentos.join('')).toBe(PRIMERA);
+
+    // Lo que guarda la base y lo que recibe el extractor.
+    expect((await obtenerTurno(db, j.turno.id))!.prosa).toBe(PRIMERA);
+    expect(j.extractorVio.some((u) => u.includes(PRIMERA))).toBe(true);
+    expect(j.extractorVio.some((u) => u.includes('Entonces me voy'))).toBe(false);
+
+    // Lo que ve el Director en el turno siguiente.
+    const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+    expect(entrada.ultimosTurnos.at(-1)?.prosa).toBe(PRIMERA);
+  });
+
+  it('el simulado deja de entregar fragmentos tras el corte', async () => {
+    const largo = `${PRIMERA} ${FRASE_R1} ${'Sigue el traqueteo. '.repeat(30)}`;
+    const j = await jugar(largo, { modoPuerta: 'corte' });
+    const total = largo.match(/\S+\s*/g)!.length + 3; // texto + inicio + fin
+    expect(j.simulado.fragmentosPedidos).toBeLessThan(total - 20);
+  });
+
+  it('la llamada del narrador queda estimada', async () => {
+    await jugar(PROSA_R1, { modoPuerta: 'corte' });
+    const narrador = (await listarLlamadas(db)).filter((l) => l.paso === 'narrador');
+    expect(narrador).toHaveLength(1);
+    expect(narrador[0]!.estimado).toBe(true);
+  });
+
+  it('un pasaje limpio no corta ni queda estimado', async () => {
+    const limpio = 'Hay un silencio largo en el vagón. El tren sigue.';
+    const j = await jugar(limpio, { modoPuerta: 'corte' });
+    expect(j.turno.prosa).toBe(limpio);
+    expect(j.fila.puerta).toBeNull();
+    const narrador = (await listarLlamadas(db)).filter((l) => l.paso === 'narrador');
+    expect(narrador[0]!.estimado).toBe(false);
+  });
+});
+
+describe('modo corte con tirada', () => {
+  const ENTRADA = 'Fuerzo la puerta con la ganzúa.';
+  const INTENTO = { clave: 'cuerpo', oposicion: 'kaede', acto: 'Fuerzo la puerta con la ganzúa', factores: [] };
+
+  async function kaedeImbatible() {
+    await guardarPersonaje(db, { ...personajeDePrueba('kaede', 'Kaede'), fijos: { ...fijosDePrueba(), bandas: { cuerpo: 'SS' } } });
+    const mundo = mundoDePrueba();
+    await guardarMundo(db, { ...mundo, sistema: { ...mundo.sistema, tirada: { ...mundo.sistema.tirada, clavesSociales: [] } } });
+  }
+
+  it('si se corta antes de contar el resultado, el motor lo dice: aviso_motor y tirada.lineaMotor', async () => {
+    await kaedeImbatible();
+    const j = await jugar(PROSA_R1, { modoPuerta: 'corte', arbitro: INTENTO, entrada: ENTRADA });
+    const aviso = j.eventos.find((e) => e.tipo === 'aviso_motor');
+    expect(aviso).toBeDefined();
+    expect(aviso && aviso.tipo === 'aviso_motor' ? aviso.texto : '').toBe('No lo consigues, y quedas herido.');
+    expect(j.turno.decisionDirector?.tirada?.lineaMotor).toBe('No lo consigues, y quedas herido.');
+    expect((await obtenerTurno(db, j.turno.id))!.decisionDirector?.tirada?.lineaMotor).toBe('No lo consigues, y quedas herido.');
+    const puerta = j.fila.puerta as { corte: { antesDelResultado: boolean } };
+    expect(puerta.corte.antesDelResultado).toBe(true);
+  });
+
+  it('el aviso llega después de los fragmentos y antes del fin', async () => {
+    await kaedeImbatible();
+    const j = await jugar(PROSA_R1, { modoPuerta: 'corte', arbitro: INTENTO, entrada: ENTRADA });
+    const tipos = j.eventos.map((e) => e.tipo);
+    expect(tipos.lastIndexOf('fragmento')).toBeLessThan(tipos.indexOf('aviso_motor'));
+    expect(tipos.indexOf('aviso_motor')).toBeLessThan(tipos.indexOf('fin'));
+  });
+
+  it('sin tirada no hay aviso aunque se corte', async () => {
+    const j = await jugar(PROSA_R1, { modoPuerta: 'corte' });
+    expect(j.eventos.some((e) => e.tipo === 'aviso_motor')).toBe(false);
+  });
+
+  it('en medida no hay aviso aunque haya rechazo', async () => {
+    await kaedeImbatible();
+    const j = await jugar(PROSA_R1, { arbitro: INTENTO, entrada: ENTRADA });
+    expect(j.eventos.some((e) => e.tipo === 'aviso_motor')).toBe(false);
+    expect(j.turno.decisionDirector?.tirada?.lineaMotor).toBeNull();
+  });
+});
+
+describe('las presentaciones salen de la puerta', () => {
+  const conOrso = () =>
+    decision({
+      entran: [{ personajeId: 'orso', motivoDiegetico: 'pasa revisando billetes' }],
+      presenta: ['orso'],
+    });
+  const REPLICA = '—Soy Orso, el revisor —dice, y te tiende la mano.';
+  const FUERA = 'El vagón cabecea. Orso te tiende la mano sin decir nada.';
+
+  it('el nombre dentro de la réplica presenta, en medida y en corte', async () => {
+    const m = await jugar(REPLICA, { decision: conOrso() });
+    expect(m.fila.puerta).toBeNull();
+    expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(true);
+  });
+
+  it('el nombre dentro de la réplica presenta también en corte', async () => {
+    const j = await jugar(REPLICA, { decision: conOrso(), modoPuerta: 'corte' });
+    expect(j.turno.prosa).toBe(REPLICA);
+    expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(true);
+  });
+
+  it('el nombre fuera de la réplica queda registrado en medida y no presenta', async () => {
+    const j = await jugar(FUERA, { decision: conOrso() });
+    expect(j.turno.prosa).toBe(FUERA);
+    const puerta = j.fila.puerta as { corte: { regla: string } };
+    expect(puerta.corte.regla).toBe('R2');
+    expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(false);
+  });
+
+  it('el nombre fuera de la réplica corta en modo corte', async () => {
+    const j = await jugar(FUERA, { decision: conOrso(), modoPuerta: 'corte' });
+    expect(j.turno.prosa).toBe('El vagón cabecea.');
+    const puerta = j.fila.puerta as { corte: { regla: string } };
+    expect(puerta.corte.regla).toBe('R2');
+    expect((await presentadosDe(db, HISTORIA_ID)).has('orso')).toBe(false);
+  });
+});
+
+describe('PuertaDeSalida suelta por fragmentos', () => {
+  const nombrables: PersonajeNombrable[] = [];
+  const estado = (): EstadoPuerta => ({
+    entrada: 'Espero.', acto: null, plantillaResultado: null, nombrables, conocidos: [], presenta: [],
+    confirmadas: [], resultadoContado: false,
+  });
+
+  it('en corte retiene hasta el final de la frase y corta en la rechazada', () => {
+    const p = new PuertaDeSalida('corte', estado());
+    const salidas = [];
+    for (const t of PROSA_R1.match(/\S+\s*/g)!) {
+      salidas.push(p.añadir(t));
+      if (salidas.at(-1)!.cortar) break;
+    }
+    expect(salidas.some((s) => s.cortar)).toBe(true);
+    expect(p.textoSoltado).toBe(PRIMERA);
+    expect(salidas[0]!.soltar).toBe('');
+    expect(p.registro(p.textoRecibido).cruda).toBe(p.textoRecibido);
+  });
+
+  it('en medida suelta cada fragmento tal cual', () => {
+    const p = new PuertaDeSalida('medida', estado());
+    expect(p.añadir('Hay un ')).toEqual({ soltar: 'Hay un ', cortar: false });
+    expect(p.añadir('silencio.')).toEqual({ soltar: 'silencio.', cortar: false });
+    expect(p.cerrar()).toEqual({ soltar: '', cortar: false });
+    expect(p.textoSoltado).toBe('Hay un silencio.');
+  });
+});

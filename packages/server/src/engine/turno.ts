@@ -34,7 +34,7 @@ import { repartir, resolverEleccion, type ContextoReparto, type PersonajeNuevoVa
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { nuevoId } from '../util/id.js';
 import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
-import { guardarTurno, ramaHasta } from '../db/repos/turno.js';
+import { guardarPuerta, guardarTurno, ramaHasta } from '../db/repos/turno.js';
 import { condicionesActivas, restaEn } from '../db/repos/condicion.js';
 import { listarAtributos, listarObjetos } from '../db/repos/registro.js';
 import { aplicarPresentaciones } from '../db/repos/conocidos.js';
@@ -48,6 +48,7 @@ import {
 import { formatearMomento } from './reloj.js';
 import { montarEntradaDirector } from './precarga.js';
 import { dirigir } from './director.js';
+import { MODO_PUERTA, PuertaDeSalida, type ModoPuerta } from './puerta/puerta.js';
 import { montarContextoNarracion, narrar } from './narrador.js';
 import { postprocesar } from './postproceso.js';
 import { arbitrar, sanearIntento, type IntentoPropuesto } from './arbitro.js';
@@ -74,12 +75,16 @@ export interface OpcionesTurno {
    * ritmo es suyo, y esa es la mitad del trato que le devuelve el control.
    */
   saltoPedido?: DestinoSalto | null;
+  /** La puerta de salida (F9): 'medida' observa y 'corte' corta. Solo para las pruebas; por defecto, `MODO_PUERTA`. */
+  modoPuerta?: ModoPuerta;
 }
 
 export type EventoMotor =
   | { tipo: 'pensando'; fase: 'director' | 'narrador' }
   | { tipo: 'decision'; decision: DecisionTurno; descartes: string[] }
   | { tipo: 'fragmento'; texto: string }
+  /** El motor dice lo que el Narrador no llegó a contar (la puerta cortó antes del resultado de la tirada). */
+  | { tipo: 'aviso_motor'; texto: string }
   | { tipo: 'fin'; turno: Turno }
   | {
       /**
@@ -280,20 +285,50 @@ export async function* jugarTurno(
     llegada?.nuevo ? { ...llegada.nuevo, historiaId } : null,
   );
 
-  let prosa = '';
   let usoNarrador: Uso = USO_CERO;
 
   let primeraPalabra = 0;
 
+  /*
+   * La puerta de salida (F9). El estado de partida es lo que el motor sabe antes
+   * de que el Narrador escriba: la entrada, la tirada, quién está presentado.
+   */
+  const modoPuerta = opciones.modoPuerta ?? MODO_PUERTA;
+  const puerta = new PuertaDeSalida(modoPuerta, {
+    entrada: opciones.entradaJugador,
+    acto: tirada?.guardada?.acto ?? null,
+    plantillaResultado: tirada?.resultado ? textoDeResultado(tirada.resultado) : null,
+    nombrables: contexto.conocidos.nombrables,
+    conocidos: [...contexto.conocidos.conocidos],
+    presenta: decision.presenta,
+    confirmadas: [],
+    resultadoContado: false,
+  });
+
   for await (const fragmento of narrar(proveedor, contexto, { paso: 'narrador', historiaId, turnoId })) {
     if (fragmento.tipo === 'texto' && fragmento.texto) {
       if (!primeraPalabra) primeraPalabra = marcar();
-      prosa += fragmento.texto;
-      yield { tipo: 'fragmento', texto: fragmento.texto };
+      const { soltar, cortar } = puerta.añadir(fragmento.texto);
+      if (soltar) yield { tipo: 'fragmento', texto: soltar };
+      if (cortar) break;
     } else if (fragmento.tipo === 'fin' && fragmento.uso) {
       usoNarrador = fragmento.uso;
     }
   }
+  const cierre = puerta.cerrar();
+  if (cierre.soltar) yield { tipo: 'fragmento', texto: cierre.soltar };
+  // En medida, la prosa entera; en corte, hasta la última frase que pasó.
+  const prosa = puerta.textoSoltado;
+  const registroPuerta = puerta.registro(puerta.textoRecibido);
+
+  /*
+   * Si se cortó antes de que el resultado de la tirada se contara, lo dice el
+   * motor: sin esto el jugador se quedaría sin saber cómo le fue.
+   */
+  const lineaMotor =
+    puerta.fueCortado && tirada?.resultado && !puerta.resultadoContado ? textoDeResultado(tirada.resultado) : null;
+  const tiradaGuardada = tirada?.guardada ? { ...tirada.guardada, lineaMotor } : null;
+  if (lineaMotor) yield { tipo: 'aviso_motor', texto: lineaMotor };
   cronometro.narrador = marcar();
 
   // Con la prosa ya escrita, el motor puede enmendar una banda que el Director
@@ -334,7 +369,11 @@ export async function* jugarTurno(
       `${enmendado ? ' → breve (enmendado por la prosa)' : ''} · ` +
       `+${ritmoFinal.minutosTranscurridos} min · ` +
       `${prosa.split(/\s+/).filter(Boolean).length} palabras (${decision.compas})` +
-      `${ritmoFinal.ofertaDeSalto ? ` → ${ritmoFinal.ofertaDeSalto.etiqueta}` : ''}`,
+      `${ritmoFinal.ofertaDeSalto ? ` → ${ritmoFinal.ofertaDeSalto.etiqueta}` : ''}` +
+      (registroPuerta.corte
+        ? ` · puerta: ${registroPuerta.corte.regla} «${registroPuerta.corte.motivo}» ` +
+          `(${modoPuerta === 'corte' ? 'cortó' : 'cortaría'} a ${registroPuerta.corte.palabrasAntes} palabras)`
+        : ''),
   );
 
   const turno: Turno = {
@@ -350,7 +389,7 @@ export async function* jugarTurno(
     decisionDirector: {
       ...decisionConLlegada,
       ofertaDeSalto: ritmoFinal.ofertaDeSalto,
-      tirada: tirada?.guardada ?? null,
+      tirada: tiradaGuardada,
       llegada: llegada?.guardada ?? null,
     },
     notaDelJugador: opciones.notaDelJugador ?? null,
@@ -364,6 +403,14 @@ export async function* jugarTurno(
   };
 
   await guardarTurno(db, turno);
+  // Solo si hay algo que anotar: un pasaje limpio deja `puerta` en null.
+  if (registroPuerta.corte) {
+    try {
+      await guardarPuerta(db, turno.id, registroPuerta);
+    } catch (error) {
+      console.error('  No se pudo guardar el registro de la puerta:', error instanceof Error ? error.message : error);
+    }
+  }
 
   /*
    * El personaje nuevo se escribe aquí y no antes de narrar: sus efectos cuelgan
@@ -409,7 +456,7 @@ export async function* jugarTurno(
   // El turno ya está guardado y leído: si esto falla, se pierde la presentación
   // (el nombre sigue velado, que es lo seguro), no el turno.
   try {
-    await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, prosa, contexto.conocidos.nombrables);
+    await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, puerta.confirmadas, contexto.conocidos.nombrables);
   } catch (error) {
     console.error('  No se pudieron aplicar las presentaciones:', error);
   }
@@ -671,6 +718,7 @@ async function resolverTirada(
         dados: resultado.dados,
         resultado: resultado.resultado,
         coste: costeEnPalabras(resultado.costes),
+        lineaMotor: null,
       },
       intento,
       resultado,

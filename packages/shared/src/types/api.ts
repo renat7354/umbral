@@ -251,6 +251,7 @@ export type EventoTurno =
   | { tipo: 'pensando'; fase: 'director' | 'narrador' }
   | { tipo: 'decision'; decision: DecisionDelJugador }
   | { tipo: 'fragmento'; texto: string }
+  | { tipo: 'aviso_motor'; texto: string }
   | { tipo: 'fin'; turno: TurnoDelJugador }
   | { tipo: 'listo' }
   | { tipo: 'error'; mensaje: string };

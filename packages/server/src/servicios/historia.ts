@@ -52,7 +52,7 @@ import {
  */
 export function decisionParaElJugador(decision: DecisionTurno): DecisionDelJugador {
   const t = decision.tirada;
-  return { ...decision, tirada: t ? { clave: t.clave, resultado: t.resultado, coste: t.coste } : null };
+  return { ...decision, tirada: t ? { clave: t.clave, resultado: t.resultado, coste: t.coste, lineaMotor: t.lineaMotor } : null };
 }
 
 /** El turno tal y como sale hacia el jugador. Ver `decisionParaElJugador`. */

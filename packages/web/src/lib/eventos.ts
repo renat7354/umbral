@@ -11,6 +11,7 @@ export type EventoMotor =
       etiquetas?: Record<string, string>;
     }
   | { tipo: 'fragmento'; texto: string }
+  | { tipo: 'aviso_motor'; texto: string }
   | { tipo: 'fin'; turno: TurnoDelJugador }
   | {
       /**

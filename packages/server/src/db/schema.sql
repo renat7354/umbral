@@ -253,6 +253,8 @@ ALTER TABLE turno ADD COLUMN IF NOT EXISTS sugerencias jsonb;
 ALTER TABLE turno ADD COLUMN IF NOT EXISTS minuto integer;
 -- Dónde acaba el protagonista el pasaje, según la extracción. Null = no consta.
 ALTER TABLE turno ADD COLUMN IF NOT EXISTS lugar_final text;
+-- F9: lo que la puerta de salida anotó del pasaje (rechazos o corte). Null = pasó limpio. Nunca sale hacia el jugador.
+ALTER TABLE turno ADD COLUMN IF NOT EXISTS puerta jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_turno_escena ON turno(escena_id);
 

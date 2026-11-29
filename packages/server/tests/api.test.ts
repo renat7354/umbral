@@ -117,6 +117,20 @@ describe('biblioteca', () => {
     expect(hilo?.id).toBe(`${id}__billete-de-${aliasOpaco('mira', id)}`);
   });
 
+  it('la respuesta de la historia no lleva el registro de la puerta de salida (F9)', async () => {
+    const id = await crearHistoriaDePrueba();
+    await ctx.db.query(`UPDATE turno SET puerta = $2 WHERE historia_id = $1`, [
+      id,
+      JSON.stringify({ modo: 'medida', corte: { regla: 'R1', motivo: 'm', frase: 'f', palabrasAntes: 1, antesDelResultado: false }, rechazos: [], cruda: null, confirmadas: [] }),
+    ]);
+    const { rows } = await ctx.db.query<{ puerta: unknown }>(`SELECT puerta FROM turno WHERE historia_id = $1`, [id]);
+    expect(rows[0]!.puerta).not.toBeNull();
+
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    expect(r.payload).not.toContain('"puerta"');
+    expect(r.payload).not.toContain('palabrasAntes');
+  });
+
   it('la historia completa trae sus escenas y el momento de cada turno', async () => {
     const id = await crearHistoriaDePrueba();
 
@@ -486,7 +500,7 @@ describe('la tirada que llega al jugador (F8)', () => {
     const decision = eventos.find((e) => e.tipo === 'decision') as { decision: { tirada: unknown } };
     const fin = eventos.find((e) => e.tipo === 'fin') as { turno: { decisionDirector: { tirada: unknown } } };
     for (const tirada of [decision.decision.tirada, fin.turno.decisionDirector.tirada]) {
-      expect(Object.keys(tirada as object).sort()).toEqual(['clave', 'coste', 'resultado']);
+      expect(Object.keys(tirada as object).sort()).toEqual(['clave', 'coste', 'lineaMotor', 'resultado']);
       expect(tirada).toMatchObject({ clave: 'mana' });
     }
     for (const cruda of CRUDAS) expect(payload).not.toContain(cruda);
@@ -499,7 +513,7 @@ describe('la tirada que llega al jugador (F8)', () => {
     expect(r.statusCode).toBe(200);
     const completa = r.json() as HistoriaCompleta;
     const tirada = completa.rama[completa.rama.length - 1]!.decisionDirector!.tirada;
-    expect(Object.keys(tirada!).sort()).toEqual(['clave', 'coste', 'resultado']);
+    expect(Object.keys(tirada!).sort()).toEqual(['clave', 'coste', 'lineaMotor', 'resultado']);
     for (const cruda of CRUDAS) expect(r.payload).not.toContain(cruda);
   });
 });

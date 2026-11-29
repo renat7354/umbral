@@ -276,6 +276,11 @@ export const TiradaGuardadaEsquema = z.object({
   resultado: z.enum(['exito', 'exito_con_coste', 'fallo']),
   /** El coste, en palabras. `null` si no lo hay. */
   coste: z.string().nullable(),
+  /**
+   * El resultado, en palabras, cuando la puerta de salida cortó la prosa antes
+   * de que lo contara (F9). Lo dice el motor, no el Narrador. `null` si no hizo falta.
+   */
+  lineaMotor: z.string().nullable().default(null),
 });
 export type TiradaGuardada = z.infer<typeof TiradaGuardadaEsquema>;
 
@@ -324,7 +329,7 @@ export type DecisionTurno = z.infer<typeof DecisionTurnoEsquema>;
  * se quedan en el servidor: con el modificador y su propio valor, el jugador
  * despejaría la letra de un oponente al que no conoce.
  */
-export type TiradaDelJugador = Pick<TiradaGuardada, 'clave' | 'resultado' | 'coste'>;
+export type TiradaDelJugador = Pick<TiradaGuardada, 'clave' | 'resultado' | 'coste' | 'lineaMotor'>;
 
 /** La decisión del turno tal y como sale hacia el jugador (API y SSE). */
 export type DecisionDelJugador = Omit<DecisionTurno, 'tirada'> & { tirada: TiradaDelJugador | null };

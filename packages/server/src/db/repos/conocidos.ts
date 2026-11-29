@@ -106,25 +106,25 @@ export async function rellenarPresentaciones(db: Db): Promise<number> {
 
 /**
  * Tras guardar el turno: el Director propuso `presenta`, pero solo cuenta si la
- * prosa dijo el nombre dentro de una réplica. Devuelve los ids confirmados.
+ * puerta de salida vio el nombre dentro de una réplica (`confirmadas`, F9).
+ * Quien no figura en `nombrables` se queda sin confirmar. Devuelve los ids presentados.
  */
 export async function aplicarPresentaciones(
   db: Db,
   turnoId: string,
   historiaId: string,
   presenta: string[],
-  prosa: string,
+  confirmadas: string[],
   nombrables: PersonajeNombrable[],
 ): Promise<string[]> {
-  const confirmadas: string[] = [];
+  const presentadas: string[] = [];
   for (const id of presenta) {
-    const p = nombrables.find((n) => n.id === id);
-    if (p && nombreEnReplica(prosa, p)) {
+    if (nombrables.some((n) => n.id === id) && confirmadas.includes(id)) {
       await presentar(db, turnoId, historiaId, id);
-      confirmadas.push(id);
+      presentadas.push(id);
     } else {
       console.log(`  Presentación no confirmada: ${id} no se nombra dentro de una réplica.`);
     }
   }
-  return confirmadas;
+  return presentadas;
 }

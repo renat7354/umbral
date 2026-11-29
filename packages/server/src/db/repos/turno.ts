@@ -98,6 +98,14 @@ export async function fijarMemoria(
   await db.query(`UPDATE turno SET memoria = $2 WHERE id = $1`, [turnoId, estado]);
 }
 
+/**
+ * Lo que anotó la puerta de salida (F9). Dato del propio turno, como el lugar final:
+ * no es un efecto que rebobinar deba deshacer, y `aTurno` no lo lee: no sale de aquí.
+ */
+export async function guardarPuerta(db: Db, turnoId: string, registro: unknown): Promise<void> {
+  await db.query(`UPDATE turno SET puerta = $2 WHERE id = $1`, [turnoId, JSON.stringify(registro)]);
+}
+
 /** Dónde acaba el protagonista el pasaje. Dato del propio turno: rebobinar no necesita deshacerlo. */
 export async function fijarLugarFinal(db: Db, turnoId: string, lugar: string): Promise<void> {
   await db.query(`UPDATE turno SET lugar_final = $2 WHERE id = $1`, [turnoId, lugar]);
