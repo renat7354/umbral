@@ -1,3 +1,4 @@
+import { estimarSalida } from '../src/llm/provider.js';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
@@ -187,5 +188,13 @@ describe('etiquetas y modelo', () => {
     const e = new ErrorDeModelo('no valida', undefined, { uso: USO_CERO, modelo: 'claude-sonnet-5' });
     expect(e.uso).toEqual(USO_CERO);
     expect(e.modelo).toBe('claude-sonnet-5');
+  });
+});
+
+describe('estimarSalida', () => {
+  it('cuatro caracteres por token, redondeando hacia arriba', () => {
+    expect(estimarSalida(0)).toBe(0);
+    expect(estimarSalida(9)).toBe(3);
+    expect(estimarSalida(8)).toBe(2);
   });
 });

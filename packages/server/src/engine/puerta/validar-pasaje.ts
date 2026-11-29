@@ -114,6 +114,10 @@ const raiz = (p: string): string => p.slice(0, 5);
 
 /** Lo que sigue a «seguir» cuando es aspecto: «sin» + infinitivo, un gerundio o un estado («de pie», «ahí», «quieto»). */
 const SEGUIR_ASPECTO = /^(sin|de|ahi|alli|aqui|quiet[oa]s?|inmovil|igual|siendo|.+(ando|iendo|yendo))$/;
+/** Las palabras que `textoDeResultado` pone siempre («Lo consigues, pero te cuesta», «quedas», «se te opone»): no son el resultado. */
+const TEXTO_FIJO_DE_LA_PLANTILLA: ReadonlySet<string> = new Set([
+  'consigues', 'cuesta', 'pierdes', 'quedas', 'relacion', 'quien', 'opone', 'resiente',
+]);
 const SUBORDINANTES: ReadonlySet<string> =new Set(['que', 'donde', 'como', 'cuanto', 'quien', 'quienes', 'cual']);
 /** Pronombres de objeto que pueden ir pegados al verbo: «la guardas». */
 const PRONOMBRES_OBJETO: ReadonlySet<string> = new Set(['la', 'las', 'los']);
@@ -225,7 +229,7 @@ const r1: Detector = (f, e) => {
   const delResultado = new Set([
     ...delActo,
     ...palabrasDeContenido(e.plantillaResultado ?? '')
-      .filter((p) => !p.startsWith('consigu'))
+      .filter((p) => !TEXTO_FIJO_DE_LA_PLANTILLA.has(p))
       .map(raiz),
   ]);
   const contenidoDe = (c: Trozo): string[] => palabrasDeContenido(c.texto).map(raiz);
@@ -267,7 +271,8 @@ const r1: Detector = (f, e) => {
     }
     if (!atribuida) continue;
     replicaAtribuida = true;
-    const replica = solapa ? f.parrafo.slice(Math.max(s.inicio, ini), Math.min(s.fin, fin)) : f.parrafo.slice(s.inicio, s.fin);
+    // La réplica entera, aunque ocupe varias frases: se juzga cuando llega el inciso que la atribuye.
+    const replica = f.parrafo.slice(s.inicio, s.fin);
     if (!replicaDelJugador(replica, e.entrada)) {
       return rechazo(`réplica atribuida al protagonista: «${replica.trim()}»`);
     }

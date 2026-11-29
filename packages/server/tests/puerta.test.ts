@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { contadorDeIndices, type PersonajeNombrable } from '../src/engine/nombres.js';
+import { PuertaDeSalida } from '../src/engine/puerta/puerta.js';
 import {
   DETECTORES,
   avanzarEstado,
@@ -480,5 +481,105 @@ describe('seguir como aspecto (partida real de F9)', () => {
   });
   it('«sigues al guardia» sí decide', () => {
     expect(validarPasaje('Sigues al guardia por el pasillo.', estado()).ok).toBe(false);
+  });
+});
+
+describe('revisión final: réplicas de varias oraciones, retención y fallos', () => {
+  const parrafo = '—No pienso pagarte nada. Me voy —dices.';
+  const primera = { texto: '—No pienso pagarte nada.', parrafo: '—No pienso pagarte nada.', inicioEnParrafo: 0 };
+  const segunda = { texto: 'Me voy —dices.', parrafo, inicioEnParrafo: parrafo.indexOf('Me voy') };
+
+  it('I3: la réplica del protagonista de varias frases se juzga entera cuando llega el inciso', () => {
+    const e = estado({ entrada: 'Le digo que me voy' });
+    expect(validarPasaje(primera, e).ok).toBe(true); // aún no se sabe de quién es
+    expect(rechazada(validarPasaje(segunda, e))?.motivo).toMatch(/^réplica atribuida al protagonista: «No pienso pagarte nada\. Me voy/);
+    const fiel = estado({ entrada: 'Digo que no pienso pagarte nada y me voy' });
+    expect(validarPasaje(segunda, fiel).ok).toBe(true);
+  });
+
+  it('I3 en medida: se registra al llegar el inciso y el texto sale entero', () => {
+    const p = new PuertaDeSalida('medida', estado({ entrada: 'Le digo que me voy' }));
+    const salida = p.añadir('—No pienso pagarte nada. Me voy —dices. ');
+    p.cerrar();
+    expect(salida.soltar).toBe('—No pienso pagarte nada. Me voy —dices. ');
+    expect(p.registro('').rechazos.map((r) => r.regla)).toEqual(['R1']);
+  });
+
+  it('I3 en corte: retiene la réplica abierta y, si el inciso la rechaza, no sale nada', () => {
+    const p = new PuertaDeSalida('corte', estado({ entrada: 'Le digo que me voy' }));
+    expect(p.añadir('—No pienso pagarte nada. ')).toEqual({ soltar: '', cortar: false });
+    const r = p.añadir('Me voy —dices. ');
+    expect(r.cortar).toBe(true);
+    expect(p.textoSoltado).toBe('');
+  });
+
+  it('I3 en corte: si el inciso la acepta, sale todo a la vez', () => {
+    const p = new PuertaDeSalida('corte', estado({ entrada: 'Digo que no pienso pagarte nada y me voy' }));
+    expect(p.añadir('—No pienso pagarte nada. ').soltar).toBe('');
+    const r = p.añadir('Me voy —dices. ');
+    expect(r).toEqual({ soltar: '—No pienso pagarte nada. Me voy —dices.', cortar: false });
+  });
+
+  it('I2: «Soy Orso. Vengo de lejos» es una sola réplica: confirma la presentación y no rechaza', () => {
+    const e = estado({ presenta: ['orso'], conocidos: ['aurelia'] });
+    const p = new PuertaDeSalida('medida', e);
+    p.añadir('«Soy Orso. Vengo de lejos», dice.');
+    p.cerrar();
+    expect(p.confirmadas).toEqual(['orso']);
+    expect(p.registro('').rechazos).toEqual([]);
+  });
+
+  it('I2: la 2.ª persona dentro de una réplica de otro con varias oraciones no se juzga', () => {
+    const p = new PuertaDeSalida('medida', estado());
+    p.añadir('«Dices tonterías. Vete», responde.');
+    p.cerrar();
+    expect(p.registro('').rechazos).toEqual([]);
+  });
+
+  describe('I4: una excepción de la puerta no tumba el turno', () => {
+    const lanza = () => {
+      throw new Error('detector roto');
+    };
+    const conDetectorRoto = (f: () => void) => {
+      DETECTORES.push(lanza);
+      const consola = console.error;
+      console.error = () => {};
+      try {
+        f();
+      } finally {
+        console.error = consola;
+        DETECTORES.pop();
+      }
+    };
+
+    it('en medida: el texto sale entero y queda anotado', () => {
+      conDetectorRoto(() => {
+        const p = new PuertaDeSalida('medida', estado());
+        const fuera = [p.añadir('Hola mundo. Y más ').soltar, p.añadir('texto. ').soltar, p.cerrar().soltar].join('');
+        expect(fuera).toBe('Hola mundo. Y más texto. ');
+        expect(p.textoSoltado).toBe('Hola mundo. Y más texto. ');
+        expect(p.registro('').error).toBe('detector roto');
+        expect(p.fueCortado).toBe(false);
+      });
+    });
+
+    it('en corte: suelta lo retenido, no corta y el texto sigue sin la puerta', () => {
+      conDetectorRoto(() => {
+        const p = new PuertaDeSalida('corte', estado());
+        const a = p.añadir('Hola mundo. Y más ');
+        const b = p.añadir('texto. ');
+        const c = p.cerrar();
+        expect([a, b, c].some((x) => x.cortar)).toBe(false);
+        expect(a.soltar + b.soltar + c.soltar).toBe('Hola mundo. Y más texto. ');
+        expect(p.textoSoltado).toBe('Hola mundo. Y más texto. ');
+        expect(p.registro('').error).toBe('detector roto');
+      });
+    });
+  });
+
+  it('M5: el texto fijo de la plantilla no cuenta como resultado contado', () => {
+    const e = estado({ plantillaResultado: 'No lo consigues, y quedas herido.' });
+    expect(validarPasaje('La puerta queda abierta.', e).resultadoContado).toBe(false);
+    expect(validarPasaje('Sales herido del forcejeo.', e).resultadoContado).toBe(true);
   });
 });

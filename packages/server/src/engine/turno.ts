@@ -26,7 +26,7 @@ import {
   type Turno,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
-import { USO_CERO, type EtiquetaLlamada, type ProveedorModelo, type Uso } from '../llm/provider.js';
+import { USO_CERO, estimarSalida, type EtiquetaLlamada, type ProveedorModelo, type Uso } from '../llm/provider.js';
 import { registrarCambio, sellarEfectos } from '../db/repos/efecto.js';
 import { crearPersonajeDePartida, guardarEstado } from '../db/repos/personaje.js';
 import { elencoTrasDecision } from './escena.js';
@@ -326,7 +326,7 @@ export async function* jugarTurno(
     }
   }
   if (!llegoElFin && puerta.fueCortado) {
-    usoNarrador = { ...usoInicio, salida: Math.ceil(caracteresDeSalida / 4) };
+    usoNarrador = { ...usoInicio, salida: estimarSalida(caracteresDeSalida) };
   }
   const cierre = puerta.cerrar();
   if (cierre.soltar) yield { tipo: 'fragmento', texto: cierre.soltar };

@@ -16,6 +16,14 @@ import { crearDb, type Db } from '../../src/db/client.js';
 import { ramaHasta } from '../../src/db/repos/turno.js';
 import type { RegistroPuerta } from '../../src/engine/puerta/puerta.js';
 
+/**
+ * Si la ruta cae dentro de los datos del usuario (`packages/server/datos`), con
+ * barras normales o invertidas: en Windows `resolve` devuelve barras invertidas.
+ */
+export function esRutaDelUsuario(ruta: string): boolean {
+  return /packages[\\/]server[\\/]datos/i.test(resolve(ruta));
+}
+
 /** Un primer corte con menos palabras que estas dejaría un pasaje demasiado corto. */
 export const M_PALABRAS = 120;
 export const MUESTRA = 20;
@@ -154,10 +162,10 @@ async function main(): Promise<void> {
   const datos = valor('--datos');
   const salida = valor('--salida');
   if (!datos) fallar('Uso: npm run medir:puerta -- --datos <copia> [--salida <informe.md>]');
-  if (/packages[\/]server[\/]datos/i.test(resolve(datos))) {
+  if (esRutaDelUsuario(datos)) {
     fallar('Esa ruta es la de los datos del usuario. Usa una copia.');
   }
-  if (salida && /packages[\/]server[\/]datos/i.test(resolve(salida))) {
+  if (salida && esRutaDelUsuario(salida)) {
     fallar('La salida no puede caer dentro de los datos del usuario.');
   }
   const db = await crearDb({ tipo: 'pglite', ruta: resolve(datos) });

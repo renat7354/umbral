@@ -47,7 +47,7 @@ export class BuferDeFrases {
         inicio = this.saltarBlancos(i + 1);
         this.pendiente = inicio;
         i = inicio - 1;
-      } else if (SIGNOS_FINALES.has(c) && i + 1 < t.length && esBlanco(t[i + 1]!)) {
+      } else if (SIGNOS_FINALES.has(c) && i + 1 < t.length && esBlanco(t[i + 1]!) && !this.comillaAbierta(inicio, i)) {
         if (c !== '.') {
           const sigue = this.continuaElInciso(i + 1, final);
           if (sigue === null) break; // aún no se sabe: falta texto
@@ -66,6 +66,17 @@ export class BuferDeFrases {
       this.pendiente = Math.min(inicio, t.length);
     }
     return out;
+  }
+
+  /** Si entre el inicio de la frase y `hasta` hay un « sin su ». Un salto de línea siempre cierra. */
+  private comillaAbierta(desde: number, hasta: number): boolean {
+    let abiertas = 0;
+    for (let k = desde; k <= hasta; k++) {
+      const c = this.acumulado[k];
+      if (c === '«') abiertas++;
+      else if (c === '»') abiertas = Math.max(0, abiertas - 1);
+    }
+    return abiertas > 0;
   }
 
   /**

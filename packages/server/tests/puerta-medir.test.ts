@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db/client.js';
 import { guardarPuerta } from '../src/db/repos/turno.js';
 import type { CortePuerta, RegistroPuerta } from '../src/engine/puerta/puerta.js';
-import { M_PALABRAS, leerTurnos, medirMundos, montarInforme, muestraDeRechazos } from '../eval/puerta/medir.js';
+import { M_PALABRAS, esRutaDelUsuario, leerTurnos, medirMundos, montarInforme, muestraDeRechazos } from '../eval/puerta/medir.js';
 import { TURNO_RAIZ, sembrar } from './ayuda.js';
 
 let db: Db | undefined;
@@ -71,5 +71,18 @@ describe('medir la puerta', () => {
     const turnos = await leerTurnos(db);
     expect(turnos).toHaveLength(1);
     expect(turnos[0]!.puerta?.rechazos[0]?.regla).toBe('R1');
+  });
+});
+
+describe('el guardia de la ruta de los datos del usuario', () => {
+  it('reconoce una ruta de Windows con barras invertidas y una de POSIX', () => {
+    expect(esRutaDelUsuario('C:\\Users\\yo\\Searches\\Claude skills\\packages\\server\\datos\\umbral')).toBe(true);
+    expect(esRutaDelUsuario('/home/yo/proyecto/packages/server/datos/umbral')).toBe(true);
+    expect(esRutaDelUsuario('packages/server/datos/umbral')).toBe(true);
+    expect(esRutaDelUsuario('packages\\server\\datos')).toBe(true);
+  });
+  it('deja pasar una copia', () => {
+    expect(esRutaDelUsuario('C:\\Temp\\copia\\umbral')).toBe(false);
+    expect(esRutaDelUsuario('/tmp/copia/umbral')).toBe(false);
   });
 });

@@ -64,7 +64,7 @@ export function aLlamada(f: FilaLlamada): LlamadaModelo {
     cacheLectura: f.cache_lectura,
     cacheEscritura: f.cache_escritura,
     ms: f.ms,
-    estimado: f.estimado,
+    estimado: f.estimado ?? false,
     creadoEn: new Date(f.creado_en).toISOString(),
   };
 }

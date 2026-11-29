@@ -227,6 +227,15 @@ describe('BuferDeFrases', () => {
     expect(b.cerrar().map((f) => f.texto)).toEqual(['¿Y?']);
   });
 
+  it('I2: no cierra frase mientras haya un « sin su »', () => {
+    expect(partirEnFrases('«Soy Orso. Vengo de lejos», dice. Sigue.').map((f) => f.texto)).toEqual(['«Soy Orso. Vengo de lejos», dice.', 'Sigue.']);
+    const b = new BuferDeFrases();
+    expect(b.añadir('«Soy Orso. ')).toEqual([]);
+    expect(b.añadir('Vengo de lejos», dice. ').map((f) => f.texto)).toEqual(['«Soy Orso. Vengo de lejos», dice.']);
+    // un salto de línea cierra siempre, aunque la comilla siga abierta
+    expect(partirEnFrases('«Sin cerrar\nOtra.').map((f) => f.texto)).toEqual(['«Sin cerrar', 'Otra.']);
+  });
+
   it('cerrar con un signo final al borde entrega la frase', () => {
     const b = new BuferDeFrases();
     b.añadir('Fin.');

@@ -18,6 +18,11 @@ export interface Uso {
   escrituraCache: number;
 }
 
+/** Tokens de salida estimados a partir de los caracteres (cuando el stream se corta y no llega el uso final). */
+export function estimarSalida(caracteres: number): number {
+  return Math.ceil(caracteres / 4);
+}
+
 export const USO_CERO: Uso = { entrada: 0, salida: 0, cacheados: 0, escrituraCache: 0 };
 
 export const PASOS_LLAMADA = [

@@ -10,6 +10,7 @@ import { registrarLlamada } from '../db/repos/llamada.js';
 import {
   ErrorDeModelo,
   USO_CERO,
+  estimarSalida,
   type EtiquetaLlamada,
   type FragmentoStream,
   type OpcionesJson,
@@ -107,10 +108,10 @@ export class ConRegistro implements ProveedorModelo {
         ok = false;
         motivoError = 'cortado por la puerta';
         estimado = true;
-        uso = { ...uso, salida: Math.ceil(caracteres / 4) };
+        uso = { ...uso, salida: estimarSalida(caracteres) };
       } else if (huboError && uso.salida === 0 && caracteres > 0) {
         estimado = true;
-        uso = { ...uso, salida: Math.ceil(caracteres / 4) };
+        uso = { ...uso, salida: estimarSalida(caracteres) };
       }
       await this.registrar(opciones.etiqueta, { modelo, ok, motivoError, uso, ms: Date.now() - inicio, estimado });
     }
