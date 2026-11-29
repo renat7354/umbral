@@ -30,7 +30,10 @@ tono y la geografía del mundo, sin contradecir nada de lo que dicen. No le des
 poderes, cargos ni parentescos que la biblia no permita.
 
 - **nombre:** propio del mundo. Distinto de todos los nombres de la lista
-  «Nombres ocupados», también de sus nombres de pila y apellidos.
+  «Nombres ocupados», también de sus nombres de pila y apellidos. Elige uno
+  que no sea una palabra corriente, ni en el nombre de pila ni en el
+  apellido: nada de «Clara», «Luz», «Rosa», «Paz» ni «Mar», que en la prosa
+  se confunden con la palabra.
 - **epiteto:** cómo lo vería el protagonista sin conocerle, por lo que se ve:
   «la joven del estandarte de un reino vecino», «el viejo de las manos
   manchadas de tinta». En minúscula, con artículo y SIN su nombre. Tiene que

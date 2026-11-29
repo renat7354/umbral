@@ -322,7 +322,13 @@ export async function montarEntradaDirector(
       menoresDelMundo: [...reglas, REGLA_DE_MENORES].join(' '),
       epitetosOcupados: epitetos,
       elenco: personajes.map((p) => ({ id: p.id, nombre: p.nombre, resena: p.resena, situacion: p.situacion })),
-      validacion: { nombrables: [...nombrables, ...protagonista], epitetos, mundoId: mundo.id },
+      validacion: {
+        nombrables: [...nombrables, ...protagonista],
+        epitetos,
+        mundoId: mundo.id,
+        // Lo que usa en minúscula el texto del mundo es palabra común, no nombre.
+        textoComun: [mundo.biblia, mundo.premisa, ...personajes.map((p) => p.resena)].join('\n'),
+      },
       menores: new Set(menores),
     };
   } catch (error) {

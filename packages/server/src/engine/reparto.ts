@@ -107,6 +107,11 @@ export interface ContextoValidacion {
   /** Los epítetos del mundo y de la partida. */
   epitetos: string[];
   mundoId: string;
+  /**
+   * La biblia, la premisa y las reseñas: una palabra que aparece aquí en
+   * minúscula es palabra común, y un nombre así se velaría en toda la prosa.
+   */
+  textoComun: string;
   /** Solo para las pruebas: ocho caracteres hexadecimales. */
   hex?: () => string;
 }
@@ -150,6 +155,26 @@ function contieneForma(texto: string, forma: string[]): boolean {
   return false;
 }
 
+/**
+ * Nombres que también son palabras corrientes en español. Mientras el
+ * personaje no se presenta, el velo cambiaría cada «clara» o «luz» de la prosa
+ * por su epíteto. En forma normalizada, como las palabras de `tokens`.
+ */
+const NOMBRES_QUE_SON_PALABRAS: ReadonlySet<string> = new Set([
+  'clara', 'luz', 'rosa', 'paz', 'blanca', 'amparo', 'dolores', 'esperanza', 'victoria',
+  'mar', 'sol', 'sierra', 'monte', 'leal',
+]);
+
+/** Las palabras que el texto usa en minúscula: palabras comunes, no nombres. */
+function palabrasEnMinuscula(texto: string): Set<string> {
+  const out = new Set<string>();
+  for (const t of tokens(texto)) {
+    const primera = texto[t.inicio] ?? '';
+    if (primera !== primera.toUpperCase() && primera === primera.toLowerCase()) out.add(t.palabra);
+  }
+  return out;
+}
+
 const INTENTOS_DE_ID = 20;
 
 function nuevoId(ocupados: ReadonlySet<string>, hex: () => string): string {
@@ -185,6 +210,12 @@ export function validarPersonajeNuevo(
     if (choque) {
       return descartar(`Personaje nuevo descartado: el nombre «${nombre}» choca con «${otro.nombre}» («${choque.join(' ')}»)`);
     }
+  }
+  // Ninguna forma de una sola palabra puede ser palabra común.
+  const comunes = palabrasEnMinuscula(ctx.textoComun);
+  const comun = formas.find((f) => f.length === 1 && (NOMBRES_QUE_SON_PALABRAS.has(f[0]!) || comunes.has(f[0]!)));
+  if (comun) {
+    return descartar(`Personaje nuevo descartado: «${comun[0]}», del nombre «${nombre}», es una palabra común`);
   }
 
   const epiteto = nuevo.epiteto.trim();

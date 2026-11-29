@@ -49,6 +49,7 @@ const ctx = (extra: Partial<Parameters<typeof validarPersonajeNuevo>[1]> = {}) =
   nombrables: NOMBRABLES,
   epitetos: ['el guardia del portón', 'la boticaria', 'el forastero de la capa roja'],
   mundoId: 'mundo-prueba',
+  textoComun: '',
   ...extra,
 });
 
@@ -99,6 +100,24 @@ describe('validarPersonajeNuevo', () => {
       expect(r.personaje, nombre).toBeNull();
       expect(r.descartes[0]).toMatch(/nombre/i);
     }
+  });
+
+  it('un nombre que también es palabra común se descarta (I1)', () => {
+    // De la lista corta: nombres que son palabras.
+    for (const nombre of ['Clara Ruiz', 'Luz', 'Rosa Ferrer', 'Mar Ibáñez']) {
+      const r = validarPersonajeNuevo(nuevo({ nombre }), ctx({ nombrables: [] }));
+      expect(r.personaje, nombre).toBeNull();
+      expect(r.descartes[0], nombre).toMatch(/palabra común/);
+    }
+    // Una palabra que el texto del mundo usa en minúscula.
+    const conTexto = ctx({ textoComun: 'Cuando la marea sube, el puerto calla. Varga es un apellido del norte.' });
+    expect(validarPersonajeNuevo(nuevo({ nombre: 'Marea Ruiz' }), conTexto).personaje).toBeNull();
+    // Con mayúscula no es palabra común: «Varga» pasa.
+    expect(validarPersonajeNuevo(nuevo(), conTexto).personaje).not.toBeNull();
+  });
+
+  it('las instrucciones piden un nombre que no sea una palabra corriente', () => {
+    expect(INSTRUCCIONES_REPARTO).toContain('que no sea una palabra corriente');
   });
 
   it('un epíteto vacío o repetido se descarta', () => {
