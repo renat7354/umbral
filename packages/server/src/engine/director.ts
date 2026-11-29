@@ -165,6 +165,13 @@ export function sanearDecision(
     hiloQueAvanza = null;
   }
 
+  // Una ruptura de tipo hilo sin hilo que avance no rompe nada: cuenta como ninguna.
+  let rupturaDeBucle = cruda.rupturaDeBucle;
+  if (rupturaDeBucle === 'hilo' && !hiloQueAvanza) {
+    descartes.push('ruptura de tipo hilo sin hilo que avance');
+    rupturaDeBucle = 'ninguna';
+  }
+
   const participantes = new Set(
     hiloQueAvanza
       ? (entrada.hilos.find((h) => h.id === hiloQueAvanza!.hiloId)?.participantes ?? [])
@@ -257,6 +264,7 @@ export function sanearDecision(
       salen,
       memoriasUsadas,
       hiloQueAvanza,
+      rupturaDeBucle,
       reacciones,
       relacionesDelHilo,
       formativo,

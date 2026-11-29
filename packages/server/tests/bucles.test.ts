@@ -161,7 +161,53 @@ describe('ConReintentos respeta un intento ya dado', () => {
   });
 });
 
+describe('ConReintentos y la numeración del intento', () => {
+  const fallaUnaVez = (vistos: unknown[]): ProveedorSimulado => {
+    const interno = new ProveedorSimulado({ alGenerarJson: () => 1 });
+    const original = interno.generarJson.bind(interno);
+    interno.generarJson = (async (o: Parameters<typeof original>[0]) => {
+      vistos.push(o.etiqueta?.intento);
+      if (vistos.length === 1) throw new Error('mal');
+      return original(o);
+    }) as typeof interno.generarJson;
+    return interno;
+  };
+
+  it('sin intento dado registra 1 y 2', async () => {
+    const vistos: unknown[] = [];
+    await new ConReintentos(fallaUnaVez(vistos)).generarJson({
+      sistema: '', usuario: '', esquema: z.number(), etiqueta: { paso: 'director' },
+    });
+    expect(vistos).toEqual([1, 2]);
+  });
+
+  it('con intento 2 dado y un fallo interno registra 2 y 3', async () => {
+    const vistos: unknown[] = [];
+    await new ConReintentos(fallaUnaVez(vistos)).generarJson({
+      sistema: '', usuario: '', esquema: z.number(), etiqueta: { paso: 'director', intento: 2 },
+    });
+    expect(vistos).toEqual([2, 3]);
+  });
+});
+
 describe('sanearDecision y los hilos cerrados', () => {
+  it('una ruptura de hilo sin hilo que avance baja a ninguna', async () => {
+    const entrada = await entradaConBucle(0);
+    const cruda: DecisionDirector = { ...conRuptura('hilo'), hiloQueAvanza: { hiloId: 'no-existe', paso: 'x' } };
+    const { decision, descartes } = sanearDecision(cruda, entrada);
+    expect(decision.rupturaDeBucle).toBe('ninguna');
+    expect(descartes).toContain('ruptura de tipo hilo sin hilo que avance');
+    expect(sanearDecision(conRuptura('hilo'), entrada).decision.rupturaDeBucle).toBe('ninguna');
+  });
+
+  it('con una ruptura de hilo anulada y 5 sin avance, dirigir repite la llamada', async () => {
+    const entrada = await entradaConBucle(5);
+    const sinHilo = conRuptura('hilo');
+    const interno = new ProveedorSimulado({ guionJson: [sinHilo, conRuptura('pnj')] });
+    const r = await dirigir(interno, entrada, { paso: 'director' });
+    expect(r.decision.rupturaDeBucle).toBe('pnj');
+  });
+
   it('anula hiloQueAvanza sobre un hilo cerrado', async () => {
     const base = await entradaConBucle(0);
     const hilo = {
