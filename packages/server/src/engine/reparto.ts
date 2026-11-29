@@ -140,13 +140,42 @@ const PALABRAS_DE_PAPEL_ROMANTICO: ReadonlySet<string> = new Set([
   'cortejar', 'corteja', 'cortejan', 'cortejaba', 'cortejando', 'cortejado', 'cortejada', 'cortejo', 'cortejos',
   'seducir', 'seduce', 'seducen', 'seducia', 'seduciendo', 'seducido', 'seducida', 'seduccion',
   'seductor', 'seductora', 'seductores', 'seductoras',
-  'ligue', 'ligues', 'amante', 'amantes', 'prometido', 'prometida', 'prometidos', 'prometidas',
+  'ligue', 'ligues', 'amante', 'amantes',
   'galan', 'galanes', 'flirteo', 'flirtear', 'flirtea', 'coqueteo', 'coquetear', 'coquetea',
+  'amor', 'amores', 'amado', 'amada', 'amados', 'amadas',
+  'esposo', 'esposa', 'esposos', 'esposas', 'marido', 'maridos',
+  'novias', 'novios', 'prometidos', 'prometidas',
 ]);
+
+/**
+ * Expresiones de papel romántico, sobre el texto normalizado (minúsculas, sin
+ * tildes, palabras separadas por un espacio). «Prometido» solo cuenta como
+ * pareja; «enamorar» y sus formas, «le gusta» y «le atrae» van por frase para
+ * no cazar «ha prometido vengar…» ni «atrae la atención».
+ */
+const EXPRESIONES_DE_PAPEL_ROMANTICO: readonly RegExp[] = [
+  /\benamor[a-z]*/,
+  /\ble gustan?\b/,
+  /\b(?:le atrae|le atraiga)\b/,
+  /\buna cita\b/,
+  /\bcita romantica\b/,
+  /\bsu prometid[oa]\b/,
+  /\bel prometido de\b/,
+  /\bla prometida de\b/,
+];
 
 /** La red de `menores.ts` o la lista de papeles: la palabra que hace romántico un papel, o null. */
 export function romanceEnPapel(texto: string): string | null {
-  return naturalezaRomantica(texto) ?? tokens(texto).find((t) => PALABRAS_DE_PAPEL_ROMANTICO.has(t.palabra))?.palabra ?? null;
+  const enLaRed = naturalezaRomantica(texto);
+  if (enLaRed !== null) return enLaRed;
+  const palabra = tokens(texto).find((t) => PALABRAS_DE_PAPEL_ROMANTICO.has(t.palabra))?.palabra;
+  if (palabra) return palabra;
+  const normal = normalizar(texto);
+  for (const re of EXPRESIONES_DE_PAPEL_ROMANTICO) {
+    const m = re.exec(normal);
+    if (m) return m[0];
+  }
+  return null;
 }
 
 const RASGO_BASE = 5;
@@ -343,6 +372,11 @@ function haciaUnMenor(texto: string, ctx: ContextoValidacion, menores: ReadonlyS
     if (p.id === JUGADOR || !menores.has(p.id)) continue;
     const forma = formasDelNombre(p).find((f) => contieneForma(texto, f));
     if (forma) return `nombra a un menor («${forma.join(' ')}», ${p.id})`;
+    // El epíteto entero también señala al menor («la chica del pupitre»).
+    const epiteto = normalizar(p.epiteto);
+    if (epiteto !== '' && contieneForma(texto, epiteto.split(' '))) {
+      return `nombra a un menor (por su epíteto «${epiteto}», ${p.id})`;
+    }
   }
   return null;
 }
@@ -396,7 +430,9 @@ export function resolverEleccion(
   }
   // Lo que el reparto escribió del nuevo tampoco puede ser romance hacia un menor.
   if (r.personaje) {
-    const propio = `${r.personaje.papel} ${r.personaje.resena} ${r.personaje.expediente}`;
+    const propio =
+      `${r.personaje.papel} ${r.personaje.resena} ${r.personaje.expediente} ${r.personaje.fijos.epiteto} ` +
+      `${r.personaje.rasgos.map((x) => x.nombre).join(' ')} ${r.personaje.anclaVisual ?? ''}`;
     const enLaRed = romanceEnPapel(propio);
     const hacia = enLaRed !== null ? haciaUnMenor(propio, ctx, guardia.menores) : null;
     if (hacia !== null) {

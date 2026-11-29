@@ -6,6 +6,7 @@ import {
   elegirExistente,
   repartir,
   resolverEleccion,
+  romanceEnPapel,
   validarPersonajeNuevo,
   type ContextoReparto,
   type PersonajeNuevoPropuesto,
@@ -219,6 +220,52 @@ describe('validarPersonajeNuevo', () => {
     });
     expect(r.personaje).toBeNull();
     expect(r.descartes.join(' ')).toMatch(/pretendiente.*protagonista es menor/);
+  });
+
+  it('la lista de papeles reconoce amor, esposos, enamorarse, «le gusta», citas y compañía', () => {
+    for (const t of [
+      'el primer amor del protagonista',
+      'la esposa de Kaito',
+      'alguien de quien se enamora',
+      'la chica que le gusta',
+      'una cita para el baile',
+      'una cita romántica en la azotea',
+      'su prometida desde niños',
+      'alguien que le atraiga',
+      'el marido de Luz',
+      'las novias del capitán',
+    ]) {
+      expect(romanceEnPapel(t), t).not.toBeNull();
+    }
+  });
+
+  it('la lista de papeles no caza «ha prometido» ni «atrae la atención»', () => {
+    expect(romanceEnPapel('ha prometido vengar a su hermano')).toBeNull();
+    expect(romanceEnPapel('atrae la atención de todos')).toBeNull();
+    expect(romanceEnPapel('la cita del médico')).toBeNull();
+  });
+
+  it('un papel romántico que nombra al epíteto de un menor se rechaza, fuera de U.A. también', () => {
+    const nombrables = [...NOMBRABLES, nombrable({ id: 'kaito', nombre: 'Kaito Sato', epiteto: 'la chica del pupitre' })];
+    const r = resolverEleccion(
+      { existenteId: null, nuevo: nuevo(), motivo: '', papelRomantico: false },
+      ELENCO,
+      ctx({ nombrables }),
+      { papel: 'el pretendiente de la chica del pupitre', menores: new Set(['kaito']) },
+    );
+    expect(r.personaje).toBeNull();
+    expect(r.descartes.join(' ')).toMatch(/nombra a un menor/);
+  });
+
+  it('con el protagonista menor, un adulto nuevo con el rasgo «seductora» se descarta', () => {
+    const r = resolverEleccion(
+      { existenteId: null, nuevo: nuevo({ rasgos: ['seductora'] }), motivo: '', papelRomantico: false },
+      ELENCO,
+      ctx(),
+      { papel: 'una vecina del barrio', menores: new Set([JUGADOR]) },
+    );
+    expect(r.personaje).toBeNull();
+    expect(r.descartes.join(' ')).toMatch(/seductora.*protagonista es menor/);
   });
 
   it('un adulto con un papel romántico pasa', () => {
