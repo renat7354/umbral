@@ -34,7 +34,7 @@ import { repartir, resolverEleccion, type ContextoReparto, type PersonajeNuevoVa
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { nuevoId } from '../util/id.js';
 import { fijarTurnoActual, obtenerHistoria } from '../db/repos/historia.js';
-import { guardarPuerta, guardarTurno, ramaHasta } from '../db/repos/turno.js';
+import { guardarPuerta, guardarResultadoMotor, guardarTurno, obtenerTurno, ramaHasta } from '../db/repos/turno.js';
 import { condicionesActivas, restaEn } from '../db/repos/condicion.js';
 import { listarAtributos, listarObjetos } from '../db/repos/registro.js';
 import { aplicarPresentaciones } from '../db/repos/conocidos.js';
@@ -472,8 +472,12 @@ export async function* jugarTurno(
 
   // El turno ya está guardado y leído: si esto falla, se pierde la presentación
   // (el nombre sigue velado, que es lo seguro), no el turno.
+  // Cuántas fueron nuevas de verdad: es una señal de avance (F10).
+  let presentados = 0;
   try {
-    await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, puerta.confirmadas, contexto.conocidos.nombrables);
+    presentados = (
+      await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, puerta.confirmadas, contexto.conocidos.nombrables)
+    ).length;
   } catch (error) {
     console.error('  No se pudieron aplicar las presentaciones:', error);
   }
@@ -537,6 +541,10 @@ export async function* jugarTurno(
     minutoActual: ritmoFinal.minutoNuevo,
     turnosEnEscena: turnosEnEscenaFinal,
     tirada: tiradaAlPostproceso,
+    // Lo que el motor HIZO, como en el registro de arriba: un corte que cierra la
+    // escena abierta y abre otra. La escena de relleno de una partida vieja no cuenta.
+    escenaNueva: ritmoFinal.escenaACerrar !== null && ritmoFinal.escenaNueva !== null,
+    presentados,
   })
     .then(() => undefined)
     .catch(async (error: unknown) => {
@@ -547,6 +555,14 @@ export async function* jugarTurno(
         await sellarEfectos(db, turno.id);
       } catch (e) {
         console.error('  post-proceso: tampoco se pudo sellar —', e instanceof Error ? e.message : e);
+      }
+      // Sin post-proceso no se sabe si el turno avanzó: ni cuenta para el bucle ni lo corta.
+      // Si llegó a escribir las señales antes de fallar (al sellar), se quedan.
+      try {
+        const guardado = await obtenerTurno(db, turno.id);
+        if (guardado?.decisionDirector?.senales == null) await guardarResultadoMotor(db, turno.id, 'desconocido');
+      } catch (e) {
+        console.error('  post-proceso: tampoco se pudieron guardar las señales —', e instanceof Error ? e.message : e);
       }
     });
   postprocesoEnCurso.set(historiaId, enCurso);

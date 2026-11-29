@@ -55,7 +55,7 @@ function opciones(proveedor: ProveedorSimulado, extra: Partial<OpcionesPostproce
   return {
     db, proveedor, historiaId: HISTORIA_ID, turnoId: 't-actual', indice: 2,
     entrada: {} as never, decision: {} as never, prosa: '', minutosTranscurridos: 5,
-    proposito: '', escenaCerrada: 'esc', minutoActual: 100, turnosEnEscena: 1, ...extra,
+    proposito: '', escenaCerrada: 'esc', minutoActual: 100, turnosEnEscena: 1, escenaNueva: false, presentados: 0, ...extra,
   };
 }
 

@@ -55,6 +55,8 @@ export const RELACION_DESCONOCIDO = 50;
 export interface ResultadoRegistro {
   esfuerzos: number;
   relaciones: number;
+  /** De esas relaciones, las de peso 'grave' que se escribieron (tras la guardia de menores). */
+  relacionesGraves: number;
   entreEllos: number;
   objetos: number;
 }
@@ -65,7 +67,7 @@ export async function aplicarRegistro(
   enEscena: string[],
 ): Promise<ResultadoRegistro> {
   const { db, historiaId } = o;
-  const resultado: ResultadoRegistro = { esfuerzos: 0, relaciones: 0, entreEllos: 0, objetos: 0 };
+  const resultado: ResultadoRegistro = { esfuerzos: 0, relaciones: 0, relacionesGraves: 0, entreEllos: 0, objetos: 0 };
 
   const historia = await obtenerHistoria(db, historiaId);
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
@@ -75,7 +77,9 @@ export async function aplicarRegistro(
   const ejes = new Set(mundo.sistema.atributos.map((a) => a.clave));
 
   resultado.esfuerzos = await aplicarEsfuerzos(o, extraccion, presentes, ejes);
-  resultado.relaciones = await relacionesDelExtractor(o, extraccion, enEscena);
+  const relaciones = await relacionesDelExtractor(o, extraccion, enEscena);
+  resultado.relaciones = relaciones.total;
+  resultado.relacionesGraves = relaciones.graves;
   resultado.entreEllos = await aplicarEntreEllos(o, extraccion, enEscena);
   resultado.objetos = await objetosDelExtractor(o, extraccion, presentes, enEscena);
   await aplicarCabeceras(o, extraccion, presentes);
@@ -284,12 +288,16 @@ export async function aplicarRelaciones(
   return aplicadas;
 }
 
-/** Lo que el extractor vio: alguien de la escena, uno por persona y turno. */
+/**
+ * Lo que el extractor vio: alguien de la escena, uno por persona y turno.
+ * Devuelve cuántas se escribieron y cuántas de ellas eran graves: una grave
+ * aplicada es una señal de avance (F10).
+ */
 async function relacionesDelExtractor(
   o: OpcionesPostproceso,
   extraccion: Extraccion,
   enEscena: string[],
-): Promise<number> {
+): Promise<{ total: number; graves: number }> {
   const yaMovida = new Set<string>();
   const cambios: CambioRelacionJugador[] = [];
   for (const r of extraccion.relaciones) {
@@ -305,7 +313,10 @@ async function relacionesDelExtractor(
       motivo: r.motivo,
     });
   }
-  return aplicarRelaciones(o.db, o.turnoId, o.historiaId, cambios, o.indice);
+  // Por separado, para saber cuántas graves pasaron la guardia: cada persona va en una sola.
+  const graves = await aplicarRelaciones(o.db, o.turnoId, o.historiaId, cambios.filter((c) => c.peso === 'grave'), o.indice);
+  const normales = await aplicarRelaciones(o.db, o.turnoId, o.historiaId, cambios.filter((c) => c.peso !== 'grave'), o.indice);
+  return { total: graves + normales, graves };
 }
 
 /**
@@ -405,7 +416,10 @@ async function objetosDelExtractor(
   return aplicados;
 }
 
-/** Dinero, estado y conocimiento: lo que vive en la cabecera de la ficha. */
+/**
+ * Dinero y conocimiento: lo que vive en la cabecera de la ficha. El estado ya
+ * no lo toca el extractor (F10): sale de los efectos, en el post-proceso.
+ */
 async function aplicarCabeceras(
   o: OpcionesPostproceso,
   extraccion: Extraccion,
@@ -415,7 +429,6 @@ async function aplicarCabeceras(
 
   const tocados = new Set([
     ...extraccion.dinero.map((d) => d.personajeId),
-    ...extraccion.estados.filter((e) => e.estado.trim()).map((e) => e.personajeId),
     ...extraccion.conocido.map((c) => c.personajeId),
   ]);
 
@@ -427,7 +440,6 @@ async function aplicarCabeceras(
     const dinero = extraccion.dinero
       .filter((d) => d.personajeId === personajeId)
       .reduce((total, d) => total + d.cambio, cabecera.dinero);
-    const estado = extraccion.estados.find((e) => e.personajeId === personajeId)?.estado.trim();
     const conocido =
       personajeId !== JUGADOR && extraccion.conocido.some((c) => c.personajeId === personajeId);
 
@@ -435,7 +447,6 @@ async function aplicarCabeceras(
     await guardarCabecera(db, {
       ...cabecera,
       dinero: Math.max(0, dinero),
-      estado: estado || cabecera.estado,
       conocimiento: conocido
         ? Math.min(100, cabecera.conocimiento + subidaConocimiento(cabecera.conocimiento))
         : cabecera.conocimiento,

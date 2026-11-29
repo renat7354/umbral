@@ -45,6 +45,8 @@ export interface OpcionesSimulado {
   alArbitrar?: (opciones: OpcionesJson<unknown>) => unknown;
   /** Qué elegir en el reparto (F8b). Sin esto: nadie del elenco y nadie nuevo. */
   alRepartir?: (opciones: OpcionesJson<unknown>) => unknown;
+  /** Qué juzgar en la pasada de lo resuelto (F10). Sin esto: las tres listas vacías. */
+  alResolver?: (opciones: OpcionesJson<unknown>) => unknown;
   /** Caracteres de un fragmento `pensamiento` que se emite antes del texto (F9). */
   pensamientoSimulado?: number;
 }
@@ -127,6 +129,19 @@ export class ProveedorSimulado implements ProveedorModelo {
       const valor = this.opciones.alRepartir
         ? this.opciones.alRepartir(opciones as OpcionesJson<unknown>)
         : { eleccion: { existenteId: null, nuevo: null, motivo: '', papelRomantico: false } };
+      return {
+        valor: (opciones.esquema as ZodType<T>).parse(valor),
+        uso: usoEstimado(opciones.usuario, ''),
+        reintentos: 0,
+        modelo: 'simulado',
+      };
+    }
+
+    // La pasada de lo resuelto (F10) tampoco toca la cola: por defecto no resuelve nada.
+    if (opciones.etiqueta?.paso === 'resuelto') {
+      const valor = this.opciones.alResolver
+        ? this.opciones.alResolver(opciones as OpcionesJson<unknown>)
+        : { superados: [], efectos: [], hilosQueSeCierran: [] };
       return {
         valor: (opciones.esquema as ZodType<T>).parse(valor),
         uso: usoEstimado(opciones.usuario, ''),

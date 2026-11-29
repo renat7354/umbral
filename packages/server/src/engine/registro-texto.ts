@@ -13,6 +13,15 @@ import { letraDe, nivelDeRelacion, rangoDe } from './economia.js';
 /** El estado de quien no tiene nada que contar. "Entero" no vale: tiene género. */
 export const ESTADO_NORMAL = 'sin heridas';
 
+/**
+ * El estado de la ficha sale de los efectos activos (F10): los tipos, sin
+ * repetir y en orden, unidos con coma. Sin ninguno, `ESTADO_NORMAL`.
+ */
+export function estadoDesdeCondiciones(activas: { tipo: string }[]): string {
+  const tipos = [...new Set(activas.map((c) => c.tipo))];
+  return tipos.length ? tipos.join(', ') : ESTADO_NORMAL;
+}
+
 /** Si el estado merece mencionarse: herida, agotada... y no "sin heridas". */
 export function estadoNotable(estado: string): boolean {
   const e = estado.trim().toLowerCase();

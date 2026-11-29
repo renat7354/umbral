@@ -193,7 +193,7 @@ describe('ningún sitio del motor registra paso otro', () => {
       {
         db, proveedor, historiaId: HISTORIA_ID, turnoId: turno.id, indice: 1,
         entrada: {} as never, decision: {} as never, prosa: '', minutosTranscurridos: 5,
-        proposito: '', escenaCerrada: 'esc', minutoActual: 100, turnosEnEscena: 1,
+        proposito: '', escenaCerrada: 'esc', minutoActual: 100, turnosEnEscena: 1, escenaNueva: false, presentados: 0,
       },
       { paso: 'rumores', historiaId: HISTORIA_ID, turnoId: turno.id },
     );

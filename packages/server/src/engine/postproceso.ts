@@ -14,8 +14,10 @@ import { z } from 'zod';
 import {
   JUGADOR,
   MULTITUD,
+  SENALES_AVANCE,
   TIPOS_VINCULO,
   type DecisionDirector,
+  type SenalAvance,
   type Eco,
   type EntradaDirector,
   type Personaje,
@@ -27,7 +29,7 @@ import type { ProveedorModelo } from '../llm/provider.js';
 import type { ProveedorEmbeddings } from '../embeddings/index.js';
 import { nuevoId } from '../util/id.js';
 import { registrarCambio, sellarEfectos } from '../db/repos/efecto.js';
-import { guardarHecho } from '../db/repos/memoria.js';
+import { guardarHecho, listarHechos, marcarSuperado } from '../db/repos/memoria.js';
 import {
   guardarEstado,
   obtenerEstado,
@@ -44,8 +46,10 @@ import {
   type PersonajeDelReparto,
 } from './memoria/validar-hechos.js';
 import {
+  cerrarHilo,
   formativosPrevios,
   guardarFormativo,
+  listarHilos,
   obtenerHilo,
   guardarHilo,
   guardarRelacion,
@@ -65,14 +69,32 @@ import { guardarFecha } from '../db/repos/fecha.js';
 import { aliasAMarcas, marcasAIds, resolverMarcasEn } from './conocidos.js';
 import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
 import { generarSugerencias } from './sugerencias.js';
-import { fijarLugarFinal, fijarMemoria, guardarSugerencias } from '../db/repos/turno.js';
+import { fijarLugarFinal, fijarMemoria, guardarResultadoMotor, guardarSugerencias, ramaHasta } from '../db/repos/turno.js';
+import {
+  abrirCondicion,
+  condicionesActivas,
+  condicionesResueltas,
+  resolverCondicion,
+  type Condicion,
+} from '../db/repos/condicion.js';
+import { ResueltoEsquema, validarResuelto, type ContextoResuelto } from './resuelto.js';
+import {
+  SISTEMA_RESUELTO,
+  bloqueEstableResuelto,
+  etiquetasDeHilos,
+  mensajeResuelto,
+  traducirEtiquetas,
+  vivosDelMensaje,
+  type HechoParaResuelto,
+} from './prompts/resuelto.js';
+import { estadoDesdeCondiciones } from './registro-texto.js';
 import { asegurarFichas } from './fichas.js';
 import { obtenerHistoria } from '../db/repos/historia.js';
 import { obtenerMundo } from '../db/repos/mundo.js';
 import { aplicarRegistro, rechazoDeMenores, tipoResultante, RELACION_DESCONOCIDO } from './registro.js';
 import { acotar100, bandaIndice, cambioRelacion, indiceDeLetra } from './economia.js';
 import { valorCentralDeLetra } from './intento.js';
-import { guardarAtributo, listarAtributos } from '../db/repos/registro.js';
+import { guardarAtributo, guardarCabecera, listarAtributos, obtenerCabecera } from '../db/repos/registro.js';
 import { aplicarEcosLlegados, marcarEcosAlJugador } from './ecos/llegada.js';
 import { ecosQueSabenLosPresentes } from '../db/repos/eco.js';
 import { TURNOS_ENTRE_PASADAS, pasadaDeEcos } from './ecos/pasada.js';
@@ -101,9 +123,11 @@ export const ExtraccionEsquema = z.object({
     z.object({
       personajeId: z.string().min(1),
       ubicacion: z.string(),
+      /**
+       * Dónde está y qué hace, en una frase. Nunca estados físicos: esos son
+       * efectos y los lleva el motor (F10). No se arrastra de un turno a otro.
+       */
       situacionActual: z.string(),
-      /** Etiqueta corta del registro: entera, herida, agotada. Vacío si no cambia. */
-      estado: z.string().default(''),
     }),
   ),
   siguientePasoDelHilo: z.string().nullable(),
@@ -243,6 +267,10 @@ export interface OpcionesPostproceso {
   turnosEnEscena: number;
   /** La tirada del turno (F8). Con ella, el esfuerzo del extractor no sube al protagonista. */
   tirada?: TiradaGuardada | null;
+  /** Este turno abrió una escena (un corte de verdad). Es una señal de avance (F10). */
+  escenaNueva: boolean;
+  /** Cuántos presentó de verdad `aplicarPresentaciones` en este turno (F10). */
+  presentados: number;
 }
 
 export interface ResultadoPostproceso {
@@ -258,6 +286,10 @@ export async function postprocesar(
 ): Promise<ResultadoPostproceso> {
   const { db, historiaId, turnoId, indice, decision, prosa } = opciones;
   const enEscena = elencoTrasDecision(decision);
+  // La rama de este turno: los efectos y la ficha solo cuentan lo abierto en ella.
+  const ramaIds = (await ramaHasta(db, turnoId)).map((t) => t.id);
+  // Lo que el motor cuenta como avance (F10). Se escribe al final, antes de sellar.
+  const senales = new Set<SenalAvance>();
   // Lo que saben de ti los presentes: lo mismo que el Narrador tuvo como «Ha oído».
   const saben = await ecosQueSabenLosPresentes(db, historiaId, enEscena);
   const base = { historiaId, turnoId };
@@ -327,8 +359,11 @@ export async function postprocesar(
     validados.map((v) => v.hecho.texto),
   );
 
+  // Los hechos nuevos de este turno, tal como se guardaron: los juzga la pasada de lo resuelto.
+  const hechosNuevos: HechoParaResuelto[] = [];
   for (const [i, { hecho, cita }] of validados.entries()) {
     const id = nuevoId('hecho');
+    const entidades = hecho.entidades.filter((e) => idsValidos.has(e) || e === JUGADOR);
     const forzado = forzarReservado(hecho.alcance, enEscena);
     const alcance = forzado === 'ninguno' ? null : forzado;
     await registrarCambio(db, turnoId, 'hecho', [id]);
@@ -343,7 +378,7 @@ export async function postprocesar(
         importancia: hecho.importancia,
         anclado: hecho.anclado,
         superadoPor: null,
-        entidades: hecho.entidades.filter((e) => idsValidos.has(e) || e === JUGADOR),
+        entidades,
         testigos: alcance === 'publico' ? [...testigos, MULTITUD] : testigos,
         alcance,
         ecosRevisado: false,
@@ -351,6 +386,7 @@ export async function postprocesar(
       },
       vectores[i] ?? null,
     );
+    hechosNuevos.push({ id, texto: hecho.texto, entidades });
     resultado.hechosCreados++;
   }
 
@@ -367,7 +403,8 @@ export async function postprocesar(
       personajeId,
       historiaId,
       ubicacion: pedido?.ubicacion || actual?.ubicacion || null,
-      situacionActual: pedido?.situacionActual || actual?.situacionActual || '',
+      // No se arrastra (F10): «con fiebre» de hace tres turnos ya no es verdad. Lo físico va en los efectos.
+      situacionActual: pedido?.situacionActual || '',
       ultimaAparicion: indice,
     });
     resultado.estadosActualizados++;
@@ -416,6 +453,7 @@ export async function postprocesar(
   if (decision.hiloQueAvanza) {
     const hilo = await obtenerHilo(db, decision.hiloQueAvanza.hiloId);
     if (hilo) {
+      senales.add('hilo');
       await registrarCambio(db, turnoId, 'hilo', [hilo.id]);
       await guardarHilo(db, {
         ...hilo,
@@ -459,6 +497,19 @@ export async function postprocesar(
     }
   }
 
+  // --- Lo resuelto (F10) ----------------------------------------------------
+  // Después de los hilos, para que el que avanzó ya esté escrito. Si falla, el
+  // turno sigue sin nada de esto: ni un efecto a medias.
+  const conEfecto = new Set<string>();
+  try {
+    const r = await pasadaDeLoResuelto(opciones, { enEscena, idsValidos, hechosNuevos, ramaIds, conocidos });
+    if (r.hilosCerrados > 0) senales.add('hilo');
+    if (r.efectos > 0) senales.add('efecto');
+    for (const e of r.entidades) conEfecto.add(e);
+  } catch (e) {
+    console.error(`  resuelto: falló en el turno ${turnoId}; no se aplica nada —`, e instanceof Error ? e.message : e);
+  }
+
   // Los hilos que llevan tiempo parados se vuelven más insistentes. No se
   // registra como efecto del turno: es deriva del mundo, no consecuencia de
   // esta escena, y rebobinar no debería congelar el mundo.
@@ -482,7 +533,15 @@ export async function postprocesar(
   // cada fila tocada, que es lo que permite rehacer estos cambios si el
   // jugador vuelve a entrar en esta rama después de haberla abandonado.
   // --- Registro -----------------------------------------------------------
-  await aplicarRegistro(opciones, extraccion, enEscena);
+  const registro = await aplicarRegistro(opciones, extraccion, enEscena);
+  if (registro.relacionesGraves > 0) senales.add('relacion_grave');
+
+  // --- La ficha: el estado sale de los efectos (F10) --------------------------
+  try {
+    await estadoDeLasFichas(opciones, [JUGADOR, ...enEscena], conEfecto, ramaIds);
+  } catch (e) {
+    console.error('[postproceso] no se pudo poner el estado de las fichas:', e);
+  }
 
   // Las bandas fijas, DESPUÉS de todo lo que mueve atributos (los esfuerzos incluidos):
   // un esfuerzo puede mover al PNJ dentro de su tercio, nunca sacarlo. Así el turno
@@ -519,6 +578,18 @@ export async function postprocesar(
   }
 
   await fijarMemoria(db, turnoId, memoria);
+
+  // --- Las señales de avance (F10) ---------------------------------------------
+  // Dato del propio turno, como la memoria: rebobinar no necesita registrarlo.
+  if (opciones.tirada) senales.add('tirada');
+  if (opciones.escenaNueva) senales.add('escena');
+  if (opciones.presentados > 0) senales.add('presentacion');
+  const lista = SENALES_AVANCE.filter((s) => senales.has(s));
+  if (decision.rupturaDeBucle && decision.rupturaDeBucle !== 'ninguna' && lista.length === 0) {
+    console.log(`  bucle: ruptura de bucle sin otra señal de avance en el turno ${turnoId} (${decision.rupturaDeBucle})`);
+  }
+  await guardarResultadoMotor(db, turnoId, lista);
+
   await sellarEfectos(db, turnoId);
 
   void prosa;
@@ -526,6 +597,160 @@ export async function postprocesar(
 }
 
 // ---------------------------------------------------------------------------
+
+interface ResultadoResuelto {
+  /** Efectos abiertos o resueltos. */
+  efectos: number;
+  hilosCerrados: number;
+  /** Las entidades con un efecto abierto o resuelto en esta pasada. */
+  entidades: string[];
+}
+
+/**
+ * La pasada de lo resuelto (F10): qué hecho nuevo deja viejo a otro, qué efecto
+ * del catálogo empieza o termina, qué hilo se cierra. El modelo lo propone con
+ * el mensaje velado; `validarResuelto` lo comprueba en código; y se escribe todo
+ * en una transacción, con `registrarCambio` antes de cada fila. Si algo lanza,
+ * no queda nada a medias. Con el catálogo vacío se lanza igual: los superados
+ * y los hilos no dependen de él.
+ */
+async function pasadaDeLoResuelto(
+  opciones: OpcionesPostproceso,
+  c: {
+    enEscena: string[];
+    idsValidos: ReadonlySet<string>;
+    hechosNuevos: HechoParaResuelto[];
+    ramaIds: string[];
+    conocidos: ContextoExtractor['conocidos'];
+  },
+): Promise<ResultadoResuelto> {
+  const { db, historiaId, turnoId, indice, prosa } = opciones;
+  const historia = await obtenerHistoria(db, historiaId);
+  const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
+  const catalogo = mundo?.sistema.condiciones ?? [];
+
+  // Vivos y de antes de este turno, del más antiguo al más reciente (listarHechos da el orden contrario).
+  const vivos = (await listarHechos(db, historiaId))
+    .filter((h) => h.superadoPor === null && h.turnoOrigenId !== turnoId)
+    .reverse()
+    .map((h) => ({ id: h.id, texto: h.texto, entidades: h.entidades }));
+
+  const activas: Condicion[] = [];
+  const resueltas: Condicion[] = [];
+  for (const e of new Set([JUGADOR, ...c.enEscena])) {
+    activas.push(...(await condicionesActivas(db, historiaId, e, indice, c.ramaIds)));
+    resueltas.push(...(await condicionesResueltas(db, historiaId, e, c.ramaIds)));
+  }
+  const hilosAbiertos = (await listarHilos(db, historiaId)).filter((h) => h.estado !== 'cerrado');
+
+  const { valor } = await opciones.proveedor.generarJson({
+    sistema: SISTEMA_RESUELTO,
+    bloqueCacheado: bloqueEstableResuelto(),
+    usuario: mensajeResuelto({
+      prosa,
+      entradaJugador: opciones.entrada.entradaJugador ?? '',
+      nombreJugador: opciones.entrada.historia.nombreJugador,
+      enEscena: c.enEscena,
+      catalogo,
+      activas,
+      resueltas,
+      hechosNuevos: c.hechosNuevos,
+      hechosVivos: vivos,
+      hilosAbiertos,
+      conocidos: c.conocidos,
+    }),
+    esquema: ResueltoEsquema,
+    modelo: 'director',
+    maxTokens: 1500,
+    etiqueta: { paso: 'resuelto', historiaId, turnoId },
+  });
+
+  // El mismo orden que el extractor: alias → marca → id; después, las etiquetas de los hilos
+  // (con la misma lista que recibió el mensaje).
+  const propuesta = traducirEtiquetas(
+    marcasAIds(aliasAMarcas(valor, c.conocidos.nombrables, c.conocidos.historiaId)),
+    etiquetasDeHilos(hilosAbiertos),
+  );
+  const contexto: ContextoResuelto = {
+    fuentes: { prosa, entradaJugador: opciones.entrada.entradaJugador ?? '' },
+    hechosNuevos: c.hechosNuevos,
+    // Solo los que vio el modelo: no puede citar lo que no tuvo delante.
+    hechosVivos: vivosDelMensaje(vivos, c.enEscena),
+    entidadesValidas: new Set([...c.idsValidos, JUGADOR]),
+    catalogo,
+    activas,
+    resueltas,
+    hilosAbiertos: new Set(hilosAbiertos.map((h) => h.id)),
+  };
+  const r = validarResuelto(propuesta, contexto);
+  for (const rechazo of r.rechazos) console.error(`  resuelto: rechazado en el turno ${turnoId}: ${rechazo}`);
+
+  const porTipo = new Map(catalogo.map((t) => [t.tipo, t]));
+  const porId = new Map(activas.map((x) => [x.id, x]));
+  const tocadas = new Set<string>();
+  await db.transaction(async (tx) => {
+    for (const s of r.superados) {
+      await registrarCambio(tx, turnoId, 'hecho', [s.antiguoId]);
+      await marcarSuperado(tx, s.antiguoId, s.nuevoId);
+    }
+    for (const a of r.abrir) {
+      // El validador solo deja pasar tipos del catálogo.
+      const tipo = porTipo.get(a.tipo)!;
+      await abrirCondicion(tx, turnoId, {
+        historiaId,
+        entidad: a.entidad,
+        tipo: a.tipo,
+        indiceInicio: indice,
+        duracion: tipo.duracion,
+        cita: a.cita,
+        causa: a.causa,
+        claves: tipo.claves,
+        resta: tipo.resta,
+      });
+      tocadas.add(a.entidad);
+    }
+    for (const x of r.resolver) {
+      await resolverCondicion(tx, turnoId, x.condicionId, indice);
+      const condicion = porId.get(x.condicionId);
+      if (condicion) tocadas.add(condicion.entidad);
+    }
+    for (const h of r.cerrar) await cerrarHilo(tx, turnoId, h.hiloId, h.hechoId);
+  });
+
+  return { efectos: r.abrir.length + r.resolver.length, hilosCerrados: r.cerrar.length, entidades: [...tocadas] };
+}
+
+/**
+ * El estado de la cabecera sale de los efectos activos (F10), para el
+ * protagonista y cada presente con ficha. Una ficha sin verificar (de antes de
+ * F10) conserva su estado hasta el primer efecto de la entidad: uno de la
+ * pasada o de la tirada, en este turno. Solo se escribe lo que cambia.
+ */
+async function estadoDeLasFichas(
+  opciones: OpcionesPostproceso,
+  ids: string[],
+  conEfectoDeLaPasada: ReadonlySet<string>,
+  ramaIds: string[],
+): Promise<void> {
+  const { db, historiaId, turnoId, indice } = opciones;
+  // Lo que abrió la tirada (aplicarIntento) también cuelga de este turno.
+  const { rows } = await db.query<{ entidad: string }>(
+    `SELECT DISTINCT entidad FROM condicion WHERE turno_id = $1`,
+    [turnoId],
+  );
+  const conEfecto = new Set([...conEfectoDeLaPasada, ...rows.map((f) => f.entidad)]);
+
+  for (const id of new Set(ids)) {
+    const cabecera = await obtenerCabecera(db, historiaId, id);
+    if (!cabecera) continue;
+    if (!cabecera.estadoVerificado && !conEfecto.has(id)) continue;
+    // Lo que verá el turno siguiente.
+    const estado = estadoDesdeCondiciones(await condicionesActivas(db, historiaId, id, indice + 1, ramaIds));
+    if (estado === cabecera.estado && cabecera.estadoVerificado) continue;
+    await registrarCambio(db, turnoId, 'ficha', [historiaId, id]);
+    await guardarCabecera(db, { ...cabecera, estado, estadoVerificado: true });
+  }
+}
 
 /**
  * En cada eje con banda fija de un PNJ presente, el valor central del tercio de

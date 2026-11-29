@@ -1,7 +1,22 @@
 /** La pasada de lo resuelto (F10): la validación pura y el prompt velado. */
 
-import { describe, expect, it } from 'vitest';
-import { JUGADOR, type CondicionMundo } from '@umbral/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JUGADOR, type CondicionMundo, type DecisionDirector } from '@umbral/shared';
+import type { Db } from '../src/db/client.js';
+import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, presentarATodos, sembrar } from './ayuda.js';
+import { ProveedorSimulado } from '../src/llm/simulado.js';
+import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
+import { rebobinar } from '../src/engine/rebobinado.js';
+import { cerrarHilo, guardarHilo, obtenerHilo } from '../src/db/repos/hilo.js';
+import { guardarMundo } from '../src/db/repos/mundo.js';
+import { guardarPersonaje, listarEstados } from '../src/db/repos/personaje.js';
+import { guardarHecho, obtenerHecho } from '../src/db/repos/memoria.js';
+import { condicionesActivas } from '../src/db/repos/condicion.js';
+import { crearCabeceraSiFalta, obtenerCabecera } from '../src/db/repos/registro.js';
+import { obtenerTurno, ramaHasta } from '../src/db/repos/turno.js';
+import { ExtraccionEsquema, type EntradaExtraccion } from '../src/engine/postproceso.js';
+import { bloqueEstableExtractor } from '../src/engine/prompts/extractor.js';
+import { ESTADO_NORMAL, estadoDesdeCondiciones } from '../src/engine/registro-texto.js';
 import {
   validarResuelto,
   ResueltoEsquema,
@@ -397,5 +412,342 @@ describe('el prompt de lo resuelto', () => {
     expect(t).toContain('No se reabre');
     expect(t).toContain('casi siempre');
     expect(t).toContain('literal');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// La pasada en el post-proceso (tarea 4): turnos enteros con el simulado.
+// ---------------------------------------------------------------------------
+
+// cerrarHilo pasa por la original; una prueba la hace fallar una vez a mitad de las escrituras.
+vi.mock('../src/db/repos/hilo.js', async (original) => {
+  const m = await original<typeof import('../src/db/repos/hilo.js')>();
+  return { ...m, cerrarHilo: vi.fn(m.cerrarHilo) };
+});
+
+const CATALOGO_PP: CondicionMundo[] = [
+  { tipo: 'enfermo', duracion: null, resta: 2, claves: ['cuerpo'] },
+  { tipo: 'herido', duracion: 3, resta: 1, claves: [] },
+];
+
+type Pasada = (usuario: string) => unknown;
+const SIN_NADA = { superados: [], efectos: [], hilosQueSeCierran: [] };
+const HILO_FIEBRE = `${HISTORIA_ID}__fiebre-de-kaede`;
+
+function decisionPP(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
+  return {
+    enEscena: [{ personajeId: 'kaede', motivo: 'sigue en el vagón' }],
+    entran: [], salen: [], memoriasUsadas: [], hiloQueAvanza: null, compas: 'tension', reacciones: [],
+    relacionesDelHilo: [], formativo: [], notaParaNarrador: 'Breve.',
+    escena: { accion: 'continua' as const, salto: null, nueva: null },
+    avance: 'breve' as const, clima: null, ecoAlJugador: null, pidePersonaje: null, rupturaDeBucle: 'ninguna', presenta: [],
+    ...parcial,
+  };
+}
+
+function extraccionPP(parcial: Partial<EntradaExtraccion> = {}): EntradaExtraccion {
+  return {
+    hechos: [], estados: [], siguientePasoDelHilo: null, esfuerzos: [], relaciones: [], objetos: [], dinero: [], conocido: [],
+    ...parcial,
+  };
+}
+
+const hechoPP = (texto: string, cita: string, entidades = ['kaede']) => ({
+  texto, cita, importancia: 3, anclado: false, entidades, alcance: 'ninguno' as const,
+});
+
+/** Los hechos de una sección del mensaje de la pasada: `- [id] texto — de …`. */
+function hechosDe(usuario: string, seccion: 'Hechos nuevos de este pasaje' | 'Hechos anteriores') {
+  const bloque = usuario.split(`## ${seccion}\n\n`)[1]?.split('\n\n')[0] ?? '';
+  return [...bloque.matchAll(/^- \[([^\]]+)\] (.*?) — de /gm)].map((m) => ({ id: m[1]!, texto: m[2]! }));
+}
+
+describe('la pasada de lo resuelto en el post-proceso', () => {
+  let db: Db;
+  let pasadas: Pasada[];
+  let prosas: string[];
+  let narrados: string[];
+  let arbitro: unknown;
+  let proveedor: ProveedorSimulado;
+
+  beforeEach(async () => {
+    ({ db } = await sembrar());
+    pasadas = [];
+    prosas = [];
+    narrados = [];
+    arbitro = null;
+    proveedor = new ProveedorSimulado({
+      alArbitrar: () => ({ intento: arbitro }),
+      alResolver: (op) => (pasadas.shift() ?? (() => SIN_NADA))(op.usuario),
+      alGenerarTexto: (op) => {
+        narrados.push(op.usuario);
+        return prosas.shift() ?? 'Nada.';
+      },
+    });
+    const mundo = mundoDePrueba();
+    await guardarMundo(db, { ...mundo, sistema: { ...mundo.sistema, condiciones: CATALOGO_PP } });
+    await abrirHistoria(db, HISTORIA_ID, 'Despiertas con el traqueteo bajo la nuca.');
+    await presentarATodos(db);
+    await guardarHilo(db, {
+      id: HILO_FIEBRE, historiaId: HISTORIA_ID, titulo: 'La fiebre de Kaede',
+      descripcion: 'Kaede está enferma y nadie sabe de qué.', participantes: ['kaede'], estado: 'abierto',
+      siguientePaso: 'Que alguien la cuide.', urgencia: 5, ultimoAvance: 0, cerradoPor: null,
+    });
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await db.cerrar();
+  });
+
+  async function jugar(prosa: string, e: EntradaExtraccion, pasada: Pasada = () => SIN_NADA, d = decisionPP(), entrada = 'Miro a Kaede.') {
+    prosas.push(prosa);
+    pasadas.push(pasada);
+    proveedor.encolarJson(d, e);
+    return jugarTurnoCompleto({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: entrada });
+  }
+
+  const activasDe = async (entidad: string, hojaId: string, indice: number) =>
+    (await condicionesActivas(db, HISTORIA_ID, entidad, indice, (await ramaHasta(db, hojaId)).map((t) => t.id))).map((c) => c.tipo);
+
+  const nuevosDe = (u: string) => hechosDe(u, 'Hechos nuevos de este pasaje');
+
+  /** El caso de Elena (CUJ 4): enferma en A, curada en B, una recaída sin causa en C. */
+  async function casoElena() {
+    const ids = { enferma: '', curada: '' };
+    const A = await jugar(
+      'Kaede tose y arde de fiebre en el asiento.',
+      extraccionPP({
+        hechos: [hechoPP('Kaede está enferma', 'Kaede tose y arde de fiebre')],
+        estados: [{ personajeId: 'kaede', ubicacion: 'vagón 3', situacionActual: 'Con fiebre.' }],
+      }),
+      (u) => {
+        ids.enferma = nuevosDe(u)[0]!.id;
+        return {
+          superados: [], hilosQueSeCierran: [],
+          efectos: [{ accion: 'abre', entidad: 'kaede', tipo: 'enfermo', cita: 'Kaede tose y arde de fiebre', causa: ids.enferma }],
+        };
+      },
+    );
+    const trasA = { estado: (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!.estado, activas: await activasDe('kaede', A.id, A.indice + 1) };
+
+    const B = await jugar(
+      'La fiebre de Kaede ha cedido por fin y sonríe.',
+      extraccionPP({
+        hechos: [hechoPP('Kaede está curada', 'La fiebre de Kaede ha cedido por fin')],
+        estados: [{ personajeId: 'kaede', ubicacion: 'vagón 3', situacionActual: 'Sonriente.' }],
+      }),
+      (u) => {
+        ids.curada = nuevosDe(u)[0]!.id;
+        const antiguo = hechosDe(u, 'Hechos anteriores').find((h) => h.texto.includes('enferma'))!.id;
+        return {
+          superados: [{ nuevoId: ids.curada, antiguoId: antiguo }],
+          efectos: [{ accion: 'resuelve', entidad: 'kaede', tipo: 'enfermo', cita: 'La fiebre de Kaede ha cedido por fin', causa: ids.curada }],
+          hilosQueSeCierran: [{ hiloId: 'hilo-1', hechoId: ids.curada }],
+        };
+      },
+    );
+    const trasB = { estado: (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!.estado };
+
+    const errores = vi.spyOn(console, 'error');
+    const C = await jugar(
+      'Kaede vuelve a toser junto a la ventanilla.',
+      extraccionPP(),
+      () => ({
+        superados: [], hilosQueSeCierran: [],
+        efectos: [{ accion: 'abre', entidad: 'kaede', tipo: 'enfermo', cita: 'Kaede vuelve a toser junto a la ventanilla', causa: null }],
+      }),
+    );
+    const lineas = errores.mock.calls.map((c) => c.map(String).join(' '));
+    return { A, B, C, ids, trasA, trasB, lineas };
+  }
+
+  describe('el caso de Elena', () => {
+    it('el efecto: A abre «enfermo», B lo resuelve y supera el hecho, C no lo reabre sin causa', async () => {
+      const { A, B, C, ids, trasA, lineas } = await casoElena();
+      expect(trasA.activas).toEqual(['enfermo']);
+      expect((await obtenerHecho(db, ids.enferma))!.superadoPor).toBe(ids.curada);
+      expect(await activasDe('kaede', B.id, B.indice + 1)).toEqual([]);
+      expect(await activasDe('kaede', C.id, C.indice + 1)).toEqual([]);
+      expect(lineas.some((l) => l.includes(C.id) && l.includes('efecto «enfermo» sobre kaede ya resuelto: no se reabre sin causa'))).toBe(true);
+      const { rows } = await db.query<{ turno_id: string; indice_fin: number | null }>(`SELECT turno_id, indice_fin FROM condicion`);
+      expect(rows).toEqual([{ turno_id: A.id, indice_fin: B.indice }]);
+      expect((await obtenerTurno(db, C.id))!.decisionDirector!.senales).toEqual([]);
+    });
+
+    it('la situación: en C nadie la renueva y queda vacía, sin arrastrar «con fiebre»', async () => {
+      await casoElena();
+      const kaede = (await listarEstados(db, HISTORIA_ID)).find((e) => e.personajeId === 'kaede')!;
+      expect(kaede.situacionActual).toBe('');
+    });
+
+    it('lo que ve el Narrador: «enfermo» en B, que viene de A; nada en C', async () => {
+      await casoElena();
+      expect(narrados[1]).toContain('**Estado:** enfermo');
+      expect(narrados[2]).not.toContain('enfermo');
+    });
+
+    it('el hilo lo cierra la pasada, con el hecho que lo resuelve', async () => {
+      const { ids } = await casoElena();
+      const hilo = (await obtenerHilo(db, HILO_FIEBRE))!;
+      expect(hilo.estado).toBe('cerrado');
+      expect(hilo.cerradoPor).toBe(ids.curada);
+    });
+
+    it('rebobinar B deja el efecto activo, el hecho antiguo vivo y el hilo abierto', async () => {
+      const { A, B, ids } = await casoElena();
+      const { turnoActual } = await rebobinar(db, HISTORIA_ID, B.id);
+      expect(turnoActual.id).toBe(A.id);
+      expect(await activasDe('kaede', A.id, A.indice + 1)).toEqual(['enfermo']);
+      expect((await obtenerHecho(db, ids.enferma))!.superadoPor).toBeNull();
+      expect(await obtenerHecho(db, ids.curada)).toBeNull();
+      const hilo = (await obtenerHilo(db, HILO_FIEBRE))!;
+      expect(hilo.estado).toBe('abierto');
+      expect(hilo.cerradoPor).toBeNull();
+      expect((await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!.estado).toBe('enfermo');
+    });
+
+    it('la ficha verificada dice «enfermo» tras abrirse y «sin heridas» tras resolverse', async () => {
+      const { trasA, trasB } = await casoElena();
+      expect(trasA.estado).toBe('enfermo');
+      expect(trasB.estado).toBe(ESTADO_NORMAL);
+    });
+  });
+
+  it('un hecho con superadoPor no entra en los vivos: ni en el mensaje ni para el validador', async () => {
+    const t0 = await jugar('Kaede sube al tren.', extraccionPP());
+    const base = {
+      historiaId: HISTORIA_ID, turnoOrigenId: t0.id, cita: null, importancia: 3, anclado: false,
+      entidades: ['kaede'], testigos: [JUGADOR, 'kaede'], alcance: null, ecosRevisado: false, creadoEn: new Date().toISOString(),
+    };
+    await guardarHecho(db, { ...base, id: 'hecho_vivo', texto: 'Kaede lleva un billete', superadoPor: null }, null);
+    await guardarHecho(db, { ...base, id: 'hecho_viejo', texto: 'Kaede lleva un sombrero', superadoPor: 'hecho_vivo' }, null);
+    let anteriores: string[] = [];
+    const errores = vi.spyOn(console, 'error');
+    await jugar('Kaede saluda.', extraccionPP({ hechos: [hechoPP('Kaede saluda', 'Kaede saluda')] }), (u) => {
+      anteriores = hechosDe(u, 'Hechos anteriores').map((h) => h.id);
+      return { ...SIN_NADA, superados: [{ nuevoId: nuevosDe(u)[0]!.id, antiguoId: 'hecho_viejo' }] };
+    });
+    expect(anteriores).toContain('hecho_vivo');
+    expect(anteriores).not.toContain('hecho_viejo');
+    expect(errores.mock.calls.some((c) => c.map(String).join(' ').includes('hecho_viejo no es un hecho vivo'))).toBe(true);
+    expect((await obtenerHecho(db, 'hecho_viejo'))!.superadoPor).toBe('hecho_vivo');
+  });
+
+  it('superar un hecho queda registrado: rebobinar lo devuelve a vivo', async () => {
+    let tose = '';
+    await jugar('Kaede tose sin parar.', extraccionPP({ hechos: [hechoPP('Kaede tose', 'Kaede tose sin parar')] }), (u) => {
+      tose = nuevosDe(u)[0]!.id;
+      return SIN_NADA;
+    });
+    const B = await jugar('Kaede ya no tose.', extraccionPP({ hechos: [hechoPP('Kaede ya no tose', 'Kaede ya no tose')] }), (u) => ({
+      ...SIN_NADA, superados: [{ nuevoId: nuevosDe(u)[0]!.id, antiguoId: tose }],
+    }));
+    const { rows } = await db.query(`SELECT 1 FROM efecto_turno WHERE turno_id = $1 AND tabla = 'hecho' AND fila_id = $2`, [B.id, tose]);
+    expect(rows).toHaveLength(1);
+    expect((await obtenerHecho(db, tose))!.superadoPor).not.toBeNull();
+    await rebobinar(db, HISTORIA_ID, B.id);
+    expect((await obtenerHecho(db, tose))!.superadoPor).toBeNull();
+  });
+
+  it('una herida de una tirada después de una curada se abre igual: la tirada está exenta', async () => {
+    await jugar('Te cortas la mano con el cristal.', extraccionPP(), () => ({
+      ...SIN_NADA, efectos: [{ accion: 'abre', entidad: JUGADOR, tipo: 'herido', cita: 'Te cortas la mano con el cristal', causa: null }],
+    }));
+    await jugar('La herida de la mano se ha cerrado.', extraccionPP(), () => ({
+      ...SIN_NADA, efectos: [{ accion: 'resuelve', entidad: JUGADOR, tipo: 'herido', cita: 'La herida de la mano se ha cerrado', causa: null }],
+    }));
+    await guardarPersonaje(db, { ...personajeDePrueba('kaede', 'Kaede'), fijos: { ...fijosDePrueba(), bandas: { cuerpo: 'SS' } } });
+    arbitro = { clave: 'cuerpo', oposicion: 'kaede', acto: 'Fuerzo la puerta con la ganzúa', factores: [] };
+    const t3 = await jugar('La puerta no cede.', extraccionPP(), undefined, decisionPP(), 'Fuerzo la puerta con la ganzúa.');
+    expect(t3.decisionDirector?.tirada?.resultado).toBe('fallo');
+    expect(await activasDe(JUGADOR, t3.id, t3.indice)).toEqual(['herido']);
+    expect((await obtenerCabecera(db, HISTORIA_ID, JUGADOR))!.estado).toBe('herido');
+  });
+
+  it('si el modelo de la pasada lanza, el turno sigue, hay señales y no se guarda ningún efecto', async () => {
+    const t = await jugar('Kaede tose y arde de fiebre.', extraccionPP(), () => {
+      throw new Error('la pasada revienta');
+    });
+    expect(t.prosa).toBe('Kaede tose y arde de fiebre.');
+    expect((await obtenerTurno(db, t.id))!.decisionDirector!.senales).toEqual([]);
+    expect((await db.query(`SELECT 1 FROM condicion`)).rows).toHaveLength(0);
+  });
+
+  it('si una escritura de la pasada lanza, no queda ningún efecto a medias', async () => {
+    vi.mocked(cerrarHilo).mockRejectedValueOnce(new Error('disco lleno'));
+    const t = await jugar('Kaede tose y arde de fiebre.', extraccionPP({ hechos: [hechoPP('Kaede está enferma', 'Kaede tose y arde de fiebre')] }), (u) => {
+      const nuevo = nuevosDe(u)[0]!.id;
+      return {
+        superados: [],
+        efectos: [{ accion: 'abre', entidad: 'kaede', tipo: 'enfermo', cita: 'Kaede tose y arde de fiebre', causa: nuevo }],
+        hilosQueSeCierran: [{ hiloId: 'hilo-1', hechoId: nuevo }],
+      };
+    });
+    expect((await db.query(`SELECT 1 FROM condicion`)).rows).toHaveLength(0);
+    expect((await obtenerHilo(db, HILO_FIEBRE))!.estado).toBe('abierto');
+    expect((await obtenerTurno(db, t.id))!.decisionDirector!.senales).toEqual([]);
+    expect((await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!.estado).toBe(ESTADO_NORMAL);
+  });
+
+  it('con el catálogo vacío la pasada se lanza igual, por los superados y los hilos, sin sección de efectos', async () => {
+    const mundo = mundoDePrueba();
+    await guardarMundo(db, { ...mundo, sistema: { ...mundo.sistema, condiciones: [] } });
+    let mensaje = '';
+    await jugar('Kaede saluda.', extraccionPP(), (u) => {
+      mensaje = u;
+      return SIN_NADA;
+    });
+    expect(mensaje).toContain('[hilo-1]');
+    expect(mensaje).toContain('este mundo no tiene efectos');
+  });
+
+  describe('la ficha', () => {
+    it('una ficha sin verificar conserva su estado hasta el primer efecto de la entidad, que la verifica', async () => {
+      await crearCabeceraSiFalta(db, {
+        historiaId: HISTORIA_ID, personajeId: 'kaede', titulo: '', afiliacion: '', estado: 'herida',
+        dinero: 0, conocimiento: 0, estadoVerificado: false,
+      });
+      await jugar('Kaede mira por la ventanilla.', extraccionPP());
+      const antes = (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!;
+      expect([antes.estado, antes.estadoVerificado]).toEqual(['herida', false]);
+      await jugar('Kaede tose y arde de fiebre.', extraccionPP(), () => ({
+        ...SIN_NADA, efectos: [{ accion: 'abre', entidad: 'kaede', tipo: 'enfermo', cita: 'Kaede tose y arde de fiebre', causa: null }],
+      }));
+      const despues = (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!;
+      expect([despues.estado, despues.estadoVerificado]).toEqual(['enfermo', true]);
+    });
+
+    it('aplicarCabeceras ya no escribe el estado, aunque el modelo lo mande', async () => {
+      await crearCabeceraSiFalta(db, {
+        historiaId: HISTORIA_ID, personajeId: 'kaede', titulo: '', afiliacion: '', estado: 'entera',
+        dinero: 10, conocimiento: 0, estadoVerificado: false,
+      });
+      const e = extraccionPP({
+        estados: [{ personajeId: 'kaede', ubicacion: 'vagón 3', situacionActual: 'Tranquila.', estado: 'herida' } as never],
+        dinero: [{ personajeId: 'kaede', cambio: 5, motivo: 'le pagas' }],
+      });
+      await jugar('Le das cinco monedas a Kaede.', e);
+      const c = (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!;
+      expect(c.dinero).toBe(15);
+      expect(c.estado).toBe('entera');
+    });
+
+    it('estadoDesdeCondiciones: tipos únicos unidos con coma, o el estado normal', () => {
+      expect(estadoDesdeCondiciones([])).toBe(ESTADO_NORMAL);
+      expect(estadoDesdeCondiciones([{ tipo: 'herido' }, { tipo: 'enfermo' }, { tipo: 'herido' }])).toBe('herido, enfermo');
+    });
+  });
+
+  describe('el extractor ya no trae estados físicos', () => {
+    it('el esquema de estados no tiene «estado»', () => {
+      expect(Object.keys(ExtraccionEsquema.shape.estados.element.shape).sort()).toEqual(['personajeId', 'situacionActual', 'ubicacion']);
+    });
+
+    it('el prompt dice que la situación actual no describe estados físicos', () => {
+      const t = bloqueEstableExtractor().replace(/\s+/g, ' ');
+      expect(t).toContain('nunca estados físicos (heridas, fiebre, cansancio): esos son efectos y los lleva el motor');
+      expect(t).not.toContain("'estado' es una o dos palabras");
+    });
   });
 });

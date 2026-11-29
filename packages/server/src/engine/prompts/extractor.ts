@@ -140,9 +140,10 @@ se lo atribuyas a otro.
 # Estados
 
 Para cada personaje que estuvo en escena, dónde queda al terminar el pasaje y
-cómo queda. 'situacionActual' es una frase corta y física: "Con el labio
-partido y de muy mal humor", "Convencida de que le mientes". No es un resumen de
-la escena.
+qué hace. 'situacionActual' es una frase corta de dónde está y qué hace; nunca
+estados físicos (heridas, fiebre, cansancio): esos son efectos y los lleva el
+motor. "Junto a la ventanilla, sin quitarte ojo", "Convencida de que le
+mientes". No es un resumen de la escena.
 
 # Reloj narrativo
 
@@ -216,8 +217,6 @@ en el dinero.
 - **dinero**: solo si cambia de manos de forma explícita. Cifra con signo.
 - **conocido**: a quién ha visto el protagonista actuar, fallar, entrenar o
   abrirse de un modo que le enseña algo nuevo de esa persona.
-- En **estados**, 'estado' es una o dos palabras (herida, agotada, sin heridas) y solo si
-  cambia. Si no, vacío.
 - En **lugarDelProtagonista**, el sitio donde está el protagonista al terminar el pasaje, con un
   nombre corto y concreto como los de una escena ("Cocinas del palacio", "Capilla alta"). Vacío
   si el pasaje no lo deja claro. Es un lugar, nunca una persona.
