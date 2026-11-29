@@ -108,10 +108,28 @@ interface Trozo {
 const raiz = (p: string): string => p.slice(0, 5);
 
 const NEGACIONES: ReadonlySet<string> = new Set(['no', 'nunca', 'jamas', 'tampoco', 'nadie']);
-/** Delante de una de estas, «llamas», «cuentas» o «notas» son sustantivos y no un verbo. */
-const DETERMINANTES_PLURALES: ReadonlySet<string> = new Set([
-  'las', 'unas', 'tus', 'sus', 'mis', 'esas', 'estas', 'aquellas', 'otras', 'todas', 'algunas', 'varias', 'dos', 'tres', 'muchas',
+/** Determinantes que no son pronombres: detrás va un sustantivo, nunca un verbo en 2.ª persona. («las», «los» y «la» pueden ser pronombres y no están.) */
+const DETERMINANTES: ReadonlySet<string> = new Set([
+  'unas', 'unos', 'tus', 'sus', 'mis', 'nuestras', 'nuestros', 'esas', 'esos', 'estas', 'estos', 'aquellas', 'aquellos',
+  'otras', 'otros', 'todas', 'todos', 'algunas', 'algunos', 'varias', 'varios', 'muchas', 'muchos', 'pocas', 'pocos', 'dos', 'tres',
 ]);
+/** Formas de 2.ª persona que son también un sustantivo plural corriente: solo cuentan como verbo con una señal verbal. */
+const NOMINALES: ReadonlySet<string> = new Set([
+  'llamas', 'guardas', 'pruebas', 'dudas', 'lanzas', 'sueltas', 'cuentas', 'notas', 'firmas', 'tomas', 'bajas', 'tiras',
+  'esperas', 'sospechas', 'muestras', 'sales', 'giras', 'entregas', 'preguntas', 'practicas', 'pagas', 'ofreces',
+]);
+/** Lo que, delante de una forma ambigua, la hace verbo: un clítico o un adverbio de verbo («te llamas», «no guardas»). */
+const SENAL_VERBAL: ReadonlySet<string> = new Set([
+  'te', 'le', 'les', 'se', 'me', 'nos', 'lo', 'no', 'ya', 'luego', 'entonces', 'tambien', 'siempre', 'nunca', 'aun', 'ahora',
+]);
+/** Cuántas palabras alrededor de la réplica se miran para atribuirla («—dice ella», «le dices:»). */
+const PALABRAS_DE_ATRIBUCION = 3;
+
+/** El texto hasta el primer cierre de frase (signo final y blanco, o salto de línea), con el signo. */
+function hastaCierreDeFrase(texto: string): string {
+  const m = /[.?!…»](?=\s|$)|\n/.exec(texto);
+  return m ? texto.slice(0, m.index + (m[0] === '\n' ? 0 : 1)) : texto;
+}
 
 const SEPARADORES = new RegExp(
   `[,;:]|(?<![\\p{L}\\p{N}])(?:${SEPARADORES_DE_CLAUSULA.join('|')})(?![\\p{L}\\p{N}])`,
@@ -189,19 +207,34 @@ const r1: Detector = (f, e) => {
     e.resultadoContado || clausulas.some((c) => contenidoDe(c).some((p) => delResultado.has(p)));
   const rechazo = (motivo: string): ResultadoPuerta => ({ ok: false, regla: 'R1', motivo, confirmadas: e.confirmadas, resultadoContado });
 
-  // 2. Réplica atribuida a «tú»: la narración de la frase, o el inciso que la sigue, lleva un verbo de habla en 2.ª persona.
-  const hablaEnLaFrase = narracion.some((t) => tieneHablaSegunda(t.texto));
+  // 2. Réplica atribuida a «tú»: un verbo de habla en 2.ª persona pegado a la réplica, en el inciso que la sigue
+  //    (hasta el cierre de esa frase) o en las palabras que la preceden. La frase puede ser la de la réplica o la de su inciso.
+  const exentos: { a: number; b: number }[] = [];
   let replicaAtribuida = false;
   for (let k = 0; k < segmentos.length; k++) {
     const s = segmentos[k]!;
-    const a = Math.max(s.inicio, ini);
-    const b = Math.min(s.fin, fin);
-    if (b <= a) continue;
     const siguiente = segmentos[k + 1]?.inicio ?? f.parrafo.length;
-    const inciso = f.parrafo.slice(s.fin, siguiente);
-    if (!hablaEnLaFrase && !tieneHablaSegunda(inciso)) continue;
+    const inciso = hastaCierreDeFrase(f.parrafo.slice(s.fin, siguiente));
+    const solapa = Math.min(s.fin, fin) > Math.max(s.inicio, ini);
+    const enInciso = !solapa && s.fin <= ini && ini < s.fin + inciso.length;
+    if (!solapa && !enInciso) continue;
+    let atribuida = false;
+    const despues = palabrasConPosicion(inciso).slice(0, PALABRAS_DE_ATRIBUCION);
+    if (despues.some((p) => HABLA_SEGUNDA.has(p.palabra))) {
+      atribuida = true;
+      exentos.push({ a: s.fin, b: s.fin + despues[despues.length - 1]!.fin });
+    }
+    if (solapa) {
+      const desde = Math.max(segmentos[k - 1]?.fin ?? 0, ini);
+      const antes = palabrasConPosicion(f.parrafo.slice(desde, Math.max(desde, s.inicio))).slice(-PALABRAS_DE_ATRIBUCION);
+      if (antes.some((p) => HABLA_SEGUNDA.has(p.palabra))) {
+        atribuida = true;
+        exentos.push({ a: desde + antes[0]!.inicio, b: s.inicio });
+      }
+    }
+    if (!atribuida) continue;
     replicaAtribuida = true;
-    const replica = f.parrafo.slice(a, b);
+    const replica = solapa ? f.parrafo.slice(Math.max(s.inicio, ini), Math.min(s.fin, fin)) : f.parrafo.slice(s.inicio, s.fin);
     if (!replicaDelJugador(replica, e.entrada)) {
       return rechazo(`réplica atribuida al protagonista: «${replica.trim()}»`);
     }
@@ -230,19 +263,24 @@ const r1: Detector = (f, e) => {
       const forma = c.texto.slice(primera.inicio, ultima.fin);
       const suelta = ts.slice(i, i + largo).map((t) => t.palabra).join(' ');
       if (largo === 1) {
-        // «las cuentas», «tus notas»: un sustantivo.
-        if (DETERMINANTES_PLURALES.has(ts[i - 1]?.palabra ?? '')) continue;
+        // «tus notas», «sus llamas»: un sustantivo.
+        const previa = ts[i - 1]?.palabra ?? '';
+        if (DETERMINANTES.has(previa)) continue;
+        // «los guardas», «en llamas», «hay pruebas»: sin señal verbal, un homógrafo es un sustantivo.
+        if (NOMINALES.has(suelta) && i > 0 && !SENAL_VERBAL.has(previa)) continue;
         // «vas a pasar»: una perífrasis de la que no hay lema, no un movimiento.
         if (suelta === 'vas' && ts[i + 1]?.palabra === 'a' && /(ar|er|ir)$/.test(ts[i + 2]?.palabra ?? '')) continue;
-        // El verbo de habla de una réplica que el jugador sí dijo no decide nada más.
-        if (replicaAtribuida && HABLA_SEGUNDA.has(suelta)) continue;
+        // El verbo de habla pegado a una réplica que el jugador sí dijo no decide nada más.
+        const pos = ini + c.inicio + primera.inicio;
+        if (replicaAtribuida && HABLA_SEGUNDA.has(suelta) && exentos.some((x) => pos >= x.a && pos < x.b)) continue;
       }
+      const iForma = i;
       i += largo - 1;
 
       if (lema.clase === 'percepcion' || lema.clase === 'cuerpo') continue;
       if (lemasDelJugador.has(lema.lema) || tocaAlActo) continue;
       if (lema.clase === 'mente') {
-        const antes = ts.slice(0, i).some((t) => NEGACIONES.has(t.palabra));
+        const antes = ts.slice(Math.max(0, iForma - 3), iForma).some((t) => NEGACIONES.has(t.palabra));
         const posicion = c.inicio + primera.inicio;
         const enPregunta = f.texto.lastIndexOf('¿', posicion) > f.texto.lastIndexOf('?', posicion);
         if (antes || enPregunta) continue;

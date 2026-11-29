@@ -72,13 +72,52 @@ describe('R1: la voluntad del protagonista', () => {
       expect(rechazada(r)?.motivo).toMatch(/^réplica atribuida al protagonista: «Entonces me voy/);
     });
 
-    it('el inciso que sigue a la réplica, aunque cierre en otra frase del párrafo, la atribuye', () => {
+    it('«dice ella» no atribuye la réplica al protagonista', () => {
       const parrafo = '—Os vais todos —dice ella—. Callas y te quedas quieto.';
       const r = validarPasaje(
         { texto: '—Os vais todos —dice ella—.', parrafo, inicioEnParrafo: 0 },
         estado({ entrada: '' }),
       );
       expect(r.ok).toBe(true); // «dice ella» no es de «tú»
+    });
+  });
+
+  describe('la réplica y su inciso en frases distintas (C1, I2, M1)', () => {
+    const parrafo = '—¿Qué hora es? —preguntas.';
+    const replica = { texto: '—¿Qué hora es?', parrafo, inicioEnParrafo: 0 };
+    const inciso = { texto: '—preguntas.', parrafo, inicioEnParrafo: parrafo.indexOf('—preguntas') };
+
+    it('la réplica dicha: las dos frases pasan', () => {
+      const e = estado({ entrada: '¿Qué hora es?' });
+      expect(validarPasaje(replica, e).ok).toBe(true);
+      expect(validarPasaje(inciso, e).ok).toBe(true);
+    });
+
+    it('la réplica no dicha: se rechaza (en la frase del inciso, donde se ve el verbo, y en la de la réplica)', () => {
+      const e = estado({ entrada: 'Me quedo callado' });
+      expect(rechazada(validarPasaje(inciso, e))?.motivo).toMatch(/^réplica atribuida al protagonista/);
+      expect(validarPasaje(replica, e).ok).toBe(false);
+    });
+
+    it('el inciso solo cuenta hasta el cierre de su frase: el «dices» de la frase siguiente no es de la réplica de Ana', () => {
+      const e = estado({ entrada: 'Le digo que no' });
+      expect(validarPasaje('—Ven aquí —grita Ana. Le dices que no.', e).ok).toBe(true);
+      expect(validarPasaje('Ana grita «ven aquí». Luego le dices que no.', e).ok).toBe(true);
+    });
+
+    it('«Le dices: «…»» atribuye por las palabras que preceden a la réplica', () => {
+      expect(validarPasaje('Le dices: «No voy».', estado({ entrada: 'Le digo que no voy' })).ok).toBe(true);
+      expect(validarPasaje('Le dices: «No voy».', estado({ entrada: 'Le digo que sí' })).ok).toBe(false);
+    });
+
+    it('M3: el verbo de habla exento es el del inciso, no cualquiera de la frase', () => {
+      const e = estado({ entrada: 'Digo vale' });
+      expect(validarPasaje('—Vale —dices, y le prometes ayuda.', e).ok).toBe(false);
+    });
+
+    it('M4: una negación lejos de «decides» no lo libera', () => {
+      expect(validarPasaje('Nadie más lo sabe en el vagón entero cuando decides abrir.', estado()).ok).toBe(false);
+      expect(validarPasaje('No lo decides tú.', estado()).ok).toBe(true);
     });
   });
 
@@ -132,6 +171,32 @@ describe('R1: la voluntad del protagonista', () => {
       expect(validarPasaje('No sabes cuándo.', estado()).ok).toBe(true);
       expect(validarPasaje('No recuerdas haber subido.', estado()).ok).toBe(true);
       expect(validarPasaje('¿Sabes qué quiere de ti? Nadie te lo dice.', estado()).ok).toBe(true);
+    });
+
+    it('I3: los homógrafos de sustantivo no cortan prosa válida', () => {
+      for (const f of [
+        'Los guardas te miran desde la puerta.',
+        'La casa arde en llamas.',
+        'No hay pruebas de nada.',
+        'Tienes dudas.',
+        'Sin dudas, cruzas el vagón.',
+        'Los soldados llevan lanzas.',
+        'Llevas las manos sueltas.',
+        'Tus notas están sobre la mesa.',
+      ]) {
+        const r = validarPasaje(f, estado());
+        expect(rechazada(r)?.motivo ?? '', f).not.toMatch(/guardas|llamas|pruebas|dudas|lanzas|sueltas|notas/);
+      }
+    });
+
+    it('I3: con señal verbal, el homógrafo sí es el verbo', () => {
+      expect(validarPasaje('Guardas la llave en la bota.', estado()).ok).toBe(false);
+      expect(validarPasaje('Te llamas Pedro.', estado()).ok).toBe(false);
+      expect(validarPasaje('No guardas nada.', estado()).ok).toBe(false);
+    });
+
+    it('I3: «las» es también pronombre: «Las coges» corta en «coges»', () => {
+      expect(rechazada(validarPasaje('Las coges y te marchas.', estado()))?.motivo).toBe('decide por el protagonista: «coges»');
     });
 
     it('la perífrasis «vas a …» se lee entera', () => {

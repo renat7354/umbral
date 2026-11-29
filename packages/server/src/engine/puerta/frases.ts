@@ -48,6 +48,11 @@ export class BuferDeFrases {
         this.pendiente = inicio;
         i = inicio - 1;
       } else if (SIGNOS_FINALES.has(c) && i + 1 < t.length && esBlanco(t[i + 1]!)) {
+        if (c !== '.') {
+          const sigue = this.continuaElInciso(i + 1, final);
+          if (sigue === null) break; // aún no se sabe: falta texto
+          if (sigue) continue;
+        }
         this.emitir(out, inicio, i + 1);
         inicio = this.saltarBlancos(i + 1);
         this.pendiente = inicio;
@@ -61,6 +66,26 @@ export class BuferDeFrases {
       this.pendiente = Math.min(inicio, t.length);
     }
     return out;
+  }
+
+  /**
+   * Tras «?», «!», «…» o «»»: si lo que sigue es una minúscula, o una raya y una
+   * minúscula (el inciso «—preguntas»), la frase continúa. Null si falta texto
+   * para decidirlo. Un salto de línea siempre cierra.
+   */
+  private continuaElInciso(desde: number, final: boolean): boolean | null {
+    const t = this.acumulado;
+    let j = desde;
+    while (j < t.length && esBlanco(t[j]!)) {
+      if (t[j] === '\n') return false;
+      j++;
+    }
+    if (/^[—―]/.test(t.slice(j, j + 1))) {
+      j++;
+      while (j < t.length && t[j] === ' ') j++;
+    }
+    if (j >= t.length) return final ? false : null;
+    return /\p{Ll}/u.test(t[j]!);
   }
 
   private saltarBlancos(desde: number): number {

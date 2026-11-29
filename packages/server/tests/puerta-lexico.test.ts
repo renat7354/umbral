@@ -51,6 +51,9 @@ describe('formas de segunda persona', () => {
   });
 
   it('cambios de raíz: piensas, vuelves, sientas, recuerdas', () => {
+    expect(lema('sigues')).toBe('seguir');
+    expect(lema('seguiste')).toBe('seguir');
+    expect(lema('distingues')).toBe('distinguir');
     expect(lema('piensas')).toBe('pensar');
     expect(lema('vuelves')).toBe('volver');
     expect(lema('sientas')).toBe('sentar');
@@ -168,10 +171,9 @@ describe('partirEnFrases', () => {
     expect(partirEnFrases('Sin punto\nNi aquí').map((f) => f.texto)).toEqual(['Sin punto', 'Ni aquí']);
   });
 
-  it('«»» cierra frase si va seguida de espacio; la raya de diálogo no abre una por sí sola', () => {
+  it('«»» seguido de minúscula no cierra; la raya de diálogo no abre frase por sí sola', () => {
     expect(partirEnFrases('Dijo «hola» y se fue. —No —dice ella—. —Sí.').map((f) => f.texto)).toEqual([
-      'Dijo «hola»',
-      'y se fue.',
+      'Dijo «hola» y se fue.',
       '—No —dice ella—.',
       '—Sí.',
     ]);
@@ -203,6 +205,26 @@ describe('BuferDeFrases', () => {
     const b = new BuferDeFrases();
     expect(b.añadir('Una sin punto\nDos').map((f) => f.texto)).toEqual(['Una sin punto']);
     expect(b.cerrar().map((f) => f.texto)).toEqual(['Dos']);
+  });
+
+  it('C1: tras «?», «!» o «…», una minúscula o una raya y minúscula (el inciso) no cierra la frase', () => {
+    expect(partirEnFrases('—¿Qué hora es? —preguntas. —Tarde —dice ella.').map((f) => f.texto)).toEqual([
+      '—¿Qué hora es? —preguntas.',
+      '—Tarde —dice ella.',
+    ]);
+    expect(partirEnFrases('—¡Fuera! —gritas, y te vas.').map((f) => f.texto)).toEqual(['—¡Fuera! —gritas, y te vas.']);
+    expect(partirEnFrases('—Bueno… —dices. Callas.').map((f) => f.texto)).toEqual(['—Bueno… —dices.', 'Callas.']);
+    expect(partirEnFrases('¿Cómo? Sí.').map((f) => f.texto)).toEqual(['¿Cómo?', 'Sí.']); // mayúscula: cierra
+    expect(partirEnFrases('¿Cómo?\n—dices').map((f) => f.texto)).toEqual(['¿Cómo?', '—dices']); // salto: cierra
+  });
+
+  it('C1 en el búfer: espera al carácter siguiente antes de cerrar tras «?»', () => {
+    const b = new BuferDeFrases();
+    expect(b.añadir('—¿Qué hora es? ')).toEqual([]);
+    expect(b.añadir('—')).toEqual([]);
+    expect(b.añadir('pregun')).toEqual([]);
+    expect(b.añadir('tas. ¿Y?').map((f) => f.texto)).toEqual(['—¿Qué hora es? —preguntas.']);
+    expect(b.cerrar().map((f) => f.texto)).toEqual(['¿Y?']);
   });
 
   it('cerrar con un signo final al borde entrega la frase', () => {

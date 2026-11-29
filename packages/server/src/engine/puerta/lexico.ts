@@ -161,7 +161,7 @@ const VERBOS: [string, ClaseVerbo, Conf?][] = [
   ['volver', 'voluntad', { pres: 'vuelv' }],
   ['caminar', 'voluntad'],
   ['correr', 'voluntad'],
-  ['seguir', 'voluntad', { pres: 'sig' }],
+  ['seguir', 'voluntad', { pres: 'sigu', yo: 'sigo' }],
   ['subir', 'voluntad'],
   ['bajar', 'voluntad'],
   ['atacar', 'voluntad'],
