@@ -1,6 +1,7 @@
 import { JUGADOR } from '@umbral/shared';
 import type { Hilo, Relacion, SucesoFormativo, TipoVinculo } from '@umbral/shared';
 import type { Db } from '../client.js';
+import { registrarCambio } from './efecto.js';
 
 // --- Hilos ----------------------------------------------------------------
 
@@ -14,6 +15,7 @@ interface FilaHilo {
   siguiente_paso: string;
   urgencia: number;
   ultimo_avance: number;
+  cerrado_por: string | null;
 }
 
 function aHilo(f: FilaHilo): Hilo {
@@ -27,6 +29,7 @@ function aHilo(f: FilaHilo): Hilo {
     siguientePaso: f.siguiente_paso,
     urgencia: f.urgencia,
     ultimoAvance: f.ultimo_avance,
+    cerradoPor: f.cerrado_por ?? null,
   };
 }
 
@@ -55,6 +58,15 @@ export async function guardarHilo(db: Db, hilo: Hilo): Promise<void> {
       hilo.ultimoAvance,
     ],
   );
+}
+
+/**
+ * Cierra un hilo porque un hecho lo resolvió (F10). Deja registrado el cambio
+ * para que rebobinar lo devuelva a como estaba.
+ */
+export async function cerrarHilo(db: Db, turnoId: string, hiloId: string, hechoId: string): Promise<void> {
+  await registrarCambio(db, turnoId, 'hilo', [hiloId]);
+  await db.query(`UPDATE hilo SET estado = 'cerrado', cerrado_por = $2 WHERE id = $1`, [hiloId, hechoId]);
 }
 
 export async function listarHilos(db: Db, historiaId: string): Promise<Hilo[]> {

@@ -29,6 +29,7 @@ const cabecera = {
   estado: 'entera',
   dinero: 340,
   conocimiento: 100,
+  estadoVerificado: true,
 };
 
 describe('la ficha de una partida', () => {

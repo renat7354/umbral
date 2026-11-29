@@ -135,6 +135,7 @@ describe('actualizaciones', () => {
       siguientePaso: 'Orso esconde la llave bajo el asiento',
       urgencia: 3,
       ultimoAvance: 0,
+      cerradoPor: null,
     });
     const antes = await fotografia();
 
@@ -149,6 +150,7 @@ describe('actualizaciones', () => {
       siguientePaso: 'Kaede descubre a Orso',
       urgencia: 8,
       ultimoAvance: 1,
+      cerradoPor: null,
     });
     expect((await obtenerHilo(db, 'conspiracion'))?.urgencia).toBe(8);
 
@@ -236,6 +238,7 @@ describe('el invariante completo', () => {
       siguientePaso: 'paso original',
       urgencia: 2,
       ultimoAvance: 0,
+      cerradoPor: null,
     });
     await guardarEstado(db, {
       personajeId: 'orso',

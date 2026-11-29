@@ -761,7 +761,7 @@ describe('los datos de la tirada (F8)', () => {
     const sistema = {
       costesPorClave: { nervio: { exitoConCoste: COSTE, fallo: { ...COSTE, tipo: 'herido', turnos: 4 } } },
       obstaculos: [{ id: 'puerta', nombre: 'La puerta', lugar: 'Vagón 3', clase: 'dificil' }],
-      condiciones: [{ tipo: 'cansado', duracion: 2, resta: 1 }],
+      condiciones: [{ tipo: 'cansado', duracion: 2, resta: 1, claves: ['nervio'] }],
     };
     const enDisco = await leerMundoDeDisco(await carpetaConTirada(sistema, { nervio: 'C+' }));
     await guardarMundoEnDb(db, enDisco);
@@ -833,7 +833,7 @@ describe('los datos de la tirada (F8)', () => {
     await expect(leerMundoDeDisco(await carpetaConTirada({ obstaculos: [o, o] }))).rejects.toThrow(/puerta/);
   });
 
-  it('La séptima invocación: costes de §12 para sus cuatro claves, condiciones, obstáculos y bandas', () => {
+  it('La séptima invocación: costes de §12 para sus cuatro claves, siete condiciones, obstáculos y bandas', () => {
     const { mundo, personajes } = mundos.find(([c]) => c === 'la-septima-invocacion')![1];
     const s = mundo.sistema;
     expect(s.costesPorClave).toEqual({
@@ -855,10 +855,13 @@ describe('los datos de la tirada (F8)', () => {
       },
     });
     expect(s.condiciones).toEqual([
-      { tipo: 'cansado', duracion: 2, resta: 1 },
-      { tipo: 'herido', duracion: 4, resta: 1 },
-      { tipo: 'agotado', duracion: 3, resta: 1 },
-      { tipo: 'turbado', duracion: 3, resta: 1 },
+      { tipo: 'cansado', duracion: 2, resta: 1, claves: ['cuerpo', 'destreza'] },
+      { tipo: 'herido', duracion: 4, resta: 1, claves: ['cuerpo', 'destreza'] },
+      { tipo: 'agotado', duracion: 3, resta: 1, claves: ['mana'] },
+      { tipo: 'turbado', duracion: 3, resta: 1, claves: ['espiritu'] },
+      { tipo: 'enfermo', duracion: null, resta: 1, claves: ['cuerpo'] },
+      { tipo: 'desaparecido', duracion: null, resta: 1, claves: [] },
+      { tipo: 'maldito', duracion: null, resta: 1, claves: ['espiritu'] },
     ]);
     expect(s.obstaculos.length).toBeGreaterThanOrEqual(2);
     expect(s.tirada).toEqual(TIRADA_DEFECTO);

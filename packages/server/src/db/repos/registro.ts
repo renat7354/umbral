@@ -24,6 +24,7 @@ interface FilaCabecera {
   estado: string;
   dinero: number;
   conocimiento: number;
+  estado_verificado: boolean;
 }
 
 const aCabecera = (f: FilaCabecera): CabeceraFicha => ({
@@ -34,10 +35,11 @@ const aCabecera = (f: FilaCabecera): CabeceraFicha => ({
   estado: f.estado,
   dinero: f.dinero,
   conocimiento: f.conocimiento,
+  estadoVerificado: f.estado_verificado ?? true,
 });
 
-const COLUMNAS_CABECERA = `(historia_id, personaje_id, titulo, afiliacion, estado, dinero, conocimiento)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`;
+const COLUMNAS_CABECERA = `(historia_id, personaje_id, titulo, afiliacion, estado, dinero, conocimiento, estado_verificado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
 
 const parametrosCabecera = (c: CabeceraFicha) => [
   c.historiaId,
@@ -47,6 +49,7 @@ const parametrosCabecera = (c: CabeceraFicha) => [
   c.estado,
   c.dinero,
   c.conocimiento,
+  c.estadoVerificado,
 ];
 
 export async function obtenerCabecera(
@@ -73,7 +76,8 @@ export async function guardarCabecera(db: Db, c: CabeceraFicha): Promise<void> {
     `INSERT INTO ficha ${COLUMNAS_CABECERA}
      ON CONFLICT (historia_id, personaje_id) DO UPDATE SET
        titulo = EXCLUDED.titulo, afiliacion = EXCLUDED.afiliacion, estado = EXCLUDED.estado,
-       dinero = EXCLUDED.dinero, conocimiento = EXCLUDED.conocimiento`,
+       dinero = EXCLUDED.dinero, conocimiento = EXCLUDED.conocimiento,
+       estado_verificado = EXCLUDED.estado_verificado`,
     parametrosCabecera(c),
   );
 }

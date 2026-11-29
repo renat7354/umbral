@@ -92,7 +92,7 @@ describe('presentaciones', () => {
     const { presenta: _, ...vieja } = decisionDeEmergencia(['kaede']);
     await turnoHijo(db, 'hijo-1', turnoRaizId, 1, '—Hola, Kaede —dice alguien.', vieja as unknown as DecisionTurno);
     // Con F7: el Director no lo presentó; que la prosa lo nombre no lo presenta, ni ahora ni al arrancar.
-    await turnoHijo(db, 'hijo-2', 'hijo-1', 2, '—Hola, Orso —dice alguien.', { ...decisionDeEmergencia(['orso']), ofertaDeSalto: null, tirada: null, llegada: null });
+    await turnoHijo(db, 'hijo-2', 'hijo-1', 2, '—Hola, Orso —dice alguien.', { ...decisionDeEmergencia(['orso']), ofertaDeSalto: null, tirada: null, llegada: null, senales: null });
 
     expect(await rellenarPresentaciones(db)).toBe(1);
     expect([...(await presentadosDe(db, historiaId))]).toEqual(['kaede']);

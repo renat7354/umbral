@@ -279,6 +279,8 @@ export async function montarEntradaDirector(
       turnoPadre?.decisionDirector?.pidePersonaje && !turnoPadre.decisionDirector.llegada
         ? turnoPadre.decisionDirector.pidePersonaje.papel
         : null,
+    // F10: lo calculará la tarea del bucle; mientras tanto, ninguno.
+    turnosSinAvance: 0,
   };
 
   // Las bandas son del motor: el árbitro solo sabe si alguien las tiene.

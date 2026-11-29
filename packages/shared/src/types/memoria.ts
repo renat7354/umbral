@@ -78,6 +78,8 @@ export interface Hilo {
   urgencia: number;
   /** Índice del turno en que avanzó por última vez. */
   ultimoAvance: number;
+  /** Id del hecho que lo cerró (F10), o null si no se cerró por un hecho. */
+  cerradoPor: string | null;
 }
 
 /**

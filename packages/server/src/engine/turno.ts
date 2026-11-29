@@ -208,6 +208,7 @@ export async function* jugarTurno(
       ofertaDeSalto: null,
       tirada: tirada?.guardada ?? null,
       llegada: llegada && !llegada.nuevo ? llegada.guardada : null,
+      senales: null,
     },
     descartes,
   };
@@ -404,6 +405,7 @@ export async function* jugarTurno(
       ofertaDeSalto: ritmoFinal.ofertaDeSalto,
       tirada: tiradaGuardada,
       llegada: llegada?.guardada ?? null,
+      senales: null,
     },
     notaDelJugador: opciones.notaDelJugador ?? null,
     coste: sumarCoste(usoDirector, usoNarrador),

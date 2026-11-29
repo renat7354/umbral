@@ -189,6 +189,7 @@ const SistemaEsquema = z.object({
         tipo: z.string().min(1),
         duracion: z.number().int().min(1).nullable(),
         resta: z.number().int().min(1),
+        claves: z.array(z.string().min(1)).default([]),
       }),
     )
     .default([]),
@@ -278,6 +279,9 @@ function validarTirada(mundoId: string, sistema: SistemaMundo, personajes: Perso
   for (const c of sistema.condiciones) {
     if (tipos.has(c.tipo)) throw quePasa('condiciones', `tipo repetido: «${c.tipo}»`);
     tipos.add(c.tipo);
+    for (const k of c.claves) {
+      if (!ejes.has(k)) throw quePasa(`condiciones.${c.tipo}.claves`, `«${k}» no es un eje del mundo`);
+    }
   }
   for (const p of personajes) {
     for (const [clave, banda] of Object.entries(p.fijos.bandas ?? {})) {
@@ -431,6 +435,7 @@ export async function sembrarHilosIniciales(
       siguientePaso: hilo.siguientePaso,
       urgencia: hilo.urgencia,
       ultimoAvance: -1,
+      cerradoPor: null,
     });
   }
 }

@@ -444,6 +444,12 @@ ALTER TABLE historia ADD COLUMN IF NOT EXISTS protagonista_menor boolean;
 -- anteriores y los que el motor escribe a partir de los objetos.
 ALTER TABLE hecho ADD COLUMN IF NOT EXISTS cita text;
 
+-- F10: el hecho que cerró un hilo. Null mientras no se ha cerrado por un hecho.
+ALTER TABLE hilo ADD COLUMN IF NOT EXISTS cerrado_por text;
+-- F10: false = el estado de la ficha es de antes de F10 y nadie lo ha verificado
+-- contra el texto (la migración 'estado-sin-verificar' marca las existentes).
+ALTER TABLE ficha ADD COLUMN IF NOT EXISTS estado_verificado boolean NOT NULL DEFAULT true;
+
 -- F7b: las fechas que nacen jugando (una cita para mañana, un plazo de tres
 -- días). El minuto lo calcula el motor; rebobinar las deshace (efecto_turno).
 CREATE TABLE IF NOT EXISTS fecha (

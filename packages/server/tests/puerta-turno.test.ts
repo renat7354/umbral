@@ -44,7 +44,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     avance: 'breve' as const,
     clima: null,
     ecoAlJugador: null,
-    pidePersonaje: null,
+    pidePersonaje: null, rupturaDeBucle: 'ninguna',
     presenta: [],
     ...parcial,
   };

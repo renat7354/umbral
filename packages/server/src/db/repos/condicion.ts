@@ -100,6 +100,33 @@ export async function condicionesActivas(
   return rows.map(aCondicion);
 }
 
+/**
+ * Las condiciones ya resueltas (con `indice_fin`) de una entidad, solo las
+ * abiertas en los turnos de la rama activa. No escribe.
+ */
+export async function condicionesResueltas(
+  db: Db,
+  historiaId: string,
+  entidad: string,
+  turnoIds: string[],
+): Promise<Condicion[]> {
+  if (turnoIds.length === 0) return [];
+  const { rows } = await db.query<FilaCondicion>(
+    `SELECT * FROM condicion
+     WHERE historia_id = $1 AND entidad = $2 AND turno_id = ANY($3::text[])
+       AND indice_fin IS NOT NULL
+     ORDER BY indice_inicio, id`,
+    [historiaId, entidad, turnoIds],
+  );
+  return rows.map(aCondicion);
+}
+
+/** Da por resuelta una condición en `indice`; rebobinar el turno la reactiva. */
+export async function resolverCondicion(db: Db, turnoId: string, id: string, indice: number): Promise<void> {
+  await registrarCambio(db, turnoId, 'condicion', [id]);
+  await db.query(`UPDATE condicion SET indice_fin = $2 WHERE id = $1`, [id, indice]);
+}
+
 /** La suma de `resta` de las condiciones que afectan a esa clave. */
 export function restaEn(condiciones: Condicion[], clave: string): number {
   return condiciones

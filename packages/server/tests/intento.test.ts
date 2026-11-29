@@ -183,7 +183,7 @@ describe('aplicarIntento', () => {
   describe('la progresión', () => {
     beforeEach(async () => {
       await crearCabeceraSiFalta(db, {
-        historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+        historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0, estadoVerificado: true,
       });
       await guardarAtributo(db, {
         historiaId: HISTORIA_ID, personajeId: JUGADOR, clave: 'cuerpo', valor: 30, base: 30, evidencia: '', ultimoCambio: null,

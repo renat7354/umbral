@@ -48,6 +48,14 @@ export async function migrar(db: Db): Promise<void> {
    * Corre en el primer arranque, cuando no hay ningún turno en curso.
    */
   await aplicarUnaVez(db, 'turno-memoria-ok', `UPDATE turno SET memoria = 'ok' WHERE memoria IS NULL`);
+
+  /*
+   * F10: el estado de una ficha anterior no se escribió con cita ni se verificó
+   * contra el texto. Se marcan una sola vez como sin verificar; en una base
+   * nueva no hay filas y esto no toca nada. Las fichas creadas después nacen
+   * con `estado_verificado = true` (valor por defecto de la columna).
+   */
+  await aplicarUnaVez(db, 'estado-sin-verificar', `UPDATE ficha SET estado_verificado = false`);
 }
 
 /**

@@ -23,6 +23,7 @@ async function conHilo(urgencia: number): Promise<Db> {
     siguientePaso: 'La puerta aparece entornada.',
     urgencia,
     ultimoAvance: 0,
+    cerradoPor: null,
   });
   return db;
 }
@@ -72,6 +73,7 @@ describe('la urgencia sube con el tiempo transcurrido', () => {
       siguientePaso: '',
       urgencia: 3,
       ultimoAvance: 0,
+      cerradoPor: null,
     });
 
     await subirUrgenciaPorTiempo(db, HISTORIA_ID, 12 * 60);

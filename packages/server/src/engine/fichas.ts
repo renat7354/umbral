@@ -149,6 +149,7 @@ export async function asegurarFicha(o: OpcionesFicha): Promise<boolean> {
     estado: estadoNotable(valor.estado) ? valor.estado.trim() : ESTADO_NORMAL,
     dinero: Math.max(0, Math.round(valor.dinero)),
     conocimiento,
+    estadoVerificado: true,
   });
   if (!creada) return false;
 

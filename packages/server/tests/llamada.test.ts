@@ -145,7 +145,7 @@ function decisionMinima(): DecisionDirector {
     entran: [], salen: [], memoriasUsadas: [], hiloQueAvanza: null, compas: 'tension',
     reacciones: [], relacionesDelHilo: [], formativo: [],
     notaParaNarrador: 'Breve.', escena: { accion: 'continua', salto: null, nueva: null },
-    avance: 'breve', clima: null, ecoAlJugador: null, presenta: [], pidePersonaje: null,
+    avance: 'breve', clima: null, ecoAlJugador: null, presenta: [], pidePersonaje: null, rupturaDeBucle: 'ninguna',
   };
 }
 
@@ -182,7 +182,7 @@ describe('ningún sitio del motor registra paso otro', () => {
     for (const id of ['kaede', 'orso']) {
       await guardarCabecera(db, {
         historiaId: HISTORIA_ID, personajeId: id, titulo: '', afiliacion: '', estado: 'entero',
-        dinero: 0, conocimiento: 0,
+        dinero: 0, conocimiento: 0, estadoVerificado: true,
       });
     }
     await guardarRelacion(db, {

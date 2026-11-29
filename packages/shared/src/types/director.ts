@@ -78,6 +78,14 @@ const RelacionDelHiloEsquema = z.object({
   tipo: z.enum(TIPOS_VINCULO),
 });
 
+/** Lo que el motor cuenta como avance de la partida (F10). Lo calcula el motor, no el modelo. */
+export const SENALES_AVANCE = ['hilo', 'tirada', 'efecto', 'relacion_grave', 'escena', 'presentacion'] as const;
+export type SenalAvance = (typeof SENALES_AVANCE)[number];
+
+/** Con qué rompe el Director un bucle: un personaje, un hilo o una decisión. */
+export const RupturaDeBucleEsquema = z.enum(['ninguna', 'pnj', 'hilo', 'decision']);
+export type RupturaDeBucle = z.infer<typeof RupturaDeBucleEsquema>;
+
 /**
  * OJO, PRESUPUESTO DE GRAMÁTICA. La API compila este esquema a una gramática de
  * salida estricta y rechaza las demasiado grandes con un 400 («The compiled
@@ -91,6 +99,9 @@ const RelacionDelHiloEsquema = z.object({
  * anulable con `motivo` en enum, SÍ cabe. El margen que queda es poco: el
  * siguiente campo, o una clave más dentro de `pidePersonaje`, hay que medirlo
  * y compensarlo quitando otro.
+ *
+ * Medido el 2026-11-29: `rupturaDeBucle` como enum SÍ cabe; ningún objeto más
+ * cabe (ni `hiloQueSeCierra`). La descripción de la ruptura va en `notaParaNarrador`.
  *
  * `ofertaDeSalto` (y la `tirada` de F8) salieron de esta gramática: las escribe
  * el motor, no el modelo, y viven en `DecisionTurnoEsquema`, la decisión que
@@ -236,6 +247,15 @@ export const DecisionDirectorEsquema = z.object({
       motivo: z.enum(['escena', 'mundo', 'jugador']),
     })
     .nullable(),
+
+  /**
+   * Cómo rompe el bucle, cuando el motor avisa de que la partida lleva
+   * `N_BUCLE` turnos sin avanzar (F10): con un personaje, con un hilo o con una
+   * decisión que se le plantea al jugador. 'ninguna' si no hace falta. La
+   * descripción de la ruptura va en `notaParaNarrador`. Obligatorio: un campo
+   * opcional, el modelo lo omite casi siempre.
+   */
+  rupturaDeBucle: RupturaDeBucleEsquema,
 });
 
 export type DecisionDirector = z.infer<typeof DecisionDirectorEsquema>;
@@ -303,6 +323,14 @@ export const DecisionTurnoEsquema = DecisionDirectorEsquema.extend({
   tirada: TiradaGuardadaEsquema.nullable().default(null),
   /** Igual que en el Director, pero las decisiones guardadas antes de F8b no lo traen. */
   pidePersonaje: DecisionDirectorEsquema.shape.pidePersonaje.default(null),
+  /** Igual que en el Director, pero las decisiones guardadas antes de F10 no lo traen. */
+  rupturaDeBucle: RupturaDeBucleEsquema.default('ninguna'),
+  /**
+   * Lo que el motor contó como avance en este turno (F10). `'desconocido'`: la
+   * pasada que lo calcula falló; `null`: aún no se ha calculado (o es anterior
+   * a F10). Nunca viaja al jugador.
+   */
+  senales: z.union([z.array(z.enum(SENALES_AVANCE)), z.literal('desconocido')]).nullable().default(null),
   /**
    * Quién encarnó el papel que pidió el Director (F8b): uno del elenco
    * (`nuevo: false`) o uno nacido en esta partida. Lo escribe el motor tras el
@@ -451,6 +479,8 @@ export interface EntradaDirector {
    * ninguno: el papel se queda pedido (§12b) y puede volver a pedirlo.
    */
   papelPendiente: string | null;
+  /** Cuántos turnos seguidos de la rama no han avanzado nada (F10). 0 si el último avanzó. */
+  turnosSinAvance: number;
 }
 
 /**
@@ -478,5 +508,6 @@ export function decisionDeEmergencia(enEscenaAhora: string[]): DecisionDirector 
     ecoAlJugador: null,
     presenta: [],
     pidePersonaje: null,
+    rupturaDeBucle: 'ninguna',
   };
 }

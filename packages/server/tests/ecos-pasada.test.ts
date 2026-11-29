@@ -63,7 +63,7 @@ async function vinculoCercano() {
   for (const id of ['kaede', 'orso']) {
     await guardarCabecera(db, {
       historiaId: HISTORIA_ID, personajeId: id, titulo: '', afiliacion: '', estado: 'entero',
-      dinero: 0, conocimiento: 0,
+      dinero: 0, conocimiento: 0, estadoVerificado: true,
     });
   }
   await guardarRelacion(db, {
@@ -224,7 +224,7 @@ describe('lo íntimo con relaciones reales', () => {
     for (const id of ['valentina', 'brenna', 'orso']) {
       await guardarCabecera(db, {
         historiaId: HISTORIA_ID, personajeId: id, titulo: '', afiliacion: '', estado: 'entero',
-        dinero: 0, conocimiento: 0,
+        dinero: 0, conocimiento: 0, estadoVerificado: true,
       });
     }
     const rel = (id: string, deId: string, aId: string, intensidad: number) => guardarRelacion(db, {

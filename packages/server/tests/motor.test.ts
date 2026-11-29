@@ -66,7 +66,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     avance: 'breve' as const,
     clima: null,
     ecoAlJugador: null,
-    pidePersonaje: null,
+    pidePersonaje: null, rupturaDeBucle: 'ninguna',
     presenta: [],
     ...parcial,
   };
@@ -107,7 +107,7 @@ describe('pre-carga', () => {
       indice: 1,
       entradaJugador: 'Te levantas.',
       prosa: 'El vagón cabecea.',
-      decisionDirector: { ...decision(), ofertaDeSalto: null, tirada: null, llegada: null },
+      decisionDirector: { ...decision(), ofertaDeSalto: null, tirada: null, llegada: null, senales: null },
       notaDelJugador: null,
       coste: null,
       escenaId: null,
@@ -137,7 +137,7 @@ describe('pre-carga', () => {
         indice: i,
         entradaJugador: `acción ${i}`,
         prosa: `prosa ${i}`,
-        decisionDirector: { ...decision(), ofertaDeSalto: null, tirada: null, llegada: null },
+        decisionDirector: { ...decision(), ofertaDeSalto: null, tirada: null, llegada: null, senales: null },
         notaDelJugador: null,
         coste: null,
         escenaId: null,
@@ -166,7 +166,7 @@ describe('pre-carga', () => {
       indice: 5,
       entradaJugador: 'x',
       prosa: 'y',
-      decisionDirector: { ...decision(), ofertaDeSalto: null, tirada: null, llegada: null },
+      decisionDirector: { ...decision(), ofertaDeSalto: null, tirada: null, llegada: null, senales: null },
       notaDelJugador: null,
       coste: null,
       escenaId: null,
@@ -241,6 +241,7 @@ describe('saneado de la decisión del Director', () => {
       siguientePaso: 'algo',
       urgencia: 3,
       ultimoAvance: 0,
+      cerradoPor: null,
     });
     const { entrada } = await montarEntradaDirector(db, {
       historiaId: HISTORIA_ID,

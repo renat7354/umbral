@@ -86,6 +86,8 @@ export interface CondicionMundo {
   tipo: string;
   duracion: number | null;
   resta: number;
+  /** Los ejes a los que resta mientras dura (vacío: no resta a ninguno). */
+  claves: string[];
 }
 
 export const TIRADA_POR_DEFECTO: TiradaMundo = {
@@ -176,6 +178,8 @@ export interface CabeceraFicha {
   dinero: number;
   /** 0-100: cuánto sabe el jugador de esta persona. */
   conocimiento: number;
+  /** false: el estado es de antes de F10 y nadie lo ha verificado contra el texto. */
+  estadoVerificado: boolean;
 }
 
 export interface Atributo {

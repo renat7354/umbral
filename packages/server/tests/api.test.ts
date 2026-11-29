@@ -817,7 +817,7 @@ describe('el registro por la API', () => {
       );
       await jugarConTirada(id, TIRADA);
       await crearCabeceraSiFalta(ctx.db, {
-        historiaId: id, personajeId: 'orso', titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+        historiaId: id, personajeId: 'orso', titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0, estadoVerificado: true,
       });
       const contraCon = async (conocimiento: number) => {
         await ctx.db.query(

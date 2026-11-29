@@ -129,6 +129,7 @@ export function contextoDeCaso(caso: CasoExtractor, mundo: MundoDelBanco): Conte
     ecos: [],
     menores: [],
     papelPendiente: null,
+    turnosSinAvance: 0,
   };
   const decision: DecisionDirector = {
     ...decisionDeEmergencia(caso.enEscena),

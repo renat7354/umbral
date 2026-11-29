@@ -28,7 +28,7 @@ function decisionValida(): DecisionDirector {
     clima: null,
     ecoAlJugador: null,
     presenta: [],
-    pidePersonaje: null,
+    pidePersonaje: null, rupturaDeBucle: 'ninguna',
   };
 }
 
@@ -101,7 +101,7 @@ describe('presupuesto de gramática del Director', () => {
   it('no crece sin medirlo contra la API (ver el comentario del esquema)', () => {
     // Si esto falla porque has añadido un campo: comprueba que la API compila
     // el esquema (400 «compiled grammar is too large») y quita otro antes.
-    expect(Object.keys(DecisionDirectorEsquema.shape)).toHaveLength(16);
+    expect(Object.keys(DecisionDirectorEsquema.shape)).toHaveLength(17);
     expect(Object.keys(DecisionDirectorEsquema.shape.enEscena.element.shape)).toHaveLength(2);
   });
 
@@ -145,6 +145,7 @@ describe('presupuesto de gramática del Director', () => {
       'ecoAlJugador', 'ecoAlJugador.ecoId', 'ecoAlJugador.medio',
       'presenta',
       'pidePersonaje', 'pidePersonaje.papel', 'pidePersonaje.motivo',
+      'rupturaDeBucle',
     ]);
   });
 });

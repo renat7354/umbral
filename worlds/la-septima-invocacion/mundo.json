@@ -83,10 +83,13 @@
       }
     },
     "condiciones": [
-      { "tipo": "cansado", "duracion": 2, "resta": 1 },
-      { "tipo": "herido", "duracion": 4, "resta": 1 },
-      { "tipo": "agotado", "duracion": 3, "resta": 1 },
-      { "tipo": "turbado", "duracion": 3, "resta": 1 }
+      { "tipo": "cansado", "duracion": 2, "resta": 1, "claves": ["cuerpo", "destreza"] },
+      { "tipo": "herido", "duracion": 4, "resta": 1, "claves": ["cuerpo", "destreza"] },
+      { "tipo": "agotado", "duracion": 3, "resta": 1, "claves": ["mana"] },
+      { "tipo": "turbado", "duracion": 3, "resta": 1, "claves": ["espiritu"] },
+      { "tipo": "enfermo", "duracion": null, "resta": 1, "claves": ["cuerpo"] },
+      { "tipo": "desaparecido", "duracion": null, "resta": 1, "claves": [] },
+      { "tipo": "maldito", "duracion": null, "resta": 1, "claves": ["espiritu"] }
     ],
     "obstaculos": [
       { "id": "reja-de-los-muelles", "nombre": "La reja de un almacén de los muelles", "lugar": "Muelles de Vellanora", "clase": "facil" },

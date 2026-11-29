@@ -6,7 +6,13 @@
  * arrepiente.
  */
 
-import { DecisionGuardadaEsquema, type CosteTurno, type DecisionTurno, type Turno } from '@umbral/shared';
+import {
+  DecisionGuardadaEsquema,
+  type CosteTurno,
+  type DecisionTurno,
+  type SenalAvance,
+  type Turno,
+} from '@umbral/shared';
 import type { Db } from '../client.js';
 
 interface FilaTurno {
@@ -104,6 +110,24 @@ export async function fijarMemoria(
  */
 export async function guardarPuerta(db: Db, turnoId: string, registro: unknown): Promise<void> {
   await db.query(`UPDATE turno SET puerta = $2 WHERE id = $1`, [turnoId, JSON.stringify(registro)]);
+}
+
+/**
+ * Lo que el motor concluyó de un turno (F10): las señales de avance. Solo
+ * escribe `senales` dentro de `decision_director`; el resto de la decisión
+ * queda como estaba. Dato del propio turno, como el lugar final.
+ */
+export async function guardarResultadoMotor(
+  db: Db,
+  turnoId: string,
+  senales: SenalAvance[] | 'desconocido',
+): Promise<void> {
+  await db.query(
+    `UPDATE turno
+        SET decision_director = jsonb_set(decision_director, '{senales}', $2::jsonb, true)
+      WHERE id = $1 AND decision_director IS NOT NULL`,
+    [turnoId, JSON.stringify(senales)],
+  );
 }
 
 /** Dónde acaba el protagonista el pasaje. Dato del propio turno: rebobinar no necesita deshacerlo. */

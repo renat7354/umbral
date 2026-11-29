@@ -245,6 +245,7 @@ describe('el Director ve los participantes de cada hilo', () => {
       siguientePaso: 'Votan',
       urgencia: 5,
       ultimoAvance: 0,
+      cerradoPor: null,
     };
     const m = mensajeVolatilDirector({
       ...entrada,

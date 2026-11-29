@@ -230,6 +230,7 @@ describe('repositorio de hilos', () => {
       siguientePaso: 'alguien encuentra la llave',
       urgencia,
       ultimoAvance,
+      cerradoPor: null,
     });
   }
 

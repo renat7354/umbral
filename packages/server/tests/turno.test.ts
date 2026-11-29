@@ -85,7 +85,7 @@ function decision(parcial: Partial<DecisionDirector> = {}): DecisionDirector {
     avance: 'breve' as const,
     clima: null,
     ecoAlJugador: null,
-    pidePersonaje: null,
+    pidePersonaje: null, rupturaDeBucle: 'ninguna',
     presenta: [],
     ...parcial,
   };
@@ -271,6 +271,7 @@ describe('un turno completo', () => {
       siguientePaso: 'Orso esconde la llave',
       urgencia: 7,
       ultimoAvance: 0,
+      cerradoPor: null,
     });
 
     guionar(
@@ -297,6 +298,7 @@ describe('un turno completo', () => {
       siguientePaso: 'Votan',
       urgencia: 7,
       ultimoAvance: 0,
+      cerradoPor: null,
     });
     guionar(
       decision({
@@ -336,6 +338,7 @@ describe('un turno completo', () => {
       siguientePaso: 'Votan',
       urgencia: 7,
       ultimoAvance: 0,
+      cerradoPor: null,
     });
     await guardarRelacion(db, {
       id: 'rel-kaede-orso',
@@ -1068,7 +1071,7 @@ describe('la tirada en el turno (F8)', () => {
     // Una ficha a 50 (D+) antes de empezar: la ficha generada no se rebobina, y la neutra del
     // simulado deja al protagonista tan bajo que ya no se tirarían dados.
     await crearCabeceraSiFalta(db, {
-      historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+      historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0, estadoVerificado: true,
     });
     await guardarAtributo(db, {
       historiaId: HISTORIA_ID, personajeId: JUGADOR, clave: 'cuerpo', valor: 50, base: 50, evidencia: '', ultimoCambio: null,
@@ -1185,7 +1188,7 @@ describe('la tirada en el turno (F8)', () => {
   it('si aplicarIntento falla, la tirada queda sin coste y el protagonista progresa por el esfuerzo', async () => {
     await kaedeImbatible();
     await crearCabeceraSiFalta(db, {
-      historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+      historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0, estadoVerificado: true,
     });
     await guardarAtributo(db, {
       historiaId: HISTORIA_ID, personajeId: JUGADOR, clave: 'cuerpo', valor: 30, base: 30, evidencia: '', ultimoCambio: null,
@@ -1224,7 +1227,7 @@ describe('la tirada en el turno (F8)', () => {
   it('con tirada, el esfuerzo del extractor no sube al protagonista', async () => {
     await kaedeImbatible();
     await crearCabeceraSiFalta(db, {
-      historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+      historiaId: HISTORIA_ID, personajeId: JUGADOR, titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0, estadoVerificado: true,
     });
     await guardarAtributo(db, {
       historiaId: HISTORIA_ID, personajeId: JUGADOR, clave: 'cuerpo', valor: 30, base: 30, evidencia: '', ultimoCambio: null,
@@ -1258,7 +1261,7 @@ describe('las bandas fijas se ven en la ficha (F8)', () => {
   it('un esfuerzo del mismo turno no saca al PNJ de su banda fija', async () => {
     await guardarPersonaje(db, { ...personajeDePrueba('kaede', 'Kaede'), fijos: { ...fijosDePrueba(), bandas: { cuerpo: 'B+' } } });
     await crearCabeceraSiFalta(db, {
-      historiaId: HISTORIA_ID, personajeId: 'kaede', titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0,
+      historiaId: HISTORIA_ID, personajeId: 'kaede', titulo: '', afiliacion: '', estado: '', dinero: 0, conocimiento: 0, estadoVerificado: true,
     });
     // 78 es el tope de B+: un esfuerzo (+1) la llevaría a A-.
     await guardarAtributo(db, {

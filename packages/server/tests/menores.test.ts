@@ -406,7 +406,7 @@ describe('el muro de tipo en las relaciones del hilo', () => {
     await abrirHistoria(db, HISTORIA_ID, 'Despiertas.');
     await guardarHilo(db, {
       id: 'consejo', historiaId: HISTORIA_ID, titulo: 'El consejo', descripcion: 'Discuten',
-      participantes: ['kaede', 'orso'], estado: 'abierto', siguientePaso: 'Votan', urgencia: 7, ultimoAvance: 0,
+      participantes: ['kaede', 'orso'], estado: 'abierto', siguientePaso: 'Votan', urgencia: 7, ultimoAvance: 0, cerradoPor: null,
     });
   });
   afterEach(async () => {
