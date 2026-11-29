@@ -70,6 +70,8 @@ export interface OpcionesStream {
 export type FragmentoStream =
   | { tipo: 'inicio'; uso: Uso; modelo: string }
   | { tipo: 'texto'; texto: string }
+  /** Un trozo de razonamiento: no se muestra, pero cuenta para el coste. */
+  | { tipo: 'pensamiento'; caracteres: number }
   | { tipo: 'fin'; uso: Uso; modelo: string };
 
 export interface ResultadoJson<T> {

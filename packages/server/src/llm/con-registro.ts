@@ -25,6 +25,7 @@ interface Resultado {
   motivoError: string | null;
   uso: Uso;
   ms: number;
+  estimado?: boolean;
 }
 
 const mensaje = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -68,8 +69,16 @@ export class ConRegistro implements ProveedorModelo {
     let uso: Uso = USO_CERO;
     let ok = false;
     let motivoError: string | null = 'el stream terminó sin fin';
+    let huboError = false;
+    let llegoFin = false;
+    // Caracteres de texto y de pensamiento recibidos: con ellos se estima la salida si no hay uso final.
+    let caracteres = 0;
     try {
       for await (const f of this.interno.generarStream(opciones)) {
+        // Se cuenta ANTES de entregar: si el consumidor corta con break, el generador
+        // se cierra en el yield y nada de lo de después se ejecuta.
+        if (f.tipo === 'texto') caracteres += f.texto.length;
+        else if (f.tipo === 'pensamiento') caracteres += f.caracteres;
         if (f.tipo === 'inicio') {
           modelo = f.modelo;
           uso = f.uso;
@@ -77,6 +86,7 @@ export class ConRegistro implements ProveedorModelo {
           modelo = f.modelo;
           uso = f.uso;
           ok = true;
+          llegoFin = true;
           motivoError = null;
         }
         yield f;
@@ -87,10 +97,22 @@ export class ConRegistro implements ProveedorModelo {
         uso = error.uso ?? uso;
       }
       ok = false;
+      huboError = true;
       motivoError = mensaje(error);
       throw error;
     } finally {
-      await this.registrar(opciones.etiqueta, { modelo, ok, motivoError, uso, ms: Date.now() - inicio });
+      let estimado = false;
+      if (!llegoFin && !huboError) {
+        // El consumidor cortó (break / return()): la puerta de salida.
+        ok = false;
+        motivoError = 'cortado por la puerta';
+        estimado = true;
+        uso = { ...uso, salida: Math.ceil(caracteres / 4) };
+      } else if (huboError && uso.salida === 0 && caracteres > 0) {
+        estimado = true;
+        uso = { ...uso, salida: Math.ceil(caracteres / 4) };
+      }
+      await this.registrar(opciones.etiqueta, { modelo, ok, motivoError, uso, ms: Date.now() - inicio, estimado });
     }
   }
 
@@ -110,6 +132,7 @@ export class ConRegistro implements ProveedorModelo {
         cacheLectura: r.uso.cacheados,
         cacheEscritura: r.uso.escrituraCache,
         ms: r.ms,
+        estimado: r.estimado ?? false,
       });
     } catch (error) {
       console.error('  llamada_modelo: no se pudo registrar —', mensaje(error));

@@ -195,6 +195,8 @@ export class ProveedorAnthropic implements ProveedorModelo {
           yield { tipo: 'inicio', uso: usoInicio, modelo };
         } else if (evento.type === 'content_block_delta' && evento.delta.type === 'text_delta') {
           yield { tipo: 'texto', texto: evento.delta.text };
+        } else if (evento.type === 'content_block_delta' && evento.delta.type === 'thinking_delta') {
+          yield { tipo: 'pensamiento', caracteres: evento.delta.thinking.length };
         }
       }
       const final = await stream.finalMessage();

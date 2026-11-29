@@ -413,6 +413,8 @@ CREATE TABLE IF NOT EXISTS llamada_modelo (
 ALTER TABLE llamada_modelo DROP CONSTRAINT IF EXISTS llamada_modelo_paso_check;
 ALTER TABLE llamada_modelo ADD CONSTRAINT llamada_modelo_paso_check CHECK (paso IN
   ('director','narrador','extractor','sugerencias','fichas','rumores','arbitro','reparto','otro'));
+-- F9: true si la salida es una estimación (stream cortado por la puerta o sin uso final).
+ALTER TABLE llamada_modelo ADD COLUMN IF NOT EXISTS estimado boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS idx_llamada_creado ON llamada_modelo(creado_en);
 CREATE INDEX IF NOT EXISTS idx_llamada_turno  ON llamada_modelo(turno_id);
 

@@ -159,7 +159,7 @@ describe('etiquetas y modelo', () => {
     const tipos: string[] = [];
     for await (const f of p.generarStream({ sistema: '', usuario: '' })) {
       tipos.push(f.tipo);
-      if (f.tipo !== 'texto') expect(f.modelo).toBe('simulado');
+      if (f.tipo === 'inicio' || f.tipo === 'fin') expect(f.modelo).toBe('simulado');
     }
     expect(tipos[0]).toBe('inicio');
     expect(tipos.at(-1)).toBe('fin');

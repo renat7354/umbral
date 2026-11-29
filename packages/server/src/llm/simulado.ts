@@ -45,6 +45,8 @@ export interface OpcionesSimulado {
   alArbitrar?: (opciones: OpcionesJson<unknown>) => unknown;
   /** Qué elegir en el reparto (F8b). Sin esto: nadie del elenco y nadie nuevo. */
   alRepartir?: (opciones: OpcionesJson<unknown>) => unknown;
+  /** Caracteres de un fragmento `pensamiento` que se emite antes del texto (F9). */
+  pensamientoSimulado?: number;
 }
 
 /** Una ficha sin nada: el generador la rellena con valores neutros. */
@@ -76,6 +78,9 @@ export class ProveedorSimulado implements ProveedorModelo {
 
   private colaJson: unknown[];
   private colaTexto: string[];
+
+  /** Cuántos fragmentos del stream se han entregado. Para comprobar que un corte detiene el flujo. */
+  fragmentosPedidos = 0;
 
   constructor(private readonly opciones: OpcionesSimulado = {}) {
     this.colaJson = [...(opciones.guionJson ?? [])];
@@ -194,14 +199,21 @@ export class ProveedorSimulado implements ProveedorModelo {
     // Trocear por palabras imita el streaming real lo bastante como para que la
     // interfaz se pueda probar sin tener que inventar nada aparte.
     const trozos = texto.match(/\S+\s*/g) ?? [texto];
+    this.fragmentosPedidos++;
     yield {
       tipo: 'inicio',
       uso: { ...USO_CERO, entrada: Math.ceil(opciones.usuario.length / 4) },
       modelo: 'simulado',
     };
+    if (this.opciones.pensamientoSimulado) {
+      this.fragmentosPedidos++;
+      yield { tipo: 'pensamiento', caracteres: this.opciones.pensamientoSimulado };
+    }
     for (const trozo of trozos) {
+      this.fragmentosPedidos++;
       yield { tipo: 'texto', texto: trozo };
     }
+    this.fragmentosPedidos++;
     yield { tipo: 'fin', uso: usoEstimado(opciones.usuario, texto), modelo: 'simulado' };
   }
 }

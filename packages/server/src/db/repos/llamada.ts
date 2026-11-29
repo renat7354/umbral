@@ -24,6 +24,8 @@ export interface LlamadaModelo {
   cacheLectura: number;
   cacheEscritura: number;
   ms: number;
+  /** La salida es una estimación (stream cortado o sin uso final). */
+  estimado: boolean;
   creadoEn: string;
 }
 
@@ -42,6 +44,7 @@ interface FilaLlamada {
   cache_lectura: number;
   cache_escritura: number;
   ms: number;
+  estimado: boolean;
   creado_en: Date | string;
 }
 
@@ -61,22 +64,23 @@ export function aLlamada(f: FilaLlamada): LlamadaModelo {
     cacheLectura: f.cache_lectura,
     cacheEscritura: f.cache_escritura,
     ms: f.ms,
+    estimado: f.estimado,
     creadoEn: new Date(f.creado_en).toISOString(),
   };
 }
 
 export async function registrarLlamada(
   db: Db,
-  fila: Omit<LlamadaModelo, 'id' | 'creadoEn'>,
+  fila: Omit<LlamadaModelo, 'id' | 'creadoEn' | 'estimado'> & { estimado?: boolean },
 ): Promise<void> {
   await db.query(
     `INSERT INTO llamada_modelo (id, historia_id, turno_id, paso, modelo, intento, repeticion, ok,
-                                 motivo_error, entrada, salida, cache_lectura, cache_escritura, ms)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+                                 motivo_error, entrada, salida, cache_lectura, cache_escritura, ms, estimado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
     [
       nuevoId('llam'), fila.historiaId, fila.turnoId, fila.paso, fila.modelo, fila.intento,
       fila.repeticion, fila.ok, fila.motivoError, fila.entrada, fila.salida, fila.cacheLectura,
-      fila.cacheEscritura, Math.round(fila.ms),
+      fila.cacheEscritura, Math.round(fila.ms), fila.estimado ?? false,
     ],
   );
 }
