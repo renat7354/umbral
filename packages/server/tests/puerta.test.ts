@@ -471,3 +471,14 @@ describe('el estado entre frases', () => {
     expect(rechazada(r)?.regla).toBe('R2');
   });
 });
+
+describe('seguir como aspecto (partida real de F9)', () => {
+  it('«sigues sin distinguir» y «sigues de pie» no deciden nada', () => {
+    expect(validarPasaje('Sigues sin distinguir las palabras.', estado()).ok).toBe(true);
+    expect(validarPasaje('Sigues de pie junto a la puerta.', estado()).ok).toBe(true);
+    expect(validarPasaje('Sigues mirando el fuego.', estado()).ok).toBe(true);
+  });
+  it('«sigues al guardia» sí decide', () => {
+    expect(validarPasaje('Sigues al guardia por el pasillo.', estado()).ok).toBe(false);
+  });
+});

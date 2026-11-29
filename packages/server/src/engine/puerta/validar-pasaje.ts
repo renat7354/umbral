@@ -112,7 +112,9 @@ interface Trozo {
 /** Los primeros caracteres de una palabra: «arena» y «arenas» son lo mismo para comparar. */
 const raiz = (p: string): string => p.slice(0, 5);
 
-const SUBORDINANTES: ReadonlySet<string> = new Set(['que', 'donde', 'como', 'cuanto', 'quien', 'quienes', 'cual']);
+/** Lo que sigue a «seguir» cuando es aspecto: «sin» + infinitivo, un gerundio o un estado («de pie», «ahí», «quieto»). */
+const SEGUIR_ASPECTO = /^(sin|de|ahi|alli|aqui|quiet[oa]s?|inmovil|igual|siendo|.+(ando|iendo|yendo))$/;
+const SUBORDINANTES: ReadonlySet<string> =new Set(['que', 'donde', 'como', 'cuanto', 'quien', 'quienes', 'cual']);
 /** Pronombres de objeto que pueden ir pegados al verbo: «la guardas». */
 const PRONOMBRES_OBJETO: ReadonlySet<string> = new Set(['la', 'las', 'los']);
 const GESTOS: ReadonlySet<string> = new Set(['levantar', 'alzar', 'bajar', 'volver', 'mover', 'apartar', 'girar', 'inclinar']);
@@ -310,6 +312,8 @@ const r1: Detector = (f, e) => {
         }
         // «vas a pasar»: una perífrasis de la que no hay lema, no un movimiento.
         if (suelta === 'vas' && ts[i + 1]?.palabra === 'a' && /(ar|er|ir)$/.test(ts[i + 2]?.palabra ?? '')) continue;
+        // «sigues sin distinguir», «sigues de pie», «sigues mirando»: seguir como aspecto (un estado que dura), no como ir detrás.
+        if (lema.lema === 'seguir' && SEGUIR_ASPECTO.test(ts[i + 1]?.palabra ?? '')) continue;
         // El verbo de habla pegado a una réplica que el jugador sí dijo no decide nada más.
         const pos = ini + c.inicio + primera.inicio;
         if (replicaAtribuida && HABLA_SEGUNDA.has(suelta) && exentos.some((x) => pos >= x.a && pos < x.b)) continue;
