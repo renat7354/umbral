@@ -48,6 +48,10 @@ poderes, cargos ni parentescos que la biblia no permita.
 
 **motivo:** una frase con por qué lo eliges o por qué nadie del elenco servía.
 
+**papelRomantico:** \`true\` si el papel que pide el Director implica romance,
+cortejo o deseo («la novia de…», «un pretendiente», «alguien que le atraiga»);
+\`false\` si no. Con \`true\`, quien elijas o inventes tiene que ser adulto.
+
 # Los menores
 
 Lee la regla de menores del mundo y cúmplela. Un menor nunca tiene un papel

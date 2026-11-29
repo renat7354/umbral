@@ -147,6 +147,7 @@ describe('un personaje nuevo de U.A. (F8b)', () => {
             afiliacion: 'U.A.',
           },
           motivo: '',
+          papelRomantico: false,
         },
       }),
       alGenerarTexto: (op) => {

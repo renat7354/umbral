@@ -1379,7 +1379,7 @@ describe('el personaje que llega en el turno, por la API (F8b)', () => {
         if (!('enEscena' in v)) return v;
         return { ...v, pidePersonaje: { papel: nuevo.papel, motivo: 'escena' } };
       },
-      alRepartir: () => ({ eleccion: { existenteId: null, nuevo, motivo: '' } }),
+      alRepartir: () => ({ eleccion: { existenteId: null, nuevo, motivo: '', papelRomantico: false } }),
       alGenerarTexto: () => 'La mujer del abrigo verde de lana se sienta frente a ti.',
     });
     try {
@@ -1440,6 +1440,7 @@ describe('el personaje que llega en el turno, por la API (F8b)', () => {
             afiliacion: 'ninguna',
           },
           motivo: '',
+          papelRomantico: false,
         },
       }),
       alGenerarTexto: () => 'La mujer del abrigo verde de lana se sienta frente a ti.',

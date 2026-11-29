@@ -37,6 +37,12 @@ export const RepartoEsquema = z.object({
       })
       .nullable(),
     motivo: z.string(),
+    /**
+     * Si el papel implica romance, cortejo o deseo. El muro estructural de
+     * menores: con `true`, el elegido tiene que ser mayor de edad seguro,
+     * igual que la marca `romantico` de los rumores. La red de palabras va aparte.
+     */
+    papelRomantico: z.boolean(),
   }),
 });
 
@@ -266,10 +272,19 @@ export interface GuardiaReparto {
 }
 
 /**
+ * Por qué el papel del Director es romántico: la palabra de la red o la marca
+ * `papelRomantico` del reparto. Null si no lo es.
+ */
+function romanceDelPapel(eleccion: EleccionReparto, guardia: GuardiaReparto): string | null {
+  return naturalezaRomantica(guardia.papel) ?? (eleccion.papelRomantico ? 'marca papelRomantico' : null);
+}
+
+/**
  * La elección del modelo, resuelta por el motor. Un `existenteId` válido gana
  * y se ignora `nuevo`; si no vale, se valida `nuevo`; si nada vale, los dos null.
- * Un existente menor no se lleva un papel romántico: se descarta y se intenta
- * `nuevo`, que pasa por su propia red.
+ * Con un papel romántico (por la red o por la marca), el elegido tiene que ser
+ * mayor de edad seguro: un existente menor se descarta y se intenta `nuevo`; un
+ * nuevo que no es mayor seguro (`menor !== false`) se descarta también.
  */
 export function resolverEleccion(
   eleccion: EleccionReparto,
@@ -278,15 +293,28 @@ export function resolverEleccion(
   guardia: GuardiaReparto,
 ): { existenteId: string | null; personaje: PersonajeNuevoValido | null; descartes: string[] } {
   const descartes: string[] = [];
+  const romance = romanceDelPapel(eleccion, guardia);
   const existenteId = elegirExistente(eleccion.existenteId, elenco);
-  const enLaRed = existenteId !== null && guardia.menores.has(existenteId) ? naturalezaRomantica(guardia.papel) : null;
-  if (existenteId !== null && enLaRed === null) return { existenteId, personaje: null, descartes };
+  const existenteMenor = existenteId !== null && guardia.menores.has(existenteId);
+  if (existenteId !== null && !(existenteMenor && romance !== null)) return { existenteId, personaje: null, descartes };
   if (existenteId !== null) {
-    descartes.push(`Existente «${existenteId}» descartado: es menor y el papel es romántico («${enLaRed}»)`);
+    descartes.push(`Existente «${existenteId}» descartado: es menor y el papel es romántico («${romance}»)`);
   } else if (eleccion.existenteId !== null) {
     descartes.push(`Existente «${eleccion.existenteId}» descartado: no está en el elenco, ya está en escena o está retirado`);
   }
   if (eleccion.nuevo === null) return { existenteId: null, personaje: null, descartes };
   const r = validarPersonajeNuevo(eleccion.nuevo, ctx);
+  // Lo desconocido cuenta como menor: solo un mayor seguro se lleva un papel romántico.
+  if (r.personaje && romance !== null && r.personaje.fijos.menor !== false) {
+    return {
+      existenteId: null,
+      personaje: null,
+      descartes: [
+        ...descartes,
+        ...r.descartes,
+        `Personaje nuevo descartado: «${r.personaje.nombre}» cuenta como menor (sin edad o menor de edad) y el papel es romántico («${romance}»)`,
+      ],
+    };
+  }
   return { existenteId: null, personaje: r.personaje, descartes: [...descartes, ...r.descartes] };
 }

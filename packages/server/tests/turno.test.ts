@@ -1294,7 +1294,13 @@ describe('el personaje pedido entra en el turno (F8b)', () => {
   /** Un proveedor que reparte lo que se le diga y guarda los mensajes del Narrador. */
   function conReparto(eleccion: unknown, mensajes: string[] = []) {
     proveedor = new ProveedorSimulado({
-      alRepartir: () => ({ eleccion: typeof eleccion === 'function' ? (eleccion as () => unknown)() : eleccion }),
+      // `papelRomantico` es obligatorio; estas pruebas piden un papel sin romance.
+      alRepartir: () => ({
+        eleccion: {
+          papelRomantico: false,
+          ...(typeof eleccion === 'function' ? (eleccion as () => object)() : (eleccion as object)),
+        },
+      }),
       alGenerarTexto: (op) => {
         mensajes.push(op.usuario);
         return 'La mujer del abrigo verde se sienta frente a ti sin pedir permiso.';

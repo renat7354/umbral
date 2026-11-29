@@ -121,7 +121,7 @@ export class ProveedorSimulado implements ProveedorModelo {
     if (opciones.etiqueta?.paso === 'reparto') {
       const valor = this.opciones.alRepartir
         ? this.opciones.alRepartir(opciones as OpcionesJson<unknown>)
-        : { eleccion: { existenteId: null, nuevo: null, motivo: '' } };
+        : { eleccion: { existenteId: null, nuevo: null, motivo: '', papelRomantico: false } };
       return {
         valor: (opciones.esquema as ZodType<T>).parse(valor),
         uso: usoEstimado(opciones.usuario, ''),
