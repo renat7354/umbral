@@ -6,6 +6,20 @@ import { PanelEscena, type Pestana } from './PanelEscena.js';
 import { MarcaDeEscena } from './MarcaDeEscena.js';
 import { OfertaDeSalto } from './OfertaDeSalto.js';
 import { Sugerencias } from './Sugerencias.js';
+import { AvisoGasto } from './AvisoGasto.js';
+import { decidirAviso, guardarVistos, leerVistos, umbralesDe } from '../lib/aviso-gasto.js';
+
+// El tsconfig raíz no carga los tipos de `vite/client`; Vite sustituye igual las VITE_*.
+const entornoVite = (import.meta as { env?: Record<string, unknown> }).env ?? {};
+
+/** localStorage puede no existir o lanzar (ventana privada, datos bloqueados). */
+function almacen(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 export function Lector({
   historiaId,
@@ -34,6 +48,7 @@ export function Lector({
   const [prosaParcial, setProsaParcial] = useState('');
   // La línea del motor (F9), bajo la prosa en curso; solo existe si la puerta cortó.
   const [avisoMotor, setAvisoMotor] = useState('');
+  const [avisoGasto, setAvisoGasto] = useState<string | null>(null);
 
   const [textoComponer, setTextoComponer] = useState('');
   const [panelAbierto, setPanelAbierto] = useState(true);
@@ -60,9 +75,27 @@ export function Lector({
     }
   }, [historiaId]);
 
+  /*
+   * El aviso de gasto: consulta lo gastado y, si se cruzó un umbral, enseña una
+   * línea. Un fallo se ignora: ni se le enseña al jugador ni rompe nada.
+   */
+  const mirarGasto = useCallback(async () => {
+    try {
+      const coste = await api.coste();
+      const a = almacen();
+      const decision = decidirAviso(coste, leerVistos(a), umbralesDe(entornoVite), new Date());
+      guardarVistos(a, decision.vistos);
+      if (decision.mensaje) setAvisoGasto(decision.mensaje);
+    } catch {
+      // sin aviso
+    }
+  }, []);
+  const cerrarAviso = useCallback(() => setAvisoGasto(null), []);
+
   useEffect(() => {
     void recargar();
-  }, [recargar]);
+    void mirarGasto();
+  }, [recargar, mirarGasto]);
 
   /*
    * Volver a mirar al recuperar el foco.
@@ -145,7 +178,10 @@ export function Lector({
          * jugador ya puede escribir desde hace rato— para que aparezcan sin
          * que tenga que recargar.
          */
-        if (evento.tipo === 'listo') await recargar();
+        if (evento.tipo === 'listo') {
+          void mirarGasto();
+          await recargar();
+        }
         if (evento.tipo === 'fin') {
           /*
            * El turno ya está guardado y se puede leer, pero el servidor
@@ -433,6 +469,8 @@ export function Lector({
           </div>
         </>
       ) : null}
+
+      <AvisoGasto mensaje={avisoGasto} alCerrar={cerrarAviso} />
     </>
   );
 }

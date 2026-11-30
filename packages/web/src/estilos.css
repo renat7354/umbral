@@ -960,6 +960,42 @@ fieldset.campo input[type='radio'] {
   overflow-wrap: anywhere;
 }
 
+/* El aviso de gasto: una línea en la esquina inferior que se va sola. Flota por
+   encima de la barra (30) y por debajo de la hoja (40); nunca bloquea. En el
+   móvil se sienta SOBRE la barra inferior (no sobre la prosa); en escritorio,
+   no hay barra y queda en la esquina, junto a la caja de escribir. */
+.aviso-gasto {
+  position: fixed;
+  right: var(--paso-4);
+  bottom: calc(var(--paso-2) + env(safe-area-inset-bottom));
+  z-index: 36;
+  max-width: calc(100vw - 2 * var(--paso-4));
+  padding: var(--paso-2) var(--paso-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--tinta);
+  background: var(--fondo);
+  border: 1px solid var(--laton);
+  cursor: pointer;
+  animation: aparecer-aviso 0.2s ease-out;
+}
+
+@keyframes aparecer-aviso {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 1000px) {
+  .aviso-gasto {
+    bottom: var(--paso-4);
+  }
+}
+
 /* ---------------------------------------------------------------------------
    El corte: la oferta del Director y el salto del jugador
    --------------------------------------------------------------------------- */
