@@ -1050,3 +1050,71 @@ Todos están arreglados y una re-revisión los dio por buenos.
 - el botón lleva `role="status"`;
 - con la hoja abierta, el aviso queda debajo de ella;
 - en StrictMode de desarrollo se hace una consulta doble.
+
+## Cierre de E2 — 2026-11-30
+
+**Qué entra:**
+- **`CLAUDE.md` al día**, con los principios de E2:
+  - la puerta de entrada y las marcas `{p:id}`;
+  - la puerta de salida y una sola versión del texto (en modo medida);
+  - el dado lo tira el código y la dificultad sale de los datos;
+  - los estados son condiciones y no se reabren sin causa;
+  - las gramáticas están llenas: `npm run gramatica` en cada cambio de esquema, y lo que no quepa va a la pasada «lo resuelto».
+
+**Partida de cierre:** 30 turnos en *La séptima invocación*, con el proveedor real, sobre una base nueva en el scratchpad (no se tocaron tus partidas). Incluye un turno regenerado y un rebobinado. Se pasó por los seis CUJ:
+- **CUJ 1 (G8):** cuatro presentaciones, todas dentro de una réplica: la archimaga en T4, la joven del violín en T6, la capitana en T7 y la mujer del pijama sanitario en T12.
+  - 0 nombres no presentados en la prosa, los eventos del stream, la API (historia, memoria, ecos, registro, fichas) y los campos internos.
+  - Lo que recibieron el Narrador, el extractor y las sugerencias solo nombra al personaje en el turno de su presentación, que es lo previsto. El script marcó 37 coincidencias, y todas son esa instrucción o un falso positivo («marcas rojas»).
+- **CUJ 2 (G9):** la puerta va en modo medida. Marcó 20 de 30 pasajes y casi siempre habría cortado al principio. Revisados a mano:
+  - una toma de control de verdad: «Te levantas despacio»;
+  - negaciones que deciden la inacción: «Tú no te mueves», «No tomas el codo»;
+  - el acto de la tirada con otro verbo: «Te lanzas escalón arriba»;
+  - lo que el jugador escribió, en estilo indirecto: «Le dices que la piedra… parece muy antigua».
+
+  Es lo mismo que en F9. Se sigue en medida.
+- **CUJ 3 (G10):** 6 tiradas (5 en la rama activa y la variante descartada al regenerar), con 30 árbitros, ninguno fallido.
+  - **Resultados:** 2 éxitos con coste y 4 fallos con coste.
+  - **De frente,** contra la capitana: modificador -6, y -12 al regenerar. Fallo sin dados y queda herido. Regenerar volvió a decidir, pero por debajo de -5 no hay dados.
+  - **Factores:** la sorpresa (con tiza a los ojos) y la preparación entran con su apoyo. La debilidad no salió: el hecho de la cojera de la capitana lo descartó el validador (regla 3, la edad).
+  - 0 cifras en lo que recibió el Narrador.
+  - Los costes caducaron por duración: al final todas las fichas dicen «sin heridas».
+  - Regenerar no duplicó la herida: la pasada rechazó un segundo `herido` activo.
+- **CUJ 4 (G11):**
+  - 0 hilos reabiertos y 0 efectos reabiertos sin causa.
+  - La cura de la mujer del pijama sanitario no resolvió `herido` por la pasada: caducó solo. Ningún hecho quedó superado y ningún hilo se cerró en 30 turnos.
+  - El caso de Elena sigue cubierto por la prueba y el mini banco de F10.
+- **CUJ 5 (G12):**
+  - La racha máxima fue 3 (T1-T3), sin aviso ni ruptura.
+  - En los siete turnos de charla en la sala, el Director hizo avanzar la historia por su cuenta: dos escenas, dos hilos y una tirada, sin pasar de 2.
+- **CUJ 6 (G13):** con `decidirAviso` sobre `GET /api/coste?ultimosTurnos=1` tras cada turno, el aviso salió una vez, en T16: «Hoy llevas 2,12 USD».
+- **Rebobinar:** deshizo los dos últimos turnos. La racha y las condiciones quedaron como estaban, y una presentación repetida no se confirmó.
+- Todos los turnos acabaron con la memoria en ok.
+
+**`npm run coste`** sobre esa base: 30 turnos, 3,84 USD, **12,79 c por turno**.
+
+| Paso | USD | Llamadas |
+|---|---|---|
+| narrador | 1,83 | 30 |
+| director | 1,01 | 31 (un reintento por corte de la conexión, 0,04 USD) |
+| extractor | 0,41 | 30 |
+| resuelto | 0,24 | 30 |
+| árbitro | 0,14 | 30 |
+| rumores | 0,12 | 8 |
+| fichas | 0,08 | 8 |
+| sugerencias | 0,01 | 30 |
+
+A este ritmo, en 50 USD al mes caben 13 turnos diarios.
+
+**Lo que no se cumple de E2, o queda abierto:**
+- **G9:** la puerta sigue en medida. En la partida de cierre solo una de las marcas revisadas es una toma de control clara. Para cortar hará falta el plan B y decidir si las negaciones cuentan.
+- **El validador tira hechos buenos:**
+  - por citas que el extractor cose a partir de trozos («Lin Yuwei —dice. De Taipéi.»);
+  - por la regla de la edad cuando el pasaje habla de otra época («cuando tenía veinte años»).
+
+  Es trabajo del banco del extractor.
+- **La pasada «lo resuelto» no cerró nada por su cuenta en 30 turnos:** ni la cura, ni hilos, ni hechos superados. Funciona en el mini banco, pero en partida casi no actúa. Hay que vigilarla.
+- Siguen abiertos el plan B de la puerta, R3 y R4, y las fichas anteriores a F10 con «herida» (S21).
+
+Suite completa: 1601/1601, y el typecheck limpio.
+
+Gasto del cierre: 3,84 USD.

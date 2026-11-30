@@ -39,6 +39,11 @@ hechos, sugerencias, fichas, registro, ecos), todo en
 - **Si una pasada del post-proceso falla, el turno sigue siendo válido.**
 - **Ningún hecho del extractor se guarda sin pasar por `validarHechos`** (`engine/memoria/validar-hechos.ts`): cita literal y reglas de nombres, cifras, edad, parentescos y alias. Los de `aplicarObjetos` van con `cita` null y quedan exentos.
 - **Cada llamada al modelo lleva su paso** (`etiqueta.paso`): así se registra en `llamada_modelo` y `npm run coste` la cuenta.
+- **Nadie usa un nombre que el protagonista no ha oído** (puerta de entrada, `engine/conocidos.ts`). Hasta que un personaje queda presentado (`personaje_estado.presentado_en_turno`), el Narrador, el extractor, las sugerencias y la API lo ven por su epíteto. Los modelos que escriben texto citable lo reciben como `{p:id} epíteto` y al lector viaja un alias opaco, nunca el id. El Director, las fichas y los rumores ven los nombres canónicos porque no escriben texto visible.
+- **La prosa no decide por el protagonista** (puerta de salida, `engine/puerta/`). Lo que se muestra, se guarda, lee el extractor y vuelve al prompt es **una sola versión del texto**. La puerta va en modo medida (`MODO_PUERTA = 'medida'`): anota en `turno.puerta` y no corta. El corte está construido, pero no se activa sin decisión del autor.
+- **El dado lo tira el código, y la dificultad sale de los datos** (`engine/arbitro.ts`, `engine/tirada.ts`, `engine/intento.ts`). El árbitro solo nombra la clave, la oposición y los factores. Cada factor necesita un apoyo (un hecho o una cita de la entrada), y sin él se descarta. Las bandas, el modificador y los 2d6 los pone el motor. Al jugador le llegan solo la clave, el resultado y el coste, y al Narrador, en palabras.
+- **Los estados son condiciones y no se reabren sin causa** (`condicion`, `engine/resuelto.ts`). Un efecto resuelto o un hilo cerrado no vuelve sin un hecho nuevo con cita que lo cause. El estado de una ficha verificada se calcula al leerlo (`engine/estado-ficha.ts`).
+- **Las gramáticas están llenas.** La API rechaza con un 400 un esquema del Director o del extractor que crezca, y las pruebas no lo ven. Comprobar cada cambio de esquema con `npm run gramatica`. Lo que no quepa en el extractor va a la pasada «lo resuelto» (paso `resuelto`), no a una llamada nueva.
 
 ## Contenido
 
