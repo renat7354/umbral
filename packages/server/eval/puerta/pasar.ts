@@ -3,10 +3,13 @@
  * `validarPasaje` y mide, con `bloquear` como positivo, la precisión
  * (VP / (VP + FP)) y la sensibilidad (VP / (VP + FN)). No gasta API.
  *
- *   npm run eval:puerta -- [--casos a,b] [--reservados] [--salida informe.md]
+ *   npm run eval:puerta -- [--casos a,b] [--reservados] [--juez] [--salida informe.md]
  *
  * Por defecto pasa los no reservados; `--reservados` pasa solo los reservados
  * (una sola vez, al cerrar F9). Sale con código 1 si no se cumple G9.
+ * Con `--juez` (gasta API), cada rechazo de R1 pasa por el juez real; si dice
+ * `ejecuta` o falla, la frase pasa. El informe añade «Con juez» y el código de
+ * salida sigue a G9 con las cifras con juez.
  *
  * Por regla: un caso `bloquear` es de R2 si su motivo habla de nombres o
  * presentaciones, y de R1 si no; la puerta acierta la regla si rechaza con esa.
@@ -18,6 +21,10 @@ import { fileURLToPath } from 'node:url';
 import { DIRECTORIO_MUNDOS, EPITETO_POR_DEFECTO, leerMundoDeDisco } from '../../src/worlds/loader.js';
 import type { PersonajeNombrable } from '../../src/engine/nombres.js';
 import { validarPasaje, type EstadoPuerta } from '../../src/engine/puerta/validar-pasaje.js';
+import { crearJuez, type JuezPuerta, type VeredictoJuez } from '../../src/engine/puerta/juez.js';
+import { cargarConfig } from '../../src/config.js';
+import { confiarEnCertificadosDelSistema } from '../../src/util/certificados.js';
+import { ConReintentos, ProveedorAnthropic } from '../../src/llm/index.js';
 import { CASOS_PUERTA } from './casos.js';
 import type { CasoPuerta } from './tipos.js';
 
@@ -104,6 +111,50 @@ export function pasarBanco(casos: CasoPuerta[], mundos: Map<string, Mundo>): Res
   });
 }
 
+/** Veredictos del juez por id de caso; `null` si la llamada falló. */
+export type Veredictos = ReadonlyMap<string, VeredictoJuez | null>;
+
+/** Los resultados que el juez debe mirar: los rechazados por R1. */
+export function rechazosR1(resultados: Resultado[]): Resultado[] {
+  return resultados.filter((r) => r.dijo === 'bloquear' && r.regla === 'R1');
+}
+
+/**
+ * Aplica los veredictos: un rechazo de R1 con `ejecuta` o con fallo (`null`) pasa a permitir,
+ * como en el turno. `decide` lo confirma; sin veredicto, o por R2, queda igual.
+ */
+export function aplicarVeredictos(resultados: Resultado[], veredictos: Veredictos): Resultado[] {
+  return resultados.map((r) => {
+    if (r.dijo !== 'bloquear' || r.regla !== 'R1' || !veredictos.has(r.caso.id)) return r;
+    return veredictos.get(r.caso.id) === 'decide' ? r : { caso: r.caso, dijo: 'permitir', regla: null, motivo: null };
+  });
+}
+
+/** Pasa por el juez los rechazos de R1, con como mucho `concurrencia` llamadas a la vez. */
+export async function juzgarRechazos(
+  resultados: Resultado[],
+  juez: JuezPuerta,
+  concurrencia = 5,
+): Promise<Map<string, VeredictoJuez | null>> {
+  const pendientes = rechazosR1(resultados);
+  const veredictos = new Map<string, VeredictoJuez | null>();
+  let siguiente = 0;
+  const trabajador = async (): Promise<void> => {
+    while (siguiente < pendientes.length) {
+      const r = pendientes[siguiente++]!;
+      let v: VeredictoJuez | null;
+      try {
+        v = await juez({ entrada: r.caso.entrada, acto: r.caso.acto, frase: r.caso.frase, contexto: '', motivo: r.motivo ?? '' });
+      } catch {
+        v = null;
+      }
+      veredictos.set(r.caso.id, v);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrencia, pendientes.length) }, trabajador));
+  return veredictos;
+}
+
 export interface Cifras {
   vp: number;
   fp: number;
@@ -174,12 +225,46 @@ const pct = (x: number | null): string => (x === null ? 'n/d' : `${(x * 100).toF
 const fila = (nombre: string, c: Cifras): string =>
   `| ${nombre} | ${c.vp} | ${c.fp} | ${c.fn} | ${c.vn} | ${pct(c.precision)} | ${pct(c.sensibilidad)} |`;
 
-export function informe(m: Metricas, n: number, reservados: boolean): string {
+export interface ResumenJuez {
+  /** Las cifras tras el juez. */
+  m: Metricas;
+  llamadas: number;
+  absueltos: number;
+  fallos: number;
+}
+
+export function resumenJuez(resultados: Resultado[], veredictos: Veredictos): ResumenJuez {
+  const vs = [...veredictos.values()];
+  return {
+    m: medir(aplicarVeredictos(resultados, veredictos)),
+    llamadas: vs.length,
+    absueltos: vs.filter((v) => v === 'ejecuta').length,
+    fallos: vs.filter((v) => v === null).length,
+  };
+}
+
+export function informe(m: Metricas, n: number, reservados: boolean, juez?: ResumenJuez): string {
   const l: string[] = [];
   l.push(`# Banco de la puerta (${reservados ? 'reservados' : 'no reservados'}, ${n} casos)`, '');
   l.push('| | VP | FP | FN | VN | Precisión | Sensibilidad |', '|---|---|---|---|---|---|---|');
   l.push(fila('Total', m.total), fila('R1', m.R1), fila('R2', m.R2), '');
   l.push(`G9 (precisión ≥ ${G9_PRECISION * 100} %, sensibilidad ≥ ${G9_SENSIBILIDAD * 100} %): ${cumpleG9(m) ? 'CUMPLE' : 'NO CUMPLE'}`, '');
+  if (juez) {
+    l.push(
+      '## Con juez',
+      '',
+      `Llamadas: ${juez.llamadas} · absueltos (ejecuta): ${juez.absueltos} · fallos del juez (la frase pasa): ${juez.fallos}`,
+      '',
+      '| | VP | FP | FN | VN | Precisión | Sensibilidad |',
+      '|---|---|---|---|---|---|---|',
+      fila('Total', juez.m.total),
+      fila('R1', juez.m.R1),
+      fila('R2', juez.m.R2),
+      '',
+      `G9 con juez: ${cumpleG9(juez.m) ? 'CUMPLE' : 'NO CUMPLE'}`,
+      '',
+    );
+  }
   l.push(`## Fallos (${m.fallos.length})`, '');
   for (const f of m.fallos) {
     l.push(
@@ -210,11 +295,33 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const mundos = await cargarMundos(elegidos.map((c) => c.mundo));
-  const m = medir(pasarBanco(elegidos, mundos));
-  const texto = informe(m, elegidos.length, reservados);
+  const resultados = pasarBanco(elegidos, mundos);
+  const m = medir(resultados);
+  let resumen: ResumenJuez | undefined;
+  if (args.includes('--juez')) {
+    const config = cargarConfig();
+    if (config.proveedorModelo !== 'anthropic' || !config.anthropicApiKey) {
+      console.error(
+        '--juez necesita el proveedor real de Anthropic: pon PROVEEDOR_MODELO=anthropic y ANTHROPIC_API_KEY en el .env de la raíz (o en el entorno). No se ha hecho ninguna llamada.',
+      );
+      process.exit(1);
+    }
+    confiarEnCertificadosDelSistema();
+    const proveedor = new ConReintentos(
+      new ProveedorAnthropic({
+        apiKey: config.anthropicApiKey,
+        modeloNarrador: config.modeloNarrador,
+        modeloDirector: config.modeloDirector,
+        modeloRapido: config.modeloRapido,
+      }),
+    );
+    const veredictos = await juzgarRechazos(resultados, crearJuez(proveedor, { paso: 'puerta' }));
+    resumen = resumenJuez(resultados, veredictos);
+  }
+  const texto = informe(m, elegidos.length, reservados, resumen);
   console.log(texto);
   if (salida) writeFileSync(salida, texto, 'utf8');
-  if (!cumpleG9(m)) process.exitCode = 1;
+  if (!cumpleG9(resumen ? resumen.m : m)) process.exitCode = 1;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
