@@ -973,3 +973,51 @@ Todos están arreglados y una re-revisión los dio por buenos.
 - un personaje nuevo no se puede presentar en su turno de llegada;
 - el Director a veces vuelve a proponer en `presenta` a quien ya está presentado; deja una línea de log, sin efecto;
 - `demo.ts` no emite fragmentos de pensamiento.
+
+## F10: lo resuelto y los bucles — 2026-11-30
+
+**Qué entra:**
+- **La pasada de lo resuelto** (`engine/resuelto.ts`, `engine/prompts/resuelto.ts`, paso `resuelto`, modelo del Director). Va después del extractor y decide tres cosas:
+  - qué hecho nuevo supera a uno viejo (`hecho.superado_por`);
+  - qué efecto del catálogo del mundo empieza o termina en el pasaje (`condicion`), con su cita y, para reabrir algo ya resuelto, una `causa`;
+  - qué hilo queda cerrado y con qué hecho (`hilo.cerrado_por`).
+
+  El modelo lo propone sobre un mensaje velado. Los hilos le llegan con etiquetas opacas (`hilo-N`), porque sus ids pueden llevar nombres no presentados (G8). `validarResuelto` lo comprueba todo en código, y se escribe en una transacción, con `registrarCambio` antes de cada fila: rebobinar lo deshace.
+- **La ficha por efectos:** el estado de la cabecera sale de las condiciones activas. El extractor ya no escribe estados físicos (`estados[].estado` fuera), y la situación actual no se arrastra si no se renueva. Las fichas anteriores a F10 llevan `estado_verificado = false` (migración `estado-sin-verificar`) y conservan su estado hasta el primer efecto de la entidad (S21).
+- **Señales de avance por turno** (`decision_director.senales`): hilo, tirada, efecto, relación grave, escena y presentación. Valen `null` en los turnos de antes de E2 y `'desconocido'` si el post-proceso falló.
+- **El contador de bucles** (`engine/bucles.ts`) es una función pura de la rama, así que rebobinar lo devuelve solo. Con 4 turnos sin avance, el Director recibe un aviso. Con más de 4, `rupturaDeBucle` no puede ser `'ninguna'`: si lo es, se reintenta una vez. La racha máxima es 5.
+- **`rupturaDeBucle`** es un enum en el Director. Ni ella ni `senales` viajan al jugador ni al Narrador.
+
+**Decisiones:**
+- **Pasada aparte** (decisión del autor). La gramática del extractor está llena: no le cabe ni `supera` ni `efectos`, ni quitándole `estados[].estado`. Al Director solo le cabe un enum más.
+- **Regla para el futuro:** esta pasada es *la* pasada de desborde del extractor. Lo que no quepa en él va aquí, no a una llamada nueva.
+- **El aviso llega en el cuarto turno y la ruptura es obligatoria a partir del quinto,** según §15 y G12. Se elige así frente a la redacción de CUJ 5.
+- **Cerrar un hilo lo decide la pasada**, en el mismo turno y con el hecho nuevo, y no el Director en el turno siguiente como decía CUJ 4. Así el Director no tiene que esperar a que exista el hecho.
+- **Una cita que no casa con la prosa se rechaza.** Es conservador: se pierde el efecto, pero no se filtra nada.
+- **El estado de una ficha verificada se calcula al leerlo** (para el Narrador y el Director), desde las condiciones activas. Así, un PNJ cuyo efecto caducó fuera de escena no vuelve «herido».
+- **Las entidades de la pasada son solo las que están en escena y el protagonista.** Solo de ellas se cargan los efectos activos y los resueltos, así que solo para ellas se pueden comprobar los duplicados y la regla de no reabrir.
+
+**Cifras:**
+- `npm run gramatica`: caben los ocho esquemas.
+- **Partida real en *La séptima invocación*, de 10 turnos:**
+  - 12,86 c por turno;
+  - el paso `resuelto` cuesta 0,64 c por turno, con 0 fallos y 0 rechazos;
+  - las señales no llegan al jugador;
+  - el Director hizo avanzar la historia por su cuenta (hilos y escenas), y no hubo ninguna racha.
+- **Partida de bucle, de 6 turnos:**
+  - sin forzar nada, la racha llegó a 4;
+  - con el aviso, el Director rompió el bucle por su cuenta (`decision`, con corte de escena);
+  - con la racha forzada a 5, la ruptura obligatoria salió al primer intento (`hilo`).
+- **Mini banco de la pasada contra la API, 4 de 4:**
+  - la cura resuelve `enfermo`, supera el hecho viejo y cierra el hilo (CUJ 4);
+  - un pasaje sin nada devuelve todo vacío;
+  - no reabre una enfermedad sin causa;
+  - resuelve la herida que se cierra.
+- Suite completa: 1584/1584 antes de los arreglos de la revisión final.
+
+**Lo que queda:**
+- **Para el autor:** las fichas de las partidas anteriores a F10 que digan «herida» sin condición detrás conservan esa etiqueta hasta el primer efecto de la entidad (S21), y nada la resuelve antes. Se acepta por ahora. Las alternativas son ponerlas a «sin heridas» cuando la entidad salga en escena sin efectos activos, o dárselas a la pasada como algo que se puede resolver.
+- Los tipos sin duración (`enfermo`, `maldito`, `desaparecido`) dependen de que la pasada los resuelva. Hay que vigilarlo en partidas largas.
+- **Menores aparcados** en las revisiones por tarea:
+  - `asegurarFichas` crea la ficha con el estado que inventa el modelo, y el primer post-proceso lo pisa;
+  - la escena de relleno de una partida vieja no cuenta como señal.
