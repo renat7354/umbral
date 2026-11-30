@@ -69,11 +69,19 @@ interface Jugada {
 
 async function jugar(
   prosa: string,
-  opciones: { modoPuerta?: ModoPuerta; decision?: DecisionDirector; arbitro?: unknown; entrada?: string } = {},
+  opciones: {
+    modoPuerta?: ModoPuerta;
+    decision?: DecisionDirector;
+    arbitro?: unknown;
+    entrada?: string;
+    /** El veredicto del juez simulado. Sin él, la puerta va sin juez y las expectativas de antes del juez no cambian. */
+    juez?: 'decide' | 'ejecuta';
+  } = {},
 ): Promise<Jugada> {
   const extractorVio: string[] = [];
   const simulado = new ProveedorSimulado({
     alArbitrar: () => ({ intento: opciones.arbitro ?? null }),
+    alJuzgarPuerta: () => ({ razon: '', veredicto: opciones.juez ?? 'decide' }),
     alGenerarJson: (o) => {
       extractorVio.push(o.usuario);
       return EXTRACCION_VACIA;
@@ -89,6 +97,8 @@ async function jugar(
     historiaId: HISTORIA_ID,
     entradaJugador: opciones.entrada ?? 'Espero.',
     ...(opciones.modoPuerta ? { modoPuerta: opciones.modoPuerta } : {}),
+    // Con juez, el turno crea el de verdad sobre el simulado; sin él, la puerta va sola.
+    ...(opciones.juez ? {} : { juezPuerta: null }),
   })) {
     eventos.push(e);
   }
@@ -185,6 +195,29 @@ describe('modo corte: lo que no pasa no sale', () => {
     expect(j.fila.puerta).toBeNull();
     const narrador = (await listarLlamadas(db)).filter((l) => l.paso === 'narrador');
     expect(narrador[0]!.estimado).toBe(false);
+  });
+});
+
+describe('modo corte con el juez de la puerta', () => {
+  type Registro = { corte: { juez: string } | null; rechazos: { regla: string; juez: string }[] };
+
+  it('si el juez absuelve la frase de R1, el pasaje sale entero y el rechazo queda anotado', async () => {
+    const j = await jugar(PROSA_R1, { modoPuerta: 'corte', juez: 'ejecuta' });
+    expect(j.turno.prosa).toBe(PROSA_R1);
+    const fragmentos = j.eventos.flatMap((e) => (e.tipo === 'fragmento' ? [e.texto] : []));
+    expect(fragmentos.join('')).toBe(PROSA_R1);
+    const puerta = j.fila.puerta as Registro;
+    expect(puerta.corte).toBeNull();
+    expect(puerta.rechazos.map((r) => [r.regla, r.juez])).toEqual([['R1', 'ejecuta']]);
+    const juez = (await listarLlamadas(db)).filter((l) => l.paso === 'puerta');
+    expect(juez).toHaveLength(1);
+  });
+
+  it('si el juez confirma, corta como sin juez', async () => {
+    const j = await jugar(PROSA_R1, { modoPuerta: 'corte', juez: 'decide' });
+    expect(j.turno.prosa).toBe(PRIMERA);
+    const puerta = j.fila.puerta as Registro;
+    expect(puerta.corte!.juez).toBe('decide');
   });
 });
 
@@ -293,11 +326,11 @@ describe('PuertaDeSalida suelta por fragmentos', () => {
     confirmadas: [], resultadoContado: false,
   });
 
-  it('en corte retiene hasta el final de la frase y corta en la rechazada', () => {
+  it('en corte retiene hasta el final de la frase y corta en la rechazada', async () => {
     const p = new PuertaDeSalida('corte', estado());
     const salidas = [];
     for (const t of PROSA_R1.match(/\S+\s*/g)!) {
-      salidas.push(p.añadir(t));
+      salidas.push(await p.añadir(t));
       if (salidas.at(-1)!.cortar) break;
     }
     expect(salidas.some((s) => s.cortar)).toBe(true);
@@ -306,11 +339,11 @@ describe('PuertaDeSalida suelta por fragmentos', () => {
     expect(p.registro(p.textoRecibido).cruda).toBe(p.textoRecibido);
   });
 
-  it('en medida suelta cada fragmento tal cual', () => {
+  it('en medida suelta cada fragmento tal cual', async () => {
     const p = new PuertaDeSalida('medida', estado());
-    expect(p.añadir('Hay un ')).toEqual({ soltar: 'Hay un ', cortar: false });
-    expect(p.añadir('silencio.')).toEqual({ soltar: 'silencio.', cortar: false });
-    expect(p.cerrar()).toEqual({ soltar: '', cortar: false });
+    expect(await p.añadir('Hay un ')).toEqual({ soltar: 'Hay un ', cortar: false });
+    expect(await p.añadir('silencio.')).toEqual({ soltar: 'silencio.', cortar: false });
+    expect(await p.cerrar()).toEqual({ soltar: '', cortar: false });
     expect(p.textoSoltado).toBe('Hay un silencio.');
   });
 });

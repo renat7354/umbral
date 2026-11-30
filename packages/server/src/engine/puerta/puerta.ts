@@ -9,6 +9,16 @@
  * - **corte**: retiene el texto hasta el final de cada frase, la valida y solo
  *   entonces la suelta. Con el primer rechazo pide cortar el stream; lo que no
  *   se soltó no llega ni al jugador ni al extractor.
+ *
+ * El juez (pendientes de E2): una llamada barata que mira solo las frases que
+ * R1 rechazó por léxico, nunca las de R2. En corte, la puerta lo espera antes de
+ * seguir: si confirma (`'decide'`), corta como siempre; si absuelve
+ * (`'ejecuta'`) o falla (`'fallo'`), la frase se acepta y el estado avanza como
+ * si hubiera pasado. Ante un fallo la frase pasa: un juez caído no puede dejar al
+ * jugador sin pasaje. En medida, el texto sale al instante y los juicios corren
+ * por detrás; `cerrar()` los espera para que el registro lleve cada veredicto.
+ * Los rechazos absueltos o con fallo siguen en `rechazos`, para medir, pero no
+ * cuentan como corte.
  */
 
 import {
@@ -18,6 +28,7 @@ import {
   type FraseEnContexto,
 } from './validar-pasaje.js';
 import { BuferDeFrases, type Frase } from './frases.js';
+import type { CasoJuez, JuezPuerta } from './juez.js';
 
 export type ModoPuerta = 'medida' | 'corte';
 export const MODO_PUERTA: ModoPuerta = 'medida';
@@ -28,13 +39,15 @@ export interface CortePuerta {
   frase: string;
   palabrasAntes: number;
   antesDelResultado: boolean;
+  /** El veredicto del juez: null si no hubo juez o la regla es R2; 'fallo' si el juez no respondió. */
+  juez: 'decide' | 'ejecuta' | 'fallo' | null;
 }
 
 export interface RegistroPuerta {
   modo: ModoPuerta;
-  /** Lo que se cortaría (medida) o lo que se cortó (corte): el primer rechazo. */
+  /** Lo que se cortaría (medida) o lo que se cortó (corte): el primer rechazo que cuenta (sin juez o confirmado). */
   corte: CortePuerta | null;
-  /** Todos los rechazos del pasaje (en medida sigue validando tras el primero). */
+  /** Todos los rechazos del pasaje (en medida sigue validando tras el primero), también los absueltos. */
   rechazos: CortePuerta[];
   /** La prosa cruda, solo si se cortó de verdad. */
   cruda: string | null;
@@ -61,45 +74,59 @@ export class PuertaDeSalida {
   /** Si la puerta falló: el texto pasa tal cual y ya no se juzga nada. */
   private error: string | null = null;
   private libre = '';
+  /** En medida: los juicios lanzados sin esperar; `cerrar()` los espera todos. */
+  private readonly pendientes: Promise<void>[] = [];
 
   constructor(
     private readonly modo: ModoPuerta,
     estado: EstadoPuerta,
+    private readonly juez?: JuezPuerta,
   ) {
     this.estado = estado;
   }
 
-  /** Devuelve lo que se puede soltar ya y si hay que cortar. En medida suelta todo al momento. */
-  añadir(texto: string): SalidaPuerta {
+  /**
+   * Devuelve lo que se puede soltar ya y si hay que cortar. En medida suelta todo al momento.
+   * Cada llamada se espera antes de la siguiente: el búfer y la posición soltada no admiten dos a la vez.
+   */
+  async añadir(texto: string): Promise<SalidaPuerta> {
     if (this.cortado) return { soltar: '', cortar: true };
     if (this.error !== null) return this.pasar(texto);
     if (this.modo === 'medida') this.soltado += texto;
     try {
       const frases = this.bufer.añadir(texto);
       if (this.modo === 'medida') {
-        for (const f of frases) this.juzgar(f);
+        for (const f of frases) await this.juzgar(f);
         return { soltar: texto, cortar: false };
       }
-      return this.soltarLoAceptado(frases, false);
+      return await this.soltarLoAceptado(frases, false);
     } catch (e) {
       return this.averiar(e, texto);
     }
   }
 
-  /** Al acabar el stream: valida el resto. */
-  cerrar(): SalidaPuerta {
+  /** Al acabar el stream: valida el resto y, en medida, espera los juicios pendientes. */
+  async cerrar(): Promise<SalidaPuerta> {
+    await Promise.all(this.pendientes);
     if (this.cortado) return { soltar: '', cortar: true };
     if (this.error !== null) return { soltar: '', cortar: false };
     try {
       const frases = this.bufer.cerrar();
       if (this.modo === 'medida') {
-        for (const f of frases) this.juzgar(f);
+        for (const f of frases) await this.juzgar(f);
+        // Las frases del cierre también pueden haber lanzado juicios.
+        await Promise.all(this.pendientes);
         return { soltar: '', cortar: false };
       }
-      return this.soltarLoAceptado(frases, true);
+      return await this.soltarLoAceptado(frases, true);
     } catch (e) {
       return this.averiar(e, '');
     }
+  }
+
+  /** Una puerta nueva del mismo modo y con el mismo juez, que parte del estado actual (confirmadas, resultado contado…). */
+  paraContinuar(): PuertaDeSalida {
+    return new PuertaDeSalida(this.modo, { ...this.estado }, this.juez);
   }
 
   /** Tras un fallo de la puerta, el texto pasa tal cual y no se corta nunca. */
@@ -126,7 +153,7 @@ export class PuertaDeSalida {
   registro(prosaCompleta: string): RegistroPuerta {
     return {
       modo: this.modo,
-      corte: this.rechazos[0] ?? null,
+      corte: this.rechazos.find((r) => r.juez === null || r.juez === 'decide') ?? null,
       rechazos: [...this.rechazos],
       cruda: this.cortado ? prosaCompleta : null,
       confirmadas: [...this.estado.confirmadas],
@@ -157,11 +184,11 @@ export class PuertaDeSalida {
   }
 
   /** Modo corte: suelta las frases aceptadas y se detiene en la primera rechazada. */
-  private soltarLoAceptado(frases: Frase[], final: boolean): SalidaPuerta {
+  private async soltarLoAceptado(frases: Frase[], final: boolean): Promise<SalidaPuerta> {
     const todo = this.bufer.texto;
     let hasta = this.posSoltada;
     for (const f of frases) {
-      if (!this.juzgar(f)) {
+      if (!(await this.juzgar(f))) {
         this.cortado = true;
         break;
       }
@@ -186,8 +213,8 @@ export class PuertaDeSalida {
     return (hastaAqui.match(/[—―]/g) ?? []).length % 2 === 1;
   }
 
-  /** Valida una frase y avanza el estado. Devuelve si pasó. */
-  private juzgar(f: Frase): boolean {
+  /** Valida una frase y avanza el estado. Devuelve si pasó (en corte, también si el juez la absolvió o falló). */
+  private async juzgar(f: Frase): Promise<boolean> {
     const todo = this.bufer.texto;
     const inicioParrafo = todo.lastIndexOf('\n', f.inicio - 1) + 1;
     const enContexto: FraseEnContexto = {
@@ -200,13 +227,39 @@ export class PuertaDeSalida {
     // En corte, la frase rechazada no llega a nadie: sus efectos (presentaciones, resultado contado) tampoco.
     if (r.ok || this.modo === 'medida') this.estado = avanzarEstado(antes, r);
     if (r.ok) return true;
-    this.rechazos.push({
+    const rechazo: CortePuerta = {
       regla: r.regla,
       motivo: r.motivo,
       frase: f.texto,
       palabrasAntes: contarPalabras(todo.slice(0, f.inicio)),
       antesDelResultado: antes.plantillaResultado !== null && !antes.resultadoContado,
-    });
-    return false;
+      juez: null,
+    };
+    this.rechazos.push(rechazo);
+    // R2 corta siempre: el juez solo mira lo que R1 rechazó por léxico.
+    if (r.regla !== 'R1' || !this.juez) return false;
+    const caso: CasoJuez = {
+      entrada: antes.entrada,
+      acto: antes.acto,
+      frase: f.texto,
+      contexto: todo.slice(Math.max(0, f.inicio - 800), f.inicio),
+      motivo: r.motivo,
+    };
+    // Un juez que lanza cuenta como uno que falla: la frase pasa.
+    const juicio = this.juez(caso).catch(() => null);
+    if (this.modo === 'medida') {
+      // En medida el estado ya avanzó arriba; el veredicto se anota cuando llegue.
+      this.pendientes.push(
+        juicio.then((v) => {
+          rechazo.juez = v ?? 'fallo';
+        }),
+      );
+      return false;
+    }
+    rechazo.juez = (await juicio) ?? 'fallo';
+    if (rechazo.juez === 'decide') return false;
+    // Absuelta, o sin juez que responda: la frase se acepta y sus efectos cuentan.
+    this.estado = avanzarEstado(antes, r);
+    return true;
   }
 }

@@ -19,12 +19,13 @@ const corte = (p: Partial<CortePuerta> = {}): CortePuerta => ({
   frase: 'Te levantas.',
   palabrasAntes: 300,
   antesDelResultado: false,
+  juez: null,
   ...p,
 });
 
 const registro = (rechazos: CortePuerta[]): RegistroPuerta => ({
   modo: 'medida',
-  corte: rechazos[0] ?? null,
+  corte: rechazos.find((r) => r.juez === null || r.juez === 'decide') ?? null,
   rechazos,
   cruda: null,
   confirmadas: [],
@@ -41,9 +42,26 @@ describe('medir la puerta', () => {
       { mundoId: 'b', turnoId: '4', puerta: registro([]) },
     ]);
     expect(medidas).toEqual([
-      { mundoId: 'a', turnos: 3, conPuerta: 2, rechazosPorRegla: { R1: 2, R2: 1 }, primerCorteCorto: 1, antesDelResultado: 1 },
-      { mundoId: 'b', turnos: 1, conPuerta: 0, rechazosPorRegla: {}, primerCorteCorto: 0, antesDelResultado: 0 },
+      { mundoId: 'a', turnos: 3, conPuerta: 2, rechazosPorRegla: { R1: 2, R2: 1 }, primerCorteCorto: 1, antesDelResultado: 1, absueltas: 0 },
+      { mundoId: 'b', turnos: 1, conPuerta: 0, rechazosPorRegla: {}, primerCorteCorto: 0, antesDelResultado: 0, absueltas: 0 },
     ]);
+  });
+
+  it('los rechazos que el juez absolvió no cuentan, salvo en «Absueltas por el juez»', () => {
+    const turnos = [
+      { mundoId: 'a', turnoId: '1', puerta: registro([corte({ juez: 'ejecuta', palabrasAntes: 10, antesDelResultado: true })]) },
+      {
+        mundoId: 'a',
+        turnoId: '2',
+        puerta: registro([corte({ juez: 'ejecuta', palabrasAntes: 10 }), corte({ juez: 'decide', frase: 'Te vas.' })]),
+      },
+      { mundoId: 'a', turnoId: '3', puerta: registro([corte({ juez: 'fallo', frase: 'Te sientas.' })]) },
+    ];
+    expect(medirMundos(turnos)).toEqual([
+      { mundoId: 'a', turnos: 3, conPuerta: 2, rechazosPorRegla: { R1: 2 }, primerCorteCorto: 0, antesDelResultado: 0, absueltas: 2 },
+    ]);
+    expect(muestraDeRechazos(turnos).map((r) => r.frase)).toEqual(['Te vas.', 'Te sientas.']);
+    expect(montarInforme(turnos)).toContain('Absueltas por el juez: 2');
   });
 
   it('la muestra se limita a 20 y se reparte', () => {

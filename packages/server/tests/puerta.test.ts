@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { contadorDeIndices, type PersonajeNombrable } from '../src/engine/nombres.js';
 import { PuertaDeSalida } from '../src/engine/puerta/puerta.js';
+import type { CasoJuez, JuezPuerta } from '../src/engine/puerta/juez.js';
 import {
   DETECTORES,
   avanzarEstado,
@@ -497,42 +498,42 @@ describe('revisión final: réplicas de varias oraciones, retención y fallos', 
     expect(validarPasaje(segunda, fiel).ok).toBe(true);
   });
 
-  it('I3 en medida: se registra al llegar el inciso y el texto sale entero', () => {
+  it('I3 en medida: se registra al llegar el inciso y el texto sale entero', async () => {
     const p = new PuertaDeSalida('medida', estado({ entrada: 'Le digo que me voy' }));
-    const salida = p.añadir('—No pienso pagarte nada. Me voy —dices. ');
-    p.cerrar();
+    const salida = await p.añadir('—No pienso pagarte nada. Me voy —dices. ');
+    await p.cerrar();
     expect(salida.soltar).toBe('—No pienso pagarte nada. Me voy —dices. ');
     expect(p.registro('').rechazos.map((r) => r.regla)).toEqual(['R1']);
   });
 
-  it('I3 en corte: retiene la réplica abierta y, si el inciso la rechaza, no sale nada', () => {
+  it('I3 en corte: retiene la réplica abierta y, si el inciso la rechaza, no sale nada', async () => {
     const p = new PuertaDeSalida('corte', estado({ entrada: 'Le digo que me voy' }));
-    expect(p.añadir('—No pienso pagarte nada. ')).toEqual({ soltar: '', cortar: false });
-    const r = p.añadir('Me voy —dices. ');
+    expect(await p.añadir('—No pienso pagarte nada. ')).toEqual({ soltar: '', cortar: false });
+    const r = await p.añadir('Me voy —dices. ');
     expect(r.cortar).toBe(true);
     expect(p.textoSoltado).toBe('');
   });
 
-  it('I3 en corte: si el inciso la acepta, sale todo a la vez', () => {
+  it('I3 en corte: si el inciso la acepta, sale todo a la vez', async () => {
     const p = new PuertaDeSalida('corte', estado({ entrada: 'Digo que no pienso pagarte nada y me voy' }));
-    expect(p.añadir('—No pienso pagarte nada. ').soltar).toBe('');
-    const r = p.añadir('Me voy —dices. ');
+    expect((await p.añadir('—No pienso pagarte nada. ')).soltar).toBe('');
+    const r = await p.añadir('Me voy —dices. ');
     expect(r).toEqual({ soltar: '—No pienso pagarte nada. Me voy —dices.', cortar: false });
   });
 
-  it('I2: «Soy Orso. Vengo de lejos» es una sola réplica: confirma la presentación y no rechaza', () => {
+  it('I2: «Soy Orso. Vengo de lejos» es una sola réplica: confirma la presentación y no rechaza', async () => {
     const e = estado({ presenta: ['orso'], conocidos: ['aurelia'] });
     const p = new PuertaDeSalida('medida', e);
-    p.añadir('«Soy Orso. Vengo de lejos», dice.');
-    p.cerrar();
+    await p.añadir('«Soy Orso. Vengo de lejos», dice.');
+    await p.cerrar();
     expect(p.confirmadas).toEqual(['orso']);
     expect(p.registro('').rechazos).toEqual([]);
   });
 
-  it('I2: la 2.ª persona dentro de una réplica de otro con varias oraciones no se juzga', () => {
+  it('I2: la 2.ª persona dentro de una réplica de otro con varias oraciones no se juzga', async () => {
     const p = new PuertaDeSalida('medida', estado());
-    p.añadir('«Dices tonterías. Vete», responde.');
-    p.cerrar();
+    await p.añadir('«Dices tonterías. Vete», responde.');
+    await p.cerrar();
     expect(p.registro('').rechazos).toEqual([]);
   });
 
@@ -540,22 +541,22 @@ describe('revisión final: réplicas de varias oraciones, retención y fallos', 
     const lanza = () => {
       throw new Error('detector roto');
     };
-    const conDetectorRoto = (f: () => void) => {
+    const conDetectorRoto = async (f: () => Promise<void>) => {
       DETECTORES.push(lanza);
       const consola = console.error;
       console.error = () => {};
       try {
-        f();
+        await f();
       } finally {
         console.error = consola;
         DETECTORES.pop();
       }
     };
 
-    it('en medida: el texto sale entero y queda anotado', () => {
-      conDetectorRoto(() => {
+    it('en medida: el texto sale entero y queda anotado', async () => {
+      await conDetectorRoto(async () => {
         const p = new PuertaDeSalida('medida', estado());
-        const fuera = [p.añadir('Hola mundo. Y más ').soltar, p.añadir('texto. ').soltar, p.cerrar().soltar].join('');
+        const fuera = [(await p.añadir('Hola mundo. Y más ')).soltar, (await p.añadir('texto. ')).soltar, (await p.cerrar()).soltar].join('');
         expect(fuera).toBe('Hola mundo. Y más texto. ');
         expect(p.textoSoltado).toBe('Hola mundo. Y más texto. ');
         expect(p.registro('').error).toBe('detector roto');
@@ -563,12 +564,12 @@ describe('revisión final: réplicas de varias oraciones, retención y fallos', 
       });
     });
 
-    it('en corte: suelta lo retenido, no corta y el texto sigue sin la puerta', () => {
-      conDetectorRoto(() => {
+    it('en corte: suelta lo retenido, no corta y el texto sigue sin la puerta', async () => {
+      await conDetectorRoto(async () => {
         const p = new PuertaDeSalida('corte', estado());
-        const a = p.añadir('Hola mundo. Y más ');
-        const b = p.añadir('texto. ');
-        const c = p.cerrar();
+        const a = await p.añadir('Hola mundo. Y más ');
+        const b = await p.añadir('texto. ');
+        const c = await p.cerrar();
         expect([a, b, c].some((x) => x.cortar)).toBe(false);
         expect(a.soltar + b.soltar + c.soltar).toBe('Hola mundo. Y más texto. ');
         expect(p.textoSoltado).toBe('Hola mundo. Y más texto. ');
@@ -593,5 +594,99 @@ describe('estados y subordinadas (partida del tren de F9)', () => {
   it('sin eco de la entrada, «te pones de pie» y «te quedas con el cuchillo» deciden', () => {
     expect(validarPasaje('Te pones de pie.', estado()).ok).toBe(false);
     expect(validarPasaje('Te quedas con el cuchillo.', estado()).ok).toBe(false);
+  });
+});
+
+describe('el juez', () => {
+  const juezQue = (v: 'decide' | 'ejecuta' | null) => {
+    const vistos: CasoJuez[] = [];
+    const j: JuezPuerta = async (c) => {
+      vistos.push(c);
+      return v;
+    };
+    return { j, vistos };
+  };
+
+  it('corte: el juez absuelve una frase marcada por R1 y el texto sigue', async () => {
+    const { j, vistos } = juezQue('ejecuta');
+    const p = new PuertaDeSalida('corte', estado({ entrada: 'Miro la sala.' }), j);
+    const a = await p.añadir('Te levantas despacio. La sala está fría.\n');
+    const b = await p.cerrar();
+    expect(a.cortar || b.cortar).toBe(false);
+    expect(p.textoSoltado).toContain('La sala está fría.');
+    const r = p.registro(p.textoRecibido);
+    expect(r.corte).toBeNull();
+    expect(r.rechazos[0]!.juez).toBe('ejecuta');
+    expect(vistos[0]!.frase).toContain('Te levantas');
+    expect(vistos[0]!.entrada).toBe('Miro la sala.');
+  });
+
+  it('corte: el juez confirma y se corta antes de la frase', async () => {
+    const { j } = juezQue('decide');
+    const p = new PuertaDeSalida('corte', estado({ entrada: 'Le pregunto qué esconde.' }), j);
+    const a = await p.añadir('Él no contesta. Te levantas y te vas.\n');
+    expect(a.cortar).toBe(true);
+    expect(p.textoSoltado).toBe('Él no contesta.');
+    expect(p.registro(p.textoRecibido).corte!.juez).toBe('decide');
+  });
+
+  it('corte: si el juez falla, la frase pasa y se anota «fallo»', async () => {
+    const { j } = juezQue(null);
+    const p = new PuertaDeSalida('corte', estado(), j);
+    await p.añadir('Te levantas despacio.\n');
+    const c = await p.cerrar();
+    expect(c.cortar).toBe(false);
+    const r = p.registro(p.textoRecibido);
+    expect([r.corte, r.rechazos[0]!.juez]).toEqual([null, 'fallo']);
+  });
+
+  it('medida: suelta todo al instante y el registro lleva el veredicto tras cerrar', async () => {
+    const { j } = juezQue('ejecuta');
+    const p = new PuertaDeSalida('medida', estado(), j);
+    const a = await p.añadir('Te levantas despacio. Llueve.\n');
+    expect(a.soltar).toBe('Te levantas despacio. Llueve.\n');
+    await p.cerrar();
+    const r = p.registro(p.textoRecibido);
+    expect(r.rechazos[0]!.juez).toBe('ejecuta');
+    expect(r.corte).toBeNull();
+  });
+
+  it('R2 no pasa por el juez', async () => {
+    const { j, vistos } = juezQue('ejecuta');
+    const e = estado({ nombrables: [...NOMBRABLES, nombrable('valentina', 'Valentina')] });
+    const p = new PuertaDeSalida('corte', e, j);
+    const a = await p.añadir('Valentina te gira la cara hacia la luz.\n');
+    expect(a.cortar).toBe(true);
+    expect(vistos).toHaveLength(0);
+    const corte = p.registro(p.textoRecibido).corte!;
+    expect([corte.regla, corte.juez]).toEqual(['R2', null]);
+  });
+
+  it('sin juez se porta como antes', async () => {
+    const p = new PuertaDeSalida('corte', estado({ entrada: 'Le pregunto qué esconde.' }));
+    expect((await p.añadir('Él no contesta. Te levantas y te vas.\n')).cortar).toBe(true);
+    expect(p.registro(p.textoRecibido).corte!.juez).toBeNull();
+  });
+
+  it('el contexto del caso son los 800 caracteres anteriores a la frase', async () => {
+    const { j, vistos } = juezQue('ejecuta');
+    const previo = `${'Llueve sobre el andén. '.repeat(50)}`;
+    const p = new PuertaDeSalida('corte', estado({ acto: 'abrir la puerta' }), j);
+    await p.añadir(`${previo}Te levantas despacio.\n`);
+    await p.cerrar();
+    expect(vistos[0]!.contexto).toBe(previo.slice(previo.length - 800));
+    expect(vistos[0]!.acto).toBe('abrir la puerta');
+  });
+
+  it('paraContinuar: misma puerta, mismo juez y el estado de ahora', async () => {
+    const { j, vistos } = juezQue('ejecuta');
+    const p = new PuertaDeSalida('corte', estado({ presenta: ['ysolde'] }), j);
+    await p.añadir('—Ysolde Marr, archimaga de esta corte —dice.\n');
+    const q = p.paraContinuar();
+    expect(q.confirmadas).toEqual(['ysolde']);
+    await q.añadir('Te levantas despacio.\n');
+    await q.cerrar();
+    expect(vistos).toHaveLength(1);
+    expect(q.textoSoltado).toContain('Te levantas despacio.');
   });
 });

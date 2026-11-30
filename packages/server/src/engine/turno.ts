@@ -49,6 +49,7 @@ import { formatearMomento } from './reloj.js';
 import { montarEntradaDirector } from './precarga.js';
 import { dirigir } from './director.js';
 import { MODO_PUERTA, PuertaDeSalida, type ModoPuerta } from './puerta/puerta.js';
+import { crearJuez, type JuezPuerta } from './puerta/juez.js';
 import { montarContextoNarracion, narrar } from './narrador.js';
 import { postprocesar } from './postproceso.js';
 import { arbitrar, sanearIntento, type IntentoPropuesto } from './arbitro.js';
@@ -77,6 +78,12 @@ export interface OpcionesTurno {
   saltoPedido?: DestinoSalto | null;
   /** La puerta de salida (F9): 'medida' observa y 'corte' corta. Solo para las pruebas; por defecto, `MODO_PUERTA`. */
   modoPuerta?: ModoPuerta;
+  /**
+   * El juez de la puerta, que absuelve o confirma las frases que R1 rechaza. Sin
+   * la opción, el turno crea el de verdad (`crearJuez`, paso 'puerta'); con null,
+   * la puerta va sin juez. Solo las pruebas lo cambian.
+   */
+  juezPuerta?: JuezPuerta | null;
 }
 
 export type EventoMotor =
@@ -301,22 +308,30 @@ export async function* jugarTurno(
    * de que el Narrador escriba: la entrada, la tirada, quién está presentado.
    */
   const modoPuerta = opciones.modoPuerta ?? MODO_PUERTA;
-  const puerta = new PuertaDeSalida(modoPuerta, {
-    entrada: opciones.entradaJugador,
-    acto: tirada?.guardada?.acto ?? null,
-    plantillaResultado: tirada?.resultado ? textoDeResultado(tirada.resultado) : null,
-    nombrables: contexto.conocidos.nombrables,
-    conocidos: [...contexto.conocidos.conocidos],
-    presenta: decision.presenta,
-    confirmadas: [],
-    resultadoContado: false,
-  });
+  const juezPuerta =
+    opciones.juezPuerta === undefined
+      ? crearJuez(proveedor, { paso: 'puerta', historiaId, turnoId })
+      : (opciones.juezPuerta ?? undefined);
+  const puerta = new PuertaDeSalida(
+    modoPuerta,
+    {
+      entrada: opciones.entradaJugador,
+      acto: tirada?.guardada?.acto ?? null,
+      plantillaResultado: tirada?.resultado ? textoDeResultado(tirada.resultado) : null,
+      nombrables: contexto.conocidos.nombrables,
+      conocidos: [...contexto.conocidos.conocidos],
+      presenta: decision.presenta,
+      confirmadas: [],
+      resultadoContado: false,
+    },
+    juezPuerta,
+  );
 
   for await (const fragmento of narrar(proveedor, contexto, { paso: 'narrador', historiaId, turnoId })) {
     if (fragmento.tipo === 'texto' && fragmento.texto) {
       if (!primeraPalabra) primeraPalabra = marcar();
       caracteresDeSalida += fragmento.texto.length;
-      const { soltar, cortar } = puerta.añadir(fragmento.texto);
+      const { soltar, cortar } = await puerta.añadir(fragmento.texto);
       if (soltar) yield { tipo: 'fragmento', texto: soltar };
       if (cortar) break;
     } else if (fragmento.tipo === 'inicio' && fragmento.uso) {
@@ -331,7 +346,7 @@ export async function* jugarTurno(
   if (!llegoElFin && puerta.fueCortado) {
     usoNarrador = { ...usoInicio, salida: estimarSalida(caracteresDeSalida) };
   }
-  const cierre = puerta.cerrar();
+  const cierre = await puerta.cerrar();
   if (cierre.soltar) yield { tipo: 'fragmento', texto: cierre.soltar };
   // En medida, la prosa entera; en corte, hasta la última frase que pasó.
   const prosa = puerta.textoSoltado;
@@ -421,8 +436,8 @@ export async function* jugarTurno(
   };
 
   await guardarTurno(db, turno);
-  // Solo si hay algo que anotar: un pasaje limpio deja `puerta` en null.
-  if (registroPuerta.corte) {
+  // Solo si hay algo que anotar: un pasaje limpio deja `puerta` en null. Los rechazos absueltos también se anotan, para medir.
+  if (registroPuerta.rechazos.length > 0) {
     try {
       await guardarPuerta(db, turno.id, registroPuerta);
     } catch (error) {

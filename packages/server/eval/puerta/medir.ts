@@ -14,7 +14,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crearDb, type Db } from '../../src/db/client.js';
 import { ramaHasta } from '../../src/db/repos/turno.js';
-import type { RegistroPuerta } from '../../src/engine/puerta/puerta.js';
+import type { CortePuerta, RegistroPuerta } from '../../src/engine/puerta/puerta.js';
 
 /**
  * Si la ruta cae dentro de los datos del usuario (`packages/server/datos`), con
@@ -41,6 +41,8 @@ export interface MedidaMundo {
   rechazosPorRegla: Record<string, number>;
   primerCorteCorto: number;
   antesDelResultado: number;
+  /** Rechazos de R1 que el juez absolvió: no cuentan en lo demás. */
+  absueltas: number;
 }
 
 export interface Rechazo {
@@ -51,9 +53,18 @@ export interface Rechazo {
   motivo: string;
 }
 
-/** Los turnos con rechazos (modo medida) o con corte. Un registro sin rechazos ni corte no cuenta. */
-const tieneRechazos = (p: RegistroPuerta | null): p is RegistroPuerta =>
-  p !== null && (p.rechazos?.length ?? 0) > 0;
+/**
+ * Los rechazos que cuentan: todos menos los que el juez absolvió. Un fallo del
+ * juez cuenta (no se sabe si la frase era buena), y los registros de antes del
+ * juez no traen el campo, así que cuentan todos.
+ */
+const queCuentan = (p: RegistroPuerta): CortePuerta[] => (p.rechazos ?? []).filter((r) => r.juez !== 'ejecuta');
+
+/** Los turnos con rechazos que cuentan (modo medida) o con corte. Un registro sin ellos no cuenta. */
+const tieneRechazos = (p: RegistroPuerta | null): p is RegistroPuerta => p !== null && queCuentan(p).length > 0;
+
+const absueltas = (p: RegistroPuerta | null): number =>
+  p === null ? 0 : (p.rechazos ?? []).filter((r) => r.juez === 'ejecuta').length;
 
 export function medirMundos(turnos: TurnoMedido[], m: number = M_PALABRAS): MedidaMundo[] {
   const porMundo = new Map<string, MedidaMundo>();
@@ -67,15 +78,18 @@ export function medirMundos(turnos: TurnoMedido[], m: number = M_PALABRAS): Medi
         rechazosPorRegla: {},
         primerCorteCorto: 0,
         antesDelResultado: 0,
+        absueltas: 0,
       };
     porMundo.set(t.mundoId, med);
     med.turnos++;
+    med.absueltas += absueltas(t.puerta);
     if (!tieneRechazos(t.puerta)) continue;
+    const cuentan = queCuentan(t.puerta);
     med.conPuerta++;
-    for (const r of t.puerta.rechazos) med.rechazosPorRegla[r.regla] = (med.rechazosPorRegla[r.regla] ?? 0) + 1;
-    const primero = t.puerta.corte ?? t.puerta.rechazos[0]!;
+    for (const r of cuentan) med.rechazosPorRegla[r.regla] = (med.rechazosPorRegla[r.regla] ?? 0) + 1;
+    const primero = t.puerta.corte ?? cuentan[0]!;
     if (primero.palabrasAntes < m) med.primerCorteCorto++;
-    if (t.puerta.rechazos.some((r) => r.antesDelResultado)) med.antesDelResultado++;
+    if (cuentan.some((r) => r.antesDelResultado)) med.antesDelResultado++;
   }
   return [...porMundo.values()].sort((a, b) => a.mundoId.localeCompare(b.mundoId));
 }
@@ -84,7 +98,7 @@ export function medirMundos(turnos: TurnoMedido[], m: number = M_PALABRAS): Medi
 export function muestraDeRechazos(turnos: TurnoMedido[], n: number = MUESTRA): Rechazo[] {
   const todos: Rechazo[] = turnos.flatMap((t) =>
     tieneRechazos(t.puerta)
-      ? t.puerta.rechazos.map((r) => ({
+      ? queCuentan(t.puerta).map((r) => ({
           mundoId: t.mundoId,
           turnoId: t.turnoId,
           regla: r.regla,
@@ -115,6 +129,7 @@ export function montarInforme(turnos: TurnoMedido[], m: number = M_PALABRAS): st
   };
   for (const x of medidas) L.push(fila(x.mundoId, x));
   L.push(fila('**Total**', null), '');
+  L.push(`Absueltas por el juez: ${sumar((x) => x.absueltas)}`, '');
   const muestra = muestraDeRechazos(turnos);
   L.push(`## Muestra de rechazos (${muestra.length})`, '');
   if (muestra.length === 0) L.push('Ningún rechazo.');
