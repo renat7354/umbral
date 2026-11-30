@@ -45,6 +45,7 @@ import {
 import { listarVinculosEntre, obtenerRelacion } from '../db/repos/hilo.js';
 import { conocidosDe, nombrableDe, nombrablesDe } from '../db/repos/conocidos.js';
 import type { PersonajeNombrable } from './nombres.js';
+import { estadoVigente } from './estado-ficha.js';
 
 export interface FragmentoNarracion {
   tipo: 'texto' | 'fin' | 'inicio' | 'pensamiento';
@@ -134,6 +135,12 @@ export async function montarContextoNarracion(
    * expedientes y en los nombrables, así que el Narrador lo ve velado.
    */
   recienLlegado: Personaje | null = null,
+  /**
+   * El índice del turno que se juega y la rama: con la ficha verificada, el
+   * estado de cada PNJ se calcula al leer (un efecto puede haber caducado
+   * mientras estaba fuera). Sin esto, se usa el guardado.
+   */
+  vigencia: { indice: number; ramaIds: string[] } | null = null,
 ): Promise<ContextoNarracion> {
   const enEscena = elencoTrasDecision(decision);
   const idsConSalientes = [...new Set([...enEscena, ...decision.salen.map((s) => s.personajeId)])];
@@ -180,7 +187,9 @@ export async function montarContextoNarracion(
       if (!ajena) continue;
       const frente = escalaFrenteA(ajena, propia, mundo.sistema);
       if (frente) registro.frente[id] = frente;
-      const estado = ajena.cabecera.estado;
+      const estado = vigencia
+        ? await estadoVigente(db, historiaId, id, ajena, vigencia.indice, vigencia.ramaIds)
+        : ajena.cabecera.estado;
       if (estadoNotable(estado)) registro.estados[id] = estado;
     }
   }

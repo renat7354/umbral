@@ -12,7 +12,8 @@ import { guardarMundo } from '../src/db/repos/mundo.js';
 import { guardarPersonaje, listarEstados } from '../src/db/repos/personaje.js';
 import { guardarHecho, obtenerHecho } from '../src/db/repos/memoria.js';
 import { condicionesActivas } from '../src/db/repos/condicion.js';
-import { crearCabeceraSiFalta, obtenerCabecera } from '../src/db/repos/registro.js';
+import { crearCabeceraSiFalta, guardarCabecera, obtenerCabecera } from '../src/db/repos/registro.js';
+import { montarEntradaDirector } from '../src/engine/precarga.js';
 import { obtenerTurno, ramaHasta } from '../src/db/repos/turno.js';
 import { ExtraccionEsquema, type EntradaExtraccion } from '../src/engine/postproceso.js';
 import { bloqueEstableExtractor } from '../src/engine/prompts/extractor.js';
@@ -700,6 +701,65 @@ describe('la pasada de lo resuelto en el post-proceso', () => {
     });
     expect(mensaje).toContain('[hilo-1]');
     expect(mensaje).toContain('este mundo no tiene efectos');
+  });
+
+  it('I1: un ausente del elenco con un efecto ya resuelto no se puede reabrir: no es entidad válida', async () => {
+    const conOrso = decisionPP({
+      enEscena: [
+        { personajeId: 'kaede', motivo: 'sigue' },
+        { personajeId: 'orso', motivo: 'sigue' },
+      ],
+    });
+    await jugar('Orso tose y arde de fiebre.', extraccionPP(), () => ({
+      ...SIN_NADA, efectos: [{ accion: 'abre', entidad: 'orso', tipo: 'enfermo', cita: 'Orso tose y arde de fiebre', causa: null }],
+    }), conOrso);
+    const B = await jugar('La fiebre de Orso ha cedido.', extraccionPP(), () => ({
+      ...SIN_NADA, efectos: [{ accion: 'resuelve', entidad: 'orso', tipo: 'enfermo', cita: 'La fiebre de Orso ha cedido', causa: null }],
+    }), conOrso);
+    expect(await activasDe('orso', B.id, B.indice + 1)).toEqual([]);
+
+    const errores = vi.spyOn(console, 'error');
+    // Orso ya no está en escena: el pasaje solo habla de él.
+    const C = await jugar('Dicen que Orso vuelve a toser en el otro vagón.', extraccionPP(), () => ({
+      ...SIN_NADA, efectos: [{ accion: 'abre', entidad: 'orso', tipo: 'enfermo', cita: 'Orso vuelve a toser en el otro vagón', causa: null }],
+    }));
+    expect(await activasDe('orso', C.id, C.indice + 1)).toEqual([]);
+    expect((await db.query(`SELECT 1 FROM condicion WHERE turno_id = $1`, [C.id])).rows).toHaveLength(0);
+    expect(errores.mock.calls.some((c) => c.map(String).join(' ').includes('la entidad no es del elenco'))).toBe(true);
+  });
+
+  it('I2: un PNJ que vuelve cuando su efecto con duración ya caducó llega al Narrador sin él', async () => {
+    const [soloOrso, conKaede] = [
+      decisionPP({ enEscena: [{ personajeId: 'orso', motivo: 'sigue' }] }),
+      decisionPP(),
+    ];
+    const A = await jugar('Kaede se hace una herida en la mano.', extraccionPP(), () => ({
+      ...SIN_NADA, efectos: [{ accion: 'abre', entidad: 'kaede', tipo: 'herido', cita: 'Kaede se hace una herida en la mano', causa: null }],
+    }));
+    expect((await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!.estado).toBe('herido');
+    await jugar('Orso espera junto a la puerta.', extraccionPP(), undefined, soloOrso);
+    await jugar('Orso sigue esperando.', extraccionPP(), undefined, soloOrso);
+    // Kaede estuvo fuera: nadie recalculó su ficha, que sigue diciendo «herido».
+    expect((await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!.estado).toBe('herido');
+    const D = await jugar('Kaede vuelve al vagón.', extraccionPP(), undefined, conKaede);
+    expect(D.indice).toBe(A.indice + 3);
+    expect(narrados[0]).not.toContain('**Estado:**');
+    expect(narrados[1]).not.toContain('herido');
+    expect(narrados[3]).not.toContain('herido');
+  });
+
+  it('I2: el Director ve el estado calculado de una ficha verificada, y el guardado de una sin verificar', async () => {
+    await jugar('Kaede mira por la ventanilla.', extraccionPP());
+    const cab = (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!;
+    const resumenDeKaede = async () => {
+      const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'x' });
+      return entrada.fichas.find((f) => f.personajeId === 'kaede')!.resumen;
+    };
+    // Un estado guardado que ningún efecto respalda.
+    await guardarCabecera(db, { ...cab, estado: 'herido', estadoVerificado: true });
+    expect(await resumenDeKaede()).not.toContain('herido');
+    await guardarCabecera(db, { ...cab, estado: 'herida', estadoVerificado: false });
+    expect(await resumenDeKaede()).toContain('herida');
   });
 
   describe('la ficha', () => {

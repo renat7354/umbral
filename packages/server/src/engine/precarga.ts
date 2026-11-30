@@ -39,6 +39,7 @@ import { obtenerRelacion } from '../db/repos/hilo.js';
 import { nivelDeRelacion } from './economia.js';
 import { listarEcos } from '../db/repos/eco.js';
 import { resumirFicha } from './registro-texto.js';
+import { estadoVigente } from './estado-ficha.js';
 import { esMenor } from './menores.js';
 import type { ContextoArbitro } from './arbitro.js';
 import { aliadosEntre } from './intento.js';
@@ -186,13 +187,15 @@ export async function montarEntradaDirector(
     const ficha = await obtenerFicha(db, historia.id, id);
     if (!ficha) continue;
     const relacion = id === JUGADOR ? null : await obtenerRelacion(db, historia.id, id, JUGADOR);
+    // El estado, al leer: el turno que se va a jugar es el siguiente al actual.
+    const estado = await estadoVigente(db, historia.id, id, ficha, indiceActual + 1, rama.map((t) => t.id));
     fichas.push({
       personajeId: id,
       nombre:
         id === JUGADOR
           ? historia.nombreJugador
           : (personajes.find((p) => p.id === id)?.nombre ?? id),
-      resumen: resumirFicha(ficha, mundo.sistema, relacion),
+      resumen: resumirFicha({ ...ficha, cabecera: { ...ficha.cabecera, estado } }, mundo.sistema, relacion),
     });
   }
 

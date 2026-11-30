@@ -285,6 +285,7 @@ export async function* jugarTurno(
       condiciones: await tiposDeCondicionesActivas(db, historiaId, indice, ramaIds),
     },
     llegada?.nuevo ? { ...llegada.nuevo, historiaId } : null,
+    { indice, ramaIds },
   );
 
   let usoNarrador: Uso = USO_CERO;

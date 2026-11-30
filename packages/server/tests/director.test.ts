@@ -286,7 +286,8 @@ describe('el Director ve la escala de poder', () => {
     expect(entrada.fichas.map((f) => f.personajeId).sort()).toEqual([JUGADOR, 'kaede'].sort());
     expect(mensaje).toContain('Fichas de quien está en escena');
     expect(mensaje).toContain('Cuerpo D+ 47');
-    expect(mensaje).toContain('herida');
+    // El estado de una ficha verificada sale de los efectos activos (F10), no del que escribió el modelo.
+    expect(mensaje).not.toContain('herida');
     expect(mensaje).toContain('contigo: 31 (recelo), amable');
     await db.cerrar();
   });

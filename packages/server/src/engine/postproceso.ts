@@ -676,7 +676,9 @@ async function pasadaDeLoResuelto(
     hechosNuevos: c.hechosNuevos,
     // Solo los que vio el modelo: no puede citar lo que no tuvo delante.
     hechosVivos: vivosDelMensaje(vivos, c.enEscena),
-    entidadesValidas: new Set([...c.idsValidos, JUGADOR]),
+    // Solo de los presentes se cargan activas y resueltas: con un ausente no se
+    // comprobarían ni los duplicados ni la regla de no reabrir.
+    entidadesValidas: new Set([...c.enEscena, JUGADOR]),
     catalogo,
     activas,
     resueltas,
