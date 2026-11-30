@@ -365,6 +365,7 @@ export async function* jugarTurno(
     // El separador sale con el primer fragmento de la continuación, y solo si sale alguno.
     const separador = puerta.textoSoltado === '' || puerta.textoSoltado.endsWith('\n') ? '' : '\n\n';
     let separadorEmitido = false;
+    let empezada = false;
     let uso2: Uso = USO_CERO;
     let usoInicio2: Uso = USO_CERO;
     let caracteres2 = 0;
@@ -377,7 +378,11 @@ export async function* jugarTurno(
       })) {
         if (fragmento.tipo === 'texto' && fragmento.texto) {
           caracteres2 += fragmento.texto.length;
-          const { soltar, cortar } = await p2.añadir(fragmento.texto);
+          // El blanco con que empiece la continuación sobra: el separador ya abre el párrafo.
+          const texto = empezada ? fragmento.texto : fragmento.texto.replace(/^\s+/, '');
+          if (!texto) continue;
+          empezada = true;
+          const { soltar, cortar } = await p2.añadir(texto);
           if (soltar) {
             if (!separadorEmitido && separador) yield { tipo: 'fragmento', texto: separador };
             separadorEmitido = true;
@@ -400,12 +405,25 @@ export async function* jugarTurno(
         yield { tipo: 'fragmento', texto: cierre2.soltar };
       }
       prosa = puerta.textoSoltado + (separadorEmitido ? separador : '') + p2.textoSoltado;
-      registroPuerta.continuacion = { palabras: contarPalabras(p2.textoSoltado), cortada: p2.fueCortado };
+      registroPuerta.continuacion = {
+        palabras: contarPalabras(p2.textoSoltado),
+        cortada: p2.fueCortado,
+        corte: p2.registro(p2.textoRecibido).corte,
+      };
       puertaFinal = p2;
     } catch (error) {
       // Si la continuación falla, la prosa se queda con lo de la primera puerta y el turno sigue.
-      // Si ya había soltado algo, el jugador lo vio: se guarda también, para que la rama sea lo que leyó.
-      if (separadorEmitido) prosa = puerta.textoSoltado + separador + p2.textoSoltado;
+      // Si ya había soltado algo, el jugador lo vio: se guarda también, para que la rama sea lo que leyó,
+      // y el aviso del motor y las presentaciones salen de esa segunda puerta.
+      if (separadorEmitido) {
+        prosa = puerta.textoSoltado + separador + p2.textoSoltado;
+        puertaFinal = p2;
+        registroPuerta.continuacion = {
+          palabras: contarPalabras(p2.textoSoltado),
+          cortada: true,
+          corte: p2.registro(p2.textoRecibido).corte,
+        };
+      }
       console.error('  La continuación del Narrador falló; el pasaje se queda corto:', error instanceof Error ? error.message : error);
     }
     if (!llegoElFin2) uso2 = { ...usoInicio2, salida: estimarSalida(caracteres2) };

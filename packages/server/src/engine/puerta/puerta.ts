@@ -57,8 +57,8 @@ export interface RegistroPuerta {
   confirmadas: string[];
   /** Si la puerta falló y dejó pasar el texto sin ella. */
   error?: string | null;
-  /** La continuación pedida porque el corte dejó el pasaje corto: sus palabras soltadas y si también se cortó. */
-  continuacion?: { palabras: number; cortada: boolean } | null;
+  /** La continuación pedida porque el corte dejó el pasaje corto: sus palabras soltadas, si también se cortó y por qué. */
+  continuacion?: { palabras: number; cortada: boolean; corte: CortePuerta | null } | null;
 }
 
 export interface SalidaPuerta {

@@ -6,6 +6,7 @@ import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { ConRegistro } from '../src/llm/con-registro.js';
+import { USO_CERO, type FragmentoStream } from '../src/llm/provider.js';
 import { abrirHistoria, jugarTurno, type EventoMotor } from '../src/engine/turno.js';
 import { montarEntradaDirector } from '../src/engine/precarga.js';
 import { listarLlamadas } from '../src/db/repos/llamada.js';
@@ -365,7 +366,10 @@ describe('PuertaDeSalida suelta por fragmentos', () => {
 });
 
 describe('la continuación cuando el pasaje queda corto', () => {
-  type ConContinuacion = { continuacion: { palabras: number; cortada: boolean } | null; corte: { palabrasAntes: number } };
+  type ConContinuacion = {
+    continuacion: { palabras: number; cortada: boolean; corte: { regla: string; frase: string } | null } | null;
+    corte: { palabrasAntes: number };
+  };
   const PROSA_CORTA = 'El exmilitar te observa. Te levantas y te vas.';
   const CONTINUACION = 'El exmilitar se encoge de hombros y vuelve a su mochila. La sala se queda en silencio.';
   const narradores = async () => (await listarLlamadas(db)).filter((l) => l.paso === 'narrador');
@@ -377,7 +381,7 @@ describe('la continuación cuando el pasaje queda corto', () => {
     expect((await obtenerTurno(db, j.turno.id))!.prosa).toBe(esperada);
     const fragmentos = j.eventos.flatMap((e) => (e.tipo === 'fragmento' ? [e.texto] : []));
     expect(fragmentos.join('')).toBe(esperada);
-    expect((j.fila.puerta as ConContinuacion).continuacion).toEqual({ palabras: 17, cortada: false });
+    expect((j.fila.puerta as ConContinuacion).continuacion).toEqual({ palabras: 17, cortada: false, corte: null });
     expect(await narradores()).toHaveLength(2);
     expect(j.narradorVio).toHaveLength(2);
     expect(j.narradorVio[1]).toContain('# Lo que ya está escrito de este pasaje');
@@ -405,7 +409,10 @@ describe('la continuación cuando el pasaje queda corto', () => {
   it('la continuación también corta: se queda así, sin tercera llamada', async () => {
     const j = await jugar(PROSA_CORTA, { modoPuerta: 'corte', juez: 'decide', continuacion: 'Él calla. Te levantas otra vez.' });
     expect(j.turno.prosa).toBe('El exmilitar te observa.\n\nÉl calla.');
-    expect((j.fila.puerta as ConContinuacion).continuacion).toEqual({ palabras: 2, cortada: true });
+    const continuacion = (j.fila.puerta as ConContinuacion).continuacion!;
+    expect(continuacion).toMatchObject({ palabras: 2, cortada: true });
+    // Por qué cortó la continuación: su propio rechazo, no el de la primera puerta.
+    expect(continuacion.corte).toMatchObject({ regla: 'R1', frase: 'Te levantas otra vez.' });
     expect(await narradores()).toHaveLength(2);
   });
 
@@ -416,7 +423,16 @@ describe('la continuación cuando el pasaje queda corto', () => {
     expect(await narradores()).toHaveLength(1);
   });
 
-  it('si la continuación falla, la prosa se queda con lo de la primera puerta y el turno sigue', async () => {
+  it('una continuación que empieza con saltos de línea deja un solo separador', async () => {
+    const j = await jugar(PROSA_CORTA, { modoPuerta: 'corte', juez: 'decide', continuacion: `\n\n${CONTINUACION}` });
+    const esperada = `El exmilitar te observa.\n\n${CONTINUACION}`;
+    expect(j.turno.prosa).toBe(esperada);
+    const fragmentos = j.eventos.flatMap((e) => (e.tipo === 'fragmento' ? [e.texto] : []));
+    expect(fragmentos.join('')).toBe(esperada);
+  });
+
+  /** Un turno en corte, sin juez, cuya continuación (la segunda llamada al stream) la decide `segunda`. */
+  async function jugarConContinuacionRota(segunda: () => AsyncIterable<FragmentoStream>) {
     const simulado = new ProveedorSimulado({ alGenerarJson: () => EXTRACCION_VACIA });
     simulado.encolarJson(decision());
     simulado.encolarTexto(PROSA_CORTA);
@@ -424,8 +440,7 @@ describe('la continuación cuando el pasaje queda corto', () => {
     let llamadas = 0;
     simulado.generarStream = (o) => {
       llamadas++;
-      if (llamadas === 2) throw new Error('el proveedor se cayó');
-      return stream(o);
+      return llamadas === 2 ? segunda() : stream(o);
     };
     const eventos: EventoMotor[] = [];
     for await (const e of jugarTurno({
@@ -435,8 +450,30 @@ describe('la continuación cuando el pasaje queda corto', () => {
       eventos.push(e);
     }
     const fin = eventos.find((e) => e.tipo === 'fin');
-    expect(fin && fin.tipo === 'fin' ? fin.turno.prosa : null).toBe('El exmilitar te observa.');
+    if (!fin || fin.tipo !== 'fin') throw new Error('el turno no terminó');
     const { esperarPostproceso } = await import('../src/engine/turno.js');
     await esperarPostproceso(HISTORIA_ID);
+    const { rows } = await db.query<{ puerta: unknown }>(`SELECT puerta FROM turno WHERE id = $1`, [fin.turno.id]);
+    return { eventos, turno: fin.turno, puerta: rows[0]!.puerta as ConContinuacion };
+  }
+
+  it('si la continuación falla, la prosa se queda con lo de la primera puerta y el turno sigue', async () => {
+    const j = await jugarConContinuacionRota(() => {
+      throw new Error('el proveedor se cayó');
+    });
+    expect(j.turno.prosa).toBe('El exmilitar te observa.');
+    expect(j.puerta.continuacion).toBeNull();
+  });
+
+  it('si la continuación falla tras soltar algo, se guarda lo que leyó el jugador y cuenta como cortada', async () => {
+    const j = await jugarConContinuacionRota(async function* () {
+      yield { tipo: 'inicio', uso: USO_CERO, modelo: 'simulado' };
+      for (const t of ['Él ', 'calla. ', 'El ', 'tren ']) yield { tipo: 'texto', texto: t };
+      throw new Error('el proveedor se cayó a mitad');
+    });
+    const fragmentos = j.eventos.flatMap((e) => (e.tipo === 'fragmento' ? [e.texto] : []));
+    expect(j.turno.prosa).toBe('El exmilitar te observa.\n\nÉl calla.');
+    expect(fragmentos.join('')).toBe(j.turno.prosa);
+    expect(j.puerta.continuacion).toEqual({ palabras: 2, cortada: true, corte: null });
   });
 });
