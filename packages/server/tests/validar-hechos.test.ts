@@ -496,3 +496,41 @@ describe('la regla 2 y lo que escribió el jugador (cierre)', () => {
     expect(r.descartes[0]?.motivo.regla).toBe(2);
   });
 });
+
+describe('pendientes de E2: citas con incisos, elipsis y edades de otra época', () => {
+  it('una cita de diálogo que se salta el inciso del narrador: aceptado, con el texto real (inciso incluido)', () => {
+    const prosa = 'Valentina se agacha.\n\n—Bien del todo, no. —Te suelta—. Estable, sí. La muñeca va a estar hinchada una semana.';
+    const r = veredicto(propuesta('Valentina dijo que estás estable', 'Bien del todo, no. Estable, sí.', ['valentina']), prosa);
+    expect(r).toEqual({ aceptado: true, cita: 'Bien del todo, no. —Te suelta—. Estable, sí' });
+  });
+
+  it('el inciso largo con punto dentro también se salta', () => {
+    const prosa = '—Lin Yuwei —dice. La voz le sale baja y limpia, sin acento que puedas situar—. De Taipéi. Estaba en un ensayo.';
+    expect(rescatarCita('Lin Yuwei —dice. De Taipéi. Estaba en un ensayo.', { prosa, entradaJugador: '' })).not.toBeNull();
+  });
+
+  it('saltarse lo que dice el personaje (no un inciso) sigue descartado', () => {
+    const prosa = '—Es la tercera desde el invierno —dice—. Avanza más deprisa que nunca. Cinco veces antes vinieron otros.';
+    expect(rescatarCita('Es la tercera desde el invierno. Cinco veces antes vinieron otros.', { prosa, entradaJugador: '' })).toBeNull();
+  });
+
+  it('una cita con puntos suspensivos puede saltar frases del mismo párrafo, en orden', () => {
+    const prosa = 'Hay una capa colgada. La descuelgas. Huele a cera. Buscas algo con filo y no hay nada. Lo coges con la mano buena.';
+    expect(rescatarCita('La descuelgas... Lo coges con la mano buena', { prosa, entradaJugador: '' })?.texto).toBe(
+      'La descuelgas. Huele a cera. Buscas algo con filo y no hay nada. Lo coges con la mano buena',
+    );
+    expect(rescatarCita('La descuelgas… Lo coges con la mano buena', { prosa, entradaJugador: '' })).not.toBeNull();
+    // Sin elipsis, frases no seguidas siguen descartadas.
+    expect(rescatarCita('La descuelgas. Lo coges con la mano buena', { prosa, entradaJugador: '' })).toBeNull();
+    // Ni en otro párrafo ni en otro orden.
+    expect(rescatarCita('La descuelgas... Lo coges con la mano buena', { prosa: 'La descuelgas.\n\nLo coges con la mano buena.', entradaJugador: '' })).toBeNull();
+    expect(rescatarCita('Lo coges con la mano buena... La descuelgas', { prosa, entradaJugador: '' })).toBeNull();
+  });
+
+  it('«cuando tenía veinte años» no es la edad de ahora: aceptado', () => {
+    const prosa = 'Marcus se toca la rodilla. Un caballo se la rompió cuando tenía veinte años.';
+    expect(veredicto(propuesta('A Marcus un caballo le rompió la rodilla cuando tenía veinte años', 'Un caballo se la rompió cuando tenía veinte años', ['marcus']), prosa, '', ['marcus']).aceptado).toBe(true);
+    // Control: en presente, sigue siendo edad.
+    expect(veredicto(propuesta('Marcus tiene veinte años', 'Marcus tiene veinte años', ['marcus']), 'Marcus tiene veinte años.')).toEqual({ aceptado: false, regla: 3 });
+  });
+});

@@ -167,17 +167,50 @@ interface Fuente {
 }
 
 /**
+ * El texto con los incisos del narrador en blanco, en las mismas posiciones. En un
+ * párrafo de diálogo, lo que va entre rayas alterna entre lo que dice el personaje
+ * (trozos impares) y el inciso del narrador («—dice—», «—Te suelta—»: trozos pares
+ * desde el segundo). El extractor cita lo dicho y se salta el inciso; así, las
+ * frases que dijo vuelven a quedar seguidas. Los saltos de línea no se tocan.
+ */
+export function sinIncisos(texto: string): string {
+  return texto
+    .split('\n')
+    .map((linea) => {
+      if (!/^\s*[—―]/.test(linea)) return linea;
+      let trozo = 0;
+      let out = '';
+      for (const c of linea) {
+        if (c === '—' || c === '―') {
+          trozo++;
+          out += c;
+        } else {
+          out += trozo >= 2 && trozo % 2 === 0 ? ' '.repeat(c.length) : c;
+        }
+      }
+      return out;
+    })
+    .join('\n');
+}
+
+/**
  * Párrafos (separados por saltos de línea) y frases (separadas por
  * `FIN_DE_FRASE`, que nunca cruzan un párrafo). Las posiciones de los tokens son
  * del texto entero, para poder cortar varias frases seguidas de una vez.
+ *
+ * `analisis` es el texto donde se buscan las frases (por defecto, el mismo); tiene
+ * que tener la misma longitud y los mismos saltos de línea que `texto`, del que
+ * salen los párrafos y lo rescatado.
  */
-function analizarFuente(texto: string): Fuente {
+function analizarFuente(texto: string, analisis: string = texto): Fuente {
   const frases: FraseFuente[] = [];
   const parrafos: Parrafo[] = [];
+  const originales = texto.split('\n');
   let desde = 0;
-  for (const linea of texto.split('\n')) {
+  for (const [n, linea] of analisis.split('\n').entries()) {
     const parrafo = parrafos.length;
-    parrafos.push({ texto: linea, dialogo: /^[—―]/.test(linea.trim()), vacio: tokens(linea).length === 0 });
+    const original = originales[n] ?? linea;
+    parrafos.push({ texto: original, dialogo: /^[—―]/.test(original.trim()), vacio: tokens(original).length === 0 });
     let inicio = 0;
     // `FIN_DE_FRASE` sin el salto de línea, que aquí ya separa los párrafos.
     const cortes = [...linea.matchAll(/[.!?…]+/g)].map((m) => [m.index, m.index + m[0].length] as const);
@@ -250,6 +283,32 @@ function contextoDeDialogo(fuente: Fuente, parrafo: number): CitaRescatada['dial
 }
 
 /**
+ * Las frases de la cita, en palabras, y si cada una va detrás de unos puntos
+ * suspensivos («La descuelgas... Lo coges»): el modelo marca así que se salta
+ * texto, y ese trozo puede estar más adelante en el mismo párrafo.
+ */
+function trozosDeCita(cita: string): { trozos: string[][]; elipticos: boolean[] } {
+  const trozos: string[][] = [];
+  const elipticos: boolean[] = [];
+  let inicio = 0;
+  let elipsis = false;
+  for (const m of [...cita.matchAll(/[.!?…\n]+/g), null]) {
+    const fin = m ? m.index : cita.length;
+    // Una raya a mitad de trozo abre un inciso del narrador («Lin Yuwei —dice»): fuera, como en la prosa.
+    const palabras = palabrasDe(cita.slice(inicio, fin).replace(/(\S\s*)[—―][^—―]*[—―]?/g, '$1'));
+    if (palabras.length > 0) {
+      trozos.push(palabras);
+      elipticos.push(elipsis);
+    }
+    if (m) {
+      elipsis = /…|\.\./.test(m[0]);
+      inicio = m.index + m[0].length;
+    }
+  }
+  return { trozos, elipticos };
+}
+
+/**
  * Rescata la cita del modelo en el texto fuente (la prosa o lo que escribió el
  * lector, cada uno por su lado).
  *
@@ -271,9 +330,15 @@ export function rescatarCita(
 ): CitaRescatada | null {
   const buscada = palabrasDe(cita);
   if (buscada.length === 0) return null;
-  const trozos = frasesDe(cita).map((f) => f.tokens.map((t) => t.palabra));
+  const { trozos, elipticos } = trozosDeCita(cita);
   let mejor: Candidato | null = null;
-  for (const fuente of [analizarFuente(fuentes.prosa), analizarFuente(fuentes.entradaJugador)]) {
+  const fuentesAnalizadas = [
+    analizarFuente(fuentes.prosa),
+    // La misma prosa sin los incisos del narrador: lo rescatado sale igual del texto real.
+    analizarFuente(fuentes.prosa, sinIncisos(fuentes.prosa)),
+    analizarFuente(fuentes.entradaJugador),
+  ];
+  for (const fuente of fuentesAnalizadas) {
     // La cita entera, dentro de una frase.
     fuente.frases.forEach((frase, i) => {
       const v = mejorVentana(buscada, frase);
@@ -282,12 +347,26 @@ export function rescatarCita(
     if (trozos.length < 2) continue;
     // Trozo a trozo, en frases seguidas del mismo párrafo.
     const ventanas = trozos.map((trozo) => fuente.frases.map((frase) => mejorVentana(trozo, frase)));
-    for (let s = 0; s + trozos.length <= fuente.frases.length; s++) {
+    const llega = (v: Ventana | null | undefined): v is Ventana => !!v && puntuacionDe(v) >= umbral;
+    for (let s = 0; s < fuente.frases.length; s++) {
       const parrafo = fuente.frases[s]!.parrafo;
-      if (fuente.frases[s + trozos.length - 1]!.parrafo !== parrafo) continue;
-      const vs = trozos.map((_, j) => ventanas[j]![s + j]);
-      if (vs.some((v) => !v || puntuacionDe(v) < umbral)) continue;
-      const elegidas = vs as Ventana[];
+      const primera = ventanas[0]![s];
+      if (!llega(primera)) continue;
+      const elegidas: Ventana[] = [primera];
+      let previa = s;
+      for (let j = 1; j < trozos.length; j++) {
+        // La frase siguiente; tras unos puntos suspensivos de la cita, la mejor de las que quedan en el párrafo.
+        let elegida = -1;
+        for (let k = previa + 1; k < fuente.frases.length && fuente.frases[k]!.parrafo === parrafo; k++) {
+          const v = ventanas[j]![k];
+          if (llega(v) && (elegida < 0 || puntuacionDe(v) > puntuacionDe(ventanas[j]![elegida]!))) elegida = k;
+          if (!elipticos[j]) break;
+        }
+        if (elegida < 0) break;
+        elegidas.push(ventanas[j]![elegida]!);
+        previa = elegida;
+      }
+      if (elegidas.length < trozos.length) continue;
       const comunes = elegidas.flatMap((v) => v.comunes);
       const maximo = elegidas.reduce((n, v) => n + v.maximo, 0);
       mejor = mejorCandidato(mejor, {
@@ -547,6 +626,8 @@ function esEdad(n: Numero, ps: readonly string[]): boolean {
   if (ps[n.fin + 1] === 'de') return ps[n.fin + 2] === 'edad';
   const antes = ps[n.inicio - 1];
   if (antes === 'de') return !ANTES_DEL_DE_QUE_NO_ES_EDAD.has(ps[n.inicio - 2] ?? '');
+  // «cuando tenía veinte años»: una edad de otra época, no la de ahora.
+  if (ps[n.inicio - 2] === 'cuando') return false;
   return VERBOS_DE_EDAD.has(antes ?? '');
 }
 
