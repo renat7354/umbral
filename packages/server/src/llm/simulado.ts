@@ -43,6 +43,8 @@ export interface OpcionesSimulado {
   alProponerEcos?: (opciones: OpcionesJson<unknown>) => unknown;
   /** Qué proponer en el árbitro (F8). Sin esto: `{ intento: null }`. */
   alArbitrar?: (opciones: OpcionesJson<unknown>) => unknown;
+  /** El juez de la puerta: por defecto confirma el rechazo ('decide'), como la puerta sin juez. */
+  alJuzgarPuerta?: (opciones: OpcionesJson<unknown>) => unknown;
   /** Qué elegir en el reparto (F8b). Sin esto: nadie del elenco y nadie nuevo. */
   alRepartir?: (opciones: OpcionesJson<unknown>) => unknown;
   /** Qué juzgar en la pasada de lo resuelto (F10). Sin esto: las tres listas vacías. */
@@ -116,6 +118,19 @@ export class ProveedorSimulado implements ProveedorModelo {
       const valor = this.opciones.alArbitrar
         ? this.opciones.alArbitrar(opciones as OpcionesJson<unknown>)
         : { intento: null };
+      return {
+        valor: (opciones.esquema as ZodType<T>).parse(valor),
+        uso: usoEstimado(opciones.usuario, ''),
+        reintentos: 0,
+        modelo: 'simulado',
+      };
+    }
+
+    // El juez de la puerta tampoco toca la cola: por defecto confirma el rechazo.
+    if (opciones.etiqueta?.paso === 'puerta') {
+      const valor = this.opciones.alJuzgarPuerta
+        ? this.opciones.alJuzgarPuerta(opciones as OpcionesJson<unknown>)
+        : { razon: '', veredicto: 'decide' };
       return {
         valor: (opciones.esquema as ZodType<T>).parse(valor),
         uso: usoEstimado(opciones.usuario, ''),

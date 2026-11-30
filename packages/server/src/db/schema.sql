@@ -411,10 +411,10 @@ CREATE TABLE IF NOT EXISTS llamada_modelo (
   creado_en       timestamptz NOT NULL DEFAULT now()
 );
 -- Repite PASOS_LLAMADA de llm/provider.ts; una prueba lo comprueba.
--- La restricción lleva nombre para poder cambiarla en una base existente (F8: 'arbitro'; F8b: 'reparto'; F10: 'resuelto').
+-- La restricción lleva nombre para poder cambiarla en una base existente (F8: 'arbitro'; F8b: 'reparto'; F10: 'resuelto'; F11+: 'puerta').
 ALTER TABLE llamada_modelo DROP CONSTRAINT IF EXISTS llamada_modelo_paso_check;
 ALTER TABLE llamada_modelo ADD CONSTRAINT llamada_modelo_paso_check CHECK (paso IN
-  ('director','narrador','extractor','sugerencias','fichas','rumores','arbitro','reparto','resuelto','otro'));
+  ('director','narrador','extractor','sugerencias','fichas','rumores','arbitro','reparto','resuelto','puerta','otro'));
 -- F9: true si la salida es una estimación (stream cortado por la puerta o sin uso final).
 ALTER TABLE llamada_modelo ADD COLUMN IF NOT EXISTS estimado boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS idx_llamada_creado ON llamada_modelo(creado_en);
