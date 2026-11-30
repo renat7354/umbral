@@ -1021,3 +1021,32 @@ Todos están arreglados y una re-revisión los dio por buenos.
 - **Menores aparcados** en las revisiones por tarea:
   - `asegurarFichas` crea la ficha con el estado que inventa el modelo, y el primer post-proceso lo pisa;
   - la escena de relleno de una partida vieja no cuenta como señal.
+
+## F11: el aviso de gasto — 2026-11-30
+
+**Qué entra:**
+- **`packages/web/src/lib/aviso-gasto.ts`:** una función pura, `decidirAviso`, que recibe el gasto del día y del mes, lo ya avisado y la fecha, y devuelve el mensaje y lo visto. Lo visto se guarda en `localStorage` (`umbral.avisoGasto`), con try/catch en cada acceso.
+- **`AvisoGasto.tsx`:** una línea en la esquina inferior que se cierra a los 8 segundos o al tocarla. El lector consulta `GET /api/coste?ultimosTurnos=1` al abrir la historia y tras cada `listo`, sin bloquear nada. Si la consulta falla, se ignora.
+- **Umbrales:** 2 USD al día y 30 al mes. Se cambian con `VITE_AVISO_DIA_USD` y `VITE_AVISO_MES_USD`.
+- **El servidor no cambia.**
+
+**Decisiones:**
+- **El periodo se cuenta con la fecha local del cliente**, porque el cliente no conoce la del servidor. Además, si el gasto baja respecto a lo último visto, se trata como periodo nuevo: el servidor ya ha cambiado de día.
+- **Si se cruzan los dos umbrales a la vez, sale una sola línea:** «Hoy llevas 2,03 USD · este mes, 30,40 USD».
+- **En el móvil, el aviso se sienta sobre la barra inferior.** Así no tapa la prosa. A cambio, durante 8 segundos tocar el botón de la derecha cierra el aviso en vez de abrir la hoja.
+- **La consulta va acotada con `ultimosTurnos=1`.** Sin el parámetro, el resumen por paso recorre todas las partidas en cada turno. `hoyUsd` y `mesUsd` salen por fecha, así que no cambian.
+
+**Cifras:**
+- **En el navegador**, con una copia de las partidas, una clave temporal y el umbral del mes bajado a 0,01 USD:
+  - a 375 px, «Este mes llevas 3,98 USD» sale al abrir la historia;
+  - la caja del aviso queda dentro de la barra inferior y no tapa prosa visible;
+  - se cierra a los 8,06 s y también al tocarlo;
+  - al recargar no vuelve a salir, y vuelve si se borra el almacén;
+  - se ve bien en escritorio y con tema día;
+  - tras un turno, el lector vuelve a pedir el coste.
+- Suite completa: 1601/1601.
+
+**Lo que queda (menores):**
+- el botón lleva `role="status"`;
+- con la hoja abierta, el aviso queda debajo de ella;
+- en StrictMode de desarrollo se hace una consulta doble.
