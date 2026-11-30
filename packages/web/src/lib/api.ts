@@ -7,6 +7,7 @@ import type {
   EcoVisible,
   RegistroVisible,
   RespuestaMemoria,
+  ResumenCoste,
 } from '@umbral/shared';
 import type { EventoMotor } from './eventos.js';
 
@@ -98,6 +99,9 @@ export const api = {
   salir: () => pedir<{ ok: true }>('/api/salir', { method: 'POST' }),
 
   mundos: () => pedir<MundoResumen[]>('/api/mundos'),
+
+  /** Gasto de hoy y del mes, para el aviso de gasto. */
+  coste: () => pedir<ResumenCoste>('/api/coste'),
 
   historias: () => pedir<HistoriaResumen[]>('/api/historias'),
 

@@ -167,3 +167,18 @@ describe('la línea del motor (F9)', () => {
     expect(vistos).toEqual([{ tipo: 'aviso_motor', texto: 'No lo consigues.' }]);
   });
 });
+
+describe('el coste', () => {
+  it('pide /api/coste con credenciales y devuelve el cuerpo', async () => {
+    const resumen = { hoyUsd: 2.03, mesUsd: 10.13, porPaso: [] };
+    const f = fetchQueResponde(200, resumen);
+    vi.stubGlobal('fetch', f);
+
+    const r = await api.coste();
+
+    expect(r).toEqual(resumen);
+    const [ruta, opciones] = (f.mock.calls[0] as unknown) as [string, RequestInit];
+    expect(ruta).toBe('/api/coste');
+    expect(opciones.credentials).toBe('include');
+  });
+});
