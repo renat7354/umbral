@@ -250,9 +250,37 @@ export async function* narrar(
   contexto: ContextoNarracion,
   etiqueta: EtiquetaLlamada,
 ): AsyncIterable<FragmentoNarracion> {
+  yield* narrarConMensaje(proveedor, contexto, mensajeVolatilNarrador(contexto), etiqueta);
+}
+
+/**
+ * La continuación de un pasaje que la puerta dejó corto: el mismo Narrador, con
+ * lo ya escrito delante y la orden de seguir desde ahí sin decidir por el
+ * protagonista. Un solo intento; si también se corta, se queda así.
+ */
+export async function* narrarContinuacion(
+  proveedor: ProveedorModelo,
+  contexto: ContextoNarracion,
+  yaEscrito: string,
+  etiqueta: EtiquetaLlamada,
+): AsyncIterable<FragmentoNarracion> {
+  const bloque =
+    `\n\n# Lo que ya está escrito de este pasaje\n\n${yaEscrito}\n\n# Sigue\n\n` +
+    'Continúa el pasaje justo desde ahí, en un párrafo nuevo, sin repetir nada de lo escrito. ' +
+    'No decidas por el protagonista: ni palabras, ni actos, ni decisiones que el jugador no escribió. ' +
+    'Cuenta lo que hacen los demás y el mundo, y termina en un momento en que le toque al jugador.';
+  yield* narrarConMensaje(proveedor, contexto, mensajeVolatilNarrador(contexto) + bloque, etiqueta);
+}
+
+async function* narrarConMensaje(
+  proveedor: ProveedorModelo,
+  contexto: ContextoNarracion,
+  usuario: string,
+  etiqueta: EtiquetaLlamada,
+): AsyncIterable<FragmentoNarracion> {
   const flujo = proveedor.generarStream({
     sistema: SISTEMA_NARRADOR,
-    usuario: mensajeVolatilNarrador(contexto),
+    usuario,
     bloqueCacheado: bloqueEstableNarrador(contexto.entrada),
     // Con el pensamiento siempre activo, los tokens de pensar cuentan contra
     // max_tokens; el tope solo cobra lo que se usa.

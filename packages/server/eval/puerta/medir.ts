@@ -14,6 +14,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crearDb, type Db } from '../../src/db/client.js';
 import { ramaHasta } from '../../src/db/repos/turno.js';
+import { M_PALABRAS } from '../../src/engine/puerta/puerta.js';
 import type { CortePuerta, RegistroPuerta } from '../../src/engine/puerta/puerta.js';
 
 /**
@@ -24,8 +25,8 @@ export function esRutaDelUsuario(ruta: string): boolean {
   return /packages[\\/]server[\\/]datos/i.test(resolve(ruta));
 }
 
-/** Un primer corte con menos palabras que estas dejaría un pasaje demasiado corto. */
-export const M_PALABRAS = 120;
+/** Un primer corte con menos palabras que estas dejaría un pasaje demasiado corto. Vive en la puerta. */
+export { M_PALABRAS };
 export const MUESTRA = 20;
 
 export interface TurnoMedido {

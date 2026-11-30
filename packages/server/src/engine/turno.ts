@@ -48,9 +48,9 @@ import {
 import { formatearMomento } from './reloj.js';
 import { montarEntradaDirector } from './precarga.js';
 import { dirigir } from './director.js';
-import { MODO_PUERTA, PuertaDeSalida, type ModoPuerta } from './puerta/puerta.js';
+import { MODO_PUERTA, M_PALABRAS, PuertaDeSalida, contarPalabras, type ModoPuerta } from './puerta/puerta.js';
 import { crearJuez, type JuezPuerta } from './puerta/juez.js';
-import { montarContextoNarracion, narrar } from './narrador.js';
+import { montarContextoNarracion, narrar, narrarContinuacion } from './narrador.js';
 import { postprocesar } from './postproceso.js';
 import { arbitrar, sanearIntento, type IntentoPropuesto } from './arbitro.js';
 import { resolverIntento, semillaDe, textoDeResultado, type IntentoSaneado, type ResultadoTirada } from './tirada.js';
@@ -349,15 +349,82 @@ export async function* jugarTurno(
   const cierre = await puerta.cerrar();
   if (cierre.soltar) yield { tipo: 'fragmento', texto: cierre.soltar };
   // En medida, la prosa entera; en corte, hasta la última frase que pasó.
-  const prosa = puerta.textoSoltado;
+  let prosa = puerta.textoSoltado;
   const registroPuerta = puerta.registro(puerta.textoRecibido);
+
+  /*
+   * La continuación: si la puerta cortó y lo soltado no llega a M_PALABRAS, el
+   * Narrador sigue desde ahí en una segunda llamada, con su propia puerta (que
+   * parte del estado de la primera). Un solo intento: si también corta, se queda
+   * así. Una puerta averiada no corta, así que un turno que ya va sin puerta
+   * nunca llega aquí.
+   */
+  let puertaFinal = puerta;
+  if (puerta.fueCortado && !registroPuerta.error && contarPalabras(puerta.textoSoltado) < M_PALABRAS) {
+    const p2 = puerta.paraContinuar();
+    // El separador sale con el primer fragmento de la continuación, y solo si sale alguno.
+    const separador = puerta.textoSoltado === '' || puerta.textoSoltado.endsWith('\n') ? '' : '\n\n';
+    let separadorEmitido = false;
+    let uso2: Uso = USO_CERO;
+    let usoInicio2: Uso = USO_CERO;
+    let caracteres2 = 0;
+    let llegoElFin2 = false;
+    try {
+      for await (const fragmento of narrarContinuacion(proveedor, contexto, puerta.textoSoltado, {
+        paso: 'narrador',
+        historiaId,
+        turnoId,
+      })) {
+        if (fragmento.tipo === 'texto' && fragmento.texto) {
+          caracteres2 += fragmento.texto.length;
+          const { soltar, cortar } = await p2.añadir(fragmento.texto);
+          if (soltar) {
+            if (!separadorEmitido && separador) yield { tipo: 'fragmento', texto: separador };
+            separadorEmitido = true;
+            yield { tipo: 'fragmento', texto: soltar };
+          }
+          if (cortar) break;
+        } else if (fragmento.tipo === 'inicio' && fragmento.uso) {
+          usoInicio2 = fragmento.uso;
+        } else if (fragmento.tipo === 'pensamiento') {
+          caracteres2 += fragmento.caracteres ?? 0;
+        } else if (fragmento.tipo === 'fin' && fragmento.uso) {
+          uso2 = fragmento.uso;
+          llegoElFin2 = true;
+        }
+      }
+      const cierre2 = await p2.cerrar();
+      if (cierre2.soltar) {
+        if (!separadorEmitido && separador) yield { tipo: 'fragmento', texto: separador };
+        separadorEmitido = true;
+        yield { tipo: 'fragmento', texto: cierre2.soltar };
+      }
+      prosa = puerta.textoSoltado + (separadorEmitido ? separador : '') + p2.textoSoltado;
+      registroPuerta.continuacion = { palabras: contarPalabras(p2.textoSoltado), cortada: p2.fueCortado };
+      puertaFinal = p2;
+    } catch (error) {
+      // Si la continuación falla, la prosa se queda con lo de la primera puerta y el turno sigue.
+      // Si ya había soltado algo, el jugador lo vio: se guarda también, para que la rama sea lo que leyó.
+      if (separadorEmitido) prosa = puerta.textoSoltado + separador + p2.textoSoltado;
+      console.error('  La continuación del Narrador falló; el pasaje se queda corto:', error instanceof Error ? error.message : error);
+    }
+    if (!llegoElFin2) uso2 = { ...usoInicio2, salida: estimarSalida(caracteres2) };
+    usoNarrador = {
+      entrada: usoNarrador.entrada + uso2.entrada,
+      salida: usoNarrador.salida + uso2.salida,
+      cacheados: usoNarrador.cacheados + uso2.cacheados,
+      escrituraCache: usoNarrador.escrituraCache + uso2.escrituraCache,
+    };
+  }
 
   /*
    * Si se cortó antes de que el resultado de la tirada se contara, lo dice el
    * motor: sin esto el jugador se quedaría sin saber cómo le fue.
    */
   const lineaMotor =
-    puerta.fueCortado && tirada?.resultado && !puerta.resultadoContado ? textoDeResultado(tirada.resultado) : null;
+    puerta.fueCortado && tirada?.resultado && !(puertaFinal.resultadoContado || puerta.resultadoContado)
+      ? textoDeResultado(tirada.resultado)
+      : null;
   const tiradaGuardada = tirada?.guardada ? { ...tirada.guardada, lineaMotor } : null;
   if (lineaMotor) yield { tipo: 'aviso_motor', texto: lineaMotor };
   cronometro.narrador = marcar();
@@ -492,7 +559,7 @@ export async function* jugarTurno(
   let presentados = 0;
   try {
     presentados = (
-      await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, puerta.confirmadas, contexto.conocidos.nombrables)
+      await aplicarPresentaciones(db, turno.id, historiaId, decision.presenta, puertaFinal.confirmadas, contexto.conocidos.nombrables)
     ).length;
   } catch (error) {
     console.error('  No se pudieron aplicar las presentaciones:', error);

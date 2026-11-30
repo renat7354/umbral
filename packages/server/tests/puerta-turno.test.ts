@@ -64,6 +64,8 @@ interface Jugada {
   turno: Turno;
   fila: { puerta: unknown };
   extractorVio: string[];
+  /** El mensaje de usuario de cada stream del Narrador, en orden. */
+  narradorVio: string[];
   simulado: ProveedorSimulado;
 }
 
@@ -76,9 +78,16 @@ async function jugar(
     entrada?: string;
     /** El veredicto del juez simulado. Sin él, la puerta va sin juez y las expectativas de antes del juez no cambian. */
     juez?: 'decide' | 'ejecuta';
+    /**
+     * La prosa del segundo stream del Narrador, si el turno pide continuación. Sin
+     * ella, una continuación que la puerta corta en su primera frase: no suelta
+     * nada y las expectativas de la prosa de antes de la continuación no cambian.
+     */
+    continuacion?: string;
   } = {},
 ): Promise<Jugada> {
   const extractorVio: string[] = [];
+  const narradorVio: string[] = [];
   const simulado = new ProveedorSimulado({
     alArbitrar: () => ({ intento: opciones.arbitro ?? null }),
     alJuzgarPuerta: () => ({ razon: '', veredicto: opciones.juez ?? 'decide' }),
@@ -89,6 +98,12 @@ async function jugar(
   });
   simulado.encolarJson(opciones.decision ?? decision());
   simulado.encolarTexto(prosa);
+  simulado.encolarTexto(opciones.continuacion ?? FRASE_R1);
+  const stream = simulado.generarStream.bind(simulado);
+  simulado.generarStream = (o) => {
+    narradorVio.push(o.usuario);
+    return stream(o);
+  };
   const proveedor = new ConRegistro(simulado, db);
   const eventos: EventoMotor[] = [];
   for await (const e of jugarTurno({
@@ -108,7 +123,7 @@ async function jugar(
   // El post-proceso va detrás del 'fin': se espera a que acabe para que lo mire el extractor.
   const { esperarPostproceso } = await import('../src/engine/turno.js');
   await esperarPostproceso(HISTORIA_ID);
-  return { eventos, turno: fin.turno, fila: rows[0]!, extractorVio, simulado };
+  return { eventos, turno: fin.turno, fila: rows[0]!, extractorVio, narradorVio, simulado };
 }
 
 describe('el modo por defecto', () => {
@@ -176,16 +191,17 @@ describe('modo corte: lo que no pasa no sale', () => {
   it('la llamada del narrador queda estimada', async () => {
     await jugar(PROSA_R1, { modoPuerta: 'corte' });
     const narrador = (await listarLlamadas(db)).filter((l) => l.paso === 'narrador');
-    expect(narrador).toHaveLength(1);
+    // La segunda es la continuación: su única frase se rechaza al cerrar, con el stream ya acabado.
+    expect(narrador).toHaveLength(2);
     expect(narrador[0]!.estimado).toBe(true);
   });
 
-  it('el coste del turno se estima al cortar: salida mayor que cero y entrada la de la llamada', async () => {
+  it('el coste del turno se estima al cortar: salida mayor que cero y entrada la de las llamadas', async () => {
     const j = await jugar(PROSA_R1, { modoPuerta: 'corte' });
-    const narrador = (await listarLlamadas(db)).filter((l) => l.paso === 'narrador')[0]!;
+    const narrador = (await listarLlamadas(db)).filter((l) => l.paso === 'narrador');
     expect(j.turno.coste!.tokensSalidaNarrador).toBeGreaterThan(0);
     expect(j.turno.coste!.tokensEntradaNarrador).toBeGreaterThan(0);
-    expect(j.turno.coste!.tokensEntradaNarrador).toBe(narrador.entrada);
+    expect(j.turno.coste!.tokensEntradaNarrador).toBe(narrador[0]!.entrada + narrador[1]!.entrada);
   });
 
   it('un pasaje limpio no corta ni queda estimado', async () => {
@@ -345,5 +361,82 @@ describe('PuertaDeSalida suelta por fragmentos', () => {
     expect(await p.añadir('silencio.')).toEqual({ soltar: 'silencio.', cortar: false });
     expect(await p.cerrar()).toEqual({ soltar: '', cortar: false });
     expect(p.textoSoltado).toBe('Hay un silencio.');
+  });
+});
+
+describe('la continuación cuando el pasaje queda corto', () => {
+  type ConContinuacion = { continuacion: { palabras: number; cortada: boolean } | null; corte: { palabrasAntes: number } };
+  const PROSA_CORTA = 'El exmilitar te observa. Te levantas y te vas.';
+  const CONTINUACION = 'El exmilitar se encoge de hombros y vuelve a su mochila. La sala se queda en silencio.';
+  const narradores = async () => (await listarLlamadas(db)).filter((l) => l.paso === 'narrador');
+
+  it('corte corto con juez que confirma: el Narrador sigue en un párrafo nuevo', async () => {
+    const j = await jugar(PROSA_CORTA, { modoPuerta: 'corte', juez: 'decide', continuacion: CONTINUACION });
+    const esperada = `El exmilitar te observa.\n\n${CONTINUACION}`;
+    expect(j.turno.prosa).toBe(esperada);
+    expect((await obtenerTurno(db, j.turno.id))!.prosa).toBe(esperada);
+    const fragmentos = j.eventos.flatMap((e) => (e.tipo === 'fragmento' ? [e.texto] : []));
+    expect(fragmentos.join('')).toBe(esperada);
+    expect((j.fila.puerta as ConContinuacion).continuacion).toEqual({ palabras: 17, cortada: false });
+    expect(await narradores()).toHaveLength(2);
+    expect(j.narradorVio).toHaveLength(2);
+    expect(j.narradorVio[1]).toContain('# Lo que ya está escrito de este pasaje');
+    expect(j.narradorVio[1]).toContain('El exmilitar te observa.');
+    expect(j.narradorVio[0]).not.toContain('# Lo que ya está escrito de este pasaje');
+  });
+
+  it('el coste de la continuación se suma al del Narrador', async () => {
+    const j = await jugar(PROSA_CORTA, { modoPuerta: 'corte', juez: 'decide', continuacion: CONTINUACION });
+    const [primera, segunda] = await narradores();
+    expect(j.turno.coste!.tokensEntradaNarrador).toBe(primera!.entrada + segunda!.entrada);
+    expect(j.turno.coste!.tokensSalidaNarrador).toBe(primera!.salida + segunda!.salida);
+  });
+
+  it('corte largo: sin continuación', async () => {
+    const largo = `${'El tren sigue su marcha. '.repeat(26)}${FRASE_R1} El tren sigue.`;
+    const j = await jugar(largo, { modoPuerta: 'corte', continuacion: CONTINUACION });
+    const puerta = j.fila.puerta as ConContinuacion;
+    expect(puerta.corte.palabrasAntes).toBe(130);
+    expect(puerta.continuacion).toBeNull();
+    expect(await narradores()).toHaveLength(1);
+    expect(j.turno.prosa).toBe('El tren sigue su marcha. '.repeat(26).trimEnd());
+  });
+
+  it('la continuación también corta: se queda así, sin tercera llamada', async () => {
+    const j = await jugar(PROSA_CORTA, { modoPuerta: 'corte', juez: 'decide', continuacion: 'Él calla. Te levantas otra vez.' });
+    expect(j.turno.prosa).toBe('El exmilitar te observa.\n\nÉl calla.');
+    expect((j.fila.puerta as ConContinuacion).continuacion).toEqual({ palabras: 2, cortada: true });
+    expect(await narradores()).toHaveLength(2);
+  });
+
+  it('en medida nunca pide continuación', async () => {
+    const j = await jugar(PROSA_CORTA, { continuacion: CONTINUACION });
+    expect(j.turno.prosa).toBe(PROSA_CORTA);
+    expect((j.fila.puerta as ConContinuacion).continuacion).toBeNull();
+    expect(await narradores()).toHaveLength(1);
+  });
+
+  it('si la continuación falla, la prosa se queda con lo de la primera puerta y el turno sigue', async () => {
+    const simulado = new ProveedorSimulado({ alGenerarJson: () => EXTRACCION_VACIA });
+    simulado.encolarJson(decision());
+    simulado.encolarTexto(PROSA_CORTA);
+    const stream = simulado.generarStream.bind(simulado);
+    let llamadas = 0;
+    simulado.generarStream = (o) => {
+      llamadas++;
+      if (llamadas === 2) throw new Error('el proveedor se cayó');
+      return stream(o);
+    };
+    const eventos: EventoMotor[] = [];
+    for await (const e of jugarTurno({
+      db, proveedor: new ConRegistro(simulado, db), historiaId: HISTORIA_ID, entradaJugador: 'Espero.',
+      modoPuerta: 'corte', juezPuerta: null,
+    })) {
+      eventos.push(e);
+    }
+    const fin = eventos.find((e) => e.tipo === 'fin');
+    expect(fin && fin.tipo === 'fin' ? fin.turno.prosa : null).toBe('El exmilitar te observa.');
+    const { esperarPostproceso } = await import('../src/engine/turno.js');
+    await esperarPostproceso(HISTORIA_ID);
   });
 });

@@ -33,6 +33,9 @@ import type { CasoJuez, JuezPuerta } from './juez.js';
 export type ModoPuerta = 'medida' | 'corte';
 export const MODO_PUERTA: ModoPuerta = 'medida';
 
+/** Un primer corte con menos palabras que estas deja un pasaje demasiado corto: en corte, se pide una continuación. */
+export const M_PALABRAS = 120;
+
 export interface CortePuerta {
   regla: 'R1' | 'R2';
   motivo: string;
@@ -54,6 +57,8 @@ export interface RegistroPuerta {
   confirmadas: string[];
   /** Si la puerta falló y dejó pasar el texto sin ella. */
   error?: string | null;
+  /** La continuación pedida porque el corte dejó el pasaje corto: sus palabras soltadas y si también se cortó. */
+  continuacion?: { palabras: number; cortada: boolean } | null;
 }
 
 export interface SalidaPuerta {
@@ -61,7 +66,7 @@ export interface SalidaPuerta {
   cortar: boolean;
 }
 
-const contarPalabras = (t: string): number => t.split(/\s+/).filter(Boolean).length;
+export const contarPalabras = (t: string): number => t.split(/\s+/).filter(Boolean).length;
 
 export class PuertaDeSalida {
   private readonly bufer = new BuferDeFrases();
@@ -158,6 +163,7 @@ export class PuertaDeSalida {
       cruda: this.cortado ? prosaCompleta : null,
       confirmadas: [...this.estado.confirmadas],
       error: this.error,
+      continuacion: null,
     };
   }
 
