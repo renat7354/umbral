@@ -188,7 +188,7 @@ export async function montarContextoNarracion(
       const frente = escalaFrenteA(ajena, propia, mundo.sistema);
       if (frente) registro.frente[id] = frente;
       const estado = vigencia
-        ? await estadoVigente(db, historiaId, id, ajena, vigencia.indice, vigencia.ramaIds)
+        ? await estadoVigente(db, historiaId, id, vigencia.indice, vigencia.ramaIds)
         : ajena.cabecera.estado;
       if (estadoNotable(estado)) registro.estados[id] = estado;
     }

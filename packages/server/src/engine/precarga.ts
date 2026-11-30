@@ -188,7 +188,7 @@ export async function montarEntradaDirector(
     if (!ficha) continue;
     const relacion = id === JUGADOR ? null : await obtenerRelacion(db, historia.id, id, JUGADOR);
     // El estado, al leer: el turno que se va a jugar es el siguiente al actual.
-    const estado = await estadoVigente(db, historia.id, id, ficha, indiceActual + 1, rama.map((t) => t.id));
+    const estado = await estadoVigente(db, historia.id, id, indiceActual + 1, rama.map((t) => t.id));
     fichas.push({
       personajeId: id,
       nombre:

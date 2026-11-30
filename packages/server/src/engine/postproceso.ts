@@ -500,12 +500,10 @@ export async function postprocesar(
   // --- Lo resuelto (F10) ----------------------------------------------------
   // Después de los hilos, para que el que avanzó ya esté escrito. Si falla, el
   // turno sigue sin nada de esto: ni un efecto a medias.
-  const conEfecto = new Set<string>();
   try {
     const r = await pasadaDeLoResuelto(opciones, { enEscena, idsValidos, hechosNuevos, ramaIds, conocidos });
     if (r.hilosCerrados > 0) senales.add('hilo');
     if (r.efectos > 0) senales.add('efecto');
-    for (const e of r.entidades) conEfecto.add(e);
   } catch (e) {
     console.error(`  resuelto: falló en el turno ${turnoId}; no se aplica nada —`, e instanceof Error ? e.message : e);
   }
@@ -538,7 +536,7 @@ export async function postprocesar(
 
   // --- La ficha: el estado sale de los efectos (F10) --------------------------
   try {
-    await estadoDeLasFichas(opciones, [JUGADOR, ...enEscena], conEfecto, ramaIds);
+    await estadoDeLasFichas(opciones, [JUGADOR, ...enEscena], ramaIds);
   } catch (e) {
     console.error('[postproceso] no se pudo poner el estado de las fichas:', e);
   }
@@ -725,27 +723,19 @@ async function pasadaDeLoResuelto(
 /**
  * El estado de la cabecera sale de los efectos activos (F10), para el
  * protagonista y cada presente con ficha. Una ficha sin verificar (de antes de
- * F10) conserva su estado hasta el primer efecto de la entidad: uno de la
- * pasada o de la tirada, en este turno. Solo se escribe lo que cambia.
+ * F10) se verifica en cuanto la entidad sale en escena: con efectos, los suyos;
+ * sin ellos, el estado normal (decisión del autor tras el cierre de E2). Solo se
+ * escribe lo que cambia, y con `registrarCambio`: rebobinar lo deshace.
  */
 async function estadoDeLasFichas(
   opciones: OpcionesPostproceso,
   ids: string[],
-  conEfectoDeLaPasada: ReadonlySet<string>,
   ramaIds: string[],
 ): Promise<void> {
   const { db, historiaId, turnoId, indice } = opciones;
-  // Lo que abrió la tirada (aplicarIntento) también cuelga de este turno.
-  const { rows } = await db.query<{ entidad: string }>(
-    `SELECT DISTINCT entidad FROM condicion WHERE turno_id = $1`,
-    [turnoId],
-  );
-  const conEfecto = new Set([...conEfectoDeLaPasada, ...rows.map((f) => f.entidad)]);
-
   for (const id of new Set(ids)) {
     const cabecera = await obtenerCabecera(db, historiaId, id);
     if (!cabecera) continue;
-    if (!cabecera.estadoVerificado && !conEfecto.has(id)) continue;
     // Lo que verá el turno siguiente.
     const estado = estadoDesdeCondiciones(await condicionesActivas(db, historiaId, id, indice + 1, ramaIds));
     if (estado === cabecera.estado && cabecera.estadoVerificado) continue;

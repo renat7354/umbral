@@ -748,7 +748,7 @@ describe('la pasada de lo resuelto en el post-proceso', () => {
     expect(narrados[3]).not.toContain('herido');
   });
 
-  it('I2: el Director ve el estado calculado de una ficha verificada, y el guardado de una sin verificar', async () => {
+  it('I2: el Director ve el estado calculado, también el de una ficha sin verificar (sale de los efectos)', async () => {
     await jugar('Kaede mira por la ventanilla.', extraccionPP());
     const cab = (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!;
     const resumenDeKaede = async () => {
@@ -758,19 +758,30 @@ describe('la pasada de lo resuelto en el post-proceso', () => {
     // Un estado guardado que ningún efecto respalda.
     await guardarCabecera(db, { ...cab, estado: 'herido', estadoVerificado: true });
     expect(await resumenDeKaede()).not.toContain('herido');
+    // Una de antes de F10: en escena ya no arrastra el estado viejo.
     await guardarCabecera(db, { ...cab, estado: 'herida', estadoVerificado: false });
-    expect(await resumenDeKaede()).toContain('herida');
+    expect(await resumenDeKaede()).not.toContain('herida');
   });
 
   describe('la ficha', () => {
-    it('una ficha sin verificar conserva su estado hasta el primer efecto de la entidad, que la verifica', async () => {
+    it('una ficha sin verificar que sale en escena sin efectos pasa a «sin heridas» y queda verificada; rebobinar lo deshace', async () => {
       await crearCabeceraSiFalta(db, {
         historiaId: HISTORIA_ID, personajeId: 'kaede', titulo: '', afiliacion: '', estado: 'herida',
         dinero: 0, conocimiento: 0, estadoVerificado: false,
       });
-      await jugar('Kaede mira por la ventanilla.', extraccionPP());
-      const antes = (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!;
-      expect([antes.estado, antes.estadoVerificado]).toEqual(['herida', false]);
+      const A = await jugar('Kaede mira por la ventanilla.', extraccionPP());
+      const tras = (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!;
+      expect([tras.estado, tras.estadoVerificado]).toEqual([ESTADO_NORMAL, true]);
+      await rebobinar(db, HISTORIA_ID, A.id);
+      const deshecho = (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!;
+      expect([deshecho.estado, deshecho.estadoVerificado]).toEqual(['herida', false]);
+    });
+
+    it('una ficha sin verificar con un efecto en el turno queda verificada con ese efecto', async () => {
+      await crearCabeceraSiFalta(db, {
+        historiaId: HISTORIA_ID, personajeId: 'kaede', titulo: '', afiliacion: '', estado: 'herida',
+        dinero: 0, conocimiento: 0, estadoVerificado: false,
+      });
       await jugar('Kaede tose y arde de fiebre.', extraccionPP(), () => ({
         ...SIN_NADA, efectos: [{ accion: 'abre', entidad: 'kaede', tipo: 'enfermo', cita: 'Kaede tose y arde de fiebre', causa: null }],
       }));
@@ -790,7 +801,8 @@ describe('la pasada de lo resuelto en el post-proceso', () => {
       await jugar('Le das cinco monedas a Kaede.', e);
       const c = (await obtenerCabecera(db, HISTORIA_ID, 'kaede'))!;
       expect(c.dinero).toBe(15);
-      expect(c.estado).toBe('entera');
+      // El estado sale de los efectos (ninguno), no del modelo.
+      expect(c.estado).toBe(ESTADO_NORMAL);
     });
 
     it('estadoDesdeCondiciones: tipos únicos unidos con coma, o el estado normal', () => {
