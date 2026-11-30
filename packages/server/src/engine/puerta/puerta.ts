@@ -246,7 +246,11 @@ export class PuertaDeSalida {
       motivo: r.motivo,
     };
     // Un juez que lanza cuenta como uno que falla: la frase pasa.
-    const juicio = this.juez(caso).catch(() => null);
+    // También si el juez lanza antes de devolver la promesa: un fallo suyo nunca avería la puerta.
+    const juez = this.juez;
+    const juicio = Promise.resolve()
+      .then(() => juez(caso))
+      .catch(() => null);
     if (this.modo === 'medida') {
       // En medida el estado ya avanzó arriba; el veredicto se anota cuando llegue.
       this.pendientes.push(
