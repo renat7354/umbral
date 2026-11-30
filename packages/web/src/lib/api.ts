@@ -100,8 +100,12 @@ export const api = {
 
   mundos: () => pedir<MundoResumen[]>('/api/mundos'),
 
-  /** Gasto de hoy y del mes, para el aviso de gasto. */
-  coste: () => pedir<ResumenCoste>('/api/coste'),
+  /**
+   * Gasto de hoy y del mes, para el aviso de gasto. `ultimosTurnos=1` acota el
+   * resumen por paso (sin él recorre todas las partidas en cada turno);
+   * `hoyUsd` y `mesUsd` salen por fecha y no dependen de ese parámetro.
+   */
+  coste: () => pedir<ResumenCoste>('/api/coste?ultimosTurnos=1'),
 
   historias: () => pedir<HistoriaResumen[]>('/api/historias'),
 

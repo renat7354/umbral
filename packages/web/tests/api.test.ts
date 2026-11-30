@@ -178,7 +178,7 @@ describe('el coste', () => {
 
     expect(r).toEqual(resumen);
     const [ruta, opciones] = (f.mock.calls[0] as unknown) as [string, RequestInit];
-    expect(ruta).toBe('/api/coste');
+    expect(ruta).toBe('/api/coste?ultimosTurnos=1');
     expect(opciones.credentials).toBe('include');
   });
 });
