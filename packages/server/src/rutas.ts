@@ -571,18 +571,42 @@ async function transmitirTurno(
 
   /*
    * Todo evento sale velado con los conocidos de ese momento: una consulta
-   * corta por evento. Los fragmentos reutilizan la del último evento, porque
-   * mientras escribe el Narrador nadie se presenta (se confirma al guardar el
-   * turno) y una consulta por palabra no aporta nada.
+   * corta por evento. Los fragmentos reutilizan la del último evento: una
+   * consulta por palabra no aporta nada.
+   *
+   * La presentación del turno no está en la base hasta guardarlo, pero la prosa
+   * tiene que salir ya como se leerá al recargar (una sola versión del texto).
+   * Cada fragmento trae los ids que la puerta de salida ya aceptó como
+   * presentación (`presentados`); la prosa se vela dándolos por conocidos desde
+   * ese fragmento. Antes no se nombran: la puerta no suelta un nombre sin
+   * presentar fuera de la réplica que lo presenta. Los demás eventos se velan
+   * solo con la base, y tras guardar el turno ya los incluye.
    *
    * Los nombrables se releen en cada evento que no es fragmento: un personaje
    * que nace en el turno (F8b) se escribe al guardarlo, antes de 'fin', y sin
    * releer su id saldría sin velar.
    */
+  let presentadosDelTurno = new Set<string>();
+  let veloDeLaProsa: Velo | null = null;
+  const conPresentados = (v: Velo): Velo => {
+    if ([...presentadosDelTurno].every((id) => v.conocidos.has(id))) return v;
+    const conocidos = new Set([...v.conocidos, ...presentadosDelTurno]);
+    return {
+      ...v,
+      conocidos,
+      ocultos: ocultosDe(v.nombrables, conocidos),
+      visibles: v.nombrables.filter((p) => esVisible(p, conocidos)),
+    };
+  };
   const enviar = async (evento: EventoMotor) => {
     if (evento.tipo === 'fragmento') {
+      if (evento.presentados.some((id) => !presentadosDelTurno.has(id))) {
+        presentadosDelTurno = new Set([...presentadosDelTurno, ...evento.presentados]);
+        veloDeLaProsa = null;
+      }
       velo ??= await veloDe(db, historiaId, nombrables);
-      const v = velo!;
+      const v = (veloDeLaProsa ??= conPresentados(velo!));
+      // Los ids de `presentados` no salen: al jugador solo le llega el texto.
       const texto = prosa.añadir(evento.texto, (t) => velarNombres(t, v.ocultos, v.visibles));
       if (texto) escribir({ tipo: 'fragmento', texto });
       return;
@@ -590,7 +614,9 @@ async function transmitirTurno(
     if (historia) nombrables = await nombrablesDe(db, historia.mundoId, historiaId);
     velo = await veloDe(db, historiaId, nombrables);
     const v = velo!;
-    const resto = prosa.vaciar((t) => velarNombres(t, v.ocultos, v.visibles));
+    veloDeLaProsa = conPresentados(v);
+    const vp = veloDeLaProsa;
+    const resto = prosa.vaciar((t) => velarNombres(t, vp.ocultos, vp.visibles));
     if (resto) escribir({ tipo: 'fragmento', texto: resto });
     // La tirada sale sin sus números, igual que en GET /api/historias/:id.
     const paraElJugador =

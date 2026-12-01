@@ -89,7 +89,13 @@ export interface OpcionesTurno {
 export type EventoMotor =
   | { tipo: 'pensando'; fase: 'director' | 'narrador' }
   | { tipo: 'decision'; decision: DecisionTurno; descartes: string[] }
-  | { tipo: 'fragmento'; texto: string }
+  /**
+   * `presentados`: los ids que la puerta de salida ya aceptó como presentación en
+   * este turno (sus `confirmadas`), con este fragmento incluido. Es solo para la
+   * ruta, que los da por conocidos al velar el stream, como quedarán al guardar el
+   * turno; no viaja al jugador. Solo crece a lo largo del turno.
+   */
+  | { tipo: 'fragmento'; texto: string; presentados: string[] }
   /** El motor dice lo que el Narrador no llegó a contar (la puerta cortó antes del resultado de la tirada). */
   | { tipo: 'aviso_motor'; texto: string }
   | { tipo: 'fin'; turno: Turno }
@@ -334,7 +340,7 @@ export async function* jugarTurno(
       if (!primeraPalabra) primeraPalabra = marcar();
       caracteresDeSalida += fragmento.texto.length;
       const { soltar, cortar } = await puerta.añadir(fragmento.texto);
-      if (soltar) yield { tipo: 'fragmento', texto: soltar };
+      if (soltar) yield { tipo: 'fragmento', texto: soltar, presentados: puerta.confirmadas };
       if (cortar) break;
     } else if (fragmento.tipo === 'inicio' && fragmento.uso) {
       usoInicio = fragmento.uso;
@@ -349,7 +355,7 @@ export async function* jugarTurno(
     usoNarrador = { ...usoInicio, salida: estimarSalida(caracteresDeSalida) };
   }
   const cierre = await puerta.cerrar();
-  if (cierre.soltar) yield { tipo: 'fragmento', texto: cierre.soltar };
+  if (cierre.soltar) yield { tipo: 'fragmento', texto: cierre.soltar, presentados: puerta.confirmadas };
   // En medida, la prosa entera; en corte, hasta la última frase que pasó.
   let prosa = puerta.textoSoltado;
   const registroPuerta = puerta.registro(puerta.textoRecibido);
@@ -387,9 +393,9 @@ export async function* jugarTurno(
           empezada = true;
           const { soltar, cortar } = await p2.añadir(texto);
           if (soltar) {
-            if (!separadorEmitido && separador) yield { tipo: 'fragmento', texto: separador };
+            if (!separadorEmitido && separador) yield { tipo: 'fragmento', texto: separador, presentados: p2.confirmadas };
             separadorEmitido = true;
-            yield { tipo: 'fragmento', texto: soltar };
+            yield { tipo: 'fragmento', texto: soltar, presentados: p2.confirmadas };
           }
           if (cortar) break;
         } else if (fragmento.tipo === 'inicio' && fragmento.uso) {
@@ -403,9 +409,9 @@ export async function* jugarTurno(
       }
       const cierre2 = await p2.cerrar();
       if (cierre2.soltar) {
-        if (!separadorEmitido && separador) yield { tipo: 'fragmento', texto: separador };
+        if (!separadorEmitido && separador) yield { tipo: 'fragmento', texto: separador, presentados: p2.confirmadas };
         separadorEmitido = true;
-        yield { tipo: 'fragmento', texto: cierre2.soltar };
+        yield { tipo: 'fragmento', texto: cierre2.soltar, presentados: p2.confirmadas };
       }
       prosa = puerta.textoSoltado + (separadorEmitido ? separador : '') + p2.textoSoltado;
       registroPuerta.continuacion = {

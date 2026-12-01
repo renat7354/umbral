@@ -1299,6 +1299,80 @@ describe('quien no está presentado no sale por la API', () => {
     expect(fin.turno.prosa).toContain('El revisor te mira el billete.');
   });
 
+  /**
+   * Juega un turno en que el Director propone presentar a Orso y el Narrador
+   * escribe `prosa`, con la puerta en `modo`. Devuelve los fragmentos unidos y
+   * la prosa del turno que da GET /api/historias/:id.
+   */
+  async function turnoConPresentacion(prosa: string, modo: 'medida' | 'corte') {
+    const id = await crearHistoriaDePrueba();
+    const original = ctx.proveedor;
+    const modoAntes = process.env.MODO_PUERTA_PRUEBAS;
+    process.env.MODO_PUERTA_PRUEBAS = modo;
+    ctx.proveedor = new ProveedorSimulado({
+      alGenerarJson: (o) => {
+        const v = jsonDeDemostracion(o) as Record<string, unknown>;
+        if (!('enEscena' in v)) return v;
+        return {
+          ...v,
+          reacciones: [{ personajeId: 'orso', aQue: 'a tu pregunta', desde: 'su oficio', hacia: 'se_queda' }],
+          presenta: ['orso'],
+        };
+      },
+      alGenerarTexto: () => prosa,
+    });
+    let payload: string;
+    try {
+      const r = await app.inject({
+        method: 'POST',
+        url: `/api/historias/${id}/turnos`,
+        headers: auth(),
+        payload: { entradaJugador: 'Le pregunto al revisor cómo se llama.' },
+      });
+      expect(r.statusCode).toBe(200);
+      payload = r.payload;
+    } finally {
+      ctx.proveedor = original;
+      if (modoAntes === undefined) delete process.env.MODO_PUERTA_PRUEBAS;
+      else process.env.MODO_PUERTA_PRUEBAS = modoAntes;
+    }
+    const fragmentos = eventosDe(payload)
+      .filter((e) => e.tipo === 'fragmento')
+      .map((e) => e.texto as string)
+      .join('');
+    const completa = (await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() })).json() as HistoriaCompleta;
+    // Con Orso presentado, la historia rompería las pruebas que miran la lista entera.
+    await app.inject({ method: 'DELETE', url: `/api/historias/${id}`, headers: auth() });
+    return { payload, fragmentos, guardada: completa.rama.at(-1)!.prosa };
+  }
+
+  const PRESENTACION = `El revisor se detiene junto a tu asiento.\n\n—${ORSO} —dice, con una inclinación breve—. Revisor de este tren.\n\n${ORSO} espera con la mano abierta.`;
+
+  it('una presentación aceptada por la puerta se ve en el stream igual que al recargar (corte)', async () => {
+    const { fragmentos, guardada } = await turnoConPresentacion(PRESENTACION, 'corte');
+    expect(guardada).toContain(`—${ORSO} —dice`);
+    expect(fragmentos).toBe(guardada);
+  });
+
+  it('en medida, la réplica que presenta sale antes de que la puerta la acepte: velada; lo que sigue, con el nombre', async () => {
+    // Medida suelta el texto antes de validar la frase: el nombre no puede salir antes de que se acepte.
+    const { fragmentos, guardada } = await turnoConPresentacion(PRESENTACION, 'medida');
+    expect(guardada).toBe(PRESENTACION);
+    expect(fragmentos).toBe(PRESENTACION.replace(`—${ORSO} —dice`, '—El revisor —dice'));
+  });
+
+  for (const modo of ['medida', 'corte'] as const) {
+    it(`sin réplica que lo presente, el nombre no sale ni en el stream ni al recargar (${modo})`, async () => {
+      const { payload, guardada } = await turnoConPresentacion(
+        `El revisor se detiene junto a tu asiento. ${ORSO} espera con la mano abierta.`,
+        modo,
+      );
+      expect(payload).not.toContain('Orso');
+      expect(payload).not.toContain('Vainbrecht');
+      expect(guardada).not.toContain('Orso');
+    });
+  }
+
   it('GET /api/historias/:id/personajes/<alias> responde igual que con el id', async () => {
     const id = await crearHistoriaDePrueba();
     const conId = await app.inject({ method: 'GET', url: `/api/historias/${id}/personajes/orso`, headers: auth() });
