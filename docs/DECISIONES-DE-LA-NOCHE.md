@@ -1118,3 +1118,49 @@ A este ritmo, en 50 USD al mes caben 13 turnos diarios.
 Suite completa: 1601/1601, y el typecheck limpio.
 
 Gasto del cierre: 3,84 USD.
+
+## Pendientes de E2 — 2026-11-30
+
+**Decisiones del autor:**
+- **Puerta:** un juez barato decide, solo en las frases que marca el léxico, si la prosa ejecuta lo pedido o decide algo nuevo. Después, activar el corte.
+- **Negaciones:** cuentan solo si contradicen lo que escribió el jugador o responden por él a una pregunta directa.
+- **Pasaje corto:** si el corte deja menos de 120 palabras, se pide una continuación, que vuelve a pasar por la puerta. Un solo intento.
+- **Fichas viejas:** se limpian en escena.
+
+**Qué entra:**
+- **El validador** rescata citas que se saltan el inciso del narrador («Bien del todo, no. —Te suelta—. Estable, sí») o que marcan con «...» lo que omiten. La regla de la edad no se aplica tras «cuando» («cuando tenía veinte años»).
+  - De las 9 citas descartadas en la partida de cierre, ahora pasan 8. La novena se salta algo que el personaje dice, y está bien descartada.
+- **Fichas anteriores a F10 con «herida»:** cuando la ficha sale en escena sin efectos activos, pasa a «sin heridas» y queda verificada. Rebobinar lo deshace.
+  - El Narrador y el Director ya reciben el estado calculado desde el primer turno.
+- **«Lo resuelto» no tenía fallo.** En los 30 turnos del cierre las heridas caducaron por duración (3 o 4 turnos) antes de que la prosa contara una cura completa. La enfermera solo las trataba.
+- **La puerta con juez:**
+  - Haiku, paso `puerta`, solo para los rechazos de R1; R2 corta siempre.
+  - Si el juez falla, la frase pasa.
+  - La puerta es asíncrona: en corte espera el veredicto antes de soltar la frase; en medida los juicios corren por detrás.
+- **La continuación**, cuando el corte deja menos de 120 palabras: `narrarContinuacion` con una puerta nueva que parte del estado de la primera. Su uso se suma al turno. Si falla a medias, se queda lo soltado.
+- **El banco** de la puerta acepta `--juez`.
+
+**Banco de la puerta** (247 casos, no reservados):
+
+| | Precisión | Sensibilidad |
+|---|---|---|
+| Solo léxico | 96,8 % | 98,4 % |
+| Con juez | 100 % | 88,5 % |
+
+El juez hizo 50 llamadas, absolvió 8 rechazos y no falló ninguna vez. **G9 se cumple.** El juez cambia sensibilidad por precisión: siete rechazos buenos del léxico quedan absueltos.
+
+**Partida en corte:** 10 turnos en *La séptima invocación*, con el proveedor real y una base en memoria.
+- 10/10 turnos sin error. Lo que vio el jugador coincide con lo guardado en todos los turnos.
+- **1 corte, en T8,** con continuación de 454 palabras, que pasó la puerta sin corte. El corte es un falso positivo del juez: pediste que te explicaran la Marea, y «la dices en voz alta» ejecuta eso. Es el mismo caso que real-100 del banco. El pasaje que quedó es coherente, aunque el primer párrafo se queda en una frase.
+- **6 absoluciones, todas correctas** («Te pones en pie» tras «Me levanto»; los pasos al escabullirse; «avanzas hacia ella» tras «Me acerco»).
+- 0 tomas de control que se colaran sin marca.
+- El juez hizo 7 llamadas, de 1,8 s de media. En corte, cada frase marcada retiene el texto ese tiempo.
+- La continuación es la undécima llamada al Narrador.
+
+**Lo que queda abierto:**
+- El juez confunde a veces el eco de lo que el jugador pidió con una decisión nueva («la dices en voz alta»).
+- R3 y R4 de la puerta.
+- Menores aparcados:
+  - un ciclo de imports solo de tipos;
+  - el log del juez sin `turnoId`;
+  - una doble espera en `cerrar()`.

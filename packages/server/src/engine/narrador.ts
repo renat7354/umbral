@@ -262,13 +262,22 @@ export async function* narrarContinuacion(
   proveedor: ProveedorModelo,
   contexto: ContextoNarracion,
   yaEscrito: string,
+  regla: 'R1' | 'R2',
   etiqueta: EtiquetaLlamada,
 ): AsyncIterable<FragmentoNarracion> {
-  const bloque =
-    `\n\n# Lo que ya está escrito de este pasaje\n\n${yaEscrito}\n\n# Sigue\n\n` +
-    'Continúa el pasaje justo desde ahí, en un párrafo nuevo, sin repetir nada de lo escrito. ' +
+  // El tipo de fallo, sin la frase cortada: repetirla invitaría a escribirla otra vez.
+  const aviso =
+    regla === 'R2'
+      ? 'El intento anterior nombraba a alguien que el protagonista aún no conoce: llámalo solo por cómo se le ve.'
+      : 'El intento anterior decidía por el protagonista.';
+  const reglas =
     'No decidas por el protagonista: ni palabras, ni actos, ni decisiones que el jugador no escribió. ' +
     'Cuenta lo que hacen los demás y el mundo, y termina en un momento en que le toque al jugador.';
+  const bloque = yaEscrito.trim()
+    ? `\n\n# Lo que ya está escrito de este pasaje\n\n${yaEscrito}\n\n# Sigue\n\n` +
+      'Continúa el pasaje justo desde ahí, en un párrafo nuevo, sin repetir nada de lo escrito. ' +
+      `${aviso} ${reglas}`
+    : `\n\n# Escribe el pasaje de nuevo\n\n${aviso} ${reglas}`;
   yield* narrarConMensaje(proveedor, contexto, mensajeVolatilNarrador(contexto) + bloque, etiqueta);
 }
 

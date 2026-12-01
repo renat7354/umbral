@@ -34,6 +34,11 @@ describe('el juez de la puerta', () => {
     expect(await crearJuez(roto, { paso: 'puerta' })(CASO)).toBeNull();
   });
 
+  it('si el modelo no responde a tiempo, devuelve null: la frase no se queda retenida (revisión final, I1)', async () => {
+    const colgado = { nombre: 'colgado', esReal: true, generarJson: () => new Promise(() => {}), generarStream: async function* () {} } as unknown as ProveedorModelo;
+    expect(await crearJuez(colgado, { paso: 'puerta' }, 20)(CASO)).toBeNull();
+  });
+
   it('el esquema pide la razón y el veredicto, los dos obligatorios', () => {
     expect(JuezEsquema.safeParse({ veredicto: 'decide' }).success).toBe(false);
     expect(JuezEsquema.safeParse({ razon: 'x', veredicto: 'otro' }).success).toBe(false);

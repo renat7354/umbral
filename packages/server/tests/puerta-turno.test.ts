@@ -112,7 +112,8 @@ async function jugar(
     proveedor,
     historiaId: HISTORIA_ID,
     entradaJugador: opciones.entrada ?? 'Espero.',
-    ...(opciones.modoPuerta ? { modoPuerta: opciones.modoPuerta } : {}),
+    // Estas pruebas se escribieron con medida por defecto: la que quiera corte lo pide.
+    modoPuerta: opciones.modoPuerta ?? 'medida',
     // Con juez, el turno crea el de verdad sobre el simulado; sin él, la puerta va sola.
     ...(opciones.juez ? {} : { juezPuerta: null }),
   })) {
@@ -128,8 +129,8 @@ async function jugar(
 }
 
 describe('el modo por defecto', () => {
-  it('es medida', () => {
-    expect(MODO_PUERTA).toBe('medida');
+  it('es corte', () => {
+    expect(MODO_PUERTA).toBe('corte');
   });
 });
 
@@ -414,6 +415,24 @@ describe('la continuación cuando el pasaje queda corto', () => {
     // Por qué cortó la continuación: su propio rechazo, no el de la primera puerta.
     expect(continuacion.corte).toMatchObject({ regla: 'R1', frase: 'Te levantas otra vez.' });
     expect(await narradores()).toHaveLength(2);
+  });
+
+  it('si el corte se lleva la primera frase, la continuación pide el pasaje de nuevo con el motivo (revisión final, I3)', async () => {
+    const j = await jugar('Te levantas y te vas.', { modoPuerta: 'corte', juez: 'decide', continuacion: CONTINUACION });
+    expect(j.turno.prosa).toBe(CONTINUACION);
+    expect(j.narradorVio[1]).toContain('# Escribe el pasaje de nuevo');
+    expect(j.narradorVio[1]).not.toContain('# Lo que ya está escrito de este pasaje');
+    expect(j.narradorVio[1]).toContain('El intento anterior decidía por el protagonista.');
+    // La frase cortada no viaja: repetirla invitaría a escribirla otra vez.
+    expect(j.narradorVio[1]).not.toContain('Te levantas y te vas.');
+  });
+
+  it('si no queda texto tras la continuación, sale un aviso del motor y el registro lo anota (revisión final, I3)', async () => {
+    const j = await jugar('Te levantas y te vas.', { modoPuerta: 'corte', juez: 'decide', continuacion: 'Te levantas otra vez.' });
+    expect(j.turno.prosa).toBe('');
+    const avisos = j.eventos.flatMap((e) => (e.tipo === 'aviso_motor' ? [e.texto] : []));
+    expect(avisos.some((t) => t.includes('no pudo escribir este pasaje'))).toBe(true);
+    expect((j.fila.puerta as { vacio?: boolean }).vacio).toBe(true);
   });
 
   it('en medida nunca pide continuación', async () => {

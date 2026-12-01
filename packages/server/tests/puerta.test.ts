@@ -689,4 +689,15 @@ describe('el juez', () => {
     expect(vistos).toHaveLength(1);
     expect(q.textoSoltado).toContain('Te levantas despacio.');
   });
+
+  it('paraContinuar: el juez de la continuación ve lo soltado antes del corte (revisión final, I2)', async () => {
+    const { j, vistos } = juezQue('ejecuta');
+    const p = new PuertaDeSalida('corte', estado(), j);
+    await p.añadir('—¿Vienes conmigo? —pregunta la capitana.\n');
+    const q = p.paraContinuar();
+    await q.añadir('Te levantas despacio.\n');
+    await q.cerrar();
+    expect(vistos).toHaveLength(1);
+    expect(vistos[0]!.contexto).toContain('¿Vienes conmigo?');
+  });
 });

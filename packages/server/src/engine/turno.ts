@@ -307,7 +307,9 @@ export async function* jugarTurno(
    * La puerta de salida (F9). El estado de partida es lo que el motor sabe antes
    * de que el Narrador escriba: la entrada, la tirada, quién está presentado.
    */
-  const modoPuerta = opciones.modoPuerta ?? MODO_PUERTA;
+  // MODO_PUERTA_PRUEBAS solo lo fija vitest.config.ts; en producción no existe y manda MODO_PUERTA.
+  const modoPuerta =
+    opciones.modoPuerta ?? (process.env.MODO_PUERTA_PRUEBAS === 'medida' ? 'medida' : MODO_PUERTA);
   const juezPuerta =
     opciones.juezPuerta === undefined
       ? crearJuez(proveedor, { paso: 'puerta', historiaId, turnoId })
@@ -371,7 +373,8 @@ export async function* jugarTurno(
     let caracteres2 = 0;
     let llegoElFin2 = false;
     try {
-      for await (const fragmento of narrarContinuacion(proveedor, contexto, puerta.textoSoltado, {
+      const regla = registroPuerta.corte?.regla ?? 'R1';
+      for await (const fragmento of narrarContinuacion(proveedor, contexto, puerta.textoSoltado, regla, {
         paso: 'narrador',
         historiaId,
         turnoId,
@@ -445,6 +448,15 @@ export async function* jugarTurno(
       : null;
   const tiradaGuardada = tirada?.guardada ? { ...tirada.guardada, lineaMotor } : null;
   if (lineaMotor) yield { tipo: 'aviso_motor', texto: lineaMotor };
+  // La puerta lo cortó todo, también la continuación: el jugador no se queda ante un blanco sin saber por qué.
+  if (puerta.fueCortado && !prosa.trim()) {
+    registroPuerta.vacio = true;
+    console.error('  [puerta] el pasaje quedó vacío tras el corte y la continuación');
+    yield {
+      tipo: 'aviso_motor',
+      texto: 'El Narrador no pudo escribir este pasaje sin decidir por ti. Regenera el turno o escribe otra acción.',
+    };
+  }
   cronometro.narrador = marcar();
 
   // Con la prosa ya escrita, el motor puede enmendar una banda que el Director

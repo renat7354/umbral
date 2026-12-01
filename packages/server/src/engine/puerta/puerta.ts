@@ -31,7 +31,7 @@ import { BuferDeFrases, type Frase } from './frases.js';
 import type { CasoJuez, JuezPuerta } from './juez.js';
 
 export type ModoPuerta = 'medida' | 'corte';
-export const MODO_PUERTA: ModoPuerta = 'medida';
+export const MODO_PUERTA: ModoPuerta = 'corte';
 
 /** Un primer corte con menos palabras que estas deja un pasaje demasiado corto: en corte, se pide una continuación. */
 export const M_PALABRAS = 120;
@@ -59,6 +59,8 @@ export interface RegistroPuerta {
   error?: string | null;
   /** La continuación pedida porque el corte dejó el pasaje corto: sus palabras soltadas, si también se cortó y por qué. */
   continuacion?: { palabras: number; cortada: boolean; corte: CortePuerta | null } | null;
+  /** Si, tras el corte y la continuación, no quedó texto que mostrar. */
+  vacio?: boolean;
 }
 
 export interface SalidaPuerta {
@@ -86,6 +88,8 @@ export class PuertaDeSalida {
     private readonly modo: ModoPuerta,
     estado: EstadoPuerta,
     private readonly juez?: JuezPuerta,
+    /** Lo soltado antes de esta puerta (en una continuación): el juez lo ve como contexto. */
+    private readonly previo = '',
   ) {
     this.estado = estado;
   }
@@ -129,9 +133,14 @@ export class PuertaDeSalida {
     }
   }
 
-  /** Una puerta nueva del mismo modo y con el mismo juez, que parte del estado actual (confirmadas, resultado contado…). */
+  /**
+   * Una puerta nueva del mismo modo y con el mismo juez, que parte del estado actual
+   * (confirmadas, resultado contado…) y del texto ya soltado, para que el juez vea
+   * una pregunta directa hecha antes del corte.
+   */
   paraContinuar(): PuertaDeSalida {
-    return new PuertaDeSalida(this.modo, { ...this.estado }, this.juez);
+    const previo = this.previo + this.soltado;
+    return new PuertaDeSalida(this.modo, { ...this.estado }, this.juez, previo ? `${previo}\n\n` : '');
   }
 
   /** Tras un fallo de la puerta, el texto pasa tal cual y no se corta nunca. */
@@ -248,7 +257,7 @@ export class PuertaDeSalida {
       entrada: antes.entrada,
       acto: antes.acto,
       frase: f.texto,
-      contexto: todo.slice(Math.max(0, f.inicio - 800), f.inicio),
+      contexto: (this.previo + todo.slice(0, f.inicio)).slice(-800),
       motivo: r.motivo,
     };
     // Un juez que lanza cuenta como uno que falla: la frase pasa.

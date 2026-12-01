@@ -28,6 +28,11 @@ export default defineConfig({
       TIPO_BD: 'pglite',
       RUTA_PGLITE: '',
       CLAVE_ACCESO: 'prueba',
+      /*
+       * La puerta corta en producción. Las pruebas de antes de la puerta usan
+       * montajes con nombres sin presentar: van en medida salvo que pidan corte.
+       */
+      MODO_PUERTA_PRUEBAS: 'medida',
     },
     include: ['packages/*/tests/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
     /*
