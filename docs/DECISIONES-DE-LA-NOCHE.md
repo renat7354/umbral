@@ -1157,7 +1157,21 @@ El juez hizo 50 llamadas, absolvió 8 rechazos y no falló ninguna vez. **G9 se 
 - El juez hizo 7 llamadas, de 1,8 s de media. En corte, cada frase marcada retiene el texto ese tiempo.
 - La continuación es la undécima llamada al Narrador.
 
+**Revisión final de la rama:** «lista con arreglos», sin críticos. Se arreglaron los cuatro importantes:
+- **I1:** el juez no tenía tope de tiempo y, en corte, retenía el texto. Ahora corta a los 5 s y la frase pasa.
+- **I2:** el juez de la continuación no veía lo anterior al corte, y por tanto tampoco una pregunta directa. Ahora la continuación lo hereda como contexto.
+- **I3:** la continuación no sabía por qué se cortó y podía quedar vacía. Ahora recibe el tipo de fallo, sin la frase cortada. Si no hay texto, pide el pasaje de nuevo, y si aun así queda vacío, sale un aviso del motor.
+- **I4:** el corte rompía la suite. Las pruebas de antes de la puerta van en medida por `MODO_PUERTA_PRUEBAS` en `vitest.config.ts`, porque sus montajes nombran a gente sin presentar.
+
+**Segunda partida en corte**, ya con los arreglos:
+- 10/10 turnos, 0 cortes, 5 absoluciones correctas («Tú no te mueves» tras «sin moverme»; «Le preguntas qué es la Marea»).
+- El juez costó 0,08 céntimos en 10 turnos.
+- **Hallazgo anterior a la rama:** en T6, lo que se emitió por el stream no coincide con lo guardado. Lin Yuwei se presenta en una réplica, pero la API vela los fragmentos con los conocidos de antes del turno, porque la presentación se confirma al guardar. El jugador ve su nombre velado en directo y el nombre real al recargar. Pasa igual en medida.
+
+Suite completa: 1639/1639, y el typecheck limpio.
+
 **Lo que queda abierto:**
+- El velo de la API en el stream tapa la presentación del propio turno (ver arriba).
 - El juez confunde a veces el eco de lo que el jugador pidió con una decisión nueva («la dices en voz alta»).
 - R3 y R4 de la puerta.
 - Menores aparcados:
