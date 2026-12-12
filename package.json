@@ -24,7 +24,8 @@
     "eval:sugerencias": "npm run eval:sugerencias --workspace @umbral/server --",
     "medir:e2": "npm run medir:e2 --workspace @umbral/server --",
     "puerta:candidatas": "npm run puerta:candidatas --workspace @umbral/server --",
-    "coste": "npm run coste --workspace @umbral/server --"
+    "coste": "npm run coste --workspace @umbral/server --",
+    "retratos": "npm run retratos --workspace @umbral/server --"
   },
   "devDependencies": {
     "@types/node": "^22.20.3",

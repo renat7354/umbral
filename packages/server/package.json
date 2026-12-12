@@ -18,7 +18,8 @@
     "eval:sugerencias": "tsx eval/sugerencias-ciegas.ts",
     "medir:e2": "tsx eval/medir-e2.ts",
     "puerta:candidatas": "tsx eval/puerta/candidatas.ts",
-    "coste": "tsx src/coste.ts"
+    "coste": "tsx src/coste.ts",
+    "retratos": "tsx src/retratos-cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.126.0",
