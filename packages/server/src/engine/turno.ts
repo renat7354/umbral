@@ -52,6 +52,7 @@ import { MODO_PUERTA, M_PALABRAS, PuertaDeSalida, contarPalabras, type ModoPuert
 import { crearJuez, type JuezPuerta } from './puerta/juez.js';
 import { montarContextoNarracion, narrar, narrarContinuacion } from './narrador.js';
 import { postprocesar } from './postproceso.js';
+import type { ColaRetratos } from './retratos/cola.js';
 import { arbitrar, sanearIntento, type IntentoPropuesto } from './arbitro.js';
 import { resolverIntento, semillaDe, textoDeResultado, type IntentoSaneado, type ResultadoTirada } from './tirada.js';
 import { aplicarIntento, aliadosEntre, costeEnPalabras, dificultadDe } from './intento.js';
@@ -84,6 +85,8 @@ export interface OpcionesTurno {
    * la puerta va sin juez. Solo las pruebas lo cambian.
    */
   juezPuerta?: JuezPuerta | null;
+  /** La cola de retratos de los personajes de partida; sin ella, el post-proceso no encola. */
+  retratos?: ColaRetratos | null;
 }
 
 export type EventoMotor =
@@ -648,6 +651,7 @@ export async function* jugarTurno(
     db,
     proveedor,
     ...(opciones.embeddings ? { embeddings: opciones.embeddings } : {}),
+    retratos: opciones.retratos ?? null,
     historiaId,
     turnoId: turno.id,
     indice,

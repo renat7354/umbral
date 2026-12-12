@@ -3,6 +3,7 @@
 import type { Config } from '../../config.js';
 import type { Db } from '../../db/client.js';
 import { registrarLlamada } from '../../db/repos/llamada.js';
+import type { Generador } from './generar.js';
 
 export interface ImagenGenerada { png: Buffer; tokensSalida: number; ms: number }
 type Imagenes = { mime: string; datos: Buffer }[];
@@ -35,6 +36,10 @@ export async function generarImagen(
   if (!datos) throw new Error(`Gemini: sin imagen en la respuesta (${r.candidates?.[0]?.finishReason ?? 'sin candidato'})`);
   return { png: Buffer.from(datos, 'base64'), tokensSalida: r.usageMetadata?.candidatesTokenCount ?? 0, ms: Date.now() - inicio };
 }
+
+/** El `Generador` de verdad: Gemini, registrado en `llamada_modelo` sin historia (el gasto es del día, no de una partida). */
+export const generadorGemini = (db: Db, cfg: Config): Generador =>
+  (texto, imagenes) => generarYRegistrar(db, cfg, texto, imagenes, { historiaId: null });
 
 /** Genera y registra la llamada en `llamada_modelo`, con éxito o sin él; el fallo se relanza. */
 export async function generarYRegistrar(

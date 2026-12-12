@@ -116,6 +116,15 @@ export async function gastoEntre(
   return { usd: filas.reduce((s, f) => s + (usdDe(f) ?? 0), 0), llamadas: filas.length };
 }
 
+/** Lo gastado en un paso desde `desde` (ISO), como `gastoEntre` pero sin tope superior. */
+export async function gastoDePasoDesde(db: Db, paso: PasoLlamada, desde: string): Promise<number> {
+  const { rows } = await db.query<FilaLlamada>(
+    `SELECT * FROM llamada_modelo WHERE paso = $1 AND creado_en >= $2`,
+    [paso, desde],
+  );
+  return rows.map(aLlamada).reduce((s, f) => s + (usdDe(f) ?? 0), 0);
+}
+
 export async function resumenPorPaso(
   db: Db,
   o: { historiaId?: string; ultimosTurnos?: number; desde?: string; hasta?: string },

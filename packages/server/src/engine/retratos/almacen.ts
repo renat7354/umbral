@@ -1,7 +1,7 @@
 /** Las imágenes de los retratos en disco: carpetas, manifiesto, recorte de la cara y lámina de revisión. */
 
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 
@@ -19,6 +19,23 @@ export function carpetaDe(raiz: string, mundoId: string, personajeId: string, hi
   return historiaId
     ? join(raiz, 'packages', 'server', 'datos', 'retratos', historiaId, personajeId)
     : join(raiz, 'retratos', mundoId, personajeId);
+}
+
+/** Las referencias de estilo y de pose: <raiz>/retratos/_referencias. */
+export const carpetaReferencias = (raiz: string): string => join(raiz, 'retratos', '_referencias');
+
+/**
+ * Borra los retratos de una partida. El id viene de la URL: solo letras, cifras,
+ * guion y guion bajo, para que un «..» nunca se salga de la carpeta de retratos.
+ * Un fallo se registra y no se propaga: la partida ya está borrada.
+ */
+export async function borrarRetratosDe(raiz: string, historiaId: string): Promise<void> {
+  if (!/^[\w-]+$/.test(historiaId)) return;
+  try {
+    await rm(join(raiz, 'packages', 'server', 'datos', 'retratos', historiaId), { recursive: true, force: true });
+  } catch (error) {
+    console.error(`  retratos: no se pudo borrar la carpeta de ${historiaId} —`, error instanceof Error ? error.message : error);
+  }
 }
 
 export async function leerManifiesto(carpeta: string): Promise<Manifiesto | null> {

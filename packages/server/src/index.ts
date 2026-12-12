@@ -9,8 +9,8 @@ import type { Db } from './db/client.js';
 import { rellenarProtagonistaMenor } from './db/migrate.js';
 import { rellenarPresentaciones } from './db/repos/conocidos.js';
 
-export async function crearServidor(configParcial?: Partial<Config>) {
-  const ctx = await crearContexto(configParcial);
+export async function crearServidor(configParcial?: Partial<Config>, opciones: { raiz?: string } = {}) {
+  const ctx = await crearContexto(configParcial, opciones);
 
   const app = Fastify({
     logger: { level: 'warn' },
@@ -92,6 +92,8 @@ async function arrancar() {
   const cargados = await prepararArranque(ctx.db);
 
   await app.listen({ port: ctx.config.puerto, host: '0.0.0.0' });
+  // Sin esperar: los retratos que faltan se generan de fondo.
+  void ctx.retratos?.reanudar();
 
   const aviso = avisoDeProveedor(ctx.config);
   console.log(`\n  Umbral escuchando en http://localhost:${ctx.config.puerto}`);

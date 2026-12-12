@@ -70,6 +70,7 @@ import { guardarFecha } from '../db/repos/fecha.js';
 import { aliasAMarcas, marcasAIds, resolverMarcasEn } from './conocidos.js';
 import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
 import { generarSugerencias } from './sugerencias.js';
+import { encolarNacidos, type ColaRetratos } from './retratos/cola.js';
 import { fijarLugarFinal, fijarMemoria, guardarResultadoMotor, guardarSugerencias, obtenerTurno, ramaHasta } from '../db/repos/turno.js';
 import {
   abrirCondicion,
@@ -256,6 +257,8 @@ export interface OpcionesPostproceso {
   db: Db;
   proveedor: ProveedorModelo;
   embeddings?: ProveedorEmbeddings;
+  /** Cola de retratos: al final se encolan los presentes nacidos en partida. */
+  retratos?: ColaRetratos | null;
   historiaId: string;
   turnoId: string;
   indice: number;
@@ -596,6 +599,9 @@ export async function postprocesar(
   await guardarResultadoMotor(db, turnoId, lista);
 
   await sellarEfectos(db, turnoId);
+
+  // Sin esperar y fuera de cualquier transacción: un retrato nunca retrasa ni rompe el turno.
+  if (opciones.retratos) void encolarNacidos(db, opciones.retratos, historiaId, enEscena);
 
   void prosa;
   return resultado;

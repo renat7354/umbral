@@ -12,9 +12,9 @@ import { crearDb } from './db/client.js';
 import { migrar } from './db/migrate.js';
 import { BaseDeDatosOcupada } from './db/cerrojo.js';
 import { DIRECTORIO_MUNDOS, leerMundoDeDisco } from './worlds/loader.js';
-import { carpetaDe, hashAncla, leerManifiesto, montarLamina } from './engine/retratos/almacen.js';
+import { carpetaDe, carpetaReferencias, hashAncla, leerManifiesto, montarLamina } from './engine/retratos/almacen.js';
 import { variantesDe } from './engine/retratos/catalogo.js';
-import { generarYRegistrar } from './engine/retratos/gemini.js';
+import { generadorGemini } from './engine/retratos/gemini.js';
 import {
   aprobar, generarBase, generarVariantes, puedeTenerRetrato, type Generador, type PersonajeParaRetrato,
 } from './engine/retratos/generar.js';
@@ -42,7 +42,7 @@ const enDisco = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, mundoId));
 const retratos = enDisco.mundo.retratos;
 if (!retratos) salir(`El mundo «${mundoId}» no tiene bloque «retratos».`);
 const raiz = dirname(DIRECTORIO_MUNDOS);
-const refs = join(raiz, 'retratos', '_referencias');
+const refs = carpetaReferencias(raiz);
 
 const todos: PersonajeParaRetrato[] = enDisco.personajes.map((c) => ({
   id: c.id, anclaVisual: c.anclaVisual ?? '', edad: c.fijos.edad ?? null, menor: c.fijos.menor !== false, retratos,
@@ -103,7 +103,7 @@ try {
   throw error;
 }
 await migrar(db);
-const gen: Generador = (texto, imgs) => generarYRegistrar(db, config, texto, imgs, { historiaId: null });
+const gen: Generador = generadorGemini(db, config);
 
 try {
   for (const p of objetivos) {

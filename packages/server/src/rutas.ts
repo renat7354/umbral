@@ -13,6 +13,7 @@ import type { Contexto } from './contexto.js';
 import type { EventoMotor } from './engine/turno.js';
 import { avisoDeProveedor } from './config.js';
 import { nuevoId } from './util/id.js';
+import { borrarRetratosDe } from './engine/retratos/almacen.js';
 import { firmaDeSesion } from './util/sesion.js';
 import { resumenPorPaso } from './db/repos/llamada.js';
 import { listarMundos, obtenerMundo } from './db/repos/mundo.js';
@@ -346,6 +347,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     const { id } = peticion.params as { id: string };
     await esperarPostproceso(id);
     await borrarHistoria(ctx.db, id);
+    await borrarRetratosDe(ctx.raiz, id);
     return { ok: true };
   });
 
@@ -394,6 +396,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
         notaDelJugador: cuerpo.data.notaDelJugador ?? null,
         padreForzado: cuerpo.data.padreForzado ?? null,
         saltoPedido: cuerpo.data.salto ?? null,
+        retratos: ctx.retratos,
       }),
     );
   });
@@ -452,6 +455,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
         historiaId: turno.historiaId,
         entradaJugador: turno.entradaJugador,
         notaDelJugador: cuerpo.success ? (cuerpo.data.nota ?? null) : null,
+        retratos: ctx.retratos,
       }),
     );
   });

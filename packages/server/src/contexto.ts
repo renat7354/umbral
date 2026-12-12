@@ -1,3 +1,4 @@
+import { dirname } from 'node:path';
 import { cargarConfig, type Config } from './config.js';
 import { crearDb, type Db } from './db/client.js';
 import { migrar } from './db/migrate.js';
@@ -6,15 +7,25 @@ import { ConRegistro, ConReintentos, ProveedorAnthropic, ProveedorSimulado } fro
 import type { ProveedorModelo } from './llm/provider.js';
 import { jsonDeDemostracion, textoDeDemostracion } from './llm/demo.js';
 import { confiarEnCertificadosDelSistema } from './util/certificados.js';
+import { DIRECTORIO_MUNDOS } from './worlds/loader.js';
+import { crearColaRetratos, type ColaRetratos } from './engine/retratos/cola.js';
+import { generadorGemini } from './engine/retratos/gemini.js';
 
 export interface Contexto {
   config: Config;
   db: Db;
   proveedor: ProveedorModelo;
   embeddings: ProveedorEmbeddings;
+  /** La raíz del proyecto: de ahí cuelgan las carpetas de retratos. */
+  raiz: string;
+  /** Sin `GEMINI_API_KEY` no hay cola y nada genera retratos. */
+  retratos: ColaRetratos | null;
 }
 
-export async function crearContexto(configParcial?: Partial<Config>): Promise<Contexto> {
+export async function crearContexto(
+  configParcial?: Partial<Config>,
+  opciones: { raiz?: string } = {},
+): Promise<Contexto> {
   const config = { ...cargarConfig(), ...configParcial };
 
   // Antes de crear el proveedor, porque si no la primera llamada a la API
@@ -53,5 +64,7 @@ export async function crearContexto(configParcial?: Partial<Config>): Promise<Co
           ),
         );
 
-  return { config, db, proveedor, embeddings: crearEmbeddings(config) };
+  const raiz = opciones.raiz ?? dirname(DIRECTORIO_MUNDOS);
+  const retratos = config.geminiApiKey ? crearColaRetratos(db, config, raiz, generadorGemini(db, config)) : null;
+  return { config, db, proveedor, embeddings: crearEmbeddings(config), raiz, retratos };
 }
