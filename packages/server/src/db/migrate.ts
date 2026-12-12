@@ -121,6 +121,7 @@ export const TABLAS_ESPERADAS = [
   'efecto_turno',
   'fecha',
   'condicion',
+  'retrato_estado',
   'escena',
   'ficha',
   'atributo',

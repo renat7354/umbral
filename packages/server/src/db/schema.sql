@@ -492,3 +492,14 @@ CREATE INDEX IF NOT EXISTS idx_condicion_entidad ON condicion(historia_id, entid
 ALTER TABLE personaje ADD COLUMN IF NOT EXISTS historia_id text
   REFERENCES historia(id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS idx_personaje_mundo_historia ON personaje(mundo_id, historia_id);
+
+-- E3: la emoción vigente de cada personaje, por turno. El retrato que se
+-- enseña es el de la fila más reciente de la rama; rebobinar la borra
+-- (efecto_turno). Sin clave foránea a personaje: puede ser del mundo o de la partida.
+CREATE TABLE IF NOT EXISTS retrato_estado (
+  historia_id  text NOT NULL REFERENCES historia(id) ON DELETE CASCADE,
+  turno_id     text NOT NULL REFERENCES turno(id) ON DELETE CASCADE,
+  personaje_id text NOT NULL,
+  variante     text NOT NULL,
+  PRIMARY KEY (turno_id, personaje_id)
+);
