@@ -29,6 +29,7 @@ import {
 import type { Db } from '../db/client.js';
 import { romanceProhibidoCon } from '../engine/menores.js';
 import { minutoDeIso } from '../engine/calendario.js';
+import { VARIANTES_COMUNES } from '../engine/retratos/catalogo.js';
 import { guardarMundo } from '../db/repos/mundo.js';
 import { guardarPersonaje } from '../db/repos/personaje.js';
 import { guardarHilo } from '../db/repos/hilo.js';
@@ -397,6 +398,14 @@ export async function leerMundoDeDisco(carpeta: string): Promise<MundoEnDisco> {
   }
 
   validarTirada(meta.id, meta.sistema, personajes);
+
+  // Una variante propia se genera desde su pose, y su id no puede pisar uno común.
+  for (const v of meta.retratos?.variantesPropias ?? []) {
+    if (!v.pose) throw new Error(`Mundo "${meta.id}": la variante propia «${v.id}» necesita una pose`);
+    if (VARIANTES_COMUNES.some((c) => c.id === v.id)) {
+      throw new Error(`Mundo "${meta.id}": la variante propia «${v.id}» repite el id de una variante común`);
+    }
+  }
 
   const { hilosIniciales, ...resto } = meta;
   const ids = new Set(crudos.map((p) => p.id));

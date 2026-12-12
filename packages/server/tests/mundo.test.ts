@@ -342,6 +342,32 @@ describe('vínculos entre personajes', () => {
   });
 });
 
+describe('las variantes propias de retratos', () => {
+  async function conVariante(variante: Record<string, unknown>): Promise<string> {
+    const carpeta = await carpetaDeMundoDePrueba({ personajes: [] });
+    const crudo = JSON.parse(await readFile(join(carpeta, 'mundo.json'), 'utf8'));
+    crudo.retratos = {
+      fondoDia: 'un vagón de día', fondoNoche: 'un vagón de noche',
+      variantesPropias: [{ id: 'magia', prompt: 'm', pose: 'a-13.jpg', fondo: 'noche', soloEnCombate: false, ...variante }],
+    };
+    await writeFile(join(carpeta, 'mundo.json'), JSON.stringify(crudo));
+    return carpeta;
+  }
+
+  it('con pose y un id propio, carga', async () => {
+    const { mundo } = await leerMundoDeDisco(await conVariante({}));
+    expect(mundo.retratos?.variantesPropias.map((v) => v.id)).toEqual(['magia']);
+  });
+
+  it('sin pose no carga', async () => {
+    await expect(leerMundoDeDisco(await conVariante({ pose: null }))).rejects.toThrow(/variante propia «magia».*pose/);
+  });
+
+  it('con el id de una variante común no carga', async () => {
+    await expect(leerMundoDeDisco(await conVariante({ id: 'enfado' }))).rejects.toThrow(/variante propia «enfado».*común/);
+  });
+});
+
 describe('el formato de ecos de cada mundo', () => {
   it('un mundo sin bloque ecos carga con el formato por defecto', async () => {
     const carpeta = await carpetaDeMundoDePrueba({ personajes: [] });
