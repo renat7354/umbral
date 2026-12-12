@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JUGADOR } from '@umbral/shared';
+import { tmpdir } from 'node:os';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, sembrar } from './ayuda.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
@@ -154,7 +155,7 @@ describe('sus vínculos en la ficha', () => {
   it('enseña solo los vínculos observados, en palabras', async () => {
     await guardarRelacion(db, { ...vinculo('kaede', 'orso', 30, 'le debe una'), observada: true });
     await guardarRelacion(db, { ...vinculo('kaede', 'mira', 80, 'su secreto'), observada: false });
-    const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');
+    const ficha = await montarFichaPersonaje(db, tmpdir(), HISTORIA_ID, 'kaede');
     expect(ficha!.vinculos).toEqual([
       { nombre: 'Orso', nivel: 'Recelo', naturaleza: 'le debe una', cambio: null },
     ]);
@@ -164,7 +165,7 @@ describe('sus vínculos en la ficha', () => {
   it('con conocimiento alto enseña también los sembrados', async () => {
     await guardarRelacion(db, { ...vinculo('kaede', 'mira', 80, 'su protegida'), observada: false });
     await conConocimiento('kaede', 70);
-    const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');
+    const ficha = await montarFichaPersonaje(db, tmpdir(), HISTORIA_ID, 'kaede');
     expect(ficha!.vinculos.map((v) => v.nombre)).toContain('Mira');
   });
 
@@ -176,7 +177,7 @@ describe('sus vínculos en la ficha', () => {
       observada: false, porRumor: false,
     });
     await conConocimiento('kaede', 70);
-    const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');
+    const ficha = await montarFichaPersonaje(db, tmpdir(), HISTORIA_ID, 'kaede');
     expect(ficha!.vinculos.map((v) => v.nombre)).not.toContain('Mira');
     expect(JSON.stringify(ficha)).not.toContain('traición secreta');
   });

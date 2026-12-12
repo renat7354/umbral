@@ -55,6 +55,16 @@ export interface PersonajeEnEscena {
   situacionActual: string;
   /** Por qué está aquí, según el Director. Alimenta la pantalla del "porqué". */
   motivo: string;
+  retrato: RetratoEnLector | null;
+}
+
+/**
+ * El retrato que se pinta: la variante vigente y si hay imagen (la variante o
+ * la base). Null: sin retratos (el mundo no tiene, es menor o no se puede servir).
+ */
+export interface RetratoEnLector {
+  variante: string;
+  hay: boolean;
 }
 
 /** El estado completo que necesita el lector para pintarse. */
@@ -235,6 +245,7 @@ export interface FichaPersonaje {
    * sabría quien lo conoce bien. Sin cifras.
    */
   vinculos: { nombre: string; nivel: string; naturaleza: string; cambio: Cambio }[];
+  retrato: RetratoEnLector | null;
 }
 
 export interface PeticionTurno {

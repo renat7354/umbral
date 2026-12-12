@@ -24,6 +24,8 @@ export default defineConfig({
     env: {
       PROVEEDOR_MODELO: 'simulado',
       ANTHROPIC_API_KEY: '',
+      // Sin clave no se monta la cola de retratos: ninguna prueba llama a Gemini.
+      GEMINI_API_KEY: '',
       PROVEEDOR_EMBEDDINGS: 'ninguno',
       TIPO_BD: 'pglite',
       RUTA_PGLITE: '',

@@ -7,6 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JUGADOR, MULTITUD, SISTEMA_POR_DEFECTO, type DecisionDirector } from '@umbral/shared';
+import { tmpdir } from 'node:os';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, sembrar } from './ayuda.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
@@ -379,7 +380,7 @@ describe('un turno completo', () => {
     expect(rel?.ultimoCambio).toBeNull();
     expect(rel?.ultimaDireccion).toBeNull();
     expect(rel?.observada).toBe(true);
-    const ficha = await montarFichaPersonaje(db, HISTORIA_ID, 'kaede');
+    const ficha = await montarFichaPersonaje(db, tmpdir(), HISTORIA_ID, 'kaede');
     expect(ficha!.vinculos.find((v) => v.nombre === 'Orso')?.cambio).toBeNull();
     expect(JSON.stringify(ficha)).not.toContain('traidores');
   });

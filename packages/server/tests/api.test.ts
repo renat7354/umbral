@@ -12,12 +12,24 @@ import { presentar } from '../src/db/repos/conocidos.js';
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { jsonDeDemostracion } from '../src/llm/demo.js';
 import type { Contexto } from '../src/contexto.js';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { carpetaDe, escribirManifiesto } from '../src/engine/retratos/almacen.js';
+import { guardarRetratos } from '../src/db/repos/retrato.js';
+import { guardarPersonaje } from '../src/db/repos/personaje.js';
+import { conocidosDe, nombrablesDe } from '../src/db/repos/conocidos.js';
+import { esVisible } from '../src/engine/conocidos.js';
+import { fijosDePrueba, personajeDePrueba } from './ayuda.js';
 
 let app: FastifyInstance;
 let ctx: Contexto;
 let cookie = '';
+/** Raíz falsa: las carpetas de retratos de esta suite viven aquí, nunca en el repo. */
+let raiz = '';
 
 beforeAll(async () => {
+  raiz = await mkdtemp(join(tmpdir(), 'api-retratos-'));
   // Base de datos en memoria y proveedor simulado, forzados aquí además de en
   // vitest.config.ts: esta suite nunca debe llamar a la API de verdad.
   ({ app, ctx } = await crearServidor({
@@ -25,7 +37,7 @@ beforeAll(async () => {
     claveAcceso: 'prueba',
     proveedorModelo: 'simulado',
     anthropicApiKey: '',
-  }));
+  }, { raiz }));
   await cargarMundosDeDisco(ctx.db);
   await app.ready();
 
@@ -40,6 +52,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
   await ctx.db.cerrar();
+  await rm(raiz, { recursive: true, force: true });
 });
 
 const auth = () => ({ cookie });
@@ -1597,5 +1610,149 @@ describe('el personaje que llega en el turno, por la API (F8b)', () => {
     const g = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
     for (const prohibido of ['Lisandra', 'Voss', 'busca a su hermano', nuevoId]) expect(g.payload).not.toContain(prohibido);
     expect(g.payload).toContain('la mujer del abrigo verde de lana');
+  });
+});
+
+describe('retratos por la API (E3)', () => {
+  const SEPTIMA = 'la-septima-invocacion';
+  let id = '';
+
+  async function crearEnLaSeptima(): Promise<string> {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/historias',
+      headers: auth(),
+      payload: { mundoId: SEPTIMA, nombreJugador: 'Nadie', descripcionJugador: 'Una invocada sin nombre.' },
+    });
+    return (r.json() as { id: string }).id;
+  }
+
+  /** Un retrato en disco: el manifiesto y las imágenes dadas. */
+  async function retrato(carpeta: string, personajeId: string, aprobado: boolean, ids: string[] = ['neutral']) {
+    await escribirManifiesto(carpeta, {
+      personajeId, rasgosFijados: '', hashAncla: 'x', modelo: 'm', aprobado, creadoEn: '2026-12-12',
+    });
+    for (const v of ids) await writeFile(join(carpeta, `${v}.png`), `png-${personajeId}-${v}`);
+  }
+
+  /** Lo que el lector tiene de ese personaje: su id si lo conoce, su alias si no. */
+  async function claveDe(historiaId: string, personajeId: string): Promise<string> {
+    const nombrables = await nombrablesDe(ctx.db, SEPTIMA, historiaId);
+    const conocidos = await conocidosDe(ctx.db, historiaId, nombrables);
+    const p = nombrables.find((n) => n.id === personajeId)!;
+    return esVisible(p, conocidos) ? p.id : aliasOpaco(p.id, historiaId);
+  }
+
+  const pedir = async (historiaId: string, clave: string, variante = 'neutral') =>
+    app.inject({ method: 'GET', url: `/api/historias/${historiaId}/retratos/${clave}/${variante}`, headers: auth() });
+
+  beforeAll(async () => {
+    id = await crearEnLaSeptima();
+    const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM turno WHERE historia_id = $1`, [id]);
+    // Del mundo y aprobados: aurelia estuvo en escena, marcus nunca.
+    await retrato(carpetaDe(raiz, SEPTIMA, 'aurelia', null), 'aurelia', true);
+    await retrato(carpetaDe(raiz, SEPTIMA, 'marcus', null), 'marcus', true);
+    // Manifiesto corrupto.
+    await retrato(carpetaDe(raiz, SEPTIMA, 'lin', null), 'lin', true);
+    await writeFile(join(carpetaDe(raiz, SEPTIMA, 'lin', null), 'manifiesto.json'), '{ roto');
+    // Nacidos en partida: una menor aprobada y un adulto sin aprobar (no lo necesita).
+    await guardarPersonaje(ctx.db, {
+      ...personajeDePrueba('nina-api', 'Nina Api'), mundoId: SEPTIMA, historiaId: id, fijos: fijosDePrueba(true),
+    });
+    await guardarPersonaje(ctx.db, {
+      ...personajeDePrueba('nacido-api', 'Nacido Api'), mundoId: SEPTIMA, historiaId: id,
+      fijos: { ...fijosDePrueba(false), edad: 30 },
+    });
+    await retrato(carpetaDe(raiz, SEPTIMA, 'nina-api', id), 'nina-api', true);
+    await retrato(carpetaDe(raiz, SEPTIMA, 'nacido-api', id), 'nacido-api', false);
+    await guardarRetratos(
+      ctx.db, id, rows[0]!.id,
+      ['aurelia', 'lin', 'nina-api', 'nacido-api'].map((personajeId) => ({ personajeId, variante: 'neutral' })),
+    );
+  });
+
+  it('sirve el png de un presente aprobado, privado y con caché corta', async () => {
+    const r = await pedir(id, await claveDe(id, 'aurelia'));
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toBe('image/png');
+    expect(r.headers['cache-control']).toBe('private, max-age=300');
+    expect(r.payload).toBe('png-aurelia-neutral');
+  });
+
+  it('una variante del catálogo sin imagen sirve la base', async () => {
+    const r = await pedir(id, await claveDe(id, 'aurelia'), 'alegria');
+    expect(r.statusCode).toBe(200);
+    expect(r.payload).toBe('png-aurelia-neutral');
+  });
+
+  it('pide sesión como el resto de la API', async () => {
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}/retratos/${await claveDe(id, 'aurelia')}/neutral` });
+    expect(r.statusCode).toBe(401);
+  });
+
+  it('un nacido en partida con el manifiesto sin aprobar se sirve', async () => {
+    const r = await pedir(id, await claveDe(id, 'nacido-api'));
+    expect(r.statusCode).toBe(200);
+    expect(r.payload).toBe('png-nacido-api-neutral');
+  });
+
+  it('404 vacío: nunca en escena, otra historia, menor, manifiesto corrupto, variante fuera del catálogo', async () => {
+    const otra = await crearEnLaSeptima();
+    const casos = [
+      await pedir(id, await claveDe(id, 'marcus')),
+      await pedir(id, aliasOpaco('aurelia', otra)),
+      await pedir(otra, await claveDe(id, 'aurelia')),
+      await pedir(id, await claveDe(id, 'nina-api')),
+      await pedir(id, await claveDe(id, 'lin')),
+      await pedir(id, await claveDe(id, 'aurelia'), '..%2Fmanifiesto.json'),
+      await pedir(id, await claveDe(id, 'aurelia'), 'xyz'),
+      await pedir(id, 'px-nadie'),
+    ];
+    for (const r of casos) {
+      expect(r.statusCode).toBe(404);
+      expect(r.payload).toBe('');
+    }
+  });
+
+  it('el id crudo de quien no está presentado no sirve de llave', async () => {
+    expect(await claveDe(id, 'nacido-api')).not.toBe('nacido-api');
+    expect((await pedir(id, 'nacido-api')).statusCode).toBe(404);
+  });
+
+  it('tras rebobinar a antes de su primera aparición deja de servirse', async () => {
+    const h = await crearEnLaSeptima();
+    await app.inject({
+      method: 'POST', url: `/api/historias/${h}/turnos`, headers: auth(), payload: { entradaJugador: 'Miras alrededor.' },
+    });
+    const rama = ((await app.inject({ method: 'GET', url: `/api/historias/${h}`, headers: auth() })).json() as HistoriaCompleta).rama;
+    expect(rama).toHaveLength(2);
+    await guardarRetratos(ctx.db, h, rama[1]!.id, [{ personajeId: 'marcus', variante: 'neutral' }]);
+    expect((await pedir(h, await claveDe(h, 'marcus'))).statusCode).toBe(200);
+    await app.inject({ method: 'POST', url: `/api/turnos/${rama[1]!.id}/rebobinar`, headers: auth() });
+    expect((await pedir(h, await claveDe(h, 'marcus'))).statusCode).toBe(404);
+  });
+
+  it('GET /api/historias/:id lleva el retrato de cada presente, sin el id crudo de los no presentados', async () => {
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}`, headers: auth() });
+    const completa = r.json() as HistoriaCompleta;
+    const claveAurelia = await claveDe(id, 'aurelia');
+    expect(completa.enEscena.find((p) => p.id === claveAurelia)?.retrato).toEqual({ variante: 'neutral', hay: true });
+    // Marcus también es del reparto inicial; los demás presentes no tienen manifiesto: sin retrato.
+    const claveMarcus = await claveDe(id, 'marcus');
+    expect(completa.enEscena.find((p) => p.id === claveMarcus)?.retrato).toEqual({ variante: 'neutral', hay: true });
+    for (const p of completa.enEscena.filter((x) => x.id !== claveAurelia && x.id !== claveMarcus)) expect(p.retrato).toBeNull();
+    const nombrables = await nombrablesDe(ctx.db, SEPTIMA, id);
+    const conocidos = await conocidosDe(ctx.db, id, nombrables);
+    const ocultos = nombrables.filter((n) => !esVisible(n, conocidos));
+    expect(ocultos.length).toBeGreaterThan(0);
+    for (const n of ocultos) expect(r.payload).not.toContain(`"${n.id}"`);
+  });
+
+  it('la ficha lleva el retrato igual, y null con el manifiesto corrupto o un menor', async () => {
+    const ficha = async (pid: string) =>
+      (await app.inject({ method: 'GET', url: `/api/historias/${id}/personajes/${await claveDe(id, pid)}`, headers: auth() })).json() as FichaPersonaje;
+    expect((await ficha('aurelia')).retrato).toEqual({ variante: 'neutral', hay: true });
+    expect((await ficha('lin')).retrato).toBeNull();
+    expect((await ficha('nina-api')).retrato).toBeNull();
   });
 });

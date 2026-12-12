@@ -12,6 +12,7 @@ import {
   type FichaPersonaje,
   type HistoriaCompleta,
   type PersonajeEnEscena,
+  type RetratoEnLector,
   type Turno,
   type TurnoDelJugador,
 } from '@umbral/shared';
@@ -36,6 +37,12 @@ import { elencoTrasDecision, motivosDeEscena } from '../engine/escena.js';
 import { nivelDeRelacion } from '../engine/economia.js';
 import { ecosAlJugador } from '../db/repos/eco.js';
 import { obtenerFicha } from '../db/repos/registro.js';
+import { haEstadoEnEscena, retratosVigentes } from '../db/repos/retrato.js';
+import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
+import { aliasOpaco, esVisible } from '../engine/conocidos.js';
+import { carpetaServible } from '../engine/retratos/servibles.js';
+import { rutaImagen } from '../engine/retratos/almacen.js';
+import { esIdVariante } from '../engine/retratos/catalogo.js';
 import {
   TURNOS_DE_NOVEDAD,
   hayNovedadEnRegistro,
@@ -65,8 +72,65 @@ export function turnoParaElJugador(turno: Turno): TurnoDelJugador {
   };
 }
 
+/**
+ * El retrato de un personaje para el lector: la variante vigente en la rama
+ * (`neutral` si no tiene fila) y si hay imagen. Un retrato roto (un manifiesto
+ * corrupto) deja al personaje sin retrato y no tumba la respuesta.
+ */
+async function retratoDe(
+  db: Db,
+  raiz: string,
+  historiaId: string,
+  personajeId: string,
+  vigentes: Map<string, string>,
+): Promise<RetratoEnLector | null> {
+  try {
+    const carpeta = await carpetaServible(db, raiz, historiaId, personajeId);
+    if (!carpeta) return null;
+    const variante = vigentes.get(personajeId) ?? 'neutral';
+    return { variante, hay: (await rutaImagen(carpeta, variante)) !== null };
+  } catch (error) {
+    console.warn(`  retratos: sin retrato de ${personajeId} —`, error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+/**
+ * El archivo de un retrato pedido por el lector, o null (404, sin pistas).
+ * `clave` es lo que el lector tiene del personaje: su id si lo conoce, su alias
+ * opaco si no. Solo se sirve a quien ha estado en escena en la rama activa,
+ * con un id del catálogo del mundo y un retrato servible.
+ */
+export async function archivoDeRetrato(
+  db: Db,
+  raiz: string,
+  historiaId: string,
+  clave: string,
+  variante: string,
+): Promise<string | null> {
+  try {
+    const historia = await obtenerHistoria(db, historiaId);
+    const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
+    if (!historia || !mundo?.retratos || !esIdVariante(variante, mundo.retratos)) return null;
+    const nombrables = await nombrablesDe(db, historia.mundoId, historiaId);
+    const conocidos = await conocidosDe(db, historiaId, nombrables);
+    const personajeId = nombrables.find(
+      (p) => (esVisible(p, conocidos) ? p.id : aliasOpaco(p.id, historiaId)) === clave,
+    )?.id;
+    if (!personajeId) return null;
+    const rama = historia.turnoActualId ? await ramaHasta(db, historia.turnoActualId) : [];
+    if (!(await haEstadoEnEscena(db, rama.map((t) => t.id), personajeId))) return null;
+    const carpeta = await carpetaServible(db, raiz, historiaId, personajeId);
+    return carpeta ? await rutaImagen(carpeta, variante) : null;
+  } catch (error) {
+    console.warn('  retratos: no se pudo servir un retrato —', error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
 export async function montarHistoriaCompleta(
   db: Db,
+  raiz: string,
   historiaId: string,
 ): Promise<HistoriaCompleta | null> {
   const historia = await obtenerHistoria(db, historiaId);
@@ -91,15 +155,19 @@ export async function montarHistoriaCompleta(
     listarHilos(db, historiaId),
   ]);
   const estadoPorId = new Map(estados.map((e) => [e.personajeId, e]));
+  const vigentes = await retratosVigentes(db, rama.map((t) => t.id));
 
-  const enEscena: PersonajeEnEscena[] = personajes.map((p) => ({
-    id: p.id,
-    nombre: p.nombre,
-    resena: p.resena,
-    ubicacion: estadoPorId.get(p.id)?.ubicacion ?? null,
-    situacionActual: estadoPorId.get(p.id)?.situacionActual ?? '',
-    motivo: motivos[p.id] ?? '',
-  }));
+  const enEscena: PersonajeEnEscena[] = await Promise.all(
+    personajes.map(async (p) => ({
+      id: p.id,
+      nombre: p.nombre,
+      resena: p.resena,
+      ubicacion: estadoPorId.get(p.id)?.ubicacion ?? null,
+      situacionActual: estadoPorId.get(p.id)?.situacionActual ?? '',
+      motivo: motivos[p.id] ?? '',
+      retrato: await retratoDe(db, raiz, historiaId, p.id, vigentes),
+    })),
+  );
 
   // Cuántas variantes tiene cada turno, para que el lector pueda hojearlas.
   const variantes: HistoriaCompleta['variantes'] = {};
@@ -254,6 +322,7 @@ export async function montarHistoriaCompleta(
 /** La ficha de un personaje con su arco: quién era, qué lo marcó, quién es. */
 export async function montarFichaPersonaje(
   db: Db,
+  raiz: string,
   historiaId: string,
   personajeId: string,
 ): Promise<FichaPersonaje | null> {
@@ -320,6 +389,8 @@ export async function montarFichaPersonaje(
           })),
       )
     : [];
+  const rama = historia?.turnoActualId ? await ramaHasta(db, historia.turnoActualId) : [];
+  const vigentes = await retratosVigentes(db, rama.map((t) => t.id));
 
   return {
     // El expediente se recorta AQUÍ, no en la interfaz. Quitarlo solo de la
@@ -339,5 +410,6 @@ export async function montarFichaPersonaje(
     apariciones: estado && estado.ultimaAparicion >= 0 ? 1 : 0,
     registro: await montarRegistro(db, historiaId, personajeId),
     vinculos,
+    retrato: await retratoDe(db, raiz, historiaId, personajeId, vigentes),
   };
 }

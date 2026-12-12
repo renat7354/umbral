@@ -6,6 +6,7 @@
  */
 
 import { timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { JUGADOR, fijosPublicos } from '@umbral/shared';
@@ -34,6 +35,7 @@ import { obtenerTurno } from './db/repos/turno.js';
 import { abrirHistoria, esperarPostproceso, jugarTurno } from './engine/turno.js';
 import { activarTurno, rebobinar } from './engine/rebobinado.js';
 import {
+  archivoDeRetrato,
   decisionParaElJugador,
   montarFichaPersonaje,
   montarHistoriaCompleta,
@@ -338,7 +340,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
 
   app.get('/api/historias/:id', async (peticion, respuesta) => {
     const { id } = peticion.params as { id: string };
-    const completa = await montarHistoriaCompleta(ctx.db, id);
+    const completa = await montarHistoriaCompleta(ctx.db, ctx.raiz, id);
     if (!completa) return respuesta.code(404).send({ error: 'No existe esa historia' });
     return completa;
   });
@@ -502,7 +504,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       ? resolverAlias(valor, id, await nombrablesDe(ctx.db, historia.mundoId, id))
       : valor.startsWith('px-') ? null : valor;
     if (!personajeId) return respuesta.code(404).send({ error: 'No existe ese personaje' });
-    const ficha = await montarFichaPersonaje(ctx.db, id, personajeId);
+    const ficha = await montarFichaPersonaje(ctx.db, ctx.raiz, id, personajeId);
     if (!ficha) return respuesta.code(404).send({ error: 'No existe ese personaje' });
     // De quien no está presentado solo se mandan los alias que son epítetos, como en la lista del mundo.
     const velo = await veloDe(ctx.db, id);
@@ -511,6 +513,15 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       return { ...ficha, personaje: { ...ficha.personaje, fijos: { ...fijos, alias: fijos.alias.filter(esAliasEpiteto) } } };
     }
     return ficha;
+  });
+
+  /** La imagen de un retrato. Cualquier fallo es un 404 vacío: ni la causa ni si el personaje existe. */
+  app.get('/api/historias/:id/retratos/:alias/:variante', async (peticion, respuesta) => {
+    const { id, alias, variante } = peticion.params as { id: string; alias: string; variante: string };
+    const archivo = await archivoDeRetrato(ctx.db, ctx.raiz, id, alias, variante);
+    const imagen = archivo ? await readFile(archivo).catch(() => null) : null;
+    if (!imagen) return respuesta.code(404).send();
+    return respuesta.header('cache-control', 'private, max-age=300').type('image/png').send(imagen);
   });
 
   app.get('/api/historias/:id/ecos', async (peticion) => {
