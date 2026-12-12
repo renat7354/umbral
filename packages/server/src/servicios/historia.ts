@@ -72,22 +72,56 @@ export function turnoParaElJugador(turno: Turno): TurnoDelJugador {
   };
 }
 
+/** Quién está en escena ahora: tras la última decisión del Director o, en la apertura, el reparto del mundo. */
+function idsEnEscenaDe(rama: Turno[], elencoInicial: string[]): string[] {
+  const ultimo = rama[rama.length - 1];
+  // En la escena de apertura no hay decisión del Director todavía: el reparto
+  // lo declara el mundo. Misma regla que aplica la pre-carga.
+  return ultimo?.decisionDirector ? elencoTrasDecision(ultimo.decisionDirector) : elencoInicial;
+}
+
+/** Lo que hace falta de la rama activa para decidir los retratos. */
+interface RamaDeRetratos {
+  rama: Turno[];
+  elencoInicial: string[];
+  vigentes: Map<string, string>;
+}
+
+async function ramaDeRetratos(db: Db, turnoActualId: string | null, elencoInicial: string[]): Promise<RamaDeRetratos> {
+  const rama = turnoActualId ? await ramaHasta(db, turnoActualId) : [];
+  return { rama, elencoInicial, vigentes: await retratosVigentes(db, rama.map((t) => t.id)) };
+}
+
+/**
+ * R8: ha estado en escena quien tiene fila en `retrato_estado` en la rama
+ * activa o está en escena ahora (el reparto de apertura incluido). La única
+ * regla para la ruta, el panel y la ficha.
+ */
+async function haEstadoEnEscenaAhora(db: Db, r: RamaDeRetratos, personajeId: string): Promise<boolean> {
+  return (
+    idsEnEscenaDe(r.rama, r.elencoInicial).includes(personajeId) ||
+    (await haEstadoEnEscena(db, r.rama.map((t) => t.id), personajeId))
+  );
+}
+
 /**
  * El retrato de un personaje para el lector: la variante vigente en la rama
- * (`neutral` si no tiene fila) y si hay imagen. Un retrato roto (un manifiesto
- * corrupto) deja al personaje sin retrato y no tumba la respuesta.
+ * (`neutral` si no tiene fila) y si hay imagen. Null si no ha estado en escena
+ * (R8) o no se puede servir. Un retrato roto (un manifiesto corrupto) deja al
+ * personaje sin retrato y no tumba la respuesta.
  */
 async function retratoDe(
   db: Db,
   raiz: string,
   historiaId: string,
   personajeId: string,
-  vigentes: Map<string, string>,
+  r: RamaDeRetratos,
 ): Promise<RetratoEnLector | null> {
   try {
+    if (!(await haEstadoEnEscenaAhora(db, r, personajeId))) return null;
     const carpeta = await carpetaServible(db, raiz, historiaId, personajeId);
     if (!carpeta) return null;
-    const variante = vigentes.get(personajeId) ?? 'neutral';
+    const variante = r.vigentes.get(personajeId) ?? 'neutral';
     return { variante, hay: (await rutaImagen(carpeta, variante)) !== null };
   } catch (error) {
     console.warn(`  retratos: sin retrato de ${personajeId} —`, error instanceof Error ? error.message : error);
@@ -118,8 +152,8 @@ export async function archivoDeRetrato(
       (p) => (esVisible(p, conocidos) ? p.id : aliasOpaco(p.id, historiaId)) === clave,
     )?.id;
     if (!personajeId) return null;
-    const rama = historia.turnoActualId ? await ramaHasta(db, historia.turnoActualId) : [];
-    if (!(await haEstadoEnEscena(db, rama.map((t) => t.id), personajeId))) return null;
+    const r = await ramaDeRetratos(db, historia.turnoActualId, mundo.elencoInicial);
+    if (!(await haEstadoEnEscenaAhora(db, r, personajeId))) return null;
     const carpeta = await carpetaServible(db, raiz, historiaId, personajeId);
     return carpeta ? await rutaImagen(carpeta, variante) : null;
   } catch (error) {
@@ -139,14 +173,11 @@ export async function montarHistoriaCompleta(
   const mundo = await obtenerMundo(db, historia.mundoId);
   if (!mundo) return null;
 
-  const rama = historia.turnoActualId ? await ramaHasta(db, historia.turnoActualId) : [];
+  const deRetratos = await ramaDeRetratos(db, historia.turnoActualId, mundo.elencoInicial);
+  const { rama } = deRetratos;
   const ultimo = rama[rama.length - 1];
 
-  // En la escena de apertura no hay decisión del Director todavía: el reparto
-  // lo declara el mundo. Misma regla que aplica la pre-carga.
-  const idsEnEscena = ultimo?.decisionDirector
-    ? elencoTrasDecision(ultimo.decisionDirector)
-    : mundo.elencoInicial;
+  const idsEnEscena = idsEnEscenaDe(rama, mundo.elencoInicial);
   const motivos = motivosDeEscena(ultimo?.decisionDirector ?? null);
 
   const [personajes, estados, hilos] = await Promise.all([
@@ -155,7 +186,6 @@ export async function montarHistoriaCompleta(
     listarHilos(db, historiaId),
   ]);
   const estadoPorId = new Map(estados.map((e) => [e.personajeId, e]));
-  const vigentes = await retratosVigentes(db, rama.map((t) => t.id));
 
   const enEscena: PersonajeEnEscena[] = await Promise.all(
     personajes.map(async (p) => ({
@@ -165,7 +195,7 @@ export async function montarHistoriaCompleta(
       ubicacion: estadoPorId.get(p.id)?.ubicacion ?? null,
       situacionActual: estadoPorId.get(p.id)?.situacionActual ?? '',
       motivo: motivos[p.id] ?? '',
-      retrato: await retratoDe(db, raiz, historiaId, p.id, vigentes),
+      retrato: await retratoDe(db, raiz, historiaId, p.id, deRetratos),
     })),
   );
 
@@ -389,8 +419,7 @@ export async function montarFichaPersonaje(
           })),
       )
     : [];
-  const rama = historia?.turnoActualId ? await ramaHasta(db, historia.turnoActualId) : [];
-  const vigentes = await retratosVigentes(db, rama.map((t) => t.id));
+  const deRetratos = await ramaDeRetratos(db, historia?.turnoActualId ?? null, mundo?.elencoInicial ?? []);
 
   return {
     // El expediente se recorta AQUÍ, no en la interfaz. Quitarlo solo de la
@@ -410,6 +439,6 @@ export async function montarFichaPersonaje(
     apariciones: estado && estado.ultimaAparicion >= 0 ? 1 : 0,
     registro: await montarRegistro(db, historiaId, personajeId),
     vinculos,
-    retrato: await retratoDe(db, raiz, historiaId, personajeId, vigentes),
+    retrato: await retratoDe(db, raiz, historiaId, personajeId, deRetratos),
   };
 }

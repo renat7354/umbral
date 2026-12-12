@@ -1649,9 +1649,11 @@ describe('retratos por la API (E3)', () => {
   beforeAll(async () => {
     id = await crearEnLaSeptima();
     const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM turno WHERE historia_id = $1`, [id]);
-    // Del mundo y aprobados: aurelia estuvo en escena, marcus nunca.
+    // Del mundo y aprobados: aurelia tiene fila; marcus, del reparto inicial, no; corvin y dmitri nunca están en escena.
     await retrato(carpetaDe(raiz, SEPTIMA, 'aurelia', null), 'aurelia', true);
     await retrato(carpetaDe(raiz, SEPTIMA, 'marcus', null), 'marcus', true);
+    await retrato(carpetaDe(raiz, SEPTIMA, 'corvin', null), 'corvin', true);
+    await retrato(carpetaDe(raiz, SEPTIMA, 'dmitri', null), 'dmitri', true);
     // Manifiesto corrupto.
     await retrato(carpetaDe(raiz, SEPTIMA, 'lin', null), 'lin', true);
     await writeFile(join(carpetaDe(raiz, SEPTIMA, 'lin', null), 'manifiesto.json'), '{ roto');
@@ -1699,7 +1701,7 @@ describe('retratos por la API (E3)', () => {
   it('404 vacío: nunca en escena, otra historia, menor, manifiesto corrupto, variante fuera del catálogo', async () => {
     const otra = await crearEnLaSeptima();
     const casos = [
-      await pedir(id, await claveDe(id, 'marcus')),
+      await pedir(id, await claveDe(id, 'corvin')),
       await pedir(id, aliasOpaco('aurelia', otra)),
       await pedir(otra, await claveDe(id, 'aurelia')),
       await pedir(id, await claveDe(id, 'nina-api')),
@@ -1726,10 +1728,20 @@ describe('retratos por la API (E3)', () => {
     });
     const rama = ((await app.inject({ method: 'GET', url: `/api/historias/${h}`, headers: auth() })).json() as HistoriaCompleta).rama;
     expect(rama).toHaveLength(2);
-    await guardarRetratos(ctx.db, h, rama[1]!.id, [{ personajeId: 'marcus', variante: 'neutral' }]);
-    expect((await pedir(h, await claveDe(h, 'marcus'))).statusCode).toBe(200);
+    await guardarRetratos(ctx.db, h, rama[1]!.id, [{ personajeId: 'dmitri', variante: 'neutral' }]);
+    expect((await pedir(h, await claveDe(h, 'dmitri'))).statusCode).toBe(200);
     await app.inject({ method: 'POST', url: `/api/turnos/${rama[1]!.id}/rebobinar`, headers: auth() });
-    expect((await pedir(h, await claveDe(h, 'marcus'))).statusCode).toBe(404);
+    // R8: tampoco está en escena ahora (el reparto de apertura no lo trae).
+    const tras = (await app.inject({ method: 'GET', url: `/api/historias/${h}`, headers: auth() })).json() as HistoriaCompleta;
+    expect(tras.enEscena.map((p) => p.id)).not.toContain(await claveDe(h, 'dmitri'));
+    expect((await pedir(h, await claveDe(h, 'dmitri'))).statusCode).toBe(404);
+  });
+
+  it('R8: en una historia recién abierta, un presente del reparto inicial aprobado ya se sirve', async () => {
+    const h = await crearEnLaSeptima();
+    const r = await pedir(h, await claveDe(h, 'marcus'));
+    expect(r.statusCode).toBe(200);
+    expect(r.payload).toBe('png-marcus-neutral');
   });
 
   it('GET /api/historias/:id lleva el retrato de cada presente, sin el id crudo de los no presentados', async () => {
@@ -1754,5 +1766,11 @@ describe('retratos por la API (E3)', () => {
     expect((await ficha('aurelia')).retrato).toEqual({ variante: 'neutral', hay: true });
     expect((await ficha('lin')).retrato).toBeNull();
     expect((await ficha('nina-api')).retrato).toBeNull();
+  });
+
+  it('R8: la ficha de quien nunca estuvo en escena trae retrato null, aunque esté aprobado', async () => {
+    const r = await app.inject({ method: 'GET', url: `/api/historias/${id}/personajes/${await claveDe(id, 'corvin')}`, headers: auth() });
+    expect(r.statusCode).toBe(200);
+    expect((r.json() as FichaPersonaje).retrato).toBeNull();
   });
 });
