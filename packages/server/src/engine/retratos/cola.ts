@@ -4,8 +4,8 @@
  * Una cola en memoria que procesa de uno en uno: la base (siempre, es una sola
  * imagen y evita la silueta) y, mientras quede tope diario, las variantes. Si el
  * tope se agota, se para hasta la próxima `reanudar` (al arrancar, y al encolar
- * después de haberse parado). Nada de aquí llega al turno: los errores van a
- * `console.error`.
+ * después de haberse parado), que solo retoma a quien ya tiene la base empezada.
+ * Nada de aquí llega al turno: los errores van a `console.error`.
  */
 
 import { access } from 'node:fs/promises';
@@ -25,7 +25,7 @@ import {
 export interface ColaRetratos {
   /** Idempotente; ignora menores, sin ancla visual, mundos sin retratos y personajes que no nacieron en la partida. */
   encolar(historiaId: string, personajeId: string): void;
-  /** Personajes de partida con la base o alguna variante sin hacer. */
+  /** Personajes de partida con la generación empezada (manifiesto o neutral.png) y algo sin hacer. */
   reanudar(): Promise<void>;
   /** Para los tests: espera a que acabe todo lo encolado. */
   vaciar(): Promise<void>;
@@ -106,11 +106,16 @@ export function crearColaRetratos(db: Db, cfg: Config, carpetas: CarpetasRetrato
 
   async function buscarYMeter(): Promise<void> {
     parada = false;
-    const { rows } = await db.query<{ id: string; historia_id: string }>(
-      `SELECT p.id, p.historia_id FROM personaje p JOIN mundo m ON m.id = p.mundo_id
+    const { rows } = await db.query<{ id: string; historia_id: string; mundo_id: string }>(
+      `SELECT p.id, p.historia_id, p.mundo_id FROM personaje p JOIN mundo m ON m.id = p.mundo_id
         WHERE p.historia_id IS NOT NULL AND m.retratos IS NOT NULL`,
     );
-    for (const f of rows) meter(f.historia_id, f.id);
+    // Solo quien ya tiene la generación empezada: los demás (las partidas
+    // antiguas) entran por `encolar` cuando vuelven a escena.
+    for (const f of rows) {
+      const carpeta = carpetaDe(carpetas, f.mundo_id, f.id, f.historia_id);
+      if ((await existe(join(carpeta, 'manifiesto.json'))) || (await existe(join(carpeta, 'neutral.png')))) meter(f.historia_id, f.id);
+    }
   }
 
   const reanudar = (): Promise<void> => {

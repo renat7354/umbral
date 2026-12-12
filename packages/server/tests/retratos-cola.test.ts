@@ -174,6 +174,22 @@ describe('cola de retratos', () => {
     expect(estado.llamadas).toBe(TOTAL);
   });
 
+  it('reanudar no empieza a nadie: un nacido sin carpeta no se genera; uno con base y sin variantes, sí', async () => {
+    await nacido('antiguo');
+    await nacido('empezado');
+    const empezado = carpetaDe(carpetas, MUNDO_ID, 'empezado', historiaId);
+    await mkdir(empezado, { recursive: true });
+    for (const f of ['neutral.png', 'cara.png']) await writeFile(join(empezado, f), imagen);
+    await writeFile(join(empezado, 'manifiesto.json'), JSON.stringify({ personajeId: 'empezado', rasgosFijados: '', hashAncla: 'x', modelo: 'm', aprobado: false, creadoEn: 'x' }));
+    cfg.topeRetratosUsd = 100;
+    const { gen, estado } = falso();
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
+    await cola.reanudar();
+    await cola.vaciar();
+    expect(estado.llamadas).toBe(TOTAL - 1);
+    expect(await existe(carpetaDe(carpetas, MUNDO_ID, 'antiguo', historiaId))).toBe(false);
+  });
+
   it('un generador que lanza no rompe la cola: el siguiente se procesa', async () => {
     await nacido('roto', { ancla: 'ancla-rota' });
     await nacido('sano', { ancla: 'pelo rojo' });
