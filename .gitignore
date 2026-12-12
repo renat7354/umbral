@@ -13,7 +13,7 @@ packages/server/datos-copia-*/
 rescate.json
 
 # Retratos generados y sus referencias de estilo
-retratos/
+/retratos/
 
 # Registros de arranque
 dev.log

@@ -20,6 +20,11 @@ describe('catálogo de retratos', () => {
     expect(esIdVariante('desconocida', retratos)).toBe(false);
   });
 
+  it('soloEnCombate es true únicamente en magia-ataque', () => {
+    const ids = variantesDe(retratos).filter((x) => x.soloEnCombate).map((x) => x.id);
+    expect(ids).toEqual(['magia-ataque']);
+  });
+
   it('enamorado es solo para adultos y magia-ataque solo en combate', () => {
     const por = Object.fromEntries(variantesDe(retratos).map((x) => [x.id, x]));
     expect(por['enamorado']!.soloAdultos).toBe(true);
