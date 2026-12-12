@@ -28,13 +28,15 @@ export async function generarImagen(
   const r = (await res.json()) as {
     error?: { status?: string; message?: string };
     candidates?: { finishReason?: string; content?: { parts?: { inlineData?: { data: string }; inline_data?: { data: string } }[] } }[];
-    usageMetadata?: { candidatesTokenCount?: number };
+    usageMetadata?: { candidatesTokenCount?: number; thoughtsTokenCount?: number };
   };
   if (r.error) throw new Error(`Gemini: ${r.error.status ?? 'error'} ${r.error.message ?? ''}`.trim());
   const parte = r.candidates?.[0]?.content?.parts?.find((p) => p.inlineData || p.inline_data);
   const datos = (parte?.inlineData ?? parte?.inline_data)?.data;
   if (!datos) throw new Error(`Gemini: sin imagen en la respuesta (${r.candidates?.[0]?.finishReason ?? 'sin candidato'})`);
-  return { png: Buffer.from(datos, 'base64'), tokensSalida: r.usageMetadata?.candidatesTokenCount ?? 0, ms: Date.now() - inicio };
+  // El pensamiento se factura como salida.
+  const tokensSalida = (r.usageMetadata?.candidatesTokenCount ?? 0) + (r.usageMetadata?.thoughtsTokenCount ?? 0);
+  return { png: Buffer.from(datos, 'base64'), tokensSalida, ms: Date.now() - inicio };
 }
 
 /** El `Generador` de verdad: Gemini, registrado en `llamada_modelo` sin historia (el gasto es del día, no de una partida). */

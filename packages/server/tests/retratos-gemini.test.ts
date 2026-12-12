@@ -27,6 +27,11 @@ describe('cliente de Gemini', () => {
     expect(cuerpo.generationConfig).toEqual({ responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '3:2' } });
   });
 
+  it('los tokens de salida suman los del pensamiento si vienen', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuesta({ ...buena, usageMetadata: { candidatesTokenCount: 1290, thoughtsTokenCount: 210 } })));
+    expect((await generarImagen(cfg, 'x', [])).tokensSalida).toBe(1500);
+  });
+
   it('sin imagen o con error lanza en español', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuesta({ candidates: [{ finishReason: 'SAFETY' }] })));
     await expect(generarImagen(cfg, 'x', [])).rejects.toThrow(/sin imagen.*SAFETY/);
