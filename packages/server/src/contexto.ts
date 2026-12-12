@@ -10,14 +10,15 @@ import { confiarEnCertificadosDelSistema } from './util/certificados.js';
 import { DIRECTORIO_MUNDOS } from './worlds/loader.js';
 import { crearColaRetratos, type ColaRetratos } from './engine/retratos/cola.js';
 import { generadorGemini } from './engine/retratos/gemini.js';
+import { carpetasRetratos, type CarpetasRetratos } from './engine/retratos/almacen.js';
 
 export interface Contexto {
   config: Config;
   db: Db;
   proveedor: ProveedorModelo;
   embeddings: ProveedorEmbeddings;
-  /** La raíz del proyecto: de ahí cuelgan las carpetas de retratos. */
-  raiz: string;
+  /** La única fuente de las carpetas de retratos del servidor: la raíz del proyecto y la de las partidas. */
+  carpetas: CarpetasRetratos;
   /** Sin `GEMINI_API_KEY` no hay cola y nada genera retratos. */
   retratos: ColaRetratos | null;
 }
@@ -64,7 +65,7 @@ export async function crearContexto(
           ),
         );
 
-  const raiz = opciones.raiz ?? dirname(DIRECTORIO_MUNDOS);
-  const retratos = config.geminiApiKey ? crearColaRetratos(db, config, raiz, generadorGemini(db, config)) : null;
-  return { config, db, proveedor, embeddings: crearEmbeddings(config), raiz, retratos };
+  const carpetas = carpetasRetratos(opciones.raiz ?? dirname(DIRECTORIO_MUNDOS), config);
+  const retratos = config.geminiApiKey ? crearColaRetratos(db, config, carpetas, generadorGemini(db, config)) : null;
+  return { config, db, proveedor, embeddings: crearEmbeddings(config), carpetas, retratos };
 }

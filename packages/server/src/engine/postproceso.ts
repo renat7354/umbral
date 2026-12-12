@@ -80,9 +80,8 @@ import {
   type Condicion,
 } from '../db/repos/condicion.js';
 import { ResueltoEsquema, SIN_RETRATOS, emocionesDelTurno, validarResuelto, type ContextoResuelto } from './resuelto.js';
-import { dirname } from 'node:path';
-import { DIRECTORIO_MUNDOS } from '../worlds/loader.js';
 import { variantesServibles } from './retratos/servibles.js';
+import type { CarpetasRetratos } from './retratos/almacen.js';
 import { variantesDe } from './retratos/catalogo.js';
 import { guardarRetratos, retratosVigentes } from '../db/repos/retrato.js';
 import { romanceProhibido } from './menores.js';
@@ -259,6 +258,8 @@ export interface OpcionesPostproceso {
   embeddings?: ProveedorEmbeddings;
   /** Cola de retratos: al final se encolan los presentes nacidos en partida. */
   retratos?: ColaRetratos | null;
+  /** Las carpetas de retratos; sin ellas no se mira ninguno. */
+  carpetas?: CarpetasRetratos;
   historiaId: string;
   turnoId: string;
   indice: number;
@@ -640,7 +641,9 @@ async function pasadaDeLoResuelto(
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
   const catalogo = mundo?.sistema.condiciones ?? [];
   // Sin bloque de retratos en el mundo no se mira nada: ni sección en el prompt ni filas.
-  const retratos = mundo?.retratos ? await retratosDeLaEscena(opciones, c.enEscena, mundo.retratos) : SIN_RETRATOS;
+  const retratos = mundo?.retratos && opciones.carpetas
+    ? await retratosDeLaEscena(opciones, opciones.carpetas, c.enEscena, mundo.retratos)
+    : SIN_RETRATOS;
 
   // Vivos y de antes de este turno, del más antiguo al más reciente (listarHechos da el orden contrario).
   const vivos = (await listarHechos(db, historiaId))
@@ -758,15 +761,15 @@ async function pasadaDeLoResuelto(
  */
 async function retratosDeLaEscena(
   opciones: OpcionesPostproceso,
+  carpetas: CarpetasRetratos,
   enEscena: string[],
   catalogo: RetratosMundo,
 ): Promise<ContextoResuelto['retratos']> {
   const { db, historiaId, turnoId } = opciones;
-  const raiz = dirname(DIRECTORIO_MUNDOS);
   const variantesPorEntidad = new Map<string, ReadonlySet<string>>();
   for (const id of enEscena) {
     try {
-      const v = await variantesServibles(db, raiz, historiaId, id);
+      const v = await variantesServibles(db, carpetas, historiaId, id);
       if (v.size > 0) variantesPorEntidad.set(id, v);
     } catch (e) {
       console.error(`  retratos: no se pudieron leer los de ${id} en el turno ${turnoId}; se queda sin retrato —`, e instanceof Error ? e.message : e);

@@ -340,7 +340,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
 
   app.get('/api/historias/:id', async (peticion, respuesta) => {
     const { id } = peticion.params as { id: string };
-    const completa = await montarHistoriaCompleta(ctx.db, ctx.raiz, id);
+    const completa = await montarHistoriaCompleta(ctx.db, ctx.carpetas, id);
     if (!completa) return respuesta.code(404).send({ error: 'No existe esa historia' });
     return completa;
   });
@@ -349,7 +349,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
     const { id } = peticion.params as { id: string };
     await esperarPostproceso(id);
     await borrarHistoria(ctx.db, id);
-    await borrarRetratosDe(ctx.raiz, id);
+    await borrarRetratosDe(ctx.carpetas, id);
     return { ok: true };
   });
 
@@ -399,6 +399,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
         padreForzado: cuerpo.data.padreForzado ?? null,
         saltoPedido: cuerpo.data.salto ?? null,
         retratos: ctx.retratos,
+        carpetas: ctx.carpetas,
       }),
     );
   });
@@ -458,6 +459,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
         entradaJugador: turno.entradaJugador,
         notaDelJugador: cuerpo.success ? (cuerpo.data.nota ?? null) : null,
         retratos: ctx.retratos,
+        carpetas: ctx.carpetas,
       }),
     );
   });
@@ -504,7 +506,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
       ? resolverAlias(valor, id, await nombrablesDe(ctx.db, historia.mundoId, id))
       : valor.startsWith('px-') ? null : valor;
     if (!personajeId) return respuesta.code(404).send({ error: 'No existe ese personaje' });
-    const ficha = await montarFichaPersonaje(ctx.db, ctx.raiz, id, personajeId);
+    const ficha = await montarFichaPersonaje(ctx.db, ctx.carpetas, id, personajeId);
     if (!ficha) return respuesta.code(404).send({ error: 'No existe ese personaje' });
     // De quien no está presentado solo se mandan los alias que son epítetos, como en la lista del mundo.
     const velo = await veloDe(ctx.db, id);
@@ -518,7 +520,7 @@ export async function registrarRutas(app: FastifyInstance, ctx: Contexto): Promi
   /** La imagen de un retrato. Cualquier fallo es un 404 vacío: ni la causa ni si el personaje existe. */
   app.get('/api/historias/:id/retratos/:alias/:variante', async (peticion, respuesta) => {
     const { id, alias, variante } = peticion.params as { id: string; alias: string; variante: string };
-    const archivo = await archivoDeRetrato(ctx.db, ctx.raiz, id, alias, variante);
+    const archivo = await archivoDeRetrato(ctx.db, ctx.carpetas, id, alias, variante);
     const imagen = archivo ? await readFile(archivo).catch(() => null) : null;
     if (!imagen) return respuesta.code(404).send();
     return respuesta.header('cache-control', 'private, max-age=300').type('image/png').send(imagen);

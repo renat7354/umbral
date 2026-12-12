@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import sharp from 'sharp';
 import {
-  carpetaDe, escribirManifiesto, hashAncla, leerManifiesto, montarLamina, recortarCara, rutaImagen,
+  carpetaDe, carpetasRetratos, escribirManifiesto, hashAncla, leerManifiesto, montarLamina, recortarCara, rutaImagen,
   type Manifiesto,
 } from '../src/engine/retratos/almacen.js';
 
@@ -30,8 +30,20 @@ describe('almacén de retratos', () => {
   });
 
   it('carpetaDe separa mundo y partida', () => {
-    expect(carpetaDe('/r', 'm', 'p', null).replace(/\\/g, '/')).toBe('/r/retratos/m/p');
-    expect(carpetaDe('/r', 'm', 'p', 'h').replace(/\\/g, '/')).toBe('/r/packages/server/datos/retratos/h/p');
+    const c = { raiz: '/r', partidas: '/d/retratos' };
+    expect(carpetaDe(c, 'm', 'p', null).replace(/\\/g, '/')).toBe('/r/retratos/m/p');
+    expect(carpetaDe(c, 'm', 'p', 'h').replace(/\\/g, '/')).toBe('/d/retratos/h/p');
+  });
+
+  it('la carpeta de partida sigue a RUTA_PGLITE; en memoria o con Postgres, la de siempre', () => {
+    const siempre = join('/r', 'packages', 'server', 'datos', 'retratos');
+    expect(carpetasRetratos('/r', { tipoBd: 'pglite', rutaPglite: './datos/umbral' }).partidas)
+      .toBe(join(dirname(resolve('./datos/umbral')), 'retratos'));
+    expect(carpetasRetratos('/r', { tipoBd: 'pglite', rutaPglite: '/scratch/copia/umbral' }).partidas)
+      .toBe(join(resolve('/scratch/copia'), 'retratos'));
+    expect(carpetasRetratos('/r', { tipoBd: 'pglite', rutaPglite: '' }).partidas).toBe(siempre);
+    expect(carpetasRetratos('/r', { tipoBd: 'postgres', rutaPglite: '/scratch/copia/umbral' }).partidas).toBe(siempre);
+    expect(carpetasRetratos('/r', { tipoBd: 'pglite', rutaPglite: '' }).raiz).toBe('/r');
   });
 
   it('rutaImagen cae a neutral.png y da null si no hay nada ni id seguro', async () => {

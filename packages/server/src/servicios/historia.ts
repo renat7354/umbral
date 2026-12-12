@@ -41,7 +41,7 @@ import { haEstadoEnEscena, retratosVigentes } from '../db/repos/retrato.js';
 import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
 import { aliasOpaco, esVisible } from '../engine/conocidos.js';
 import { carpetaServible } from '../engine/retratos/servibles.js';
-import { rutaImagen } from '../engine/retratos/almacen.js';
+import { rutaImagen, type CarpetasRetratos } from '../engine/retratos/almacen.js';
 import { esIdVariante } from '../engine/retratos/catalogo.js';
 import {
   TURNOS_DE_NOVEDAD,
@@ -112,14 +112,14 @@ async function haEstadoEnEscenaAhora(db: Db, r: RamaDeRetratos, personajeId: str
  */
 async function retratoDe(
   db: Db,
-  raiz: string,
+  carpetas: CarpetasRetratos,
   historiaId: string,
   personajeId: string,
   r: RamaDeRetratos,
 ): Promise<RetratoEnLector | null> {
   try {
     if (!(await haEstadoEnEscenaAhora(db, r, personajeId))) return null;
-    const carpeta = await carpetaServible(db, raiz, historiaId, personajeId);
+    const carpeta = await carpetaServible(db, carpetas, historiaId, personajeId);
     if (!carpeta) return null;
     const variante = r.vigentes.get(personajeId) ?? 'neutral';
     return { variante, hay: (await rutaImagen(carpeta, variante)) !== null };
@@ -137,7 +137,7 @@ async function retratoDe(
  */
 export async function archivoDeRetrato(
   db: Db,
-  raiz: string,
+  carpetas: CarpetasRetratos,
   historiaId: string,
   clave: string,
   variante: string,
@@ -154,7 +154,7 @@ export async function archivoDeRetrato(
     if (!personajeId) return null;
     const r = await ramaDeRetratos(db, historia.turnoActualId, mundo.elencoInicial);
     if (!(await haEstadoEnEscenaAhora(db, r, personajeId))) return null;
-    const carpeta = await carpetaServible(db, raiz, historiaId, personajeId);
+    const carpeta = await carpetaServible(db, carpetas, historiaId, personajeId);
     return carpeta ? await rutaImagen(carpeta, variante) : null;
   } catch (error) {
     console.warn('  retratos: no se pudo servir un retrato —', error instanceof Error ? error.message : error);
@@ -164,7 +164,7 @@ export async function archivoDeRetrato(
 
 export async function montarHistoriaCompleta(
   db: Db,
-  raiz: string,
+  carpetas: CarpetasRetratos,
   historiaId: string,
 ): Promise<HistoriaCompleta | null> {
   const historia = await obtenerHistoria(db, historiaId);
@@ -195,7 +195,7 @@ export async function montarHistoriaCompleta(
       ubicacion: estadoPorId.get(p.id)?.ubicacion ?? null,
       situacionActual: estadoPorId.get(p.id)?.situacionActual ?? '',
       motivo: motivos[p.id] ?? '',
-      retrato: await retratoDe(db, raiz, historiaId, p.id, deRetratos),
+      retrato: await retratoDe(db, carpetas, historiaId, p.id, deRetratos),
     })),
   );
 
@@ -352,7 +352,7 @@ export async function montarHistoriaCompleta(
 /** La ficha de un personaje con su arco: quién era, qué lo marcó, quién es. */
 export async function montarFichaPersonaje(
   db: Db,
-  raiz: string,
+  carpetas: CarpetasRetratos,
   historiaId: string,
   personajeId: string,
 ): Promise<FichaPersonaje | null> {
@@ -439,6 +439,6 @@ export async function montarFichaPersonaje(
     apariciones: estado && estado.ultimaAparicion >= 0 ? 1 : 0,
     registro: await montarRegistro(db, historiaId, personajeId),
     vinculos,
-    retrato: await retratoDe(db, raiz, historiaId, personajeId, deRetratos),
+    retrato: await retratoDe(db, carpetas, historiaId, personajeId, deRetratos),
   };
 }

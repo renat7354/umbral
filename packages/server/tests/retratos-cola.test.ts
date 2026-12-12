@@ -9,7 +9,7 @@ import type { Db } from '../src/db/client.js';
 import { guardarMundo } from '../src/db/repos/mundo.js';
 import { guardarPersonaje } from '../src/db/repos/personaje.js';
 import { gastoDePasoDesde, registrarLlamada } from '../src/db/repos/llamada.js';
-import { carpetaDe } from '../src/engine/retratos/almacen.js';
+import { carpetaDe, type CarpetasRetratos } from '../src/engine/retratos/almacen.js';
 import { variantesDe } from '../src/engine/retratos/catalogo.js';
 import { crearColaRetratos } from '../src/engine/retratos/cola.js';
 import type { Generador } from '../src/engine/retratos/generar.js';
@@ -23,7 +23,7 @@ const retratos: RetratosMundo = {
 const TOTAL = variantesDe(retratos).length;
 const existe = (ruta: string) => access(ruta).then(() => true, () => false);
 
-let db: Db, historiaId: string, raiz: string, imagen: Buffer;
+let db: Db, historiaId: string, raiz: string, carpetas: CarpetasRetratos, imagen: Buffer;
 const cfg = { topeRetratosUsd: 0.1 } as Config;
 
 beforeEach(async () => {
@@ -31,6 +31,7 @@ beforeEach(async () => {
   ({ db, historiaId } = await sembrar());
   await guardarMundo(db, { ...mundoDePrueba(), retratos });
   raiz = await mkdtemp(join(tmpdir(), 'retratos-cola-'));
+  carpetas = { raiz, partidas: join(raiz, 'partidas') };
   imagen = await sharp({ create: { width: 300, height: 200, channels: 3, background: '#789' } }).png().toBuffer();
   const refs = join(raiz, 'retratos', '_referencias');
   await mkdir(join(refs, 'estilo'), { recursive: true });
@@ -81,12 +82,12 @@ describe('cola de retratos', () => {
     await nacido('nueva');
     const { gen, estado } = falso();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const cola = crearColaRetratos(db, cfg, raiz, gen);
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
     cola.encolar(historiaId, 'nueva');
     await cola.vaciar();
     // base (0,0645) -> queda tope -> una variante (0,129) -> ya no.
     expect(estado.llamadas).toBe(2);
-    const carpeta = carpetaDe(raiz, MUNDO_ID, 'nueva', historiaId);
+    const carpeta = carpetaDe(carpetas, MUNDO_ID, 'nueva', historiaId);
     expect(await existe(join(carpeta, 'neutral.png'))).toBe(true);
     expect(await existe(join(carpeta, 'cara.png'))).toBe(true);
   });
@@ -98,7 +99,7 @@ describe('cola de retratos', () => {
     await gen('gasto previo', []);
     await gen('gasto previo', []);
     estado.llamadas = 0;
-    const cola = crearColaRetratos(db, cfg, raiz, gen);
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
     cola.encolar(historiaId, 'nueva');
     await cola.vaciar();
     expect(estado.llamadas).toBe(1);
@@ -108,7 +109,7 @@ describe('cola de retratos', () => {
     await nacido('menor', { menor: true, edad: 15 });
     await nacido('sinedad', { menor: true, edad: null });
     const { gen, estado } = falso();
-    const cola = crearColaRetratos(db, cfg, raiz, gen);
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
     cola.encolar(historiaId, 'menor');
     cola.encolar(historiaId, 'sinedad');
     cola.encolar(historiaId, 'no-existe');
@@ -120,7 +121,7 @@ describe('cola de retratos', () => {
     await nacido('adulto', { menor: false, edad: null });
     const { gen, estado } = falso();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const cola = crearColaRetratos(db, cfg, raiz, gen);
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
     cola.encolar(historiaId, 'adulto');
     await cola.vaciar();
     expect(estado.llamadas).toBeGreaterThan(0);
@@ -128,7 +129,7 @@ describe('cola de retratos', () => {
 
   it('un personaje del mundo (no nacido en partida) no se genera', async () => {
     const { gen, estado } = falso();
-    const cola = crearColaRetratos(db, cfg, raiz, gen);
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
     cola.encolar(historiaId, 'kaede');
     await cola.vaciar();
     expect(estado.llamadas).toBe(0);
@@ -138,7 +139,7 @@ describe('cola de retratos', () => {
     await guardarMundo(db, { ...mundoDePrueba(), retratos: null });
     await nacido('nueva');
     const { gen, estado } = falso();
-    const cola = crearColaRetratos(db, cfg, raiz, gen);
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
     cola.encolar(historiaId, 'nueva');
     await cola.vaciar();
     expect(estado.llamadas).toBe(0);
@@ -148,7 +149,7 @@ describe('cola de retratos', () => {
     await nacido('nueva');
     const { gen, estado } = falso();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const cola = crearColaRetratos(db, cfg, raiz, gen);
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
     cola.encolar(historiaId, 'nueva');
     cola.encolar(historiaId, 'nueva');
     await cola.vaciar();
@@ -159,7 +160,7 @@ describe('cola de retratos', () => {
     await nacido('nueva');
     const { gen, estado } = falso();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const cola = crearColaRetratos(db, cfg, raiz, gen);
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
     cola.encolar(historiaId, 'nueva');
     await cola.vaciar();
     expect(estado.llamadas).toBe(2);
@@ -178,13 +179,13 @@ describe('cola de retratos', () => {
     await nacido('sano', { ancla: 'pelo rojo' });
     const { gen } = falso((t) => t.includes('ancla-rota'));
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const cola = crearColaRetratos(db, cfg, raiz, gen);
+    const cola = crearColaRetratos(db, cfg, carpetas, gen);
     cola.encolar(historiaId, 'roto');
     cola.encolar(historiaId, 'sano');
     await expect(cola.vaciar()).resolves.toBeUndefined();
     expect(error).toHaveBeenCalled();
-    expect(await existe(join(carpetaDe(raiz, MUNDO_ID, 'sano', historiaId), 'neutral.png'))).toBe(true);
-    expect(await existe(join(carpetaDe(raiz, MUNDO_ID, 'roto', historiaId), 'neutral.png'))).toBe(false);
+    expect(await existe(join(carpetaDe(carpetas, MUNDO_ID, 'sano', historiaId), 'neutral.png'))).toBe(true);
+    expect(await existe(join(carpetaDe(carpetas, MUNDO_ID, 'roto', historiaId), 'neutral.png'))).toBe(false);
   });
 });
 
@@ -209,8 +210,8 @@ describe('DELETE /api/historias/:id borra sus retratos', () => {
         payload: { mundoId: MUNDO_ID, nombreJugador: 'Nadie', descripcionJugador: 'Un pasajero.', protagonistaAdulto: true },
       });
       const id = (crear.json() as { id: string }).id;
-      const suya = carpetaDe(raiz, MUNDO_ID, 'x', id);
-      const ajena = carpetaDe(raiz, MUNDO_ID, 'x', 'otra_historia');
+      const suya = carpetaDe(ctx.carpetas, MUNDO_ID, 'x', id);
+      const ajena = carpetaDe(ctx.carpetas, MUNDO_ID, 'x', 'otra_historia');
       for (const c of [suya, ajena]) { await mkdir(c, { recursive: true }); await writeFile(join(c, 'neutral.png'), 'png'); }
       const r = await app.inject({ method: 'DELETE', url: `/api/historias/${id}`, headers: { cookie } });
       expect(r.statusCode).toBe(200);

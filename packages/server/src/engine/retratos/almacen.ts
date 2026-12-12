@@ -2,8 +2,9 @@
 
 import { createHash } from 'node:crypto';
 import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import sharp from 'sharp';
+import type { Config } from '../../config.js';
 
 export interface Manifiesto {
   personajeId: string;
@@ -14,11 +15,29 @@ export interface Manifiesto {
   creadoEn: string;
 }
 
-/** Mundo: <raiz>/retratos/<mundo>/<pid>. Partida: <raiz>/packages/server/datos/retratos/<historia>/<pid>. */
-export function carpetaDe(raiz: string, mundoId: string, personajeId: string, historiaId: string | null): string {
-  return historiaId
-    ? join(raiz, 'packages', 'server', 'datos', 'retratos', historiaId, personajeId)
-    : join(raiz, 'retratos', mundoId, personajeId);
+/** De dónde cuelgan los retratos: los del mundo, de la raíz del proyecto; los de partida, de `partidas`. */
+export interface CarpetasRetratos {
+  raiz: string;
+  partidas: string;
+}
+
+/**
+ * Los de partida van junto a la base de datos: si RUTA_PGLITE apunta al
+ * scratchpad, sus retratos también. En memoria (ruta vacía) o con Postgres,
+ * la de siempre: <raiz>/packages/server/datos/retratos.
+ */
+export function carpetasRetratos(raiz: string, cfg: Pick<Config, 'tipoBd' | 'rutaPglite'>): CarpetasRetratos {
+  return {
+    raiz,
+    partidas: cfg.tipoBd === 'pglite' && cfg.rutaPglite
+      ? join(dirname(resolve(cfg.rutaPglite)), 'retratos')
+      : join(raiz, 'packages', 'server', 'datos', 'retratos'),
+  };
+}
+
+/** Mundo: <raiz>/retratos/<mundo>/<pid>. Partida: <partidas>/<historia>/<pid>. */
+export function carpetaDe(c: CarpetasRetratos, mundoId: string, personajeId: string, historiaId: string | null): string {
+  return historiaId ? join(c.partidas, historiaId, personajeId) : join(c.raiz, 'retratos', mundoId, personajeId);
 }
 
 /** Las referencias de estilo y de pose: <raiz>/retratos/_referencias. */
@@ -29,10 +48,10 @@ export const carpetaReferencias = (raiz: string): string => join(raiz, 'retratos
  * guion y guion bajo, para que un «..» nunca se salga de la carpeta de retratos.
  * Un fallo se registra y no se propaga: la partida ya está borrada.
  */
-export async function borrarRetratosDe(raiz: string, historiaId: string): Promise<void> {
+export async function borrarRetratosDe(c: CarpetasRetratos, historiaId: string): Promise<void> {
   if (!/^[\w-]+$/.test(historiaId)) return;
   try {
-    await rm(join(raiz, 'packages', 'server', 'datos', 'retratos', historiaId), { recursive: true, force: true });
+    await rm(join(c.partidas, historiaId), { recursive: true, force: true });
   } catch (error) {
     console.error(`  retratos: no se pudo borrar la carpeta de ${historiaId} —`, error instanceof Error ? error.message : error);
   }

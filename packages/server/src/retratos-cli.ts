@@ -12,7 +12,7 @@ import { crearDb } from './db/client.js';
 import { migrar } from './db/migrate.js';
 import { BaseDeDatosOcupada } from './db/cerrojo.js';
 import { DIRECTORIO_MUNDOS, leerMundoDeDisco } from './worlds/loader.js';
-import { carpetaDe, carpetaReferencias, hashAncla, leerManifiesto, montarLamina } from './engine/retratos/almacen.js';
+import { carpetaDe, carpetaReferencias, carpetasRetratos, hashAncla, leerManifiesto, montarLamina } from './engine/retratos/almacen.js';
 import { variantesDe } from './engine/retratos/catalogo.js';
 import { generadorGemini } from './engine/retratos/gemini.js';
 import {
@@ -41,13 +41,15 @@ const personajeId = demas[0];
 const enDisco = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, mundoId));
 const retratos = enDisco.mundo.retratos;
 if (!retratos) salir(`El mundo «${mundoId}» no tiene bloque «retratos».`);
+const config = cargarConfig();
 const raiz = dirname(DIRECTORIO_MUNDOS);
 const refs = carpetaReferencias(raiz);
+const carpetas = carpetasRetratos(raiz, config);
 
 const todos: PersonajeParaRetrato[] = enDisco.personajes.map((c) => ({
   id: c.id, anclaVisual: c.anclaVisual ?? '', edad: c.fijos.edad ?? null, menor: c.fijos.menor !== false, retratos,
 }));
-const carpeta = (p: PersonajeParaRetrato) => carpetaDe(raiz, mundoId, p.id, null);
+const carpeta = (p: PersonajeParaRetrato) => carpetaDe(carpetas, mundoId, p.id, null);
 
 let objetivos: PersonajeParaRetrato[];
 if (personajeId) {
@@ -93,7 +95,6 @@ if (paso === 'rehacer' && idsRehacer.includes('neutral')) {
   console.warn('Aviso: rehacer la base invalida las variantes; vuelve a generarlas con --paso rehacer <ids> o borrándolas.');
 }
 
-const config = cargarConfig();
 if (!config.geminiApiKey) salir('Falta GEMINI_API_KEY en el .env.');
 let db;
 try {

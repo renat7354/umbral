@@ -1,6 +1,7 @@
 /** La pasada de lo resuelto (F10): la validación pura y el prompt velado. */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tmpdir } from 'node:os';
 import { JUGADOR, type CondicionMundo, type DecisionDirector } from '@umbral/shared';
 import type { Db } from '../src/db/client.js';
 import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, presentarATodos, sembrar } from './ayuda.js';
@@ -33,6 +34,9 @@ import type { Condicion } from '../src/db/repos/condicion.js';
 import type { PersonajeNombrable } from '../src/engine/nombres.js';
 import { aliasAMarcas, aliasOpaco, marcasAIds } from '../src/engine/conocidos.js';
 import { PASOS_LLAMADA } from '../src/llm/provider.js';
+
+/** Las imágenes las simula `retratosSim`: las carpetas solo tienen que existir como opción. */
+const CARPETAS = { raiz: tmpdir(), partidas: tmpdir() };
 
 const PROSA =
   'Mira se incorpora en la cama y respira hondo. La fiebre ha cedido por fin y el color le vuelve a la cara. ' +
@@ -629,7 +633,7 @@ describe('la pasada de lo resuelto en el post-proceso', () => {
     prosas.push(prosa);
     pasadas.push(pasada);
     proveedor.encolarJson(d, e);
-    return jugarTurnoCompleto({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: entrada });
+    return jugarTurnoCompleto({ db, proveedor, historiaId: HISTORIA_ID, entradaJugador: entrada, carpetas: CARPETAS });
   }
 
   const activasDe = async (entidad: string, hojaId: string, indice: number) =>

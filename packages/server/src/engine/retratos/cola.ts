@@ -17,7 +17,7 @@ import { gastoDePasoDesde } from '../../db/repos/llamada.js';
 import { obtenerMundo } from '../../db/repos/mundo.js';
 import { obtenerPersonaje } from '../../db/repos/personaje.js';
 import { esMenor } from '../menores.js';
-import { carpetaDe, carpetaReferencias } from './almacen.js';
+import { carpetaDe, carpetaReferencias, type CarpetasRetratos } from './almacen.js';
 import {
   generarBase, generarVariantes, puedeTenerRetrato, type Generador, type PersonajeParaRetrato,
 } from './generar.js';
@@ -54,8 +54,8 @@ export async function encolarNacidos(db: Db, cola: ColaRetratos, historiaId: str
   }
 }
 
-export function crearColaRetratos(db: Db, cfg: Config, raiz: string, gen: Generador): ColaRetratos {
-  const refs = carpetaReferencias(raiz);
+export function crearColaRetratos(db: Db, cfg: Config, carpetas: CarpetasRetratos, gen: Generador): ColaRetratos {
+  const refs = carpetaReferencias(carpetas.raiz);
   const pendientes = new Set<string>();
   let cadena: Promise<void> = Promise.resolve();
   let parada = false;
@@ -76,7 +76,7 @@ export function crearColaRetratos(db: Db, cfg: Config, raiz: string, gen: Genera
       retratos: mundo.retratos,
     };
     if (!puedeTenerRetrato(p)) return;
-    const carpeta = carpetaDe(raiz, mundo.id, personajeId, historiaId);
+    const carpeta = carpetaDe(carpetas, mundo.id, personajeId, historiaId);
     // `cara.png` es lo último que escribe la base: sin ella, la base no está.
     if (!(await existe(join(carpeta, 'cara.png')))) await generarBase(p, carpeta, refs, gen);
     const conTope: Generador = async (texto, imagenes) => {

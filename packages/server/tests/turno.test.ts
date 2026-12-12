@@ -380,7 +380,7 @@ describe('un turno completo', () => {
     expect(rel?.ultimoCambio).toBeNull();
     expect(rel?.ultimaDireccion).toBeNull();
     expect(rel?.observada).toBe(true);
-    const ficha = await montarFichaPersonaje(db, tmpdir(), HISTORIA_ID, 'kaede');
+    const ficha = await montarFichaPersonaje(db, { raiz: tmpdir(), partidas: tmpdir() }, HISTORIA_ID, 'kaede');
     expect(ficha!.vinculos.find((v) => v.nombre === 'Orso')?.cambio).toBeNull();
     expect(JSON.stringify(ficha)).not.toContain('traidores');
   });

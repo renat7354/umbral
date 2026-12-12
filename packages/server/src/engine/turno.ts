@@ -53,6 +53,7 @@ import { crearJuez, type JuezPuerta } from './puerta/juez.js';
 import { montarContextoNarracion, narrar, narrarContinuacion } from './narrador.js';
 import { postprocesar } from './postproceso.js';
 import type { ColaRetratos } from './retratos/cola.js';
+import type { CarpetasRetratos } from './retratos/almacen.js';
 import { arbitrar, sanearIntento, type IntentoPropuesto } from './arbitro.js';
 import { resolverIntento, semillaDe, textoDeResultado, type IntentoSaneado, type ResultadoTirada } from './tirada.js';
 import { aplicarIntento, aliadosEntre, costeEnPalabras, dificultadDe } from './intento.js';
@@ -87,6 +88,8 @@ export interface OpcionesTurno {
   juezPuerta?: JuezPuerta | null;
   /** La cola de retratos de los personajes de partida; sin ella, el post-proceso no encola. */
   retratos?: ColaRetratos | null;
+  /** Las carpetas de retratos (las del contexto); sin ellas, la pasada de lo resuelto no mira retratos. */
+  carpetas?: CarpetasRetratos;
 }
 
 export type EventoMotor =
@@ -652,6 +655,7 @@ export async function* jugarTurno(
     proveedor,
     ...(opciones.embeddings ? { embeddings: opciones.embeddings } : {}),
     retratos: opciones.retratos ?? null,
+    ...(opciones.carpetas ? { carpetas: opciones.carpetas } : {}),
     historiaId,
     turnoId: turno.id,
     indice,

@@ -1650,13 +1650,13 @@ describe('retratos por la API (E3)', () => {
     id = await crearEnLaSeptima();
     const { rows } = await ctx.db.query<{ id: string }>(`SELECT id FROM turno WHERE historia_id = $1`, [id]);
     // Del mundo y aprobados: aurelia tiene fila; marcus, del reparto inicial, no; corvin y dmitri nunca están en escena.
-    await retrato(carpetaDe(raiz, SEPTIMA, 'aurelia', null), 'aurelia', true);
-    await retrato(carpetaDe(raiz, SEPTIMA, 'marcus', null), 'marcus', true);
-    await retrato(carpetaDe(raiz, SEPTIMA, 'corvin', null), 'corvin', true);
-    await retrato(carpetaDe(raiz, SEPTIMA, 'dmitri', null), 'dmitri', true);
+    await retrato(carpetaDe(ctx.carpetas, SEPTIMA, 'aurelia', null), 'aurelia', true);
+    await retrato(carpetaDe(ctx.carpetas, SEPTIMA, 'marcus', null), 'marcus', true);
+    await retrato(carpetaDe(ctx.carpetas, SEPTIMA, 'corvin', null), 'corvin', true);
+    await retrato(carpetaDe(ctx.carpetas, SEPTIMA, 'dmitri', null), 'dmitri', true);
     // Manifiesto corrupto.
-    await retrato(carpetaDe(raiz, SEPTIMA, 'lin', null), 'lin', true);
-    await writeFile(join(carpetaDe(raiz, SEPTIMA, 'lin', null), 'manifiesto.json'), '{ roto');
+    await retrato(carpetaDe(ctx.carpetas, SEPTIMA, 'lin', null), 'lin', true);
+    await writeFile(join(carpetaDe(ctx.carpetas, SEPTIMA, 'lin', null), 'manifiesto.json'), '{ roto');
     // Nacidos en partida: una menor aprobada y un adulto sin aprobar (no lo necesita).
     await guardarPersonaje(ctx.db, {
       ...personajeDePrueba('nina-api', 'Nina Api'), mundoId: SEPTIMA, historiaId: id, fijos: fijosDePrueba(true),
@@ -1665,8 +1665,8 @@ describe('retratos por la API (E3)', () => {
       ...personajeDePrueba('nacido-api', 'Nacido Api'), mundoId: SEPTIMA, historiaId: id,
       fijos: { ...fijosDePrueba(false), edad: 30 },
     });
-    await retrato(carpetaDe(raiz, SEPTIMA, 'nina-api', id), 'nina-api', true);
-    await retrato(carpetaDe(raiz, SEPTIMA, 'nacido-api', id), 'nacido-api', false);
+    await retrato(carpetaDe(ctx.carpetas, SEPTIMA, 'nina-api', id), 'nina-api', true);
+    await retrato(carpetaDe(ctx.carpetas, SEPTIMA, 'nacido-api', id), 'nacido-api', false);
     await guardarRetratos(
       ctx.db, id, rows[0]!.id,
       ['aurelia', 'lin', 'nina-api', 'nacido-api'].map((personajeId) => ({ personajeId, variante: 'neutral' })),
