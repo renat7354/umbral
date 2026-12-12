@@ -82,3 +82,17 @@ hechos, sugerencias, fichas, registro, ecos), todo en
   (`origin`, repo privado) tras cada avance importante, avisando al usuario.
 - Ediciones directas; no usar scripts que conviertan `\n` dentro de cadenas JS
   en saltos de línea reales.
+
+## Agent skills
+
+### Issue tracker
+
+Los issues viven en GitHub Issues de `renat7354/umbral` (con `gh`). Ver `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Las cinco etiquetas por defecto (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). Ver `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Un solo contexto: `GLOSSARY.md` y `docs/adr/` en la raíz. Ver `docs/agents/domain.md`.
