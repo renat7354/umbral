@@ -44,10 +44,14 @@ async function leerImagen(ruta: string): Promise<Imagen> {
 const datosDe = (p: PersonajeParaRetrato, rasgosFijados: string): DatosRetrato =>
   ({ anclaVisual: p.anclaVisual, edad: p.edad, rasgosFijados, retratos: p.retratos });
 
-/** Escribe neutral.png, cara.png y el manifiesto (sin aprobar). El autor puede editar `rasgosFijados` antes de las variantes. */
+/**
+ * Escribe neutral.png, cara.png y el manifiesto (sin aprobar). El autor puede
+ * editar `rasgosFijados` antes de las variantes; al rehacer la base, se conserva.
+ */
 export async function generarBase(p: PersonajeParaRetrato, carpeta: string, refs: string, gen: Generador): Promise<void> {
   if (!puedeTenerRetrato(p)) throw new Error(`«${p.id}» no puede tener retrato (menor o sin ancla visual)`);
-  const rasgosFijados = /ojos|eyes/i.test(p.anclaVisual) ? '' : 'dark brown eyes';
+  const previo = await leerManifiesto(carpeta);
+  const rasgosFijados = previo ? previo.rasgosFijados : /ojos|eyes/i.test(p.anclaVisual) ? '' : 'dark brown eyes';
   const estilo = await Promise.all(ESTILO_BASE.map((f) => leerImagen(join(refs, 'estilo', f))));
   const png = await gen(promptBase(datosDe(p, rasgosFijados)), estilo);
   await escribirManifiesto(carpeta, {
@@ -59,6 +63,23 @@ export async function generarBase(p: PersonajeParaRetrato, carpeta: string, refs
 }
 
 const existe = (ruta: string) => access(ruta).then(() => true, () => false);
+
+/**
+ * A quién procesa el comando del autor sin `personajeId`: los que pueden tener
+ * retrato y no están aprobados. En el paso base, además, salta a quien ya tiene
+ * neutral.png: rehacerla se pide a mano (`rehacer neutral`), nunca en lote.
+ */
+export async function objetivosPorDefecto(
+  todos: PersonajeParaRetrato[], carpetaDe: (p: PersonajeParaRetrato) => string, paso: string,
+): Promise<PersonajeParaRetrato[]> {
+  const out: PersonajeParaRetrato[] = [];
+  for (const p of todos) {
+    if (!puedeTenerRetrato(p) || (await leerManifiesto(carpetaDe(p)))?.aprobado) continue;
+    if (paso === 'base' && (await existe(join(carpetaDe(p), 'neutral.png')))) continue;
+    out.push(p);
+  }
+  return out;
+}
 
 /** Salta las que ya existen salvo las de `solo`. Un fallo se anota y sigue con las demás. */
 export async function generarVariantes(

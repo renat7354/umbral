@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import {
-  aprobar, generarBase, generarVariantes, puedeTenerRetrato, type Generador, type PersonajeParaRetrato,
+  aprobar, generarBase, generarVariantes, objetivosPorDefecto, puedeTenerRetrato, type Generador, type PersonajeParaRetrato,
 } from '../src/engine/retratos/generar.js';
 import { variantesDe } from '../src/engine/retratos/catalogo.js';
 import { leerManifiesto } from '../src/engine/retratos/almacen.js';
@@ -53,6 +53,29 @@ describe('generar retratos', () => {
   it('si el ancla menciona los ojos no fija los ojos', async () => {
     await generarBase({ ...p, anclaVisual: 'ojos verdes' }, carpeta, refs, falso().gen);
     expect((await leerManifiesto(carpeta))?.rasgosFijados).toBe('');
+  });
+
+  it('rehacer la base conserva el rasgosFijados editado a mano y lo usa en el prompt', async () => {
+    await generarBase(p, carpeta, refs, falso().gen);
+    const m = (await leerManifiesto(carpeta))!;
+    await writeFile(join(carpeta, 'manifiesto.json'), JSON.stringify({ ...m, rasgosFijados: 'green eyes, scar on the chin' }));
+    const { gen, llamadas } = falso();
+    await generarBase(p, carpeta, refs, gen);
+    expect(llamadas[0]!.texto).toContain('green eyes, scar on the chin');
+    expect((await leerManifiesto(carpeta))?.rasgosFijados).toBe('green eyes, scar on the chin');
+  });
+
+  it('objetivosPorDefecto: en el paso base salta a quien ya tiene neutral.png; en los demás, solo a los aprobados', async () => {
+    const otra: PersonajeParaRetrato = { ...p, id: 'otra' };
+    const aprobada: PersonajeParaRetrato = { ...p, id: 'aprobada' };
+    const menor: PersonajeParaRetrato = { ...p, id: 'menor', menor: true };
+    const carpetaDe = (x: PersonajeParaRetrato) => join(dir, 'mundo', x.id);
+    await generarBase(p, carpetaDe(p), refs, falso().gen);
+    await generarBase(aprobada, carpetaDe(aprobada), refs, falso().gen);
+    await writeFile(join(carpetaDe(aprobada), 'manifiesto.json'), JSON.stringify({ ...(await leerManifiesto(carpetaDe(aprobada)))!, aprobado: true }));
+    const todos = [p, otra, aprobada, menor];
+    expect((await objetivosPorDefecto(todos, carpetaDe, 'base')).map((x) => x.id)).toEqual(['otra']);
+    expect((await objetivosPorDefecto(todos, carpetaDe, 'variantes')).map((x) => x.id)).toEqual(['valentina', 'otra']);
   });
 
   it('generarVariantes hace 12 llamadas; emoción con cara, acción con neutral', async () => {

@@ -16,7 +16,7 @@ import { carpetaDe, carpetaReferencias, carpetasRetratos, hashAncla, leerManifie
 import { variantesDe } from './engine/retratos/catalogo.js';
 import { generadorGemini } from './engine/retratos/gemini.js';
 import {
-  aprobar, generarBase, generarVariantes, puedeTenerRetrato, type Generador, type PersonajeParaRetrato,
+  aprobar, generarBase, generarVariantes, objetivosPorDefecto, puedeTenerRetrato, type Generador, type PersonajeParaRetrato,
 } from './engine/retratos/generar.js';
 
 const COSTE_IMAGEN_USD = 0.07;
@@ -58,10 +58,7 @@ if (personajeId) {
   if (!puedeTenerRetrato(p)) salir(`«${personajeId}» no puede tener retrato (menor o sin ancla visual).`);
   objetivos = [p];
 } else {
-  objetivos = [];
-  for (const p of todos) {
-    if (puedeTenerRetrato(p) && !(await leerManifiesto(carpeta(p)))?.aprobado) objetivos.push(p);
-  }
+  objetivos = await objetivosPorDefecto(todos, carpeta, paso);
 }
 if (objetivos.length === 0) salir('No hay personajes por procesar.');
 
@@ -110,21 +107,28 @@ try {
   for (const p of objetivos) {
     const dir = carpeta(p);
     console.log(`\n${p.id}`);
-    if (paso === 'base' || idsRehacer.includes('neutral')) {
-      await generarBase(p, dir, refs, gen);
-      console.log(`  base: ${join(dir, 'neutral.png')}`);
-      if (paso === 'base') {
-        abrir(join(dir, 'neutral.png'));
-        continue;
+    // Un fallo en uno no aborta a los demás; el comando acaba con exitCode 1.
+    try {
+      if (paso === 'base' || idsRehacer.includes('neutral')) {
+        await generarBase(p, dir, refs, gen);
+        console.log(`  base: ${join(dir, 'neutral.png')}`);
+        if (paso === 'base') {
+          abrir(join(dir, 'neutral.png'));
+          continue;
+        }
       }
+      const solo = paso === 'rehacer' ? idsRehacer.filter((i) => i !== 'neutral') : undefined;
+      if (paso === 'rehacer' && solo!.length === 0) continue;
+      const { hechas, fallidas } = await generarVariantes(p, dir, refs, gen, solo);
+      console.log(`  hechas: ${hechas.join(', ') || '-'}${fallidas.length ? `; fallidas: ${fallidas.join(', ')}` : ''}`);
+      if (fallidas.length) process.exitCode = 1;
+      const lamina = join(dir, 'lamina.jpg');
+      await writeFile(lamina, await montarLamina(dir, variantesDe(retratos).map((v) => v.id)));
+      abrir(lamina);
+    } catch (error) {
+      console.error(`  ${p.id}: falló — ${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
     }
-    const solo = paso === 'rehacer' ? idsRehacer.filter((i) => i !== 'neutral') : undefined;
-    if (paso === 'rehacer' && solo!.length === 0) continue;
-    const { hechas, fallidas } = await generarVariantes(p, dir, refs, gen, solo);
-    console.log(`  hechas: ${hechas.join(', ') || '-'}${fallidas.length ? `; fallidas: ${fallidas.join(', ')}` : ''}`);
-    const lamina = join(dir, 'lamina.jpg');
-    await writeFile(lamina, await montarLamina(dir, variantesDe(retratos).map((v) => v.id)));
-    abrir(lamina);
   }
 } finally {
   await db.cerrar();
