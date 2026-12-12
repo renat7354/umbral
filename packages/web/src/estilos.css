@@ -557,6 +557,46 @@ input::placeholder {
   color: var(--laton);
 }
 
+.retrato {
+  display: block;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: var(--fondo-hundido);
+  border: 1px solid var(--linea);
+  margin-bottom: var(--paso-2);
+  animation: retrato-aparece 200ms ease-out;
+}
+
+.retrato--panel {
+  width: 160px;
+  height: 107px;
+}
+
+.retrato--ficha {
+  width: 100%;
+  height: auto;
+  margin-bottom: var(--paso-4);
+}
+
+.retrato--silueta {
+  animation: none;
+}
+
+@keyframes retrato-aparece {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retrato {
+    animation: none;
+  }
+}
+
 .ficha__linea {
   font-size: 0.875rem;
   line-height: 1.6;

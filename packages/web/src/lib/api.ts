@@ -39,6 +39,11 @@ const MENSAJE_SIN_SERVIDOR =
  */
 const ESTADOS_SIN_MOTOR = new Set([502, 503, 504]);
 
+/** La ruta de la imagen. La sesión viaja por cookie, así que vale un `<img src>`. */
+export function urlRetrato(historiaId: string, alias: string, variante: string): string {
+  return `/api/historias/${historiaId}/retratos/${alias}/${variante}`;
+}
+
 export class ErrorApi extends Error {
   constructor(
     mensaje: string,

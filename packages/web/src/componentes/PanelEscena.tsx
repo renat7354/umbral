@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 import { VistaRegistro } from './Registro.js';
 import { Ecos } from './Ecos.js';
 import { Calendario } from './Calendario.js';
+import { Retrato } from './Retrato.js';
 
 export type Pestana = 'escena' | 'hilos' | 'memoria' | 'registro' | 'ecos' | 'calendario';
 
@@ -19,10 +20,10 @@ export function PanelEscena({
   pestanaInicial?: Pestana;
 }) {
   const [pestana, setPestana] = useState<Pestana>(pestanaInicial);
-  const [ficha, setFicha] = useState<FichaPersonaje | null>(null);
+  const [ficha, setFicha] = useState<{ datos: FichaPersonaje; alias: string } | null>(null);
 
   if (ficha) {
-    return <Ficha ficha={ficha} alCerrar={() => setFicha(null)} />;
+    return <Ficha ficha={ficha.datos} alias={ficha.alias} historiaId={historiaId} alCerrar={() => setFicha(null)} />;
   }
 
   return (
@@ -71,7 +72,7 @@ function Escena({
 }: {
   historia: HistoriaCompleta;
   historiaId: string;
-  alAbrirFicha: (f: FichaPersonaje) => void;
+  alAbrirFicha: (f: { datos: FichaPersonaje; alias: string }) => void;
 }) {
   if (historia.enEscena.length === 0) {
     return <p className="vacio">No hay nadie contigo ahora mismo.</p>;
@@ -89,10 +90,19 @@ function Escena({
       </p>
       {historia.enEscena.map((p) => (
         <div key={p.id} className="ficha">
+          <Retrato
+            historiaId={historiaId}
+            alias={p.id}
+            retrato={p.retrato}
+            tamano="panel"
+            nombre={p.nombre}
+          />
           <button
             className="ficha__nombre"
             onClick={() => {
-              void api.personaje(historiaId, p.id).then(alAbrirFicha);
+              void api
+                .personaje(historiaId, p.id)
+                .then((datos) => alAbrirFicha({ datos, alias: p.id }));
             }}
           >
             {p.nombre}
@@ -230,7 +240,17 @@ function Memoria({ historiaId, alRecargar }: { historiaId: string; alRecargar: (
 }
 
 /** Quién era, qué lo marcó, en quién se ha convertido. */
-function Ficha({ ficha, alCerrar }: { ficha: FichaPersonaje; alCerrar: () => void }) {
+function Ficha({
+  ficha,
+  alias,
+  historiaId,
+  alCerrar,
+}: {
+  ficha: FichaPersonaje;
+  alias: string;
+  historiaId: string;
+  alCerrar: () => void;
+}) {
   const { personaje, arco } = ficha;
   const movidos = personaje.rasgos.filter(
     (r) => r.actual !== r.base || r.estado === 'grieta',
@@ -242,6 +262,13 @@ function Ficha({ ficha, alCerrar }: { ficha: FichaPersonaje; alCerrar: () => voi
         ← volver
       </button>
 
+      <Retrato
+        historiaId={historiaId}
+        alias={alias}
+        retrato={ficha.retrato}
+        tamano="ficha"
+        nombre={personaje.nombre}
+      />
       <h3 className="ficha__nombre" style={{ fontSize: '1rem', cursor: 'default' }}>
         {personaje.nombre}
       </h3>
