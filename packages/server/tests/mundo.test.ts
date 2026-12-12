@@ -71,6 +71,17 @@ describe('el mundo de pruebas', () => {
     await db.cerrar();
   });
 
+  it('el bloque retratos se conserva; sin bloque da null', async () => {
+    const db = await crearDbDePrueba();
+    await migrar(db);
+    const septima = await leerMundoDeDisco(join(DIRECTORIO_MUNDOS, 'la-septima-invocacion'));
+    await guardarMundoEnDb(db, septima);
+    await guardarMundoEnDb(db, await leerMundoDeDisco(EL_TREN));
+    expect((await obtenerMundo(db, 'la-septima-invocacion'))?.retratos?.variantesPropias).toHaveLength(2);
+    expect((await obtenerMundo(db, 'el-ultimo-tren'))?.retratos).toBeNull();
+    await db.cerrar();
+  });
+
   it('cargarMundosDeDisco encuentra todos los mundos', async () => {
     const db = await crearDbDePrueba();
     await migrar(db);

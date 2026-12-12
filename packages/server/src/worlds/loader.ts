@@ -233,6 +233,24 @@ const MundoEsquema = z.object({
     .default(FORMATO_ECOS_POR_DEFECTO),
   protagonista: z.object({ menor: z.enum(['si', 'no', 'libre']) }).default({ menor: 'libre' }),
   fechas: z.array(FechaDelMundoEsquema).default([]),
+  retratos: z
+    .object({
+      fondoDia: z.string().min(1),
+      fondoNoche: z.string().min(1),
+      variantesPropias: z
+        .array(
+          z.object({
+            id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+            prompt: z.string().min(1),
+            pose: z.string().min(1).nullable(),
+            fondo: z.enum(['dia', 'noche']),
+            soloEnCombate: z.boolean(),
+          }),
+        )
+        .default([]),
+    })
+    .nullable()
+    .default(null),
 });
 
 /** La letra de una banda sin su signo: «B+» → «B», «SS» → «SS». */

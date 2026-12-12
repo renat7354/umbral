@@ -12,6 +12,9 @@ packages/server/datos-copia-*/
 *.cerrojo
 rescate.json
 
+# Retratos generados y sus referencias de estilo
+retratos/
+
 # Registros de arranque
 dev.log
 dev.err.log

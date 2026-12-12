@@ -36,6 +36,25 @@ export interface FechaDelMundo {
   descripcion: string;
 }
 
+/** Una variante de retrato que añade el mundo al catálogo común. */
+export interface VariantePropiaMundo {
+  id: string;
+  /** Texto en inglés de la pose y la expresión. */
+  prompt: string;
+  /** Archivo de retratos/_referencias/pose/. */
+  pose: string | null;
+  fondo: 'dia' | 'noche';
+  soloEnCombate: boolean;
+}
+
+/** Los retratos por emoción del mundo. Un mundo sin este bloque no tiene retratos. */
+export interface RetratosMundo {
+  /** Fondo de las variantes de día, en lenguaje natural. */
+  fondoDia: string;
+  fondoNoche: string;
+  variantesPropias: VariantePropiaMundo[];
+}
+
 export interface Mundo {
   id: string;
   nombre: string;
@@ -88,6 +107,8 @@ export interface Mundo {
   protagonista: { menor: ProtagonistaMenorDelMundo };
   /** Fechas fijas del mundo (festivales, actos, sucesos). Vacío si no declara ninguna. */
   fechas: FechaDelMundo[];
+  /** Retratos por emoción. Nulo o ausente: el mundo no tiene retratos. */
+  retratos?: RetratosMundo | null;
 }
 
 /**

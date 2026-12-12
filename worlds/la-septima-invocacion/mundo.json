@@ -165,5 +165,25 @@
   "ecos": {
     "titulo": "Lo que se dice en palacio",
     "medios": ["habladurías de las cocinas", "una nota bajo la puerta", "cuchicheos en la galería", "lo que cuentan los guardias"]
+  },
+  "retratos": {
+    "fondoDia": "palacio de piedra clara y vidrieras bajo cielo luminoso",
+    "fondoNoche": "nave gótica de piedra oscura de noche, vidrieras",
+    "variantesPropias": [
+      {
+        "id": "magia",
+        "prompt": "Casting: three-quarter view, waist-up, one hand raised at shoulder height palm up, small in the frame and anatomically correct with five fingers, blue stained-glass light rising from the palm in glowing shards, the face lit blue, astonished. No modern buildings.",
+        "pose": "a-13.jpg",
+        "fondo": "noche",
+        "soloEnCombate": false
+      },
+      {
+        "id": "magia-ataque",
+        "prompt": "Attacking with magic, like a ranged combat shot: dynamic three-quarter stance, one arm thrust forward with the palm open toward the side of the frame, firing a beam of blue stained-glass light and sharp glowing shards, the other arm pulled back for balance, fierce focused look, hair whipping. Hands anatomically correct with five fingers, not in extreme foreground. No modern buildings, no guns.",
+        "pose": "a-13.jpg",
+        "fondo": "noche",
+        "soloEnCombate": true
+      }
+    ]
   }
 }

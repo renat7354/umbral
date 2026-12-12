@@ -21,6 +21,12 @@ describe('precios', () => {
     ).toBeCloseTo(5.7);
   });
 
+  it('una imagen de Gemini (unos 1290 tokens de salida) cuesta unos 0,065 USD', () => {
+    const c = costeUsd('gemini-3.1-flash-image', { entrada: 0, salida: 1290, cacheados: 0, escrituraCache: 0 });
+    expect(c).toBeGreaterThan(0.06);
+    expect(c).toBeLessThan(0.07);
+  });
+
   it('la lectura de caché cuesta distinto según el modelo', () => {
     const uso = { entrada: 0, salida: 0, cacheados: 1_000_000, escrituraCache: 0 };
     expect(costeUsd('claude-opus-5-5', uso)).toBeCloseTo(0.2);

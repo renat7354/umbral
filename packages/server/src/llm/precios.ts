@@ -22,6 +22,9 @@ export const PRECIOS: Record<string, Precio> = {
   'claude-sonnet-5-5': { entrada: 2, salida: 10, lecturaCache: 0.05 },
   'claude-haiku-5-5': { entrada: 0.1, salida: 0.5, lecturaCache: 0.1 },
   'claude-haiku-4-5': { entrada: 1, salida: 5, lecturaCache: 0.1 },
+  // Gemini: 50 USD por millón de tokens de salida; una imagen son unos 1290 tokens
+  // (unos 0,065 USD). 2026-12-12, medido en el piloto: unos 0,067 USD por imagen.
+  'gemini-3.1-flash-image': { entrada: 0, salida: 50, lecturaCache: 0 },
 };
 
 /** El precio de un modelo: id exacto, o el prefijo más largo (ids con fecha). */

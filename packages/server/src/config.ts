@@ -63,6 +63,11 @@ export interface Config {
   databaseUrl: string;
   puerto: number;
   claveAcceso: string;
+  /** Sin clave no hay retratos y nada falla. */
+  geminiApiKey: string;
+  modeloRetrato: string;
+  /** Gasto diario máximo de la generación automática de retratos, en USD. */
+  topeRetratosUsd: number;
 }
 
 export function cargarConfig(): Config {
@@ -88,6 +93,9 @@ export function cargarConfig(): Config {
     databaseUrl: texto('DATABASE_URL', ''),
     puerto: numero('PUERTO', 8787),
     claveAcceso: texto('CLAVE_ACCESO', 'umbral'),
+    geminiApiKey: texto('GEMINI_API_KEY', ''),
+    modeloRetrato: texto('MODELO_RETRATO', 'gemini-3.1-flash-image'),
+    topeRetratosUsd: numero('TOPE_RETRATOS_USD', 5),
   };
 }
 

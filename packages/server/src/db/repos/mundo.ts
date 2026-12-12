@@ -8,6 +8,7 @@ import {
   type FechaDelMundo,
   type Mundo,
   type MundoResumen,
+  type RetratosMundo,
   type ProtagonistaMenorDelMundo,
   type SistemaMundo,
 } from '@umbral/shared';
@@ -33,6 +34,7 @@ interface FilaMundo {
   ecos: FormatoEcos | null;
   protagonista: { menor: ProtagonistaMenorDelMundo } | null;
   fechas: FechaDelMundo[] | null;
+  retratos: RetratosMundo | null;
 }
 
 function aMundo(fila: FilaMundo): Mundo {
@@ -58,6 +60,7 @@ function aMundo(fila: FilaMundo): Mundo {
     ecos: fila.ecos ?? FORMATO_ECOS_POR_DEFECTO,
     protagonista: fila.protagonista ?? { menor: 'libre' },
     fechas: fila.fechas ?? [],
+    retratos: fila.retratos ?? null,
   };
 }
 
@@ -66,8 +69,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
     `INSERT INTO mundo (id, nombre, premisa, biblia, tono, estilo_visual,
                         escena_inicial, ejemplo_jugador, elenco_inicial, lugar_inicial, reglas_narrativas,
                         calendario, proposito_inicial, condicion_salida_inicial, sistema, ecos,
-                        protagonista, fechas)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+                        protagonista, fechas, retratos)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
      ON CONFLICT (id) DO UPDATE SET
        nombre = EXCLUDED.nombre,
        premisa = EXCLUDED.premisa,
@@ -85,7 +88,8 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
        sistema = EXCLUDED.sistema,
        ecos = EXCLUDED.ecos,
        protagonista = EXCLUDED.protagonista,
-       fechas = EXCLUDED.fechas`,
+       fechas = EXCLUDED.fechas,
+       retratos = EXCLUDED.retratos`,
     [
       mundo.id,
       mundo.nombre,
@@ -105,6 +109,7 @@ export async function guardarMundo(db: Db, mundo: Mundo): Promise<void> {
       JSON.stringify(mundo.ecos),
       JSON.stringify(mundo.protagonista),
       JSON.stringify(mundo.fechas ?? []),
+      mundo.retratos ? JSON.stringify(mundo.retratos) : null,
     ],
   );
 }
