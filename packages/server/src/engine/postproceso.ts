@@ -79,7 +79,9 @@ import {
   resolverCondicion,
   type Condicion,
 } from '../db/repos/condicion.js';
-import { ResueltoEsquema, SIN_RETRATOS, emocionesDelTurno, validarResuelto, type ContextoResuelto } from './resuelto.js';
+import {
+  ResueltoEsquema, SIN_RETRATOS, emocionesDelTurno, validarResuelto, variantesParaElPrompt, type ContextoResuelto,
+} from './resuelto.js';
 import { variantesServibles } from './retratos/servibles.js';
 import type { CarpetasRetratos } from './retratos/almacen.js';
 import { variantesDe } from './retratos/catalogo.js';
@@ -641,9 +643,15 @@ async function pasadaDeLoResuelto(
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
   const catalogo = mundo?.sistema.condiciones ?? [];
   // Sin bloque de retratos en el mundo no se mira nada: ni sección en el prompt ni filas.
-  const retratos = mundo?.retratos && opciones.carpetas
-    ? await retratosDeLaEscena(opciones, opciones.carpetas, c.enEscena, mundo.retratos)
-    : SIN_RETRATOS;
+  // Si el cálculo falla, la pasada sigue sin retratos: sus hechos e hilos no dependen de ellos.
+  let retratos = SIN_RETRATOS;
+  if (mundo?.retratos && opciones.carpetas) {
+    try {
+      retratos = await retratosDeLaEscena(opciones, opciones.carpetas, c.enEscena, mundo.retratos);
+    } catch (e) {
+      console.error(`  retratos: no se pudieron calcular en el turno ${turnoId}; la pasada sigue sin retratos —`, e instanceof Error ? e.message : e);
+    }
+  }
 
   // Vivos y de antes de este turno, del más antiguo al más reciente (listarHechos da el orden contrario).
   const vivos = (await listarHechos(db, historiaId))
@@ -674,7 +682,7 @@ async function pasadaDeLoResuelto(
       hechosVivos: vivos,
       hilosAbiertos,
       conocidos: c.conocidos,
-      variantes: retratos.variantesPorEntidad,
+      variantes: variantesParaElPrompt(retratos),
     }),
     esquema: ResueltoEsquema,
     modelo: 'director',
@@ -710,12 +718,16 @@ async function pasadaDeLoResuelto(
   const conRetrato = [...retratos.variantesPorEntidad.keys()];
   let filasRetrato: { personajeId: string; variante: string }[] = [];
   if (conRetrato.length > 0) {
-    const anteriorId = c.ramaIds.at(-2);
-    const anterior = anteriorId ? await obtenerTurno(db, anteriorId) : null;
-    const actual = await obtenerTurno(db, turnoId);
-    const mismaEscena = anterior !== null && anterior.escenaId === actual?.escenaId;
-    const anteriores = anteriorId ? await retratosVigentes(db, [anteriorId]) : new Map<string, string>();
-    filasRetrato = emocionesDelTurno(r.emociones, conRetrato, anteriores, mismaEscena);
+    try {
+      const anteriorId = c.ramaIds.at(-2);
+      const anterior = anteriorId ? await obtenerTurno(db, anteriorId) : null;
+      const actual = await obtenerTurno(db, turnoId);
+      const mismaEscena = anterior !== null && anterior.escenaId === actual?.escenaId;
+      const anteriores = anteriorId ? await retratosVigentes(db, [anteriorId]) : new Map<string, string>();
+      filasRetrato = emocionesDelTurno(r.emociones, conRetrato, anteriores, mismaEscena, retratos);
+    } catch (e) {
+      console.error(`  retratos: no se pudieron preparar las filas en el turno ${turnoId}; no se guarda ninguna —`, e instanceof Error ? e.message : e);
+    }
   }
 
   const porTipo = new Map(catalogo.map((t) => [t.tipo, t]));

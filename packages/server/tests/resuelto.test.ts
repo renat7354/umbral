@@ -8,7 +8,7 @@ import { HISTORIA_ID, fijosDePrueba, mundoDePrueba, personajeDePrueba, presentar
 import { ProveedorSimulado } from '../src/llm/simulado.js';
 import { abrirHistoria, jugarTurnoCompleto } from '../src/engine/turno.js';
 import { rebobinar } from '../src/engine/rebobinado.js';
-import { cerrarHilo, guardarHilo, obtenerHilo } from '../src/db/repos/hilo.js';
+import { cerrarHilo, guardarHilo, guardarRelacion, obtenerHilo } from '../src/db/repos/hilo.js';
 import { guardarMundo } from '../src/db/repos/mundo.js';
 import { guardarPersonaje, listarEstados } from '../src/db/repos/personaje.js';
 import { guardarHecho, obtenerHecho } from '../src/db/repos/memoria.js';
@@ -22,6 +22,7 @@ import { ESTADO_NORMAL, estadoDesdeCondiciones } from '../src/engine/registro-te
 import {
   validarResuelto,
   emocionesDelTurno,
+  variantesParaElPrompt,
   ResueltoEsquema,
   SIN_RETRATOS,
   type ContextoResuelto,
@@ -363,20 +364,64 @@ describe('validarResuelto: emociones', () => {
 
 describe('emocionesDelTurno', () => {
   const anteriores = new Map([['mira', 'alegria'], ['orso', 'enfado']]);
+  const combate = (hayCombate: boolean) => ({ soloEnCombate: new Set(['magia-ataque']), hayCombate });
 
   it('en la misma escena y sin emoción nueva conserva la anterior', () => {
-    expect(emocionesDelTurno([{ entidad: 'orso', variante: 'miedo' }], ['mira', 'orso'], anteriores, true)).toEqual([
+    expect(emocionesDelTurno([{ entidad: 'orso', variante: 'miedo' }], ['mira', 'orso'], anteriores, true, combate(false))).toEqual([
       { personajeId: 'mira', variante: 'alegria' },
       { personajeId: 'orso', variante: 'miedo' },
     ]);
   });
 
   it('en escena nueva cae a neutral; quien no tenía anterior, también', () => {
-    expect(emocionesDelTurno([], ['mira', 'kaede'], anteriores, false)).toEqual([
+    expect(emocionesDelTurno([], ['mira', 'kaede'], anteriores, false, combate(false))).toEqual([
       { personajeId: 'mira', variante: 'neutral' },
       { personajeId: 'kaede', variante: 'neutral' },
     ]);
-    expect(emocionesDelTurno([], ['kaede'], anteriores, true)).toEqual([{ personajeId: 'kaede', variante: 'neutral' }]);
+    expect(emocionesDelTurno([], ['kaede'], anteriores, true, combate(false))).toEqual([{ personajeId: 'kaede', variante: 'neutral' }]);
+  });
+
+  it('una variante heredada solo de combate pasa a neutral si en este turno no hay combate', () => {
+    const conAtaque = new Map([['mira', 'magia-ataque']]);
+    expect(emocionesDelTurno([], ['mira'], conAtaque, true, combate(false))).toEqual([{ personajeId: 'mira', variante: 'neutral' }]);
+    expect(emocionesDelTurno([], ['mira'], conAtaque, true, combate(true))).toEqual([{ personajeId: 'mira', variante: 'magia-ataque' }]);
+  });
+});
+
+describe('variantesParaElPrompt', () => {
+  it('quita «enamorado» a quien está en romanceProhibido y las de combate si no lo hay', () => {
+    const r = {
+      variantesPorEntidad: new Map([
+        ['mira', new Set(['neutral', 'enamorado', 'magia-ataque'])],
+        ['orso', new Set(['neutral', 'enamorado'])],
+      ]),
+      romanceProhibido: new Set(['mira']),
+      hayCombate: false,
+      soloEnCombate: new Set(['magia-ataque']),
+    };
+    const sinCombate = variantesParaElPrompt(r);
+    expect([...sinCombate.get('mira')!]).toEqual(['neutral']);
+    expect([...sinCombate.get('orso')!]).toEqual(['neutral', 'enamorado']);
+    expect([...variantesParaElPrompt({ ...r, hayCombate: true }).get('mira')!]).toEqual(['neutral', 'magia-ataque']);
+  });
+
+  it('en el mensaje no aparecen las variantes quitadas', () => {
+    const nombrables: PersonajeNombrable[] = [
+      { id: 'mira', nombre: 'Mira', alias: [], epiteto: 'la enferma', nombreEsPalabra: false, conocidoDesdeElInicio: true },
+    ];
+    const m = mensajeResuelto({
+      prosa: PROSA, entradaJugador: 'x', nombreJugador: 'Nadie', enEscena: ['mira'], catalogo: [], activas: [], resueltas: [],
+      hechosNuevos: [], hechosVivos: [], hilosAbiertos: [],
+      conocidos: { nombrables, conocidos: new Set(['mira']), historiaId: 'h1' },
+      variantes: variantesParaElPrompt({
+        variantesPorEntidad: new Map([['mira', new Set(['neutral', 'enamorado', 'magia-ataque'])]]),
+        romanceProhibido: new Set(['mira']), hayCombate: false, soloEnCombate: new Set(['magia-ataque']),
+      }),
+    });
+    const seccion = m.split('## Emociones\n\n')[1]!.split('\n\n## ')[0]!;
+    expect(seccion).toContain('neutral');
+    expect(seccion).not.toContain('enamorado');
+    expect(seccion).not.toContain('magia-ataque');
   });
 });
 
@@ -534,9 +579,22 @@ describe('el prompt de lo resuelto', () => {
 // ---------------------------------------------------------------------------
 
 // cerrarHilo pasa por la original; una prueba la hace fallar una vez a mitad de las escrituras.
+// `lanzar`: para probar la guardia de los retratos, obtenerRelacion y retratosVigentes lanzan cuando la prueba lo pide.
+const lanzar = vi.hoisted(() => ({ vigentes: false, relacion: false }));
 vi.mock('../src/db/repos/hilo.js', async (original) => {
   const m = await original<typeof import('../src/db/repos/hilo.js')>();
-  return { ...m, cerrarHilo: vi.fn(m.cerrarHilo) };
+  return {
+    ...m,
+    cerrarHilo: vi.fn(m.cerrarHilo),
+    obtenerRelacion: async (...a: Parameters<typeof m.obtenerRelacion>) => {
+      // Una sola vez: el Narrador también la usa, y solo interesa la llamada de los retratos.
+      if (lanzar.relacion) {
+        lanzar.relacion = false;
+        throw new Error('obtenerRelacion caído');
+      }
+      return m.obtenerRelacion(...a);
+    },
+  };
 });
 
 // Las imágenes viven en disco: las pruebas dicen qué variantes tiene cada uno, o lanzan.
@@ -548,6 +606,17 @@ vi.mock('../src/engine/retratos/servibles.js', async (original) => {
     variantesServibles: async (...a: Parameters<typeof m.variantesServibles>) => {
       retratosSim.llamadas++;
       return retratosSim.servibles ? retratosSim.servibles(a[3]) : m.variantesServibles(...a);
+    },
+  };
+});
+
+vi.mock('../src/db/repos/retrato.js', async (original) => {
+  const m = await original<typeof import('../src/db/repos/retrato.js')>();
+  return {
+    ...m,
+    retratosVigentes: async (...a: Parameters<typeof m.retratosVigentes>) => {
+      if (lanzar.vigentes) throw new Error('retratosVigentes caído');
+      return m.retratosVigentes(...a);
     },
   };
 });
@@ -605,6 +674,8 @@ describe('la pasada de lo resuelto en el post-proceso', () => {
     arbitro = null;
     retratosSim.servibles = null;
     retratosSim.llamadas = 0;
+    lanzar.vigentes = false;
+    lanzar.relacion = false;
     proveedor = new ProveedorSimulado({
       alArbitrar: () => ({ intento: arbitro }),
       alResolver: (op) => (pasadas.shift() ?? (() => SIN_NADA))(op.usuario),
@@ -800,6 +871,91 @@ describe('la pasada de lo resuelto en el post-proceso', () => {
       expect(await filas()).toEqual([]);
       expect(await activasDe('kaede', A.id, A.indice + 1)).toEqual(['enfermo']);
       expect(errores.mock.calls.some((c) => c.map(String).join(' ').includes('manifiesto corrupto'))).toBe(true);
+    });
+
+    const enfermaYEnamorada = () => ({
+      ...SIN_NADA,
+      efectos: [{ accion: 'abre', entidad: 'kaede', tipo: 'enfermo', cita: 'Kaede tose y arde de fiebre', causa: null }],
+      emociones: [{ entidad: 'kaede', variante: 'enamorado', cita: 'Kaede tose y arde de fiebre' }],
+    });
+
+    it('si falla el cálculo de los retratos, no hay retratos y los efectos del turno se aplican', async () => {
+      await conRetratos();
+      // Se arma al mirar las imágenes, justo antes de la comprobación de 'enamorado'.
+      retratosSim.servibles = () => {
+        lanzar.relacion = true;
+        return new Set(['neutral', 'enamorado']);
+      };
+      const errores = vi.spyOn(console, 'error');
+      const A = await jugar('Kaede tose y arde de fiebre en el asiento.', extraccionPP(), enfermaYEnamorada);
+      expect(await activasDe('kaede', A.id, A.indice + 1)).toEqual(['enfermo']);
+      expect(await filas()).toEqual([]);
+      expect(errores.mock.calls.some((c) => c.map(String).join(' ').includes('obtenerRelacion caído'))).toBe(true);
+    });
+
+    it('si fallan las filas de retrato, no se guarda ninguna y los efectos del turno se aplican', async () => {
+      await conRetratos();
+      retratosSim.servibles = () => new Set(['neutral', 'alegria']);
+      lanzar.vigentes = true;
+      const errores = vi.spyOn(console, 'error');
+      const A = await jugar('Kaede tose y arde de fiebre en el asiento.', extraccionPP(), enfermaYEnamorada);
+      expect(await activasDe('kaede', A.id, A.indice + 1)).toEqual(['enfermo']);
+      expect(await filas()).toEqual([]);
+      expect(errores.mock.calls.some((c) => c.map(String).join(' ').includes('retratosVigentes caído'))).toBe(true);
+    });
+
+    describe('«enamorado», calculado en código (sin simular romanceProhibido)', () => {
+      const romantica = () => guardarRelacion(db, {
+        id: 'rel-kj', historiaId: HISTORIA_ID, deId: 'kaede', aId: JUGADOR, tipo: 'romantico',
+        naturaleza: 'la quiere', intensidad: 70, notaReciente: '', ultimoCambio: null, ultimaDireccion: null,
+        observada: false, porRumor: false,
+      });
+      const smitten = (u: string) => {
+        usuarios.push(u);
+        return { ...SIN_NADA, emociones: [{ entidad: 'kaede', variante: 'enamorado', cita: 'Kaede se sonroja' }] };
+      };
+      let usuarios: string[];
+      const lineaDeKaede = () => usuarios[0]!.split('## Emociones\n\n')[1]!.split('\n').find((l) => l.includes(': '))!;
+      const rechazado = (errores: { mock: { calls: unknown[][] } }) =>
+        errores.mock.calls.some((c) => c.map(String).join(' ').includes('emoción «enamorado» de kaede'));
+
+      beforeEach(async () => {
+        usuarios = [];
+        await conRetratos();
+        retratosSim.servibles = () => new Set(['neutral', 'enamorado']);
+      });
+
+      it('(a) presente adulto sin vínculo romántico: se rechaza, va al log y no se ofrece en el prompt', async () => {
+        const errores = vi.spyOn(console, 'error');
+        const A = await jugar('Kaede se sonroja.', extraccionPP(), smitten);
+        expect(await filas()).toEqual([{ turno_id: A.id, personaje_id: 'kaede', variante: 'neutral' }]);
+        expect(rechazado(errores)).toBe(true);
+        expect(lineaDeKaede()).not.toContain('enamorado');
+      });
+
+      it('(b) con un vínculo romántico entre adultos: se acepta', async () => {
+        await romantica();
+        const A = await jugar('Kaede se sonroja.', extraccionPP(), smitten);
+        expect(await filas()).toEqual([{ turno_id: A.id, personaje_id: 'kaede', variante: 'enamorado' }]);
+        expect(lineaDeKaede()).toContain('enamorado');
+      });
+
+      it('(c) protagonista menor, o un presente que los datos tratan como menor: se rechaza', async () => {
+        await romantica();
+        await db.query(`UPDATE historia SET protagonista_menor = true WHERE id = $1`, [HISTORIA_ID]);
+        let errores = vi.spyOn(console, 'error');
+        const A = await jugar('Kaede se sonroja.', extraccionPP(), smitten);
+        expect((await filas()).filter((f) => f.turno_id === A.id)).toEqual([{ turno_id: A.id, personaje_id: 'kaede', variante: 'neutral' }]);
+        expect(rechazado(errores)).toBe(true);
+
+        await db.query(`UPDATE historia SET protagonista_menor = false WHERE id = $1`, [HISTORIA_ID]);
+        await guardarPersonaje(db, { ...personajeDePrueba('kaede', 'Kaede'), fijos: { ...fijosDePrueba(true), edad: null } });
+        errores.mockClear();
+        errores = vi.spyOn(console, 'error');
+        const B = await jugar('Kaede se sonroja.', extraccionPP(), smitten);
+        expect((await filas()).filter((f) => f.turno_id === B.id)).toEqual([{ turno_id: B.id, personaje_id: 'kaede', variante: 'neutral' }]);
+        expect(rechazado(errores)).toBe(true);
+      });
     });
   });
 

@@ -86,18 +86,34 @@ export interface ResueltoValidado {
  * Puro. La fila de `retrato_estado` de cada presente con retrato: la emoción
  * validada; sin ella, la anterior si sigue en la misma escena; si no, 'neutral'.
  * `anteriores` es la del turno anterior: quien acaba de entrar no la tiene.
+ * Una heredada que solo vale en combate pasa a 'neutral' si ya no lo hay.
  */
 export function emocionesDelTurno(
   validadas: { entidad: string; variante: string }[],
   presentes: string[],
   anteriores: ReadonlyMap<string, string>,
   mismaEscena: boolean,
+  combate: Pick<ContextoResuelto['retratos'], 'soloEnCombate' | 'hayCombate'>,
 ): { personajeId: string; variante: string }[] {
   const nuevas = new Map(validadas.map((e) => [e.entidad, e.variante]));
-  return presentes.map((id) => ({
-    personajeId: id,
-    variante: nuevas.get(id) ?? (mismaEscena ? anteriores.get(id) : undefined) ?? 'neutral',
-  }));
+  const heredada = (id: string) => {
+    const v = mismaEscena ? anteriores.get(id) : undefined;
+    return v && combate.soloEnCombate.has(v) && !combate.hayCombate ? undefined : v;
+  };
+  return presentes.map((id) => ({ personajeId: id, variante: nuevas.get(id) ?? heredada(id) ?? 'neutral' }));
+}
+
+/**
+ * Puro. Las variantes que se ofrecen al modelo: sin 'enamorado' para quien está
+ * en `romanceProhibido` y sin las de combate si no lo hay. `validarResuelto`
+ * lo vuelve a comprobar: esto solo evita pedirle lo que se va a rechazar.
+ */
+export function variantesParaElPrompt(r: ContextoResuelto['retratos']): Map<string, ReadonlySet<string>> {
+  return new Map([...r.variantesPorEntidad].map(([id, vs]) => [
+    id,
+    new Set([...vs].filter((v) =>
+      !(v === 'enamorado' && r.romanceProhibido.has(id)) && !(r.soloEnCombate.has(v) && !r.hayCombate))),
+  ]));
 }
 
 export function validarResuelto(p: PropuestaResuelto, c: ContextoResuelto): ResueltoValidado {
