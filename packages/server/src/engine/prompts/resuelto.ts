@@ -102,6 +102,8 @@ export interface ContextoMensajeResuelto {
   hilosAbiertos: Pick<Hilo, 'id' | 'titulo' | 'descripcion' | 'siguientePaso'>[];
   /** Igual que en el extractor: a quién conoce el protagonista. */
   conocidos: { nombrables: PersonajeNombrable[]; conocidos: ReadonlySet<string>; historiaId: string };
+  /** Las variantes con imagen de cada presente (E3). Sin ninguna, no hay sección de emociones. */
+  variantes?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** Los hechos vivos que ve el modelo: de los presentes o del protagonista, los 40 más recientes. */
@@ -147,6 +149,21 @@ export function mensajeResuelto(contexto: ContextoMensajeResuelto): string {
 
   const presentes = contexto.enEscena.map((id) => `- ${marca(id)} ${visibleDe(id)}`).join('\n');
 
+  const conRetrato = contexto.enEscena
+    .filter((id) => contexto.variantes?.get(id)?.size)
+    .map((id) => `- ${marca(id)} ${visibleDe(id)}: ${[...contexto.variantes!.get(id)!].join(', ')}`)
+    .join('\n');
+  const emociones = conRetrato
+    ? `## Emociones
+
+Para cada presente, la variante que el pasaje muestra, con una cita literal; si
+no se ve, no la pongas. 'entidad' es su marca tal como te la doy.
+
+${conRetrato}
+
+`
+    : '';
+
   const catalogo = contexto.catalogo.length
     ? contexto.catalogo.map((t) => `- '${t.tipo}'`).join('\n')
     : '- (este mundo no tiene efectos: devuelve efectos vacío)';
@@ -174,7 +191,7 @@ export function mensajeResuelto(contexto: ContextoMensajeResuelto): string {
 
 ${presentes || '- (nadie más que el protagonista)'}
 
-## El catálogo de efectos
+${emociones}## El catálogo de efectos
 
 ${catalogo}
 

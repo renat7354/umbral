@@ -22,6 +22,7 @@ import {
   type EntradaDirector,
   type Personaje,
   type Rasgo,
+  type RetratosMundo,
   type TiradaGuardada,
 } from '@umbral/shared';
 import type { Db } from '../db/client.js';
@@ -69,7 +70,7 @@ import { guardarFecha } from '../db/repos/fecha.js';
 import { aliasAMarcas, marcasAIds, resolverMarcasEn } from './conocidos.js';
 import { conocidosDe, nombrablesDe } from '../db/repos/conocidos.js';
 import { generarSugerencias } from './sugerencias.js';
-import { fijarLugarFinal, fijarMemoria, guardarResultadoMotor, guardarSugerencias, ramaHasta } from '../db/repos/turno.js';
+import { fijarLugarFinal, fijarMemoria, guardarResultadoMotor, guardarSugerencias, obtenerTurno, ramaHasta } from '../db/repos/turno.js';
 import {
   abrirCondicion,
   condicionesActivas,
@@ -77,7 +78,13 @@ import {
   resolverCondicion,
   type Condicion,
 } from '../db/repos/condicion.js';
-import { ResueltoEsquema, validarResuelto, type ContextoResuelto } from './resuelto.js';
+import { ResueltoEsquema, SIN_RETRATOS, emocionesDelTurno, validarResuelto, type ContextoResuelto } from './resuelto.js';
+import { dirname } from 'node:path';
+import { DIRECTORIO_MUNDOS } from '../worlds/loader.js';
+import { variantesServibles } from './retratos/servibles.js';
+import { variantesDe } from './retratos/catalogo.js';
+import { guardarRetratos, retratosVigentes } from '../db/repos/retrato.js';
+import { romanceProhibido } from './menores.js';
 import {
   SISTEMA_RESUELTO,
   bloqueEstableResuelto,
@@ -626,6 +633,8 @@ async function pasadaDeLoResuelto(
   const historia = await obtenerHistoria(db, historiaId);
   const mundo = historia ? await obtenerMundo(db, historia.mundoId) : null;
   const catalogo = mundo?.sistema.condiciones ?? [];
+  // Sin bloque de retratos en el mundo no se mira nada: ni sección en el prompt ni filas.
+  const retratos = mundo?.retratos ? await retratosDeLaEscena(opciones, c.enEscena, mundo.retratos) : SIN_RETRATOS;
 
   // Vivos y de antes de este turno, del más antiguo al más reciente (listarHechos da el orden contrario).
   const vivos = (await listarHechos(db, historiaId))
@@ -656,6 +665,7 @@ async function pasadaDeLoResuelto(
       hechosVivos: vivos,
       hilosAbiertos,
       conocidos: c.conocidos,
+      variantes: retratos.variantesPorEntidad,
     }),
     esquema: ResueltoEsquema,
     modelo: 'director',
@@ -681,9 +691,23 @@ async function pasadaDeLoResuelto(
     activas,
     resueltas,
     hilosAbiertos: new Set(hilosAbiertos.map((h) => h.id)),
+    retratos,
   };
   const r = validarResuelto(propuesta, contexto);
   for (const rechazo of r.rechazos) console.error(`  resuelto: rechazado en el turno ${turnoId}: ${rechazo}`);
+
+  // La emoción de cada presente con retrato: la validada, o la del turno anterior
+  // si sigue la misma escena, o 'neutral'. Quien no estaba en el anterior acaba de entrar.
+  const conRetrato = [...retratos.variantesPorEntidad.keys()];
+  let filasRetrato: { personajeId: string; variante: string }[] = [];
+  if (conRetrato.length > 0) {
+    const anteriorId = c.ramaIds.at(-2);
+    const anterior = anteriorId ? await obtenerTurno(db, anteriorId) : null;
+    const actual = await obtenerTurno(db, turnoId);
+    const mismaEscena = anterior !== null && anterior.escenaId === actual?.escenaId;
+    const anteriores = anteriorId ? await retratosVigentes(db, [anteriorId]) : new Map<string, string>();
+    filasRetrato = emocionesDelTurno(r.emociones, conRetrato, anteriores, mismaEscena);
+  }
 
   const porTipo = new Map(catalogo.map((t) => [t.tipo, t]));
   const porId = new Map(activas.map((x) => [x.id, x]));
@@ -715,9 +739,51 @@ async function pasadaDeLoResuelto(
       if (condicion) tocadas.add(condicion.entidad);
     }
     for (const h of r.cerrar) await cerrarHilo(tx, turnoId, h.hiloId, h.hechoId);
+    await guardarRetratos(tx, historiaId, turnoId, filasRetrato);
   });
 
   return { efectos: r.abrir.length + r.resolver.length, hilosCerrados: r.cerrar.length, entidades: [...tocadas] };
+}
+
+/**
+ * Lo que la pasada necesita de los retratos (E3): qué variantes con imagen
+ * tiene cada presente, con quién no vale 'enamorado' y si hay combate. Un
+ * retrato roto deja a ese personaje sin retrato y no tumba la pasada.
+ */
+async function retratosDeLaEscena(
+  opciones: OpcionesPostproceso,
+  enEscena: string[],
+  catalogo: RetratosMundo,
+): Promise<ContextoResuelto['retratos']> {
+  const { db, historiaId, turnoId } = opciones;
+  const raiz = dirname(DIRECTORIO_MUNDOS);
+  const variantesPorEntidad = new Map<string, ReadonlySet<string>>();
+  for (const id of enEscena) {
+    try {
+      const v = await variantesServibles(db, raiz, historiaId, id);
+      if (v.size > 0) variantesPorEntidad.set(id, v);
+    } catch (e) {
+      console.error(`  retratos: no se pudieron leer los de ${id} en el turno ${turnoId}; se queda sin retrato —`, e instanceof Error ? e.message : e);
+    }
+  }
+  if (variantesPorEntidad.size === 0) return SIN_RETRATOS;
+
+  // 'enamorado' solo con un vínculo romántico hacia el protagonista y sin un menor implicado.
+  const prohibido = new Set<string>();
+  for (const id of variantesPorEntidad.keys()) {
+    const vinculo = await obtenerRelacion(db, historiaId, id, JUGADOR);
+    if (vinculo?.tipo !== 'romantico' || (await romanceProhibido(db, historiaId, [id, JUGADOR], { tipo: 'romantico' }))) {
+      prohibido.add(id);
+    }
+  }
+
+  return {
+    variantesPorEntidad,
+    romanceProhibido: prohibido,
+    // Decisión del diseño: hay combate si el árbitro tiró contra un presente.
+    hayCombate: !!opciones.tirada && enEscena.includes(opciones.tirada.oposicion),
+    soloEnCombate: new Set(variantesDe(catalogo).filter((v) => v.soloEnCombate).map((v) => v.id)),
+  };
 }
 
 /**

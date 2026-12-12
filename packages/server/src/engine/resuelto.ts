@@ -15,10 +15,13 @@
  * literales del pasaje, que no se reabra lo resuelto sin causa, y que un hilo
  * abierto se cierre una sola vez. Puro: ni base ni red. Lo conecta con el
  * post-proceso la tarea 4.
+ *
+ * E3: también propone la emoción visible de cada presente con retrato; el código
+ * comprueba la variante, la cita, el romance y el combate (`emociones`).
  */
 
 import { z } from 'zod';
-import type { CondicionMundo } from '@umbral/shared';
+import { JUGADOR, type CondicionMundo } from '@umbral/shared';
 import type { Condicion } from '../db/repos/condicion.js';
 import { rescatarCita } from './memoria/validar-hechos.js';
 
@@ -33,6 +36,8 @@ export const ResueltoEsquema = z.object({
     causa: z.string().nullable(),
   })),
   hilosQueSeCierran: z.array(z.object({ hiloId: z.string(), hechoId: z.string() })),
+  /** La emoción visible de cada presente con retrato (E3): id del catálogo y cita literal. */
+  emociones: z.array(z.object({ entidad: z.string(), variante: z.string(), cita: z.string() })).default([]),
 });
 export type PropuestaResuelto = z.infer<typeof ResueltoEsquema>;
 
@@ -48,18 +53,55 @@ export interface ContextoResuelto {
   /** Resueltas en la rama (indiceFin no null). */
   resueltas: Condicion[];
   hilosAbiertos: ReadonlySet<string>; // estado !== 'cerrado'
+  retratos: {
+    /** Solo los presentes con alguna variante servible, y solo esas variantes. */
+    variantesPorEntidad: ReadonlyMap<string, ReadonlySet<string>>;
+    /** Con quién no vale 'enamorado': sin vínculo romántico con el protagonista, o con un menor implicado. */
+    romanceProhibido: ReadonlySet<string>;
+    /** El árbitro tiró contra un presente en este turno. */
+    hayCombate: boolean;
+    /** Ids de variante que solo valen en combate. */
+    soloEnCombate: ReadonlySet<string>;
+  };
 }
+
+/** Un mundo sin retratos, o nadie en escena con uno servible: no se acepta ninguna emoción. */
+export const SIN_RETRATOS: ContextoResuelto['retratos'] = {
+  variantesPorEntidad: new Map(),
+  romanceProhibido: new Set(),
+  hayCombate: false,
+  soloEnCombate: new Set(),
+};
 
 export interface ResueltoValidado {
   superados: { nuevoId: string; antiguoId: string }[];
   abrir: { entidad: string; tipo: string; cita: string; causa: string | null }[];
   resolver: { condicionId: string; cita: string }[];
   cerrar: { hiloId: string; hechoId: string }[];
+  emociones: { entidad: string; variante: string }[];
   rechazos: string[]; // una línea de log por rechazo, en español
 }
 
+/**
+ * Puro. La fila de `retrato_estado` de cada presente con retrato: la emoción
+ * validada; sin ella, la anterior si sigue en la misma escena; si no, 'neutral'.
+ * `anteriores` es la del turno anterior: quien acaba de entrar no la tiene.
+ */
+export function emocionesDelTurno(
+  validadas: { entidad: string; variante: string }[],
+  presentes: string[],
+  anteriores: ReadonlyMap<string, string>,
+  mismaEscena: boolean,
+): { personajeId: string; variante: string }[] {
+  const nuevas = new Map(validadas.map((e) => [e.entidad, e.variante]));
+  return presentes.map((id) => ({
+    personajeId: id,
+    variante: nuevas.get(id) ?? (mismaEscena ? anteriores.get(id) : undefined) ?? 'neutral',
+  }));
+}
+
 export function validarResuelto(p: PropuestaResuelto, c: ContextoResuelto): ResueltoValidado {
-  const out: ResueltoValidado = { superados: [], abrir: [], resolver: [], cerrar: [], rechazos: [] };
+  const out: ResueltoValidado = { superados: [], abrir: [], resolver: [], cerrar: [], emociones: [], rechazos: [] };
   const nuevos = new Map(c.hechosNuevos.map((h) => [h.id, h]));
   const vivos = new Map(c.hechosVivos.map((h) => [h.id, h]));
   const tipos = new Set(c.catalogo.map((t) => t.tipo));
@@ -140,6 +182,24 @@ export function validarResuelto(p: PropuestaResuelto, c: ContextoResuelto): Resu
     }
     yaCerrados.add(h.hiloId);
     out.cerrar.push({ hiloId: h.hiloId, hechoId: h.hechoId });
+  }
+
+  // --- Emociones ---
+  const { variantesPorEntidad, romanceProhibido, hayCombate, soloEnCombate } = c.retratos;
+  for (const e of p.emociones) {
+    const motivo =
+      !c.entidadesValidas.has(e.entidad) || e.entidad === JUGADOR ? 'no está en escena'
+      : !variantesPorEntidad.get(e.entidad)?.has(e.variante) ? 'no tiene esa variante con imagen'
+      : out.emociones.some((x) => x.entidad === e.entidad) ? 'ya tiene emoción en esta pasada'
+      : e.variante === 'enamorado' && romanceProhibido.has(e.entidad) ? 'sin vínculo romántico válido'
+      : soloEnCombate.has(e.variante) && !hayCombate ? 'solo vale en combate y no lo hay'
+      : !rescatarCita(e.cita, c.fuentes) ? 'la cita no está en el pasaje'
+      : null;
+    if (motivo) {
+      out.rechazos.push(`emoción «${e.variante}» de ${e.entidad}: ${motivo}`);
+      continue;
+    }
+    out.emociones.push({ entidad: e.entidad, variante: e.variante });
   }
 
   return out;
