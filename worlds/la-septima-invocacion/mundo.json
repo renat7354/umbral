@@ -172,14 +172,14 @@
     "variantesPropias": [
       {
         "id": "magia",
-        "prompt": "Casting: three-quarter view, waist-up, calling up the character's own magic through a hand, staff or weapon as the description says, hands small in the frame and anatomically correct with five fingers, the face lit by that magic, astonished. If the description gives no magic, blue stained-glass light rising from the palm in glowing shards. No modern buildings.",
+        "prompt": "Casting: three-quarter view, waist-up, calling up the character's own magic through a hand, staff or weapon as the description says, hands small in the frame and anatomically correct with five fingers, the face lit by that magic, astonished. No modern buildings.",
         "pose": "a-13.jpg",
         "fondo": "noche",
         "soloEnCombate": false
       },
       {
         "id": "magia-ataque",
-        "prompt": "Attacking with magic, like a ranged combat shot: dynamic three-quarter stance, striking toward the side of the frame with the character's own magic, through a hand, staff or weapon as the description says, at the strength the description implies (weak magic stays a faint glow), fierce focused look, hair whipping. If the description gives no magic, a beam of blue stained-glass light and sharp glowing shards from an open palm. Hands anatomically correct with five fingers, not in extreme foreground. No modern buildings, no guns.",
+        "prompt": "Attacking with magic, like a ranged combat shot: dynamic three-quarter stance, striking toward the side of the frame with the character's own magic, through a hand, staff or weapon as the description says, at the strength the description implies (weak magic stays a faint glow), fierce focused look, hair whipping. Hands anatomically correct with five fingers, not in extreme foreground. No modern buildings, no guns.",
         "pose": "a-13.jpg",
         "fondo": "noche",
         "soloEnCombate": true

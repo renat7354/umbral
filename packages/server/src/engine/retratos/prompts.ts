@@ -27,12 +27,13 @@ const RECOMPONER =
 const PROHIBICIONES =
   'Hard rules: no guns, no modern buildings, hands anatomically correct with five fingers, exactly one person, a single head and body, same clothing colors as the identity image, ONLY the outfit the character wears in the identity image: no extra jacket, bag or dress.';
 const CARACTER =
-  'Personality first: when the character description gives a personality, body language or magic, adapt posture, gestures, the strength of the expression and the look of any magic to it, even if that overrides the default gestures above. Never give the character a gesture that goes against that personality.';
+  'Personality first: when the character description gives a personality, body language or magic, adapt posture, gestures, the strength of the expression and the look of any magic to it, even if that overrides the default gestures above. Never give the character a gesture that goes against that personality. Show magic effects ONLY if the pose text above asks for magic; otherwise no glow, rings, sparkles or shards at all.';
+const MAGIA_POR_DEFECTO = 'Magic: soft glowing light in the colors of the scene.';
 const NOCHE_FORZADA = 'at night, dark blue sky, no daylight, no modern buildings';
 
 function persona(d: DatosRetrato): string {
   const edad = d.edad === null ? 'clearly an adult' : `${d.edad}-year-old, clearly an adult`;
-  return `The character: ${d.anclaVisual}, ${edad}: adult face shape with a defined jaw and cheekbones, but the SAME large glossy anime eyes with layered highlights and thick lashes as the gallery references. ${d.rasgosFijados}`.trim();
+  return `The character: ${d.anclaVisual}, ${edad}: adult face shape with a defined jaw and cheekbones, but the SAME large glossy anime eyes with layered highlights and thick lashes as the gallery references. ${d.rasgosFijados}${/Magic:/.test(d.rasgosFijados) ? '' : ` ${MAGIA_POR_DEFECTO}`}`.trim();
 }
 
 function fondo(v: VarianteRetrato, d: DatosRetrato): string {

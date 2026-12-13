@@ -46,6 +46,15 @@ describe('prompts de retrato', () => {
     expect(p).not.toContain(retratos.fondoDia);
   });
 
+  it('la magia propia sustituye a la de por defecto, y solo sale si la pose la pide', () => {
+    const sin = promptVariante(variante('enfado'), { ...datos(27), rasgosFijados: '' });
+    expect(sin).toContain('Magic: soft glowing light');
+    expect(sin).toContain('Show magic effects ONLY if the pose text above asks for magic');
+    const con = promptVariante(variante('enfado'), { ...datos(27), rasgosFijados: 'Magic: silver rings.' });
+    expect(con).toContain('Magic: silver rings.');
+    expect(con).not.toContain('Magic: soft glowing light');
+  });
+
   it('pensativo fuerza la noche sin ciudad', () => {
     const p = promptVariante(variante('pensativo'), datos(27));
     expect(p).toContain('at night, dark blue sky, no daylight, no modern buildings');
