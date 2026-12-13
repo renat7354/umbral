@@ -63,7 +63,8 @@ describe('prompts de retrato', () => {
   it('todos llevan las prohibiciones fijas y nunca la palabra expediente', () => {
     for (const p of todos(datos(27))) {
       for (const f of ['no guns', 'no modern buildings', 'five fingers', 'no extra jacket',
-        'exactly one person, a single head and body', 'same clothing colors as the identity image']) {
+        'exactly one person, a single head and body', 'same clothing colors as the identity image',
+        'Exactly two arms and two hands in total', 'Every carried object appears only once']) {
         expect(p).toContain(f);
       }
       expect(p.toLowerCase()).not.toContain('expediente');
