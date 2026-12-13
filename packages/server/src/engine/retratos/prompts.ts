@@ -23,9 +23,11 @@ const AVISO =
 const MISMA =
   'The LAST attached image is the character: keep the identical face, hair, skin tone, eye color and outfit.';
 const RECOMPONER =
-  'Redraw the FIRST attached image: keep its exact composition, framing, camera angle, tilt and body pose, but replace its character entirely with the character described below. The LAST image is only a close-up of the face for identity: ignore its framing. Never copy the first image character, face, hair color, beret, flower, outfit, harness, weapons, city or any text.';
+  'Redraw the FIRST attached image: keep its composition, framing, camera angle and tilt, take its body pose only as a starting point, and replace its character entirely with the character described below. The LAST image is only a close-up of the face for identity: ignore its framing. Never copy the first image character, face, hair color, beret, flower, outfit, harness, weapons, city or any text.';
 const PROHIBICIONES =
   'Hard rules: no guns, no modern buildings, hands anatomically correct with five fingers, exactly one person, a single head and body, same clothing colors as the identity image, ONLY the outfit the character wears in the identity image: no extra jacket, bag or dress.';
+const CARACTER =
+  'Personality first: when the character description gives a personality, body language or magic, adapt posture, gestures, the strength of the expression and the look of any magic to it, even if that overrides the default gestures above. Never give the character a gesture that goes against that personality.';
 const NOCHE_FORZADA = 'at night, dark blue sky, no daylight, no modern buildings';
 
 function persona(d: DatosRetrato): string {
@@ -52,5 +54,5 @@ export function promptBase(d: DatosRetrato): string {
 export function promptVariante(v: VarianteRetrato, d: DatosRetrato): string {
   if (v.tipo === 'base') return promptBase(d);
   const cabecera = v.tipo === 'emocion' ? RECOMPONER : AVISO;
-  return `${cabecera} ${MISMA} ${persona(d)} ${v.prompt} ${fondo(v, d)} ${PROHIBICIONES} ${ESTILO}`;
+  return `${cabecera} ${MISMA} ${persona(d)} ${v.prompt} ${CARACTER} ${fondo(v, d)} ${PROHIBICIONES} ${ESTILO}`;
 }
