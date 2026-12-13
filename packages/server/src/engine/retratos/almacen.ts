@@ -2,6 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import sharp from 'sharp';
 import type { Config } from '../../config.js';
@@ -23,15 +24,17 @@ export interface CarpetasRetratos {
 
 /**
  * Los de partida van junto a la base de datos: si RUTA_PGLITE apunta al
- * scratchpad, sus retratos también. En memoria (ruta vacía) o con Postgres,
- * la de siempre: <raiz>/packages/server/datos/retratos.
+ * scratchpad, sus retratos también. En memoria (ruta vacía), al temporal del
+ * sistema: nunca junto a las partidas reales. Con Postgres, la de siempre.
  */
 export function carpetasRetratos(raiz: string, cfg: Pick<Config, 'tipoBd' | 'rutaPglite'>): CarpetasRetratos {
   return {
     raiz,
-    partidas: cfg.tipoBd === 'pglite' && cfg.rutaPglite
-      ? join(dirname(resolve(cfg.rutaPglite)), 'retratos')
-      : join(raiz, 'packages', 'server', 'datos', 'retratos'),
+    partidas: cfg.tipoBd !== 'pglite'
+      ? join(raiz, 'packages', 'server', 'datos', 'retratos')
+      : cfg.rutaPglite
+        ? join(dirname(resolve(cfg.rutaPglite)), 'retratos')
+        : join(tmpdir(), 'umbral-retratos'),
   };
 }
 

@@ -41,7 +41,7 @@ describe('almacén de retratos', () => {
       .toBe(join(dirname(resolve('./datos/umbral')), 'retratos'));
     expect(carpetasRetratos('/r', { tipoBd: 'pglite', rutaPglite: '/scratch/copia/umbral' }).partidas)
       .toBe(join(resolve('/scratch/copia'), 'retratos'));
-    expect(carpetasRetratos('/r', { tipoBd: 'pglite', rutaPglite: '' }).partidas).toBe(siempre);
+    expect(carpetasRetratos('/r', { tipoBd: 'pglite', rutaPglite: '' }).partidas).toBe(join(tmpdir(), 'umbral-retratos'));
     expect(carpetasRetratos('/r', { tipoBd: 'postgres', rutaPglite: '/scratch/copia/umbral' }).partidas).toBe(siempre);
     expect(carpetasRetratos('/r', { tipoBd: 'pglite', rutaPglite: '' }).raiz).toBe('/r');
   });
