@@ -46,7 +46,12 @@ poderes, cargos ni parentescos que la biblia no permita.
   qué oculta y qué le da miedo. Entre ciento cincuenta y trescientas palabras.
 - **rasgos:** dos a cuatro rasgos de carácter, una o dos palabras cada uno
   («desconfianza», «lealtad»), sin cifras.
-- **anclaVisual:** una línea con lo que hace reconocible su aspecto.
+- **anclaVisual:** su aspecto completo en una o dos frases, que basten para
+  dibujarlo sin más datos: edad aparente, complexión, pelo (color y peinado),
+  color de ojos, ropa habitual y el detalle que lo hace reconocible
+  («mujer de unos cincuenta, robusta, pelo gris recogido en un moño, ojos
+  castaños, delantal de cuero sobre camisa de lino, un farol de cristal verde
+  en la mano»). Tiene que concordar con la edad y la reseña.
 - **afiliacion:** a quién o a qué pertenece, en pocas palabras.
 
 **motivo:** una frase con por qué lo eliges o por qué nadie del elenco servía.

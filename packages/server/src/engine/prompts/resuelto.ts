@@ -157,7 +157,9 @@ export function mensajeResuelto(contexto: ContextoMensajeResuelto): string {
     ? `## Emociones
 
 Para cada presente, la variante que el pasaje muestra, con una cita literal; si
-no se ve, no la pongas. 'entidad' es su marca tal como te la doy.
+no se ve, no la pongas. 'entidad' es su marca tal como te la doy. La cita tiene
+que mostrar a esa misma persona (su cara, su gesto, su cuerpo o lo que dice):
+si la herida, el miedo o la alegría son de otro, no le toca a ella.
 
 ${conRetrato}
 
