@@ -491,6 +491,8 @@ export interface EntradaDirector {
   papelPendiente: string | null;
   /** Cuántos turnos seguidos de la rama no han avanzado nada (F10). 0 si el último avanzó. */
   turnosSinAvance: number;
+  /** Si acaba de cerrarse un conflicto importante y aún no se ha respirado (E3). */
+  respiroPendiente: RespiroPendiente | null;
 }
 
 /**

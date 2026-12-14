@@ -1,7 +1,14 @@
 /** Respiros (E3): la ventana de respiro pendiente, el aviso al Director y la precarga. */
 
 import { describe, expect, it } from 'vitest';
-import { decisionDeEmergencia, type Compas, type DecisionTurno, type Turno } from '@umbral/shared';
+import { decisionDeEmergencia, type Compas, type DecisionTurno, type EntradaDirector, type Turno } from '@umbral/shared';
+import type { Db } from '../src/db/client.js';
+import { guardarTurno } from '../src/db/repos/turno.js';
+import { guardarHecho } from '../src/db/repos/memoria.js';
+import { cerrarHilo, guardarHilo } from '../src/db/repos/hilo.js';
+import { montarEntradaDirector } from '../src/engine/precarga.js';
+import { mensajeVolatilDirector } from '../src/engine/prompts/director.js';
+import { HISTORIA_ID, TURNO_RAIZ, sembrar } from './ayuda.js';
 import { VENTANA_RESPIRO, respiroPendiente } from '../src/engine/respiro.js';
 
 interface Opciones {
@@ -112,5 +119,70 @@ describe('respiroPendiente', () => {
   it('un turno sin decisión en medio no rompe nada', () => {
     expect(respiroPendiente(rama({}, null, {}), [deuda('t0')], nombreDe)?.turnosDesde).toBe(3);
     expect(respiroPendiente(rama(null, null), [], nombreDe)).toBeNull();
+  });
+});
+
+async function entradaReal(): Promise<{ db: Db; entrada: EntradaDirector }> {
+  const { db } = await sembrar();
+  const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'Miro por la ventana' });
+  return { db, entrada };
+}
+
+describe('el aviso de respiro en el mensaje del Director', () => {
+  it('con respiro pendiente, el aviso va arriba, antes de la escena', async () => {
+    const { entrada } = await entradaReal();
+    const m = mensajeVolatilDirector({
+      ...entrada,
+      respiroPendiente: { causa: 'el enfrentamiento con Brenna Kessler', turnosDesde: 1 },
+    });
+    expect(m).toContain('**Respiro pendiente.**');
+    expect(m).toContain('el enfrentamiento con Brenna Kessler');
+    expect(m).toContain("'respiro'");
+    expect(m.indexOf('Respiro pendiente')).toBeLessThan(m.indexOf('## Esta escena'));
+    expect(m).not.toContain('Lo aplazaste');
+  });
+
+  it('si ya se aplazó, lo dice', async () => {
+    const { entrada } = await entradaReal();
+    const m = mensajeVolatilDirector({ ...entrada, respiroPendiente: { causa: '«La deuda»', turnosDesde: 3 } });
+    expect(m).toContain('Lo aplazaste 2 turnos.');
+    const m2 = mensajeVolatilDirector({ ...entrada, respiroPendiente: { causa: '«La deuda»', turnosDesde: 2 } });
+    expect(m2).toContain('Lo aplazaste 1 turno.');
+  });
+
+  it('sin respiro pendiente, no hay aviso', async () => {
+    const { entrada } = await entradaReal();
+    expect(mensajeVolatilDirector({ ...entrada, respiroPendiente: null })).not.toContain('Respiro pendiente');
+  });
+});
+
+describe('montarEntradaDirector y el respiro', () => {
+  it('un hilo cerrado por un hecho del último turno da respiro pendiente', async () => {
+    const { db } = await sembrar();
+    await guardarTurno(db, {
+      ...turno(1, { enEscena: ['kaede'] }),
+      id: 'turno_cierre',
+      historiaId: HISTORIA_ID,
+      padreId: TURNO_RAIZ,
+    });
+    await db.query(`UPDATE historia SET turno_actual_id = 'turno_cierre' WHERE id = $1`, [HISTORIA_ID]);
+    await guardarHecho(db, {
+      id: 'hecho_cierre', historiaId: HISTORIA_ID, turnoOrigenId: 'turno_cierre', texto: 'Kaede paga la deuda.',
+      cita: null, importancia: 3, anclado: false, superadoPor: null, entidades: ['kaede'], testigos: [],
+      alcance: null, ecosRevisado: true, creadoEn: new Date().toISOString(),
+    });
+    await guardarHilo(db, {
+      id: 'hilo_deuda', historiaId: HISTORIA_ID, titulo: 'La deuda del gremio', descripcion: 'x',
+      participantes: ['kaede'], estado: 'abierto', siguientePaso: 'x', urgencia: 5, ultimoAvance: 0, cerradoPor: null,
+    });
+    await cerrarHilo(db, 'turno_cierre', 'hilo_deuda', 'hecho_cierre');
+
+    const { entrada } = await montarEntradaDirector(db, { historiaId: HISTORIA_ID, entradaJugador: 'Respiro hondo' });
+    expect(entrada.respiroPendiente).toEqual({ causa: '«La deuda del gremio»', turnosDesde: 1 });
+  });
+
+  it('sin cierres, no hay respiro pendiente', async () => {
+    const { entrada } = await entradaReal();
+    expect(entrada.respiroPendiente).toBeNull();
   });
 });

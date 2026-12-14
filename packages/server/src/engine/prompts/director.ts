@@ -481,6 +481,19 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
         '\n'
       : '';
 
+  // Respiros (E3): una sugerencia de alta prioridad, no una orden; decide la trama.
+  const r = entrada.respiroPendiente;
+  const aplazado = r && r.turnosDesde > 1 ? r.turnosDesde - 1 : 0;
+  const respiro = r
+    ? `**Respiro pendiente.** Acaba de cerrarse ${r.causa}. Si la historia lo permite,
+este turno debería ser un 'respiro': sin amenazas nuevas, con una o dos
+personas y tiempo para hablar, comer o curarse. Si la trama pide seguir (el
+jugador persigue algo, hay un peligro que no ha terminado), sigue, y el motor
+te lo volverá a proponer.${aplazado ? ` Lo aplazaste ${aplazado} ${aplazado === 1 ? 'turno' : 'turnos'}.` : ''}
+
+`
+    : '';
+
   // El papel se queda pedido (§12b): si el reparto no dio a nadie, el Director lo sabe.
   const pendiente = entrada.papelPendiente
     ? `\n**Pediste un personaje («${entrada.papelPendiente}») y no llegó nadie: puedes volver a pedirlo.**\n`
@@ -499,7 +512,7 @@ export function mensajeVolatilDirector(entrada: EntradaDirector): string {
 **Protagonista:** ${entrada.historia.nombreJugador} — ${entrada.historia.descripcionJugador}
 **Cuándo:** ${entrada.historia.momento}
 
-${escena}
+${respiro}${escena}
 ${bucle}${fechas ? '\n' + fechas.trimEnd() + '\n' : ''}${compases}
 ## Ahora mismo en escena
 

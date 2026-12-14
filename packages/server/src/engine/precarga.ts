@@ -16,6 +16,7 @@ import {
   type EntradaDirector,
   type Escena,
   type Hecho,
+  type Hilo,
   type ResenaEnContexto,
   type SistemaMundo,
   type Turno,
@@ -32,6 +33,8 @@ import { escenaAbierta, turnosEnEscena } from '../db/repos/escena.js';
 import { formatearMomento } from './reloj.js';
 import { obtenerTurno, ramaHasta } from '../db/repos/turno.js';
 import { turnosSinAvance } from './bucles.js';
+import { respiroPendiente } from './respiro.js';
+import { obtenerHecho } from '../db/repos/memoria.js';
 import { elencoTrasDecision } from './escena.js';
 import { recuperarCandidatos } from './recuperacion.js';
 import { obtenerFicha } from '../db/repos/registro.js';
@@ -285,6 +288,9 @@ export async function montarEntradaDirector(
         : null,
     // F10: una función de la rama; rebobinar lo devuelve solo.
     turnosSinAvance: turnosSinAvance(rama),
+    // E3: también de la rama, con los hilos cerrados y el turno del hecho que los cerró.
+    respiroPendiente: respiroPendiente(rama, await hilosCerradosEnTurnos(db, hilos), (id) =>
+      elenco.find((p) => p.personajeId === id)?.nombre ?? 'alguien'),
   };
 
   // Las bandas son del motor: el árbitro solo sabe si alguien las tiene.
@@ -362,6 +368,17 @@ export async function montarEntradaDirector(
 }
 
 /** El último `lugarFinal` no vacío de los pasajes de la escena en curso, de atrás adelante. */
+/** Los hilos cerrados por un hecho, con el turno de ese hecho. */
+async function hilosCerradosEnTurnos(db: Db, hilos: Hilo[]): Promise<{ titulo: string; turnoId: string }[]> {
+  const cerrados: { titulo: string; turnoId: string }[] = [];
+  for (const h of hilos) {
+    if (h.estado !== 'cerrado' || !h.cerradoPor) continue;
+    const turnoId = (await obtenerHecho(db, h.cerradoPor))?.turnoOrigenId;
+    if (turnoId) cerrados.push({ titulo: h.titulo, turnoId });
+  }
+  return cerrados;
+}
+
 function lugarDelJugador(rama: Turno[], escenaId: string): string | null {
   for (let i = rama.length - 1; i >= 0; i--) {
     const t = rama[i]!;
