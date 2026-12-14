@@ -510,6 +510,9 @@ export async function* jugarTurno(
       `+${ritmoFinal.minutosTranscurridos} min · ` +
       `${prosa.split(/\s+/).filter(Boolean).length} palabras (${decision.compas})` +
       `${ritmoFinal.ofertaDeSalto ? ` → ${ritmoFinal.ofertaDeSalto.etiqueta}` : ''}` +
+      (entrada.respiroPendiente
+        ? ` · respiro sugerido (${entrada.respiroPendiente.causa}) → ${decision.compas === 'respiro' ? 'elegido' : 'aplazado'}`
+        : '') +
       (registroPuerta.corte
         ? ` · puerta: ${registroPuerta.corte.regla} «${registroPuerta.corte.motivo}» ` +
           `(${modoPuerta === 'corte' ? 'cortó' : 'cortaría'} a ${registroPuerta.corte.palabrasAntes} palabras)`
