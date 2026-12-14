@@ -78,6 +78,14 @@ const RelacionDelHiloEsquema = z.object({
   tipo: z.enum(TIPOS_VINCULO),
 });
 
+/** Un conflicto importante acaba de cerrarse y el Director debería respirar (E3). Lo calcula el motor. */
+export interface RespiroPendiente {
+  /** En palabras: «título del hilo» o «el enfrentamiento con …». */
+  causa: string;
+  /** 1 en el turno siguiente al cierre; como mucho la ventana (3). */
+  turnosDesde: number;
+}
+
 /** Lo que el motor cuenta como avance de la partida (F10). Lo calcula el motor, no el modelo. */
 export const SENALES_AVANCE = ['hilo', 'tirada', 'efecto', 'relacion_grave', 'escena', 'presentacion'] as const;
 export type SenalAvance = (typeof SENALES_AVANCE)[number];
